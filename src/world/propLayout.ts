@@ -1,4 +1,4 @@
-import { HOUSE, INTERACT, PLACEMENTS, SMALL_PROPS, YARD } from '../config';
+import { DOOR, DOORS, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, YARD } from '../config';
 import { MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
@@ -8,6 +8,10 @@ type Size = readonly [number, number, number];
 interface Place { x: number; y: number; z: number }
 
 export interface PropBox { model: ModelId; box: Box; solid: boolean }
+
+/** Ezek az 1994-es jelenetben nincsenek ott, vagy máshogy állnak. */
+const TODAY_ONLY: readonly ModelId[] = ['diningChair', 'tableSetting', 'pot'];
+export const isTodayOnly = (p: PropBox): boolean => TODAY_ONLY.includes(p.model);
 
 /** A hely a doboz aljának közepe. */
 const standing = (p: Place, [w, h, d]: Size): Box =>
@@ -46,6 +50,29 @@ export function propBoxes(): PropBox[] {
     prop('bed', standing(P.bed, size('bed'))),
     prop('coatRack', centered(P.coatRack, size('coatRack')), false),
   ];
+}
+
+export interface Past1994 {
+  chairs: Box[]; familySettings: Box[]; emptySetting: Box; tree: Box;
+  /** A nappali ajtaja a képen csukva van, akárhogy áll most. */
+  door: Box;
+}
+
+/** Az 1994-es jelenet elrendezése. */
+export function past1994Boxes(): Past1994 {
+  const { settings, chairs, tree } = PAST_1994;
+  const plate = MODELS.tableSetting.size, chair = MODELS.diningChair.size;
+  const door = DOORS.find((d) => d.id === 'hall-living')!;
+  return {
+    chairs: [
+      standing(PLACEMENTS.chairDani, chair), standing(chairs.empty, chair),
+      standing(chairs.west, turned(chair)), standing(chairs.east, turned(chair)),
+    ],
+    familySettings: [standing(settings.north, plate), standing(settings.west, turned(plate)), standing(settings.east, turned(plate))],
+    emptySetting: standing(PLACEMENTS.settingThird, plate),
+    tree: standing({ x: tree.x, y: 0, z: tree.z }, [tree.radius * 2, tree.height, tree.radius * 2]),
+    door: standing({ x: door.x, y: 0, z: door.z }, [DOOR.thickness, door.height, door.width]),
+  };
 }
 
 /** Saját geometriájú tárgyak. A fénykép képpel lefelé fekszik, a családi kép és a kulcsszög a keleti falon van. */

@@ -66,6 +66,9 @@ export class SoundDirector {
 
   setRadio(on: boolean): void { this.out.setGroup('radio', on ? 1 : 0); }
 
+  /** A fotóillesztés zúgása a közelség (0..1) szerint. */
+  alignHum(score: number): void { this.out.setLoop('align_hum', score * score, AUDIO.humFade); }
+
   hintSound(clue: ClueId): void {
     const hint = HINTS[clue];
     if (hint) this.out.play(hint.id, { at: hint.at, volume: AUDIO.hintVolume });

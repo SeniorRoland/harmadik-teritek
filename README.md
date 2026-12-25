@@ -21,7 +21,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M3 kész. Valósítsd meg kizárólag az M4 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M4 kész. Valósítsd meg kizárólag az M5 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
 
 ## Állapot
 
@@ -31,7 +31,7 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | M1 Bejárható ház | **kész** | Szürke ház és udvar, nyitható ajtók, ütközés, mozgás, célzópont |
 | M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
 | M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet. A hangok ideiglenesek |
-| M4 Fotóillesztés | nincs kész | Az illeszkedés számítása, tesztekkel |
+| M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül, a jelenet tárgyai ideiglenesek |
 | M5 Látvány | nincs kész | Modell-lista, tömörítő szkript |
 | M6 Záró jelenet | nincs kész | – |
 | M7 Csiszolás | nincs kész | – |

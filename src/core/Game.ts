@@ -1,19 +1,21 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, PHYSICS, PLAYER } from '../config';
+import { CAMERA, FAMILY_PHOTO_ALIGN, PHYSICS, PLAYER } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
+import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
 import { createInspectMaterials } from '../interact/photoTextures';
 import { verticalFov } from '../player/fov';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
+import { FamilyPhoto } from '../render/FamilyPhoto';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { introDarkness, type SequenceEffect } from '../sequences/Sequencer';
 import { clueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { initialStory } from '../story/StoryMachine';
-import type { BeatId, ClueId, StoryState } from '../story/types';
+import type { BeatId, StoryState } from '../story/types';
 import { Blackout } from '../ui/Blackout';
 import { Hud } from '../ui/Hud';
 import { Notebook } from '../ui/Notebook';
@@ -31,9 +33,7 @@ import { StoryRunner } from './StoryRunner';
 
 const LOOK_SPEED = 0.0022;
 const MAX_PITCH = Math.PI / 2 - 0.02;
-/** Kézbe vehető nyomok. A többi nyom ránézésre megvan. */
-const INSPECTABLE: readonly ClueId[] = ['photo', 'familyPhoto'] satisfies readonly Inspectable[];
-const isInspectable = (clue: ClueId): clue is Inspectable => INSPECTABLE.includes(clue);
+const PHOTO_POSE = familyPhotoPose();
 
 export class Game {
   readonly scene = new THREE.Scene();
@@ -52,6 +52,8 @@ export class Game {
   });
   readonly inspector = new Inspector(createInspectMaterials());
   readonly notebook = new Notebook();
+  readonly align = new PhotoAlign();
+  readonly familyPhoto = new FamilyPhoto();
   paused = true;
   frames = 0;
   yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
@@ -71,7 +73,10 @@ export class Game {
     else if (inside) this.story.send({ type: 'clue:found', id: 'yardSnow' });
   });
   private readonly move: MoveInput = { forward: 0, right: 0, fast: false, crouch: false };
+  private readonly view: View = { x: 0, z: 0, yaw: 0, pitch: 0 };
   private target: Target | undefined;
+  /** A játékos függőleges látószöge, az ablak alakjából. */
+  private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
     createLighting(this.scene);
@@ -79,6 +84,11 @@ export class Game {
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, 'medium');
+    this.inspector.scene.add(this.familyPhoto.overlay);
+    this.familyPhoto.capture(this.pipeline.renderer, this.scene, this.world);
+    const wall = this.world.props.pictureFace;
+    wall.map = this.familyPhoto.texture;
+    wall.color.setRGB(...FAMILY_PHOTO_ALIGN.wallTint);
     this.resize();
     addEventListener('resize', () => this.resize());
 
@@ -90,7 +100,7 @@ export class Game {
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.overlay.setVisible(!locked);
-      this.hud.setVisible(locked && !this.notebook.isOpen && !this.inspector.active);
+      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull);
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
     this.overlay.onStart = async (mode) => {
@@ -126,6 +136,8 @@ export class Game {
     this.subtitles.update(dt);
     if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
 
+    this.updateAlign(dt);
+
     this.blackout.set(introDarkness(this.story.sequence, this.story.sequenceTime));
     this.placeCamera();
     this.aim();
@@ -136,6 +148,7 @@ export class Game {
     this.subtitles.clear();
     this.audio.reset();
     this.zones.reset();
+    if (this.align.active) { this.align.cancel(); this.endAlign(); }
     this.story.start({ ...this.story.state, beat, beatSeconds: 0, armedSeconds: 0 });
   }
 
@@ -146,6 +159,41 @@ export class Game {
   }
 
   private get inIntro(): boolean { return this.story.sequence === 'intro'; }
+  /** Tárgy vagy a családi kép van a játékos kezében. */
+  private get handsFull(): boolean { return this.inspector.active !== undefined || this.align.active; }
+
+  /** A fotóillesztés egy lépése: a nyom akkor van meg, amikor megjelenik a múlt. */
+  private updateAlign(dt: number): void {
+    const { align, view, player } = this;
+    if (!align.active) return;
+    view.x = player.position.x;
+    view.z = player.position.z;
+    view.yaw = this.yaw;
+    view.pitch = this.pitch;
+    const wasPast = align.pastVisible;
+    const event = align.update(dt, view);
+    if (align.pastVisible !== wasPast) this.world.setPast(align.pastVisible);
+    if (event === 'past') this.story.send({ type: 'clue:found', id: 'familyPhoto' });
+    this.director.alignHum(align.phase === 'seeking' || align.phase === 'snapping' ? align.score : 0);
+    this.pipeline.setPast(align.blend);
+    if (event === 'done') this.endAlign();
+  }
+
+  private startAlign(): void {
+    this.align.open();
+    this.pipeline.setAligning(true);
+    this.setBlocking(true);
+    this.syncTakeables();
+  }
+
+  private endAlign(): void {
+    this.world.setPast(false);
+    this.pipeline.setPast(0);
+    this.pipeline.setAligning(false);
+    this.director.alignHum(0);
+    this.setBlocking(false);
+    this.syncTakeables();
+  }
 
   private begin(mode: StartMode): void {
     this.started = true;
@@ -180,6 +228,7 @@ export class Game {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
       return;
     }
+    if (this.align.cinematic) return;
     this.yaw -= dx * LOOK_SPEED;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * LOOK_SPEED, -MAX_PITCH, MAX_PITCH);
   }
@@ -190,6 +239,8 @@ export class Game {
       if (code === 'Tab' || code === 'KeyE') this.closeNotebook();
     } else if (this.inspector.active) {
       if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
+    } else if (this.align.active) {
+      if (code === 'KeyE' && this.align.close()) this.endAlign();
     } else if (code === 'Tab') this.openNotebook();
     else if (code === 'KeyF') { if (this.story.state.clues.includes('photo')) this.openInspector('photo'); }
     else if (code === 'KeyE' || code === 'Mouse0') this.act();
@@ -200,10 +251,11 @@ export class Game {
     if (door) { if (!door.toggle()) this.director.locked(door); }
     else if (this.target?.clue) {
       const { clue } = this.target;
-      if (isInspectable(clue)) this.openInspector(clue);
+      if (clue === 'photo') this.openInspector('photo');
+      if (clue === 'familyPhoto') this.startAlign();
       if (clue === 'backDoor') this.rattle('back');
-      // A fénykép csak a hátlap elolvasása után számít megtaláltnak.
-      if (clue !== 'photo') this.story.send({ type: 'clue:found', id: clue });
+      // A fénykép a hátlap elolvasásakor, a családi kép az illesztéskor lesz nyom.
+      if (clue !== 'photo' && clue !== 'familyPhoto') this.story.send({ type: 'clue:found', id: clue });
     }
   }
 
@@ -248,13 +300,14 @@ export class Game {
   /** A kézben lévő tárgy nincs a helyén; az elolvasott fénykép Daninál marad. */
   private syncTakeables(): void {
     for (const [clue, mesh] of Object.entries(this.world.props.takeable)) {
-      mesh.visible = this.inspector.active !== clue && !(clue === 'photo' && this.story.state.clues.includes('photo'));
+      const held = clue === 'familyPhoto' ? this.align.active : this.inspector.active === clue;
+      mesh.visible = !held && !(clue === 'photo' && this.story.state.clues.includes('photo'));
     }
   }
 
   private readMove(): void {
     const { input, move } = this;
-    const free = !this.inspector.active && !this.inIntro;
+    const free = !this.inspector.active && !this.align.cinematic && !this.inIntro;
     move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
     move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
@@ -262,7 +315,7 @@ export class Game {
   }
 
   private aim(): void {
-    if (this.inspector.active || this.inIntro) { this.target = undefined; return; }
+    if (this.handsFull || this.inIntro) { this.target = undefined; return; }
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues);
     const door = this.target?.door;
     const word = door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
@@ -275,10 +328,26 @@ export class Game {
     const { position, eyeY, distance, speed } = this.player;
     this.camera.position.set(position.x, eyeY + headBobOffset(distance, speed), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
+    this.blendToPhoto(this.align.blend);
+    this.familyPhoto.update(this.align, this.camera);
+  }
+
+  /** A játékos szemétől a fénykép nézőpontjáig viszi a kamerát, a látószöggel együtt. */
+  private blendToPhoto(t: number): void {
+    const { camera, fov } = this;
+    const { camera: at, verticalFovDeg } = FAMILY_PHOTO_ALIGN;
+    const next = THREE.MathUtils.lerp(fov, verticalFovDeg, t);
+    if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
+    if (t === 0) return;
+    const { position, rotation } = camera;
+    position.set(THREE.MathUtils.lerp(position.x, at.x, t), THREE.MathUtils.lerp(position.y, at.y, t), THREE.MathUtils.lerp(position.z, at.z, t));
+    // A rövidebb irányba fordul, akárhányszor fordult már körbe a játékos.
+    const turn = Math.atan2(Math.sin(PHOTO_POSE.yaw - rotation.y), Math.cos(PHOTO_POSE.yaw - rotation.y));
+    rotation.set(THREE.MathUtils.lerp(rotation.x, PHOTO_POSE.pitch, t), rotation.y + turn * t, 0);
   }
 
   private resize(): void {
-    this.camera.fov = verticalFov(CAMERA.horizontalFovDeg, innerWidth / innerHeight);
+    this.fov = this.camera.fov = verticalFov(CAMERA.horizontalFovDeg, innerWidth / innerHeight);
     this.pipeline.setSize(innerWidth, innerHeight);
   }
 }

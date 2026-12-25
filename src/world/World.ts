@@ -53,6 +53,13 @@ export class World {
     this.closeFrontBehind(player.position);
   }
 
+  /** Az 1994-es jelenet be- és kikapcsolása. Csak a látvány változik, az ütközés nem. */
+  setPast(on: boolean): void {
+    this.props.setPast(on);
+    // A képen csukott ajtó van, akárhogy áll most az igazi.
+    for (const d of this.doors) if (d.id === 'hall-living') d.object.visible = !on;
+  }
+
   openDoors(): string[] { return this.doors.filter((d) => d.isOpen).map((d) => d.id); }
 
   /** Betöltéskor: a felsorolt ajtók nyitva állnak, és az sem csukva, amelyiknek a helyén a játékos áll. */

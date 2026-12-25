@@ -129,6 +129,15 @@ export const ZONES = {
   behindHouseDepth: 5,
 } as const;
 
+/** Az 1994-es karácsony tárgyai. Az üres teríték ugyanott van, ahol ma a harmadik. */
+export const PAST_1994 = {
+  tree: { x: 3.7, z: 3.62, radius: 0.5, height: 2.1, trunk: 0.25, tiers: 4, lights: 34 },
+  settings: { north: { x: 2.6, y: 0.76, z: 4.74 }, west: { x: 1.95, y: 0.76, z: 5.0 }, east: { x: 3.25, y: 0.76, z: 5.0 } },
+  /** Az üres hely széke félre van húzva, különben eltakarná a tányért a képen. */
+  chairs: { empty: { x: 2.1, y: 0, z: 5.85 }, west: { x: 1.4, y: 0, z: 5.0 }, east: { x: 3.8, y: 0, z: 5.0 } },
+  plate: { radius: 0.13, height: 0.02 }, food: { radius: 0.1, height: 0.05 }, glass: { radius: 0.03, height: 0.13 },
+} as const;
+
 /** A koppanás után a kamra mennyezetéről hulló por. */
 export const DUST = { count: 160, duration: 5, fallSpeed: 0.75, drift: 0.12, size: 0.012 } as const;
 
@@ -178,6 +187,17 @@ export const FAMILY_PHOTO_ALIGN = {
   posTolerance: 0.35, angleToleranceDeg: 6,
   relaxedAfter: 120, relaxedPosTolerance: 0.6, relaxedAngleToleranceDeg: 10,
   holdTime: 0.6, snapTime: 0.8, pastDuration: 6, verticalFovDeg: 45,
+  /** A kép oldalaránya, a SMALL_PROPS.familyPhoto szerint. */
+  aspect: 0.3 / 0.22,
+  textureHeight: 1024,
+  /** Kézben tartva ennyire takar, és távol ennyi mipszinttel életlenebb. */
+  heldOpacity: 0.55, maxBlur: 5.5,
+  /** A kép és a múlt közti áttűnés ideje. */
+  fadeTime: 0.7,
+  /** A múlt melegebb, szemcsés tónusa. */
+  sepia: 0.45, warmth: [1.3, 1, 0.66], grain: 0.18,
+  /** A falon lógó kép tónusa: a sötét szobában is kivehető legyen. */
+  wallTint: [3.6, 3.6, 3.4],
 } as const;
 
 export const REFLECTION = {
@@ -195,6 +215,8 @@ export const AUDIO = {
   crouchStepVolume: 0.45, fastStepVolume: 1.4,
   /** Az intro telefonzöreje és a rádió recsegése, számított zaj. */
   staticVolume: 0.05,
+  /** Az illesztés zúgása ennyi idő alatt követi a közeledést. */
+  humFade: 0.25,
   crackle: { steps: 22, min: 0.05, max: 1.1 },
   hintVolume: 0.5,
   /** Hangerő, és térbeli hangnál az a távolság, amelyen belül nem halkul. */

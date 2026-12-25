@@ -17,7 +17,7 @@ function paint(size: readonly [number, number, number], draw: (g: CanvasRenderin
   return new MeshStandardMaterial({ map, roughness: 0.7 });
 }
 
-/** Ideiglenes képek. A végleges fénykép az M6-ban, a családi kép az M4-ben készül el a játék jeleneteiből. */
+/** Ideiglenes képek. A végleges fénykép az M6-ban készül el a játék jelenetéből. */
 export function createInspectMaterials(): InspectMaterials {
   const rect = (g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = color;
@@ -44,18 +44,6 @@ export function createInspectMaterials(): InspectMaterials {
       // A dátum után új sor kezdődik.
       const lines = (TEXTS['clue.photo.back'] ?? '').split(/(?<=\d\.) (?=\D+$)/);
       lines.forEach((line, i) => g.fillText(line, w * 0.1, h * (0.42 + i * 0.22), w * 0.8));
-    }),
-    // Megterített asztal, négy terítékkel.
-    familyPhoto: paint(SMALL_PROPS.familyPhoto, (g, w, h) => {
-      rect(g, '#4a3a2c', 0, 0, w, h);
-      rect(g, '#8d8070', w * 0.07, h * 0.09, w * 0.86, h * 0.82);
-      g.fillStyle = '#4d5444';
-      g.beginPath(); g.moveTo(w * 0.78, h * 0.16); g.lineTo(w * 0.68, h * 0.62); g.lineTo(w * 0.88, h * 0.62); g.fill();
-      rect(g, '#5b4a3a', w * 0.16, h * 0.58, w * 0.5, h * 0.22);
-      g.fillStyle = '#e2dccd';
-      for (const [x, y] of [[0.26, 0.64], [0.54, 0.64], [0.26, 0.74], [0.54, 0.74]] as const) {
-        g.beginPath(); g.ellipse(w * x, h * y, w * 0.05, h * 0.025, 0, 0, Math.PI * 2); g.fill();
-      }
     }),
     edge: new MeshStandardMaterial({ color: 0x5a4d40, roughness: 0.8 }),
   };

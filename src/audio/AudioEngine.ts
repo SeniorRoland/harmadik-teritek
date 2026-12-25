@@ -13,8 +13,8 @@ const IDS = Object.keys(SOUNDS) as SoundId[];
 const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
 };
-/** Játék közben folyamatosan futó hangok. Az `align_hum` a fotóillesztésé (M4). */
-const AMBIENT_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop'];
+/** Játék közben folyamatosan futó hangok. */
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -32,7 +32,7 @@ export class AudioEngine implements SoundOutput {
   private readonly banks = new Map<SoundId, Bank>();
   private readonly groups = new Map<SoundGroup, GainNode>();
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>();
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0]]);
   private staticSource: AudioBufferSourceNode | undefined;
   private staticWanted = false;
   private wait = 0;
@@ -58,7 +58,7 @@ export class AudioEngine implements SoundOutput {
     }
     if (this.staticWanted) this.static(true);
     await Promise.all(IDS.map((id) => this.createBank(id, listener)));
-    for (const id of AMBIENT_LOOPS) for (const v of this.banks.get(id)?.voices ?? []) this.launch(v, LOOP_PLACES[id], 0);
+    for (const id of RUNNING_LOOPS) for (const v of this.banks.get(id)?.voices ?? []) this.launch(v, LOOP_PLACES[id], 0);
     this.ready = true;
   }
 

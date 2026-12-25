@@ -156,6 +156,14 @@ describe('hangrendező', () => {
     s.director.effect('ambientReturn');
     expect(s.out.levels).toMatchObject({ radio: 0, ambient: 1 });
   });
+  it('az illesztés zúgása a közeledéssel erősödik, távol és a végén néma', () => {
+    const s = scene(6, 6);
+    const heard = [0, 0.4, 1, 0].map((score) => { s.director.alignHum(score); return s.out.loops['align_hum']!; });
+    expect(heard[0]).toBe(0);
+    expect(heard[1]).toBeGreaterThan(0);
+    expect(heard[2]).toBeGreaterThan(heard[1]!);
+    expect(heard[3]).toBe(0);
+  });
   it('a segítő hang a hiányzó nyom helyéről szól', () => {
     const s = scene(6, 6);
     s.director.hintSound('backDoor');

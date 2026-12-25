@@ -1,7 +1,7 @@
 import type { ClueId } from '../../src/story/types';
 import { CLUE_POSES, lookAt } from '../cluePoses';
 import { expect, type Page, test } from './fixtures';
-import { advance, begin, load, nextFrame, press, state, watchErrors } from './helpers';
+import { advance, align, begin, load, nextFrame, press, state, watchErrors } from './helpers';
 
 const subtitle = (page: Page) => page.locator('.subtitle');
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/m2-${name}.png` });
@@ -31,7 +31,8 @@ async function collect(page: Page, id: Exclude<ClueId, 'yardSnow'>): Promise<voi
   await aim(page, id);
   await page.keyboard.press('KeyE');
   if (id === 'photo') { await drag(page, Math.PI / 0.008); await advance(page, 1); }
-  if (id === 'photo' || id === 'familyPhoto') await page.keyboard.press('KeyE');
+  if (id === 'photo') await page.keyboard.press('KeyE');
+  if (id === 'familyPhoto') { await align(page); await advance(page, 9); }
   expect((await state(page)).clues).toContain(id);
 }
 

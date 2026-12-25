@@ -5,8 +5,8 @@ import {
 import { INSPECT, INTERACT, SMALL_PROPS } from '../config';
 import type { ClueId } from '../story/types';
 
-export type Inspectable = Extract<ClueId, 'photo' | 'familyPhoto'>;
-export interface InspectMaterials { photoFront: Material; photoBack: Material; familyPhoto: Material; edge: Material }
+export type Inspectable = Extract<ClueId, 'photo'>;
+export interface InspectMaterials { photoFront: Material; photoBack: Material; edge: Material }
 
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
@@ -29,7 +29,6 @@ export class Inspector {
       new Mesh(new BoxGeometry(...size), [m.edge, m.edge, m.edge, m.edge, front, back]);
     this.meshes = {
       photo: card(SMALL_PROPS.photo, m.photoFront, m.photoBack),
-      familyPhoto: card(SMALL_PROPS.familyPhoto, m.familyPhoto, m.edge),
     };
     const dim = new Mesh(new PlaneGeometry(20, 20), new MeshBasicMaterial({
       color: 0x000000, transparent: true, opacity: 1 - INTERACT.backgroundDim, depthTest: false, depthWrite: false,
@@ -40,6 +39,7 @@ export class Inspector {
     key.position.set(-0.4, 0.6, 1);
     this.rig.add(dim, key, key.target, ...Object.values(this.meshes));
     key.target.position.z = -INTERACT.inspectDistance;
+    this.rig.visible = false;
     this.scene.add(this.rig, new HemisphereLight(0xffffff, 0x8a8078, 0.8));
   }
 
@@ -47,6 +47,7 @@ export class Inspector {
 
   open(id: Inspectable, camera: Camera): void {
     this.active = id;
+    this.rig.visible = true;
     this.zoomLevel = 1;
     this.readSeconds = 0;
     this.read = false;
@@ -57,7 +58,10 @@ export class Inspector {
     this.placeMesh();
   }
 
-  close(): void { this.active = undefined; }
+  close(): void {
+    this.active = undefined;
+    this.rig.visible = false;
+  }
 
   /** Húzás képpontban. */
   rotate(dx: number, dy: number): void {

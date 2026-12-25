@@ -4,6 +4,7 @@ import {
   SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { PastEffect } from './sepia';
 import { QUALITY, type QualityLevel } from './quality';
 
 export interface Pipeline {
@@ -13,6 +14,10 @@ export interface Pipeline {
   setQuality(level: QualityLevel): void;
   /** Elmossa a hátteret, és fölé rajzolja a vizsgált tárgy jelenetét. */
   setInspecting(on: boolean): void;
+  /** A kézben tartott családi kép rajzolása, elmosás nélkül. */
+  setAligning(on: boolean): void;
+  /** A múlt szemcsés, meleg tónusa, 0..1. */
+  setPast(amount: number): void;
 }
 
 export function createPipeline(
@@ -37,8 +42,10 @@ export function createPipeline(
   blur.enabled = inspect.enabled = false;
   composer.addPass(blur);
   composer.addPass(inspect);
+  const past = new PastEffect();
   composer.addPass(new EffectPass(
     camera,
+    past,
     new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, intensity: 0.5 }),
     new SMAAEffect(),
     new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
@@ -54,6 +61,8 @@ export function createPipeline(
       composer.setSize(width, height);
     },
     setInspecting(on) { blur.enabled = inspect.enabled = on; },
+    setAligning(on) { inspect.enabled = on; },
+    setPast(amount) { past.amount = amount; },
     setQuality(next) {
       const q = QUALITY[next];
       renderer.setPixelRatio(Math.min(devicePixelRatio, q.maxPixelRatio));

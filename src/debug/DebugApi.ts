@@ -1,4 +1,5 @@
 import type { Game } from '../core/Game';
+import type { AlignPhase } from '../interact/PhotoAlign';
 import type { BeatId, ClueId } from '../story/types';
 
 export interface DebugApi {
@@ -8,6 +9,8 @@ export interface DebugApi {
     /** Ajtónként a nyitottság radiánban. */
     doors: Record<string, number>;
     beat: BeatId; clues: ClueId[]; sequence: string | undefined; inspecting: string | undefined;
+    /** A fotóillesztés szakasza és közelsége. */
+    aligning: AlignPhase; score: number;
   };
   /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
   audio(): { running: boolean; ready: boolean; left: number; right: number };
@@ -17,6 +20,8 @@ export interface DebugApi {
   skipTo(beat: BeatId): void;
   /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
   advance(seconds: number): void;
+  /** PNG-be menti az 1994-es jelenetről készült családi képet. */
+  renderFamilyPhoto(): Promise<void>;
 }
 declare global { interface Window { __game?: DebugApi } }
 
@@ -80,6 +85,7 @@ export function installDebug(game: Game): void {
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
       beat: game.story.state.beat, clues: [...game.story.state.clues],
       sequence: game.story.sequence, inspecting: game.inspector.active,
+      aligning: game.align.phase, score: game.align.score,
     }),
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
@@ -87,5 +93,12 @@ export function installDebug(game: Game): void {
     findClue(id) { game.story.send({ type: 'clue:found', id }); },
     skipTo(beat) { game.skipTo(beat); },
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
+    async renderFamilyPhoto() {
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await game.familyPhoto.toPng(game.pipeline.renderer));
+      link.download = 'family_photo.png';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    },
   };
 }

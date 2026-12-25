@@ -95,7 +95,7 @@ describe('tárgyvizsgálat', () => {
     const plain = new MeshBasicMaterial();
     const camera = new PerspectiveCamera();
     camera.position.set(1, 1.7, 2);
-    return { i: new Inspector({ photoFront: plain, photoBack: plain, familyPhoto: plain, edge: plain }), camera };
+    return { i: new Inspector({ photoFront: plain, photoBack: plain, edge: plain }), camera };
   };
   it('0,35 m-re kerül, a görgő 0,8 és 2,0 között közelít', () => {
     const { i, camera } = setup();
