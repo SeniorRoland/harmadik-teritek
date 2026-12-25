@@ -1,30 +1,143 @@
-import { DoubleSide, Group, Mesh, MeshStandardMaterial } from 'three';
-import { DOORS } from '../config';
+import { BackSide, type BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DOOR_FRAME, DOORS, FROST, HOUSE, LIGHTMAP, WINDOW_MODEL, WINDOWS } from '../config';
+import type { OpeningId } from '../core/assetManifest';
 import { boxesGeometry } from './boxes';
 import { Door } from './Door';
+import { createExterior, windowFrames } from './Exterior';
+import { frostGeometry, sillSnow } from './frost';
 import { houseLayout } from './layout';
+import { closedYaw, doorParts, doorRooms, flatten, isOuterDoor, type Part, split } from './openings';
+import { RoomMaterials } from './RoomMaterials';
+import { OUTSIDE, roomAt } from './rooms';
+import { createShell } from './Shell';
+import type { Surfaces } from './surfaces';
 
-/** A szürke ház: falak, padló, mennyezet, üveg, ajtók. A végleges anyagok az M5-ben jönnek. */
-export function createHouse(): { object: Group; doors: Door[] } {
-  const layout = houseLayout();
-  const object = new Group();
-  object.name = 'house';
-  const add = (boxes: Parameters<typeof boxesGeometry>[0], material: MeshStandardMaterial, shadow = true) => {
-    const mesh = new Mesh(boxesGeometry(boxes), material);
-    mesh.castShadow = mesh.receiveShadow = shadow;
-    object.add(mesh);
-  };
-  add([...layout.walls, layout.ceiling], new MeshStandardMaterial({
-    // A falak mindkét oldala árnyékol, különben a sarkokban átszivárog a tűz fénye.
-    color: 0x9a9a9a, roughness: 0.95, shadowSide: DoubleSide,
-  }));
-  add([layout.floor], new MeshStandardMaterial({ color: 0x5c5c5c, roughness: 0.9 }));
-  add(layout.glass, new MeshStandardMaterial({
-    color: 0x223040, roughness: 0.1, transparent: true, opacity: 0.3, depthWrite: false,
-  }), false);
+/** Falak, padló, mennyezet, ablakok, ajtók és tető. A modellek megérkezéséig egyszerű ajtó- és ablakformák állnak a helyükön. */
+export class House {
+  readonly object = new Group();
+  readonly doors: Door[];
+  private readonly materials = new RoomMaterials();
+  private readonly shell;
+  private windowPlaceholders: Mesh[];
+  private paint: MeshStandardMaterial | undefined;
+  private readonly ice: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+  private readonly frost = new MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.75, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide });
+  private readonly glass = new MeshStandardMaterial({ color: 0x223040, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false });
 
-  const doorMaterial = new MeshStandardMaterial({ color: 0x747474, roughness: 0.8 });
-  const doors = DOORS.map((d) => new Door(d, doorMaterial));
-  for (const d of doors) object.add(d.object);
-  return { object, doors };
+  constructor(surfaces: Surfaces) {
+    this.object.name = 'house';
+    this.shell = createShell(surfaces);
+    const wood = surfaces.variant('wood'), outdoorWood = surfaces.outdoor('wood');
+    this.materials.track('hall', wood);
+    this.materials.track('living', this.glass);
+    this.windowPlaceholders = [
+      new Mesh(boxesGeometry(windowFrames(true)), wood), new Mesh(boxesGeometry(windowFrames(false)), outdoorWood),
+      new Mesh(boxesGeometry(houseLayout().glass), this.glass),
+    ];
+    this.object.add(...this.shell.meshes, ...this.windowPlaceholders, createExterior(surfaces));
+    const snow = surfaces.outdoor('snow');
+    for (const w of WINDOWS) {
+      const mound = new Mesh(sillSnow(w), snow);
+      mound.name = `sill-snow:${w.id}`;
+      this.object.add(mound);
+    }
+    this.doors = DOORS.map((d) => new Door(d, wood, isOuterDoor(d) ? outdoorWood : undefined));
+    for (const d of this.doors) this.object.add(d.object);
+  }
+
+  setLightmap(map: Texture): void {
+    for (const { material } of this.shell.meshes) {
+      material.lightMap = map;
+      material.lightMapIntensity = LIGHTMAP.range * Math.PI;
+      material.needsUpdate = true;
+    }
+  }
+
+  setEnvironment(room: string, map: Texture): void { this.materials.setEnvironment(room, map); }
+
+  attachOpening(id: OpeningId, model: Object3D): void {
+    if (id === 'window') model.traverse((o) => {
+      if (o instanceof Mesh && (o.material as Material).name === 'Burgundy') (o.material as MeshStandardMaterial).color.set(WINDOW_MODEL.curtain);
+    });
+    // A belső ajtó tokjának egyik léce a modellben fordítva néz, egyoldalas anyaggal átlátszana.
+    if (id === 'interiorDoor') model.traverse((o) => { if (o instanceof Mesh) Object.assign(o.material as Material, { side: DoubleSide, shadowSide: BackSide }); });
+    if (id === 'window') this.attachWindows(model);
+    else for (const door of this.doors) if (isOuterDoor(door.def) === (id === 'frontDoor')) this.attachDoor(door, model);
+  }
+
+  private attachDoor(door: Door, model: Object3D): void {
+    const { def } = door, { leaf, frame } = isOuterDoor(def) ? this.painted(doorParts(def, model)) : doorParts(def, model), rooms = doorRooms(def);
+    door.attach(this.meshes(leaf, rooms));
+    const group = new Group();
+    group.name = `frame:${def.id}`;
+    group.position.set(def.x, 0, def.z);
+    group.rotation.y = closedYaw(def);
+    group.add(...this.meshes(frame, rooms));
+    this.object.add(group);
+  }
+
+  /** A bejárati ajtó fája világosabb festést kap, a vasalatai nem. */
+  private painted({ leaf, frame }: { leaf: Part[]; frame: Part[] }): { leaf: Part[]; frame: Part[] } {
+    const paint = (p: Part): Part => {
+      if (!/DOOR_BASE|lining/.test(p.name)) return p;
+      if (!this.paint) {
+        this.paint = p.material.clone() as MeshStandardMaterial;
+        this.paint.color.setRGB(...DOOR_FRAME.frontTint);
+      }
+      return { ...p, material: this.paint };
+    };
+    return { leaf: leaf.map(paint), frame: frame.map(paint) };
+  }
+
+  /** A jégvirág képe: amíg nincs betöltve, az üveg tiszta. */
+  setFrost(map: Texture): void {
+    for (const m of [this.frost, ...this.ice.map((i) => i.material)]) {
+      m.map = map;
+      m.opacity = FROST.opacity;
+      m.needsUpdate = true;
+    }
+  }
+
+  private attachWindows(model: Object3D): void {
+    this.object.remove(...this.windowPlaceholders);
+    for (const m of this.windowPlaceholders) m.geometry.dispose();
+    this.windowPlaceholders = [];
+    const raw = flatten(model), frost = frostGeometry(raw.filter((p) => p.material.transparent).map((p) => p.geometry));
+    const parts = raw.map((p) => (p.material.transparent ? { ...p, material: this.glass } : p));
+    for (const w of WINDOWS) {
+      const group = new Group(), room = roomAt(w.x, w.z - HOUSE.outerWall);
+      group.name = `window:${w.id}`;
+      // A modell eleje (+Z, a függöny felőli oldal) a szobába néz.
+      group.rotation.y = Math.PI;
+      group.position.set(w.x, w.sill, w.z - HOUSE.outerWall / 2 + WINDOW_MODEL.inset);
+      group.add(...this.meshes(parts, [room, OUTSIDE]));
+      if (frost) {
+        const ice = new Mesh(frost, this.materials.copy(room, this.frost));
+        ice.name = 'frost';
+        ice.renderOrder = 1;
+        group.add(ice);
+        this.ice.push(ice);
+      }
+      this.object.add(group);
+    }
+  }
+
+  /** A helyi +Z oldal az első, a −Z oldal a második helyiség fényét kapja. */
+  private meshes(parts: readonly Part[], [front, back]: readonly [string, string]): Mesh[] {
+    const groups = new Map<Material, BufferGeometry[]>();
+    const put = (material: Material, geometry: BufferGeometry) => groups.set(material, [...groups.get(material) ?? [], geometry]);
+    for (const part of parts) {
+      if (part.material === this.glass) { put(this.glass, part.geometry); continue; }
+      const [a, b] = split(part, (_x, _y, z) => z >= 0);
+      for (const p of a) put(this.materials.copy(front, p.material), p.geometry);
+      for (const p of b) put(this.materials.copy(back, p.material), p.geometry);
+    }
+    // Anyagonként egy háló, hogy kevés rajzolási hívás legyen.
+    return [...groups].map(([material, geometries]) => {
+      const m = new Mesh(mergeGeometries(geometries), material);
+      m.castShadow = m.receiveShadow = material !== this.glass;
+      return m;
+    });
+  }
 }

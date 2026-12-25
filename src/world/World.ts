@@ -1,13 +1,25 @@
-import { Group, Vector3 } from 'three';
-import { DOOR, HOUSE, PHYSICS } from '../config';
+import { Group, type Object3D, type Texture, Vector3 } from 'three';
+import { DOOR, HOUSE, LIGHTS, PHYSICS, PROBES } from '../config';
+import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
 import { boxesGeometry } from './boxes';
 import type { Door } from './Door';
-import { createHouse } from './House';
+import { Fire } from './Fire';
+import { createArrivalPrints, createPrintMaterial, PlayerPrints } from './Footprints';
+import { createFurniture, furnitureBoxes } from './Furniture';
+import { House } from './House';
+import { LAMP_ROOMS, Lamps } from './Lamps';
 import { houseLayout, isInsideHouse, yardLayout } from './layout';
 import { propBoxes } from './propLayout';
 import { Props } from './Props';
+import { RoomMaterials } from './RoomMaterials';
+import { OUTSIDE } from './rooms';
+import { Smoke } from './Smoke';
+import { Snowfall } from './Snowfall';
+import { Steam } from './Steam';
+import { Surfaces } from './surfaces';
+import { Switches } from './Switches';
 import { createYard } from './Yard';
 
 const scratch = new Vector3();
@@ -18,6 +30,26 @@ const direction = new Vector3();
 export class World {
   readonly object = new Group();
   readonly props = new Props();
+  readonly surfaces = new Surfaces();
+  readonly fire = new Fire();
+  readonly lamps = new Lamps();
+  readonly snowfall = new Snowfall();
+  readonly printMaterial = createPrintMaterial();
+  /** Igaz, ha megmozdult valami, ami árnyékot vet. A kirajzolás állítja vissza. */
+  shadowsDirty = true;
+  /** Igaz, ha lámpát kapcsoltak: a fénytérképet és a tükröződéseket is át kell állítani. */
+  lampsDirty = true;
+  /** Helyiségenként a tükröződés égő és sötét lámpával. */
+  probes: ReadonlyMap<string, { on: Texture; off: Texture }> = new Map();
+  readonly switches = new Switches();
+  private readonly lit = new Set<string>(LIGHTS.litAtStart);
+  private past = false;
+  private readonly smoke = new Smoke();
+  private readonly furniture = new RoomMaterials();
+  private readonly steam = new Steam();
+  private readonly prints = new PlayerPrints(this.printMaterial);
+  private readonly house: House;
+  private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
   readonly colliders: readonly CapsuleCollider[];
   /** Minden, ami nem mozog. */
@@ -29,42 +61,123 @@ export class World {
   private wasOutside = true;
 
   constructor() {
-    const house = createHouse();
+    const house = this.house = new House(this.surfaces);
     this.doors = house.doors;
     this.front = house.doors.find((d) => d.id === 'front');
-    this.object.add(house.object, createYard(), this.props.object);
+    this.props.present.add(this.steam.object);
+    this.object.add(
+      house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
+      this.switches.object, this.smoke.object, createFurniture(this.surfaces, this.furniture),
+      createArrivalPrints(this.printMaterial), this.prints.mesh.object,
+    );
 
     const h = houseLayout(), y = yardLayout();
     this.solid = new CapsuleCollider(boxesGeometry([
       ...h.walls, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers,
-      ...propBoxes().filter((p) => p.solid).map((p) => p.box),
+      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box),
     ]));
     this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider)];
+    this.syncLamps();
   }
 
   update(dt: number, player: PlayerController, input: MoveInput, yaw: number): void {
     const time = Math.min(dt, PHYSICS.maxFrameDelta);
     const n = Math.ceil(time / PHYSICS.maxStep);
     for (let i = 0; i < n; i++) {
-      for (const d of this.doors) d.step(time / n, player.position, this.colliders, scratch);
+      for (const d of this.doors) {
+        const { angle } = d;
+        d.step(time / n, player.position, this.colliders, scratch);
+        if (d.angle !== angle) this.shadowsDirty = true;
+      }
       player.substep(time / n, input, yaw);
     }
     this.closeFrontBehind(player.position);
+    this.prints.update(player.position.x, player.position.z, player.distance);
+  }
+
+  /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */
+  animate(dt: number, eye: Vector3, viewHeight: number, reflecting: boolean): void {
+    this.fire.update(dt, reflecting);
+    this.steam.update(dt);
+    this.smoke.update(dt);
+    this.snowfall.update(dt, eye, viewHeight);
+  }
+
+  /** A betöltött ajtó- vagy ablakmodell minden helyére bekerül. */
+  attachOpening(id: OpeningId, model: Object3D): void {
+    this.house.attachOpening(id, model);
+    this.shadowsDirty = true;
+  }
+
+  setFrost(map: Texture): void { this.house.setFrost(map); }
+
+  /** A bekapcsolva hagyott lámpák helyiségei. */
+  litLamps(): string[] { return [...this.lit]; }
+  isLit(room: string): boolean { return this.lit.has(room); }
+  /** Amelyik most látszik is égni: az 1994-es képen az étkezőé mindig. */
+  shownLamps(): ReadonlySet<string> { return this.past ? new Set([...this.lit, LIGHTS.lamp.room]) : this.lit; }
+
+  toggleLamp(room: string): void {
+    if (!this.lit.delete(room)) this.lit.add(room);
+    this.syncLamps();
+  }
+
+  restoreLamps(rooms: readonly string[]): void {
+    this.lit.clear();
+    for (const r of rooms) if (LAMP_ROOMS.includes(r)) this.lit.add(r);
+    this.syncLamps();
+  }
+
+  /** A tükröződések a mostani lámpák szerint. */
+  applyProbes(): void {
+    const shown = this.shownLamps();
+    for (const [room, { on, off }] of this.probes) this.setEnvironment(room, shown.has(room) ? on : off);
+  }
+
+  private syncLamps(): void {
+    const shown = this.shownLamps();
+    this.lamps.show(shown);
+    this.switches.show(shown);
+    this.lampsDirty = true;
+  }
+
+  setHouseLightmap(map: Texture): void { this.house.setLightmap(map); }
+  setGroundLightmap(map: Texture): void { this.yard.setLightmap(map); }
+
+  /** A helyiségben lévő tárgyak környezeti tükröződése. */
+  setEnvironment(room: string, map: Texture): void {
+    this.props.setEnvironment(room, map);
+    this.house.setEnvironment(room, map);
+    this.switches.setEnvironment(room, map);
+    this.furniture.setEnvironment(room, map);
+    const use = (m: { envMap: Texture | null; envMapIntensity: number; needsUpdate: boolean }, intensity: number) => {
+      if (!m.envMap) m.needsUpdate = true;
+      m.envMap = map;
+      m.envMapIntensity = intensity;
+    };
+    if (room !== OUTSIDE) return;
+    for (const m of this.surfaces.outside) use(m, m.lightMap ? PROBES.surfaceIntensity : 1);
+    use(this.printMaterial, 1);
   }
 
   /** Az 1994-es jelenet be- és kikapcsolása. Csak a látvány változik, az ütközés nem. */
   setPast(on: boolean): void {
     this.props.setPast(on);
+    if (this.past !== on) {
+      this.past = on;
+      if (!this.lit.has(LIGHTS.lamp.room)) this.syncLamps();
+    }
+    this.shadowsDirty = true;
     // A képen csukott ajtó van, akárhogy áll most az igazi.
-    for (const d of this.doors) if (d.id === 'hall-living') d.object.visible = !on;
+    this.doors.find((d) => d.id === 'hall-living')?.lookClosed(on);
   }
 
   openDoors(): string[] { return this.doors.filter((d) => d.isOpen).map((d) => d.id); }
 
   /** Betöltéskor: a felsorolt ajtók nyitva állnak, és az sem csukva, amelyiknek a helyén a játékos áll. */
   restoreDoors(open: readonly string[], player: Vector3): void {
-    for (const d of this.doors) if (!d.locked && (open.includes(d.id) || d.collider.overlaps(player))) d.setOpen();
+    for (const d of this.doors) if (!d.locked && (open.includes(d.id) || d.collider.overlaps(player))) { d.setOpen(); this.shadowsDirty = true; }
   }
 
   /** Fal vagy ajtólap van-e a két pont között, a megadott magasságban. */

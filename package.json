@@ -13,6 +13,8 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:perf": "playwright test -c tests/perf",
+    "bake": "node tools/bake_lightmaps.mjs",
     "assets": "node tools/optimize-assets.mjs"
   },
   "dependencies": {

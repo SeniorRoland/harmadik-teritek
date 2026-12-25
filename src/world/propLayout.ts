@@ -1,4 +1,4 @@
-import { DOOR, DOORS, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, TABLE_SETTING, YARD } from '../config';
+import { HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
@@ -6,7 +6,13 @@ import type { Box } from './layout';
 type Size = readonly [number, number, number];
 interface Place { x: number; y: number; z: number }
 
-export interface PropBox { model: ModelId; box: Box; solid: boolean }
+export interface PropBox {
+  model: ModelId; box: Box; solid: boolean;
+  /** Merre néz az eleje: 0 = dél (+Z), 90 = kelet (+X). */
+  yaw: number;
+  /** Hanyatt fekszik, a teteje nyugat felé. */
+  lying?: boolean;
+}
 
 /** Ezek az 1994-es jelenetben nincsenek ott, vagy máshogy állnak. */
 const TODAY_ONLY: readonly ModelId[] = ['diningChair', 'plate', 'glassCup', 'cutlery', 'pot'];
@@ -28,9 +34,10 @@ function settingBoxes(p: Place, dx: number, dz: number): PropBox[] {
     ({ x: p.x + dx * forward - dz * right, y: p.y, z: p.z + dz * forward + dx * right });
   const cutlery = MODELS.cutlery.size;
   return [
-    { model: 'plate', box: standing(p, MODELS.plate.size), solid: false },
-    { model: 'glassCup', box: standing(at(TABLE_SETTING.glass), MODELS.glassCup.size), solid: false },
-    { model: 'cutlery', box: standing(at(TABLE_SETTING.cutlery), dx === 0 ? cutlery : turned(cutlery)), solid: false },
+    { model: 'plate', box: standing(p, MODELS.plate.size), solid: false, yaw: 0 },
+    { model: 'glassCup', box: standing(at(TABLE_SETTING.glass), MODELS.glassCup.size), solid: false, yaw: 0 },
+    // Az evőeszköz hegye az asztal közepe felé mutat.
+    { model: 'cutlery', box: standing(at(TABLE_SETTING.cutlery), dx === 0 ? cutlery : turned(cutlery)), solid: false, yaw: (Math.atan2(-dx, -dz) * 180) / Math.PI },
   ];
 }
 const thirdSetting = (): PropBox[] => settingBoxes(PLACEMENTS.settingThird, 0, -1);
@@ -45,51 +52,57 @@ const around = (all: readonly Box[]): Box => ({
 /** Az összes modell helyettesítő doboza. A falra szerelt és az asztalon álló tárgyaknak nem lehet nekimenni. */
 export function propBoxes(): PropBox[] {
   const P = PLACEMENTS;
-  const prop = (model: ModelId, box: Box, solid = true): PropBox => ({ model, box, solid });
-  const size = (id: ModelId): Size => MODELS[id].size;
+  const prop = (model: ModelId, place: Place, yaw = 0, solid = true): PropBox => ({ model, box: standing(place, seen(model, yaw)), solid, yaw });
+  const hung = (model: ModelId, place: Place, yaw = 0): PropBox => ({ model, box: centered(place, seen(model, yaw)), solid: false, yaw });
   return [
-    prop('diningTable', standing(P.table, size('diningTable'))),
-    prop('diningChair', standing(P.chairDani, size('diningChair'))),
-    prop('diningChair', standing(P.chairThird, size('diningChair'))),
-    prop('diningChair', standing(P.chairAntal, lying(size('diningChair')))),
+    prop('diningTable', P.table),
+    prop('diningChair', P.chairDani), prop('diningChair', P.chairThird, 180),
+    { model: 'diningChair', box: standing(P.chairAntal, lying(MODELS.diningChair.size)), solid: true, yaw: 90, lying: true },
     ...settingBoxes(P.settingDani, 0, 1), ...thirdSetting(), ...settingBoxes(P.settingAntal, 1, 0),
-    prop('pot', standing(P.pot, size('pot')), false),
-    prop('fireplace', standing(P.fireplace, size('fireplace'))),
-    prop('firewood', standing(P.firewood, size('firewood'))),
-    prop('armchair', standing(P.armchair, size('armchair'))),
-    prop('dresser', standing(P.dresser, turned(size('dresser')))),
-    prop('radio', standing(P.radio, turned(size('radio'))), false),
-    prop('wallClock', standing(P.wallClock, size('wallClock')), false),
-    prop('kitchenCabinet', standing(P.cabinetEast, size('kitchenCabinet'))),
-    prop('kitchenCabinet', standing(P.cabinetWest, size('kitchenCabinet'))),
-    prop('stove', standing(P.stove, size('stove'))),
-    prop('pantryShelf', standing(P.pantryShelf, turned(size('pantryShelf')))),
-    prop('bed', standing(P.bed, size('bed'))),
-    prop('coatRack', centered(P.coatRack, size('coatRack')), false),
+    prop('pot', P.pot, 0, false),
+    prop('fireplace', P.fireplace, 90),
+    prop('firewood', P.firewood),
+    prop('armchair', P.armchair, 150),
+    prop('dresser', P.dresser, -90),
+    prop('radio', P.radio, -90, false),
+    prop('wallClock', P.wallClock, 0, false),
+    prop('kitchenCabinet', P.cabinetEast), prop('kitchenCabinet', P.cabinetWest),
+    prop('stove', P.stove, -90),
+    prop('pantryShelf', P.pantryShelf, 90),
+    prop('bed', P.bed), prop('dresser', P.bedroomDresser, -90), prop('armchair', P.bedroomArmchair, 140),
+    hung('coatRack', P.coatRack, -90),
   ];
 }
+/** A modell befoglaló mérete a megadott irányból. A ferdén álló tárgyé a szemből vett méret. */
+const seen = (model: ModelId, yaw: number): Size => (Math.abs(yaw) === 90 ? turned(MODELS[model].size) : MODELS[model].size);
 
 export interface Past1994 {
+  /** Minden, ami modellből készül: székek és terítékek. */
+  pieces: PropBox[];
   chairs: Box[]; familySettings: Box[]; emptySetting: Box; tree: Box;
-  /** A nappali ajtaja a képen csukva van, akárhogy áll most. */
-  door: Box;
 }
 
 /** Az 1994-es jelenet elrendezése. */
 export function past1994Boxes(): Past1994 {
   const { settings, chairs, tree } = PAST_1994;
-  const plate = MODELS.plate.size, chair = MODELS.diningChair.size;
-  const door = DOORS.find((d) => d.id === 'hall-living')!;
+  const chair = (place: Place, yaw: number): PropBox => ({ model: 'diningChair', box: standing(place, seen('diningChair', yaw)), solid: true, yaw });
+  const seats = [chair(PLACEMENTS.chairDani, 0), chair(chairs.empty, 180), chair(chairs.west, 90), chair(chairs.east, -90)];
+  const family = [settingBoxes(settings.north, 0, 1), settingBoxes(settings.west, 1, 0), settingBoxes(settings.east, -1, 0)];
+  const empty = thirdSetting();
   return {
-    chairs: [
-      standing(PLACEMENTS.chairDani, chair), standing(chairs.empty, chair),
-      standing(chairs.west, turned(chair)), standing(chairs.east, turned(chair)),
-    ],
-    familySettings: [standing(settings.north, plate), standing(settings.west, plate), standing(settings.east, plate)],
-    emptySetting: standing(PLACEMENTS.settingThird, plate),
+    pieces: [...seats, ...family.flat(), ...empty],
+    chairs: seats.map((s) => s.box),
+    familySettings: family.map(([plate]) => plate!.box),
+    emptySetting: empty[0]!.box,
     tree: standing({ x: tree.x, y: 0, z: tree.z }, [tree.radius * 2, tree.height, tree.radius * 2]),
-    door: standing({ x: door.x, y: 0, z: door.z }, [DOOR.thickness, door.height, door.width]),
   };
+}
+
+/** Futó az asztal hosszában, a két végén lelógva. */
+export function tableclothBoxes(): Box[] {
+  const [w, h, d] = MODELS.diningTable.size, { x, z } = PLACEMENTS.table, { thickness: t, inset, drop } = TABLECLOTH;
+  const top: Box = { x0: x - w / 2 - t, x1: x + w / 2 + t, y0: h, y1: h + t, z0: z - d / 2 + inset, z1: z + d / 2 - inset };
+  return [top, { ...top, x1: top.x0 + t, y0: h - drop, y1: h }, { ...top, x0: top.x1 - t, y0: h - drop, y1: h }];
 }
 
 /** Saját geometriájú tárgyak. A fénykép képpel lefelé fekszik, a családi kép és a kulcsszög a keleti falon van. */
@@ -100,16 +113,6 @@ export const photoBox = (): Box => {
 export const familyPhotoBox = (): Box => centered(PLACEMENTS.familyPhoto, turned(SMALL_PROPS.familyPhoto));
 export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(SMALL_PROPS.cellarHook));
 
-/** Az érkező lábnyomok a kaputól a bejáratig, bal–jobb váltással. Ideiglenes lapkák, a véglegesek az M5-ben jönnek. */
-export function footprintBoxes(): Box[] {
-  const out: Box[] = [];
-  const last = HOUSE.depth + HOUSE.outerWall;
-  for (let z = YARD.gate.z, side = 1; z > last; z -= YARD.footprintStride, side = -side) {
-    out.push(standing({ x: YARD.gate.x + side * YARD.footprintSpread, y: 0, z }, YARD.footprintSize));
-  }
-  return out;
-}
-
 /** Láthatatlan célfelületek: a tárgynál kicsit nagyobbak, és minden irányban legalább 12 cm-esek. */
 export function clueTargets(): { clue: ClueId; box: Box }[] {
   const props = propBoxes();
@@ -118,10 +121,9 @@ export function clueTargets(): { clue: ClueId; box: Box }[] {
     if (!found) throw new Error('Nincs tárgy a megadott helyen.');
     return found.box;
   };
-  const prints = footprintBoxes();
   const path: Box = {
     x0: YARD.gate.x - YARD.footprintPathWidth / 2, x1: YARD.gate.x + YARD.footprintPathWidth / 2, y0: 0, y1: 0,
-    z0: prints.at(-1)!.z0, z1: prints[0]!.z1,
+    z0: HOUSE.depth + HOUSE.outerWall, z1: YARD.gate.z,
   };
   const targets: { clue: ClueId; box: Box }[] = [
     { clue: 'footprints', box: path },

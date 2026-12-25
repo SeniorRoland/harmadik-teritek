@@ -46,6 +46,8 @@ export const TEXTS: Readonly<Record<string, string>> = {
   'action.look': 'Megnéz',
   'action.open': 'Kinyit',
   'action.close': 'Becsuk',
+  'action.lampOn': 'Felkapcsol',
+  'action.lampOff': 'Lekapcsol',
   'menu.new': 'Új játék',
   'menu.continue': 'Folytatás',
   'menu.settings': 'Beállítások',

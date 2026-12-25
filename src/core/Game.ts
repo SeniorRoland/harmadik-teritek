@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, FAMILY_PHOTO_ALIGN, PHYSICS, PLAYER } from '../config';
+import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, PHYSICS, PLAYER } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -10,7 +10,11 @@ import { verticalFov } from '../player/fov';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
 import { FamilyPhoto } from '../render/FamilyPhoto';
+import { BASE_LAYER, LightmapMixer } from '../render/LightmapMixer';
 import { createPipeline, type Pipeline } from '../render/pipeline';
+import { SEPIA_GLSL } from '../render/sepia';
+import { captureProbes } from '../render/probes';
+import { loadQuality, QUALITY, type QualityLevel, QualityProbe, saveQuality } from '../render/quality';
 import { introDarkness, type SequenceEffect } from '../sequences/Sequencer';
 import { clueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
@@ -22,11 +26,11 @@ import { Notebook } from '../ui/Notebook';
 import { Overlay, type StartMode } from '../ui/Overlay';
 import { Subtitles } from '../ui/Subtitles';
 import { Dust } from '../world/Dust';
-import { createLighting } from '../world/Lighting';
+import { Lighting } from '../world/Lighting';
 import { roomAt } from '../world/rooms';
 import { World } from '../world/World';
 import { ZoneTracker } from '../world/zones';
-import { MODELS } from './assetManifest';
+import { loadAssets } from './Assets';
 import { Input } from './Input';
 import { loadSave, type SaveV1, writeSave } from './Save';
 import { StoryRunner } from './StoryRunner';
@@ -55,13 +59,20 @@ export class Game {
   readonly align = new PhotoAlign();
   readonly familyPhoto = new FamilyPhoto();
   paused = true;
+  /** Minden betöltött, indítható a játék. */
+  loaded = false;
+  quality: QualityLevel = loadQuality() ?? 'medium';
+  /** Csak az első indításkor mér. */
+  probe: QualityProbe | undefined = loadQuality() ? undefined : new QualityProbe((q) => { this.setQuality(q); saveQuality(q); });
   frames = 0;
   yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
   pitch = 0;
   private started = false;
+  private readonly mixers: LightmapMixer[] = [];
   private readonly saved = loadSave();
   private readonly timer = new THREE.Timer();
   private readonly director = new SoundDirector(this.world, this.player, this.audio);
+  private readonly lighting = new Lighting(this.scene);
   private readonly dust = new Dust();
   private readonly subtitles = new Subtitles();
   private readonly blackout = new Blackout();
@@ -79,15 +90,20 @@ export class Game {
   private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
-    createLighting(this.scene);
     this.scene.add(this.world.object, this.dust.object, this.audio.object, this.camera);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
-    this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, 'medium');
+    this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
+    this.setQuality(this.quality);
     this.inspector.scene.add(this.familyPhoto.overlay);
-    this.familyPhoto.capture(this.pipeline.renderer, this.scene, this.world);
     const wall = this.world.props.pictureFace;
     wall.map = this.familyPhoto.texture;
+    // A jelenet meleg fénye a képen és a szobában is benne van: a régi tónus nélkül vörös volna.
+    wall.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', `${SEPIA_GLSL}\nvoid main() {`)
+        .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sepia(diffuseColor.rgb, vMapUv, 1.0);');
+    };
     wall.color.setRGB(...FAMILY_PHOTO_ALIGN.wallTint);
     this.resize();
     addEventListener('resize', () => this.resize());
@@ -109,15 +125,81 @@ export class Game {
       if (!(await this.input.requestLock())) this.overlay.showRetry();
     };
     this.timer.connect(document);
-    console.warn(`Helyettesítő dobozok a modellek helyén (betöltésük: M5): ${Object.values(MODELS).map((m) => m.file).join(', ')}`);
+    void this.load();
+  }
+
+  private async load(): Promise<void> {
+    const { renderer } = this.pipeline;
+    const { house, ground } = await loadAssets(this.world, (done) => this.overlay.setProgress(done * 0.95));
+    if (house.has(BASE_LAYER)) {
+      this.lighting.useBaked();
+      const walls = new LightmapMixer(house, LIGHTMAP.fill);
+      this.mixers.push(walls);
+      this.world.setHouseLightmap(walls.texture);
+      if (ground.has(BASE_LAYER)) {
+        const snow = new LightmapMixer(ground);
+        this.mixers.push(snow);
+        this.world.setGroundLightmap(snow.texture);
+      }
+      renderer.shadowMap.needsUpdate = true;
+      captureProbes(renderer, this.scene, this.world, (lit) => {
+        this.world.lamps.show(lit);
+        for (const m of this.mixers) m.mix(renderer, lit);
+      });
+      this.world.lamps.show(this.world.shownLamps());
+    }
+    this.applyLamps();
+    await renderer.compileAsync(this.scene, this.camera);
+    this.capturePhoto();
+    this.loaded = true;
+    this.overlay.setProgress(1);
+  }
+
+  /** A kapcsolók állása szerint összerakja a beégetett fényt és a tükröződéseket. */
+  private applyLamps(): void {
+    this.world.lampsDirty = false;
+    const lit = this.world.shownLamps();
+    for (const m of this.mixers) m.mix(this.pipeline.renderer, lit);
+    this.world.applyProbes();
+  }
+
+  /** A családi kép a kész jelenetből készül. */
+  private capturePhoto(): void {
+    const { shadowMap } = this.pipeline.renderer;
+    shadowMap.needsUpdate = true;
+    this.familyPhoto.capture(this.pipeline.renderer, this.scene, this.world);
+    this.world.shadowsDirty = true;
+  }
+
+  setQuality(level: QualityLevel): void {
+    this.quality = level;
+    this.pipeline.setQuality(level);
+    for (const { shadow } of [this.world.fire.light, this.world.lamps.light]) {
+      shadow.mapSize.setScalar(QUALITY[level].shadowMapSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    this.world.shadowsDirty = true;
   }
 
   start(): void {
     this.pipeline.renderer.setAnimationLoop((time) => {
       this.timer.update(time);
-      if (!this.paused) this.update(this.timer.getDelta());
+      // Betöltés közben csak a menü látszik, a kirajzolás a betöltést lassítaná.
+      if (!this.loaded) return;
+      const delta = this.timer.getDelta();
+      if (!this.paused) {
+        this.update(delta);
+        this.probe?.update(delta);
+      }
       this.placeCamera();
-      this.pipeline.composer.render(this.timer.getDelta());
+      this.world.animate(delta, this.camera.position, innerHeight * this.pipeline.renderer.getPixelRatio(), this.reflecting);
+      if (this.world.lampsDirty) this.applyLamps();
+      if (this.world.shadowsDirty) {
+        this.world.shadowsDirty = false;
+        this.pipeline.renderer.shadowMap.needsUpdate = true;
+      }
+      this.pipeline.composer.render(delta);
       this.frames++;
     });
   }
@@ -158,6 +240,8 @@ export class Game {
     if (id === 'dust' && roomAt(this.player.position.x, this.player.position.z) === 'pantry') this.dust.start();
   }
 
+  /** A koppanás után a tűz az ablakban is látszik. */
+  private get reflecting(): boolean { return ['aftermath', 'reflection', 'end'].includes(this.story.state.beat); }
   private get inIntro(): boolean { return this.story.sequence === 'intro'; }
   /** Tárgy vagy a családi kép van a játékos kezében. */
   private get handsFull(): boolean { return this.inspector.active !== undefined || this.align.active; }
@@ -211,6 +295,7 @@ export class Game {
     this.yaw = p.yaw;
     this.pitch = p.pitch;
     this.world.restoreDoors(save.openDoors, this.player.position);
+    if (save.lamps) this.world.restoreLamps(save.lamps);
     this.director.sync();
   }
 
@@ -218,7 +303,7 @@ export class Game {
     const { x, y, z } = this.player.position;
     writeSave({
       version: 1, chapter: 1, story, player: { x, y, z, yaw: this.yaw, pitch: this.pitch },
-      openDoors: this.world.openDoors(), savedAt: new Date().toISOString(),
+      openDoors: this.world.openDoors(), lamps: this.world.litLamps(), savedAt: new Date().toISOString(),
     });
   }
 
@@ -247,8 +332,11 @@ export class Game {
   }
 
   private act(): void {
-    const door = this.target?.door;
-    if (door) { if (!door.toggle()) this.director.locked(door); }
+    const door = this.target?.door, lamp = this.target?.lamp;
+    if (lamp) {
+      this.world.toggleLamp(lamp);
+      this.director.lightSwitch(lamp);
+    } else if (door) { if (!door.toggle()) this.director.locked(door); }
     else if (this.target?.clue) {
       const { clue } = this.target;
       if (clue === 'photo') this.openInspector('photo');
@@ -318,7 +406,8 @@ export class Game {
     if (this.handsFull || this.inIntro) { this.target = undefined; return; }
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues);
     const door = this.target?.door;
-    const word = door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
+    const lamp = this.target?.lamp;
+    const word = lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
     this.hud.setTarget(this.target !== undefined, this.target && TEXTS[word]);
   }
 

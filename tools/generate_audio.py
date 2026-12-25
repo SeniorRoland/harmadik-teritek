@@ -52,6 +52,14 @@ def knock(i):
     x[:40] *= np.linspace(0, 1, 40)
     return room(x, 1.8, 1100, 0.8)
 
+def click():
+    """Billenőkapcsoló: rövid előkattanás, majd a rugó csattanása."""
+    s = .25; x = np.zeros(int(s * SR))
+    for at, a, f, d in [(0, .35, 2600, 320), (.028, 1, 1500, 190), (.031, .6, 3900, 420), (.05, .2, 700, 120)]:
+        i = int(at * SR); k = t(s)[:len(x) - i]
+        x[i:] += a * (np.sin(2 * np.pi * f * k) + .4 * np.diff(noise(s), prepend=0)[:len(k)]) * np.exp(-d * k)
+    return x
+
 def rumble():
     s = 6; env = np.minimum(t(s) / 0.4, 1) * np.exp(-0.75 * t(s))
     x = filt(noise(s), 'band', [28, 62], 3); x /= x.std()
@@ -112,6 +120,7 @@ SOUNDS = {
     'door_open': (lambda: creak(1.3, 60, 130), .5), 'breath': (breath, .3),
     'door_close': (lambda: np.concatenate([creak(.5, 110, 70) * .3, thud()]), .8),
     'door_locked': (lambda: np.concatenate([thud(60)[:7000], thud(60)[:7000]]), .6),
+    'light_switch': (click, .5),
     'align_hum': (lambda: loop(sum(np.sin(2 * np.pi * f * t(9)) for f in (110, 110.5, 165)) * slow(9, 1, .7, 1)), .3),
 }
 for i in range(1, 4): SOUNDS[f'knock_pipe_{i}'] = (lambda i=i: knock(i), .9)

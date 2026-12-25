@@ -48,3 +48,9 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .notebook[hidden] { display: none; }
 .notebook ul { margin: 0; padding: 1.5rem 2rem; list-style: none; display: flex; flex-direction: column; gap: 0.55em; overflow: hidden; }
 .notebook .hint { text-decoration: underline; text-underline-offset: 0.25em; }
+.overlay button:disabled { opacity: 0.35; pointer-events: none; }
+.overlay progress { appearance: none; width: 12rem; height: 2px; border: 0; background: rgb(168 118 62 / 0.25); }
+.overlay progress::-webkit-progress-bar { background: transparent; }
+.overlay progress::-webkit-progress-value { background: #a8763e; }
+.overlay progress::-moz-progress-bar { background: #a8763e; }
+.overlay progress[hidden] { display: block; visibility: hidden; }

@@ -1,5 +1,5 @@
 import type { Vector3Like } from 'three';
-import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER } from '../config';
+import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER, SWITCH, SWITCHES } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { SequenceEffect } from '../sequences/Sequencer';
 import type { ClueId } from '../story/types';
@@ -63,6 +63,11 @@ export class SoundDirector {
   }
 
   locked(door: Door): void { this.playDoor('door_locked', door); }
+
+  lightSwitch(room: string): void {
+    const s = SWITCHES.find((x) => x.room === room);
+    if (s) this.out.play('light_switch', { at: { x: s.x, y: SWITCH.height, z: s.z } });
+  }
 
   setRadio(on: boolean): void { this.out.setGroup('radio', on ? 1 : 0); }
 

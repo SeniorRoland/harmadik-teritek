@@ -4,7 +4,7 @@ import { watchErrors } from './helpers';
 test('M0: a jelenet elindul, lehet nézelődni, és nincs hiba', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/?debug=1');
-  await page.waitForFunction(() => (window as any).__game?.state().frames > 3, undefined, { timeout: 40_000 });
+  await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 40_000 });
   await page.screenshot({ path: 'test-results/m0-start.png' });
 
   await page.getByRole('button', { name: 'Új játék' }).click();

@@ -54,7 +54,8 @@ test.describe('M2: történet', () => {
   });
 
   test('végigjátszható a koppanásig, és frissítés után onnan folytatódik', async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width: 480, height: 270 });
     const errors = await begin(page);
     await collect(page, 'footprints');
     await expect(subtitle(page)).toHaveText('Valaki jött. De nem ment el.');

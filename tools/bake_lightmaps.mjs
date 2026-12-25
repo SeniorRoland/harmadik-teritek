@@ -1,0 +1,63 @@
+// A ház és az udvar beégetett fénye Blenderrel, fej nélkül.
+// Használat: node tools/bake_lightmaps.mjs [mintaszám]
+// A Blender helye a BLENDER környezeti változóval adható meg.
+// Akkor kell újra futtatni, ha változik az alaprajz, a bútorok helye vagy a config LIGHTS része.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { createServer } from 'vite';
+
+const BLENDER = process.env.BLENDER ?? 'C:/Program Files/Blender Foundation/Blender 5.3/blender.exe';
+const samples = process.argv[2] ?? '256';
+
+const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true }, cacheDir: join(tmpdir(), 'harmadik-bake-vite'), logLevel: 'error' });
+const load = (file) => vite.ssrLoadModule(file);
+const { DOOR, DOORS, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
+const { createShell } = await load('/src/world/Shell.ts');
+const { Surfaces } = await load('/src/world/surfaces.ts');
+const { yardLayout } = await load('/src/world/layout.ts');
+const { bakeOccluders } = await load('/src/world/Furniture.ts');
+const { groundUv, pickets } = await load('/src/world/Yard.ts');
+const { roofParts } = await load('/src/world/Exterior.ts');
+
+const attribute = (g, name) => Array.from(g.getAttribute(name).array);
+/** Átlagos visszaverő szín, lineáris RGB: ettől lesz meleg a visszavert fény. */
+const ALBEDO = { walls: [0.5, 0.42, 0.3], floor: [0.09, 0.045, 0.02], tiles: [0.14, 0.075, 0.05] };
+const shell = createShell(new Surfaces()).meshes.map((m) => ({
+  position: attribute(m.geometry, 'position'), uv: attribute(m.geometry, 'uv1'), index: Array.from(m.geometry.index.array),
+  color: ALBEDO[m.name.split(':')[1]],
+}));
+
+const yard = yardLayout(), b = YARD.bounds, m = LIGHTMAP.groundMargin;
+const ground = { position: [], uv: [], index: [], color: [0.62, 0.68, 0.78] };
+for (const g of yard.ground) {
+  const x0 = Math.max(g.x0, b.x0 - m), x1 = Math.min(g.x1, b.x1 + m), z0 = Math.max(g.z0, b.z0 - m), z1 = Math.min(g.z1, b.z1 + m);
+  const first = ground.position.length / 3;
+  for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { ground.position.push(x, 0, z); ground.uv.push(...groundUv(x, z)); }
+  ground.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+}
+
+const boxes = bakeOccluders();
+for (const d of DOORS) if (d.state !== 'ajar') {
+  const [hx, hz] = d.wall === 'x' ? [d.width / 2, DOOR.thickness / 2] : [DOOR.thickness / 2, d.width / 2];
+  boxes.push({ x0: d.x - hx, x1: d.x + hx, y0: 0, y1: d.height, z0: d.z - hz, z1: d.z + hz });
+}
+const { boxesGeometry } = await load('/src/world/boxes.ts');
+const { gables, shell: roof, chimney } = roofParts();
+const mesh = (g) => ({ position: attribute(g, 'position'), index: g.index ? Array.from(g.index.array) : null });
+
+const dir = mkdtempSync(join(tmpdir(), 'harmadik-bake-'));
+const input = join(dir, 'scene.json');
+const { fire, lamp, moon, sky, static: bulbs } = LIGHTS;
+const { x: fx, z: fz } = (await load('/src/world/Fire.ts')).firePosition();
+writeFileSync(input, JSON.stringify({
+  samples: Number(samples), size: LIGHTMAP.size, range: LIGHTMAP.range, shell, ground,
+  boxes: [...boxes, ...yard.snowbank, chimney], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
+  // A valós idejű fényeknek csak a visszavert része kerül a képre.
+  bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, moon, sky,
+  layers: LIGHTMAP.layers, out: resolve('public/textures'),
+}));
+await vite.close();
+const run = spawnSync(BLENDER, ['-b', '--factory-startup', '-P', 'tools/bake_lightmaps.py', '--', input], { stdio: 'inherit' });
+process.exit(run.status ?? 1);

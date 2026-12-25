@@ -1,0 +1,235 @@
+"""Felületi textúrák előállítása: szín, normál (OpenGL) és érdesség, varratmentesen.
+
+Használat: python tools/generate_textures.py   (numpy és Pillow kell hozzá)
+Kimenet:   public/textures/<név>_{color,normal,rough}.webp
+Saját készítés, a képek szabadon cserélhetők azonos nevű fájlokra (például ambientCG, CC0).
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+OUT = Path(__file__).resolve().parent.parent / 'public' / 'textures'
+N = 1024
+rng = np.random.default_rng(1986)
+Y, X = np.mgrid[0:N, 0:N] / N
+
+
+def noise(fx, fy=None, octaves=5, gain=0.5):
+    """Ismétlődő zaj, 0..1. `fx`, `fy`: hullámok száma a kép szélességén."""
+    fy = fy or fx
+    out, amp, total = np.zeros((N, N)), 1.0, 0.0
+    for _ in range(octaves):
+        if max(fx, fy) > N // 2:
+            break
+        g = rng.random((fy, fx))
+        x, y = X * fx, Y * fy
+        x0, y0 = x.astype(int), y.astype(int)
+        tx, ty = x - x0, y - y0
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a, b = g[y0 % fy, x0 % fx], g[y0 % fy, (x0 + 1) % fx]
+        c, d = g[(y0 + 1) % fy, x0 % fx], g[(y0 + 1) % fy, (x0 + 1) % fx]
+        out += amp * ((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty)
+        total += amp
+        amp *= gain
+        fx, fy = fx * 2, fy * 2
+    out /= total
+    return (out - out.min()) / (out.max() - out.min())
+
+
+def smooth(a, b, v):
+    t = np.clip((v - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def mix(a, b, t):
+    return np.asarray(a) * (1 - t[..., None]) + np.asarray(b) * t[..., None]
+
+
+def save(name, color, height, rough, depth):
+    """`height` 0..1, `depth`: a domborzat erőssége."""
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * depth
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * depth
+    n = np.dstack([-dx, dy, np.ones_like(dx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    images = {'color': color, 'normal': n * 0.5 + 0.5, 'rough': np.repeat(np.clip(rough, 0, 1)[..., None], 3, 2)}
+    for kind, data in images.items():
+        image = Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8))
+        image.save(OUT / f'{name}_{kind}.webp', quality=88, method=6)
+    print(name)
+
+
+def boards(count, joints, dark, light, gap, grain=1.0):
+    """Deszkák az X tengely mentén: szín, magasság, hézag."""
+    row = (Y * count).astype(int)
+    v = Y * count - row
+    shift = rng.random(count)[row]
+    tone = rng.random((count, joints))
+    u = (X + shift) % 1 * joints
+    col = u.astype(int) % joints
+    edge = np.minimum(np.minimum(v, 1 - v) / count, np.minimum(u % 1, 1 - u % 1) / joints)
+    seam = 1 - smooth(gap * 0.4, gap, edge)
+    fibre = noise(4, 128, 4, 0.6)
+    fibre = np.take_along_axis(fibre, ((np.arange(N)[None, :] + (rng.random(count)[row] * N).astype(int)) % N), 1)
+    rings = 0.5 + 0.5 * np.sin((fibre * 5 + v * 3 + noise(3, 12, 3) * 4) * 2 * np.pi)
+    t = np.clip(0.2 + 0.35 * tone[row, col] + grain * (0.3 * fibre + 0.15 * rings), 0, 1)
+    return mix(dark, light, t), fibre * 0.35 + rings * 0.1 + 0.55, seam
+
+
+def floor():
+    color, height, seam = boards(12, 2, (0.13, 0.075, 0.04), (0.40, 0.25, 0.14), 0.0022)
+    wear = smooth(0.45, 0.8, noise(3, octaves=5))
+    color = mix(color, color * 0.75 + 0.09, wear * 0.7)
+    color = mix(color, (0.03, 0.018, 0.01), seam)
+    save('floor', color, height * 0.25 * (1 - seam) + 0.1 * (1 - seam), 0.5 + 0.25 * wear + 0.1 * noise(32) + 0.3 * seam, 3.5)
+
+
+def plaster():
+    big, fine = noise(4, octaves=6), noise(64, octaves=4, gain=0.7)
+    stain = smooth(0.55, 0.9, noise(3, octaves=6))
+    crack = np.abs(noise(5, octaves=6, gain=0.55) - 0.5)
+    crack = (1 - smooth(0.0, 0.004, crack)) * smooth(0.55, 0.75, noise(4, octaves=3))
+    color = mix((0.70, 0.645, 0.54), (0.80, 0.755, 0.66), big)
+    color = mix(color, (0.58, 0.50, 0.38), stain * 0.45)
+    color = mix(color, (0.33, 0.28, 0.21), crack * 0.6)
+    save('plaster', color * (0.96 + 0.06 * fine[..., None]), big * 0.5 + fine * 0.16 - crack * 0.12, 0.86 + 0.1 * fine, 5)
+
+
+def tile():
+    n = 8
+    u, v = X * n % 1, Y * n % 1
+    col, row = (X * n).astype(int), (Y * n).astype(int)
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+    grout = 1 - smooth(0.012, 0.03, edge)
+    tone = rng.random((n, n))[row, col]
+    checker = ((col + row) % 2).astype(float)
+    dirt = noise(5, octaves=6)
+    color = mix((0.56, 0.50, 0.41), (0.27, 0.105, 0.07), checker) * (0.86 + 0.2 * tone[..., None])
+    color = mix(color, color * 0.62, smooth(0.5, 0.95, dirt) * 0.8)
+    color = mix(color, (0.17, 0.15, 0.13), grout)
+    save('tile', color, smooth(0.01, 0.06, edge) * 0.5 + noise(24) * 0.05, 0.32 + 0.3 * dirt + 0.4 * grout, 5)
+
+
+def snow():
+    drift, fine = noise(3, octaves=5), noise(96, octaves=3, gain=0.8)
+    color = mix((0.66, 0.71, 0.80), (0.86, 0.89, 0.94), np.clip(drift * 0.7 + fine * 0.35, 0, 1))
+    save('snow', color, drift * 1.6 + fine * 0.14, 0.72 + 0.2 * fine, 6)
+
+
+def wood():
+    """Festett ajtófa: álló deszkák, a kopott éleknél kilátszik a fa."""
+    base, height, seam = boards(5, 1, (0.20, 0.12, 0.065), (0.42, 0.28, 0.16), 0.004)
+    paint = mix((0.40, 0.42, 0.36), (0.50, 0.51, 0.44), noise(4, octaves=4))
+    chip = smooth(0.72, 0.77, noise(10, 26, 5, 0.6) + seam * 0.18)
+    color = mix(paint * (0.9 + 0.12 * height[..., None]), base, chip)
+    color = mix(color, (0.06, 0.045, 0.03), seam * 0.8)
+    relief = height * 0.2 + (1 - chip) * 0.12 + (1 - seam) * 0.3
+    # A deszkák állnak: a képet elforgatjuk.
+    save('wood', np.rot90(color), np.rot90(relief), np.rot90(0.55 + 0.25 * chip), 4)
+
+
+def brick():
+    """Kötésben rakott, kormos-mohás tégla: 4 tégla széles, 12 sor magas."""
+    cols, rows = 4, 12
+    row = (Y * rows).astype(int)
+    u = (X * cols + 0.5 * (row % 2)) % cols
+    col = u.astype(int)
+    wobble = (noise(24, octaves=3) - 0.5) * 0.004
+    edge = np.minimum(np.minimum(u % 1, 1 - u % 1) / cols, np.minimum(Y * rows % 1, 1 - Y * rows % 1) / rows) + wobble
+    mortar = 1 - smooth(0.004, 0.0085, edge)
+    tone, fine, dirt = rng.random((rows, cols))[row, col], noise(80, octaves=3, gain=0.7), noise(4, octaves=6)
+    color = mix((0.36, 0.145, 0.095), (0.62, 0.29, 0.19), np.clip(tone * 0.8 + fine * 0.25, 0, 1))
+    color = mix(color, (0.17, 0.10, 0.08), smooth(0.5, 0.9, dirt) * 0.6)
+    color = mix(color, (0.50, 0.46, 0.41), mortar)
+    save('brick', color, smooth(0.002, 0.014, edge) * 0.6 + fine * 0.08 + tone * 0.05, 0.85 + 0.12 * fine, 6)
+
+
+def rug():
+    """Szőtt rongyszőnyeg: keresztcsíkok, a két végén rojt helyett sötét szegély. Egyszer fér ki a szőnyegre."""
+    palette = np.array([(0.42, 0.14, 0.11), (0.56, 0.44, 0.29), (0.23, 0.20, 0.17), (0.34, 0.25, 0.15), (0.24, 0.29, 0.25), (0.60, 0.50, 0.36)])
+    stripes = 56
+    order = rng.integers(0, len(palette), stripes)
+    order[:4] = order[-4:] = 2
+    line = np.clip(Y * stripes + (noise(6, 40, 3) - 0.5) * 0.35, 0, stripes - 1e-3)
+    color = palette[order[line.astype(int)]]
+    warp, weft = 0.5 + 0.5 * np.sin(X * 2 * np.pi * 150), 0.5 + 0.5 * np.sin(Y * 2 * np.pi * 224)
+    fibre, wear = noise(200, octaves=2), smooth(0.45, 0.9, noise(3, octaves=5))
+    color = color * (0.72 + 0.2 * weft + 0.16 * fibre)[..., None]
+    color = mix(color, color * 0.6 + 0.12, wear * 0.5)
+    save('rug', color, weft * 0.4 + warp * weft * 0.3 + fibre * 0.2, 0.95 * np.ones((N, N)), 3)
+
+
+def frost():
+    """Jégvirág egy ablaktáblára: a szélektől befelé nőnek a tűk, alul megült hó, középen tiszta üveg."""
+    n = N // 2
+    pick = lambda a: a[::2, ::2]
+    y, x = np.mgrid[0:n, 0:n] / n
+    # Ágak: a szélekről induló, elágazó vonalak.
+    ferns = np.zeros((n, n))
+    def grow(px, py, angle, length, width, depth):
+        steps = max(2, int(length * n))
+        for i in range(steps):
+            px, py = px + np.cos(angle) / n, py + np.sin(angle) / n
+            angle += rng.normal(0, 0.012)
+            ix, iy = int(px * n), int(py * n)
+            if not (0 <= ix < n and 0 <= iy < n):
+                return
+            fade = 1 - i / steps
+            ferns[iy, ix] = max(ferns[iy, ix], width * (0.35 + 0.65 * fade))
+            if depth and i % (7 if depth == 2 else 5) == 0:
+                for s in (-1, 1):
+                    grow(px, py, angle + s * 1.05, length * (0.30 if depth == 2 else 0.24) * fade, width * 0.75, depth - 1)
+    for _ in range(46):
+        side, at = rng.integers(0, 4), rng.random()
+        start = [(at, 0.0, np.pi / 2), (at, 0.999, -np.pi / 2), (0.0, at, 0.0), (0.999, at, np.pi)][side]
+        grow(*start[:2], start[2] + rng.normal(0, 0.45), rng.uniform(0.10, 0.30) * (1.25 if side == 1 else 1), 1.0, 2)
+    soft = ferns.copy()
+    for _ in range(2):
+        soft = (soft + np.roll(soft, 1, 0) + np.roll(soft, -1, 0) + np.roll(soft, 1, 1) + np.roll(soft, -1, 1)) / 5
+    big, fine = pick(noise(6, octaves=5)), pick(noise(90, octaves=2))
+    # A kép alja (y = 1) az üveg alja.
+    corner = np.minimum(np.minimum(x, 1 - x), np.minimum(y, (1 - y) * 0.7)) + (big - 0.5) * 0.13
+    haze = 1 - smooth(-0.02, 0.17, corner)
+    drift = 1 - smooth(0.0, 0.03, (1 - y) - 0.035 - 0.07 * (np.abs(x - 0.5) * 2) ** 3 - (big - 0.5) * 0.05)
+    alpha = np.clip(haze * (0.45 + 0.4 * fine) + np.maximum(ferns * 0.35, soft * 1.8) + 0.03 * big, 0, 0.92)
+    alpha = np.maximum(alpha, drift)
+    shade = 0.80 + 0.12 * fine + 0.08 * drift
+    image = np.dstack([shade * 0.93, shade * 0.97, shade, alpha])
+    Image.fromarray((np.clip(image, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / 'frost.webp', quality=88, method=6)
+    print('frost')
+
+
+def footprint():
+    """Jobb-bal lábra egyforma bakancsnyom a hóban: sötétebb mélyedés, bordázott talp, feltúrt perem."""
+    n = 256
+    y, x = np.mgrid[0:n, 0:n] / n
+    # A kép teteje a cipő orra. A valós méret: szélesség × 1,6 és hossz × 1,25.
+    u, v = (x - 0.5) * 1.6, (y - 0.5) * 1.25
+    half = 0.40 + 0.10 * smooth(0.1, -0.25, v) - 0.13 * np.exp(-((v - 0.08) / 0.12) ** 2)
+    end = np.sqrt(np.clip(1 - (np.abs(v) / 0.5) ** 4, 0, 1))
+    d = half * end - np.abs(u)  # pozitív a talpon belül
+    wobble = noise(16, octaves=3)[::4, ::4] * 0.03
+    inside = smooth(-0.02, 0.07, d + wobble - 0.015)
+    rim = np.exp(-((d + 0.05) / 0.045) ** 2)
+    ribs = 0.5 + 0.5 * np.sin(v * 2 * np.pi * 13)
+    ribs *= smooth(0.03, 0.1, d) * (1 - np.exp(-((v - 0.10) / 0.05) ** 2))
+    height = -inside + 0.35 * rim + 0.22 * ribs
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5
+    normal = np.dstack([-dx, dy, np.ones_like(dx)])
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    shade = np.clip(0.80 - 0.42 * inside + 0.16 * ribs + 0.12 * rim, 0, 1)
+    alpha = np.clip(inside + rim * 0.6, 0, 1) * smooth(0, 0.06, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
+    color = np.dstack([shade * 0.86, shade * 0.92, shade, alpha])
+    for kind, data in (('color', color), ('normal', normal * 0.5 + 0.5)):
+        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_{kind}.webp', quality=92, method=6)
+    print('footprint')
+
+
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    # Név szerint is futtatható: python tools/generate_textures.py brick frost
+    every = {f.__name__: f for f in (floor, plaster, tile, snow, wood, footprint, brick, rug, frost)}
+    for name in sys.argv[1:] or every:
+        every[name]()

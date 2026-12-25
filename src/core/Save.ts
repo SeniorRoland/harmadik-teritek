@@ -8,6 +8,8 @@ export interface SaveV1 {
   story: StoryState;
   player: { x: number; y: number; z: number; yaw: number; pitch: number };
   openDoors: string[];
+  /** Az égő lámpák helyiségei. A régi mentésekben nincs. */
+  lamps?: string[];
   savedAt: string;
 }
 
@@ -22,6 +24,8 @@ export function parseSave(raw: string | null): SaveV1 | null {
     if (!isObj(d) || d['version'] !== 1 || d['chapter'] !== 1 || typeof d['savedAt'] !== 'string') return null;
     const s = d['story'], p = d['player'], doors = d['openDoors'];
     if (!isObj(s) || !isObj(p) || !Array.isArray(doors) || !doors.every((x) => typeof x === 'string')) return null;
+    const lamps = d['lamps'];
+    if (lamps !== undefined && !(Array.isArray(lamps) && lamps.every((x) => typeof x === 'string'))) return null;
     if (!(BEAT_IDS as readonly unknown[]).includes(s['beat'])) return null;
     const clues = s['clues'];
     if (!Array.isArray(clues) || !clues.every((c) => (CLUE_IDS as readonly unknown[]).includes(c))) return null;

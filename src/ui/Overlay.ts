@@ -8,6 +8,8 @@ export class Overlay {
   onStart: (mode: StartMode) => void = () => {};
   private readonly root = document.createElement('div');
   private readonly note = document.createElement('p');
+  private readonly bar = document.createElement('progress');
+  private readonly buttons: HTMLButtonElement[];
 
   /** Mentés esetén folytatni is lehet. Indítás után már csak a folytatás marad. */
   constructor(hasSave: boolean) {
@@ -28,8 +30,17 @@ export class Overlay {
     };
     const resume = button('continue'), fresh = button('new');
     resume.hidden = !hasSave;
-    this.root.append(title, resume, fresh, this.note);
+    this.buttons = [resume, fresh];
+    for (const b of this.buttons) b.disabled = true;
+    this.root.append(title, resume, fresh, this.bar, this.note);
     document.querySelector('#ui')?.append(this.root);
+  }
+
+  /** A betöltés állása, 0..1. A végén indítható a játék. */
+  setProgress(done: number): void {
+    this.bar.value = done;
+    this.bar.hidden = done >= 1;
+    for (const b of this.buttons) b.disabled = done < 1;
   }
 
   setVisible(on: boolean): void { this.root.hidden = !on; }

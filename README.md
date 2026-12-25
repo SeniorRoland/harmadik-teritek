@@ -13,7 +13,7 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Szürke dobozokkal végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
+Végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
 Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi.
 
@@ -21,7 +21,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M4 kész. Valósítsd meg kizárólag az M5 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M5 kész. Valósítsd meg kizárólag az M6 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
 
 ## Állapot
 
@@ -31,8 +31,8 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | M1 Bejárható ház | **kész** | Szürke ház és udvar, nyitható ajtók, ütközés, mozgás, célzópont |
 | M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
 | M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet. A hangok ideiglenesek |
-| M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül, a jelenet tárgyai ideiglenesek |
-| M5 Látvány | nincs kész | Modell-lista, tömörítő szkript |
+| M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
+| M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, hóesés, lábnyomok, tető, minőségválasztás az első indításkor |
 | M6 Záró jelenet | nincs kész | – |
 | M7 Csiszolás | nincs kész | – |
 
@@ -44,6 +44,9 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | `npm run build` | Típusellenőrzés és kész build a `dist` mappába |
 | `npm test` | Logikai tesztek |
 | `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala |
+| `npm run test:perf` | Képkockaidő valódi videókártyán, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
+| `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. két és fél perc). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák |
+| `python tools/generate_textures.py` | A felületi textúrák előállítása (numpy és Pillow kell hozzá) |
 | `npm run assets` | Modellek tömörítése (`-- --webp`: KTX-Software nélkül) |
 
 ## Mappák
@@ -56,10 +59,12 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | `src/world`, `player`, `interact`, `audio`, `sequences`, `ui`, `debug` | A specifikáció 3. fejezete szerint |
 | `assets-src` | Ide mentsd a letöltött nyers fájlokat. Nem kerül gitbe |
 | `public` | Amit a játék betölt: modellek, textúrák, hangok, KTX2-dekóder |
-| `tools` | Hangkészítő és modelltömörítő |
-| `tests` | Logikai és böngészős tesztek |
+| `tools` | Hang- és textúrakészítő, fénytérkép-sütő, modelltömörítő |
+| `tests` | Logikai és böngészős tesztek, sebességmérés |
 
 ## Ismert dolgok
 
+- A textúrák WebP formátumúak, nem KTX2-esek, mert ezen a gépen nincs KTX-Software. A letöltés így is kicsi, de a videómemóriából többet foglalnak.
+- A `?debug=1&quality=low` (`medium`, `high`) címmel kipróbálhatók a minőségi szintek. Az első indításkor választott szintet a böngésző megjegyzi.
 - Az `npm audit` közepes szintű figyelmeztetést ad a `@gltf-transform/cli` egyik függőségére. Ez csak fejlesztői eszköz, a játékba nem kerül be. **Ne futtasd az `npm audit fix --force` parancsot**, mert régi verzióra cserélné.
 - A hangok ideiglenesek, számítógéppel előállítottak. Füllel kell ellenőrizni őket; a hangerők a `src/config.ts` `AUDIO.levels` részében hangolhatók.

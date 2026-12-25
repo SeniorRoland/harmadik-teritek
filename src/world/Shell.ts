@@ -1,0 +1,73 @@
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, type MeshStandardMaterial, type Side } from 'three';
+import { AUDIO, HOUSE, LIGHTMAP, ROOMS } from '../config';
+import { type Box, houseLayout } from './layout';
+import { packCharts } from './lightmapUv';
+import type { Surfaces } from './surfaces';
+
+interface Face { corners: [number, number, number][]; normal: [number, number, number]; size: [number, number] }
+
+/** A téglatest lapjai kívülről nézve bal alsó, jobb alsó, jobb felső, bal felső sarokkal. */
+function faces(b: Box): Face[] {
+  const { x0, x1, y0, y1, z0, z1 } = b, w = x1 - x0, h = y1 - y0, d = z1 - z0;
+  return [
+    { normal: [0, 0, 1], size: [w, h], corners: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]] },
+    { normal: [0, 0, -1], size: [w, h], corners: [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]] },
+    { normal: [1, 0, 0], size: [d, h], corners: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]] },
+    { normal: [-1, 0, 0], size: [d, h], corners: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]] },
+    { normal: [0, 1, 0], size: [w, d], corners: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]] },
+    { normal: [0, -1, 0], size: [w, d], corners: [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]] },
+  ];
+}
+/** Ami a födémben vagy a föld alatt van, sosem látszik. */
+const visible = (f: Face): boolean => f.size[0] > 0.001 && f.size[1] > 0.001
+  && !(f.normal[1] === 1 && f.corners[0]![1] >= HOUSE.ceiling) && !(f.normal[1] === -1 && f.corners[0]![1] <= 0);
+
+function floorBoxes(tiled: boolean): Box[] {
+  const { floor } = houseLayout();
+  return ROOMS.filter((r) => ((AUDIO.tileRooms as readonly string[]).includes(r.id) || r.id === 'bath') === tiled).map((r) => ({
+    ...floor,
+    x0: r.x0 === 0 ? floor.x0 : r.x0, x1: r.x1 === HOUSE.width ? floor.x1 : r.x1,
+    z0: r.z0 === 0 ? floor.z0 : r.z0, z1: r.z1 === HOUSE.depth ? floor.z1 : r.z1,
+  }));
+}
+
+/** Falak, padló és mennyezet egy közös fénytérképpel (`uv1`), méterben mért textúrával (`uv`). */
+export function createShell(surfaces: Surfaces): { meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]; texelsPerMetre: number } {
+  const layout = houseLayout();
+  const parts: { name: string; material: MeshStandardMaterial; faces: Face[]; shadowSide?: Side }[] = [
+    // A falak mindkét oldala árnyékol, különben a sarkokban átszivárog a tűz fénye.
+    { name: 'walls', material: surfaces.variant('plaster'), faces: [...layout.walls, layout.ceiling].flatMap(faces).filter(visible), shadowSide: DoubleSide },
+    { name: 'floor', material: surfaces.variant('floor'), faces: floorBoxes(false).flatMap(faces).filter((f) => f.normal[1] === 1) },
+    { name: 'tiles', material: surfaces.variant('tile'), faces: floorBoxes(true).flatMap(faces).filter((f) => f.normal[1] === 1) },
+  ];
+  const { scale, charts } = packCharts(parts.flatMap((p) => p.faces.map((f) => f.size)), LIGHTMAP.size, LIGHTMAP.padding);
+  let next = 0;
+  const meshes = parts.map(({ name, material, faces: list, shadowSide }) => {
+    const position: number[] = [], normal: number[] = [], uv: number[] = [], uv1: number[] = [], index: number[] = [];
+    for (const f of list) {
+      const chart = charts[next++]!, first = position.length / 3;
+      f.corners.forEach(([x, y, z], i) => {
+        position.push(x, y, z);
+        normal.push(...f.normal);
+        const right = i === 1 || i === 2 ? f.size[0] : 0, up = i > 1 ? f.size[1] : 0;
+        uv1.push((chart.x + right * scale) / LIGHTMAP.size, (chart.y + up * scale) / LIGHTMAP.size);
+        if (f.normal[1] !== 0) uv.push(x, -z);
+        else if (f.normal[0] !== 0) uv.push(-z * f.normal[0], y);
+        else uv.push(x * f.normal[2], y);
+      });
+      index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    }
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new Float32BufferAttribute(normal, 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    geometry.setAttribute('uv1', new Float32BufferAttribute(uv1, 2));
+    geometry.setIndex(index);
+    if (shadowSide !== undefined) material.shadowSide = shadowSide;
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `shell:${name}`;
+    mesh.castShadow = mesh.receiveShadow = true;
+    return mesh;
+  });
+  return { meshes, texelsPerMetre: scale };
+}

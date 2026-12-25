@@ -65,10 +65,10 @@ describe('adatok', () => {
 });
 
 it('a böngészős tesztek szimulált egérzárat használnak, hogy ne fogják meg a Windows egerét', () => {
-  const files = import.meta.glob<string>('../e2e/**/*.spec.ts', { query: '?raw', import: 'default', eager: true });
+  const files = import.meta.glob<string>(['../e2e/**/*.spec.ts', '../perf/**/*.spec.ts'], { query: '?raw', import: 'default', eager: true });
   expect(Object.keys(files).length).toBeGreaterThan(0);
   for (const [name, code] of Object.entries(files)) {
-    expect(code, name).toMatch(/import \{[^}]*\btest\b[^}]*\} from '\.\/fixtures'/);
+    expect(code, name).toMatch(/import \{[^}]*\btest\b[^}]*\} from '\.{1,2}\/(e2e\/)?fixtures'/);
     expect(code, name).not.toMatch(/from '@playwright\/test'/);
   }
 });

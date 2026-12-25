@@ -16,6 +16,7 @@ export const SOUNDS = {
   door_open: { files: one('door_open'), group: 'sfx', loop: false, spatial: true },
   door_close: { files: one('door_close'), group: 'sfx', loop: false, spatial: true },
   door_locked: { files: one('door_locked'), group: 'sfx', loop: false, spatial: true },
+  light_switch: { files: one('light_switch'), group: 'sfx', loop: false, spatial: true },
   rumble: { files: one('rumble'), group: 'sfx', loop: false, spatial: true },
   glass_rattle: { files: one('glass_rattle'), group: 'sfx', loop: false, spatial: true },
   knock_pipe: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'knock.caption' },

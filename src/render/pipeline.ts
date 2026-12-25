@@ -5,6 +5,7 @@ import {
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { PastEffect } from './sepia';
+import { GRAIN } from '../config';
 import { QUALITY, type QualityLevel } from './quality';
 
 export interface Pipeline {
@@ -28,10 +29,13 @@ export function createPipeline(
   });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // A lámpák állnak: az árnyék csak akkor készül újra, ha mozdul valami (Game).
+  renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.NoToneMapping; // a tónusleképezést az effekt végzi
 
   const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
-  composer.addPass(new RenderPass(scene, camera));
+  const main = new RenderPass(scene, camera);
+  composer.addPass(main);
   const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
   ao.configuration.aoRadius = 0.6;
   ao.configuration.intensity = 2.5;
@@ -39,10 +43,14 @@ export function createPipeline(
   const blur = new KawaseBlurPass({ kernelSize: KernelSize.LARGE });
   const inspect = new RenderPass(inspectScene, camera);
   inspect.clearPass.setClearFlags(false, true, false); // az elmosott kép megmarad, csak a mélység törlődik
+  // Utána semmi sem olvas mélységet, így a másolása fölösleges.
+  inspect.needsDepthBlit = false;
   blur.enabled = inspect.enabled = false;
   composer.addPass(blur);
   composer.addPass(inspect);
   const past = new PastEffect();
+  const grain = new NoiseEffect({ premultiply: true });
+  grain.blendMode.opacity.value = GRAIN;
   composer.addPass(new EffectPass(
     camera,
     past,
@@ -50,7 +58,7 @@ export function createPipeline(
     new SMAAEffect(),
     new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
     new VignetteEffect({ darkness: 0.45, offset: 0.3 }),
-    new NoiseEffect({ premultiply: true }),
+    grain,
   ));
 
   const pipeline: Pipeline = {
@@ -66,7 +74,8 @@ export function createPipeline(
     setQuality(next) {
       const q = QUALITY[next];
       renderer.setPixelRatio(Math.min(devicePixelRatio, q.maxPixelRatio));
-      ao.enabled = q.ao !== 'off';
+      // A mélységet csak az AO olvassa.
+      ao.enabled = main.needsDepthBlit = q.ao !== 'off';
       ao.configuration.halfRes = q.ao === 'half';
       pipeline.setSize(innerWidth, innerHeight);
     },

@@ -1,0 +1,72 @@
+import { LinearFilter, NoColorSpace, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { LIGHTMAP } from '../config';
+import { SURFACE_IDS } from '../world/surfaces';
+import type { World } from '../world/World';
+import { MODELS, OPENING_IDS } from './assetManifest';
+
+export type LightmapName = keyof typeof LIGHTMAP.layers;
+
+/**
+ * Betölti a modelleket, a textúrákat és a fénytérképeket. Hiányzó fájl nem állítja meg a játékot:
+ * a szürke doboz, az egyszínű felület vagy a pótfény marad. A fénytérkép rétegeit adja vissza.
+ */
+export async function loadAssets(world: World, onProgress: (done: number) => void): Promise<Record<LightmapName, Map<string, Texture>>> {
+  const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures = new TextureLoader();
+  const missing: string[] = [];
+  const url = (file: string) => import.meta.env.BASE_URL + file;
+  const attempt = async <T>(file: string, load: () => Promise<T>): Promise<T | undefined> => {
+    try { return await load(); } catch { missing.push(file); return undefined; }
+  };
+  const texture = (file: string) => attempt(file, () => textures.loadAsync(url(file)));
+  const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>() };
+
+  const jobs: Promise<void>[] = world.props.placeholders().map(async (id) => {
+    const { file } = MODELS[id];
+    const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
+    if (model) world.props.attach(id, model);
+  });
+  for (const id of OPENING_IDS) jobs.push((async () => {
+    const { file } = MODELS[id];
+    const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
+    if (model) world.attachOpening(id, model);
+  })());
+  jobs.push((async () => {
+    const { file } = MODELS.lightSwitch, model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
+    if (model) world.switches.attach(model);
+  })(), (async () => {
+    const map = await texture('textures/frost.webp');
+    if (!map) return;
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    world.setFrost(map);
+  })());
+  for (const id of SURFACE_IDS) jobs.push((async () => {
+    const [color, normal, rough] = await Promise.all(['color', 'normal', 'rough'].map((k) => texture(`textures/${id}_${k}.webp`)));
+    if (color && normal && rough) world.surfaces.apply(id, { color, normal, rough });
+  })());
+  jobs.push((async () => {
+    const [color, normal] = await Promise.all([texture('textures/footprint_color.webp'), texture('textures/footprint_normal.webp')]);
+    if (!color || !normal) return;
+    color.colorSpace = SRGBColorSpace;
+    normal.colorSpace = NoColorSpace;
+    color.anisotropy = normal.anisotropy = 8;
+    world.printMaterial.setValues({ map: color, normalMap: normal, color: 0xffffff });
+    world.printMaterial.needsUpdate = true;
+  })());
+  for (const name of ['house', 'ground'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
+    const map = await texture(`textures/lightmap_${name}_${layer}.webp`);
+    if (!map) return;
+    map.colorSpace = SRGBColorSpace;
+    // Egy az egyben másoljuk, nem kell hozzá kicsinyített változat.
+    map.generateMipmaps = false;
+    map.minFilter = LinearFilter;
+    lightmaps[name].set(layer, map);
+  })());
+
+  let done = 0;
+  await Promise.all(jobs.map((j) => j.then(() => onProgress(++done / jobs.length))));
+  if (missing.length) console.warn(`Hiányzó fájlok, helyettesítő látvánnyal: ${missing.join(', ')}`);
+  return lightmaps;
+}

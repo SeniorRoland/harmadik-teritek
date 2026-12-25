@@ -2,7 +2,8 @@ import {
   type BufferGeometry, BoxGeometry, Group, MathUtils, Mesh, type MeshStandardMaterial, type Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DOOR, type DoorDef } from '../config';
+import { DOOR, type DoorDef, HOUSE } from '../config';
+import { metricUv } from './boxes';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 
 /** Az ajtólap a zsanértól a helyi +X irányba áll. */
@@ -26,10 +27,12 @@ export class Door {
   /** Nyitottság radiánban, 0 = csukva. */
   angle: number;
   private target: number;
-  private readonly closedYaw: number;
+  /** Csukott állás iránya. */
+  readonly closedYaw: number;
+  private placeholder: Mesh | undefined;
   private readonly turn: 1 | -1;
 
-  constructor(private readonly def: DoorDef, material: MeshStandardMaterial) {
+  constructor(readonly def: DoorDef, material: MeshStandardMaterial, outdoor?: MeshStandardMaterial) {
     this.id = def.id;
     const along = def.hinge === 'min' ? 1 : -1; // a zsanértól a lap felé
     const pivot = -along * (def.width - DOOR.thickness) / 2;
@@ -45,10 +48,18 @@ export class Door {
     this.angle = this.target = def.state === 'ajar' ? MathUtils.degToRad(DOOR.ajarAngleDeg) : 0;
 
     const leaf = leafGeometry(def), handle = handleGeometry(def);
-    const mesh = new Mesh(mergeGeometries([leaf, handle]), material);
+    const geometry = metricUv(mergeGeometries([leaf, handle]));
+    if (outdoor) {
+      // A lap kinti oldala az éjszaka fényét kapja. A doboz utolsó két lapja néz +Z és −Z felé, laponként hat index.
+      const start = (def.z > HOUSE.depth / 2) === (this.closedYaw === 0) ? 24 : 30, end = geometry.index!.count;
+      geometry.addGroup(0, start, 0);
+      geometry.addGroup(start, 6, 1);
+      geometry.addGroup(start + 6, end - start - 6, 0);
+    }
+    const mesh = new Mesh(geometry, outdoor ? [material, outdoor] : material);
     handle.dispose();
     mesh.castShadow = mesh.receiveShadow = true;
-    this.object.add(mesh);
+    this.object.add(this.placeholder = mesh);
     this.object.name = `door:${def.id}`;
     this.collider = new CapsuleCollider(leaf);
     this.applyAngle();
@@ -72,6 +83,22 @@ export class Door {
   setOpen(): void {
     this.angle = this.target = MathUtils.degToRad(DOOR.openAngleDeg);
     this.applyAngle();
+  }
+
+  /** A betöltött ajtólap a helyettesítő doboz helyére kerül. Az ütközés marad. */
+  attach(leaf: readonly Mesh[]): void {
+    if (this.placeholder) {
+      this.object.remove(this.placeholder);
+      this.placeholder.geometry.dispose();
+      this.placeholder = undefined;
+    }
+    this.object.add(...leaf);
+  }
+
+  /** Csukottnak mutatja a lapot, akárhogy áll. Az ütközés nem változik. */
+  lookClosed(on: boolean): void {
+    this.object.rotation.y = this.closedYaw + (on ? 0 : this.turn * this.angle);
+    this.object.updateMatrixWorld(true);
   }
 
   close(): void { this.target = 0; }

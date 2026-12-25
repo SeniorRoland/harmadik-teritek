@@ -81,9 +81,37 @@ export const DOORS: readonly DoorDef[] = [
 ];
 
 export const WINDOWS = [
-  { id: 'living', x: 2.5, z: 9, width: 1.6, height: 1.3, sill: 0.85 },
-  { id: 'bedroom', x: 9.5, z: 9, width: 1.4, height: 1.3, sill: 0.85 },
+  { id: 'living', x: 2.5, z: 9, width: 2, height: 1.4, sill: 0.75 },
+  { id: 'bedroom', x: 9.5, z: 9, width: 2, height: 1.4, sill: 0.75 },
 ] as const;
+
+/** Az ablakmodell síkja ennyivel van a fal belső síkja mögött. A függöny így éppen a fal előtt lóg. */
+export const WINDOW_MODEL = { inset: 0.04, halfDepth: 0.075, /** A függöny színe: dohánybarna. */ curtain: 0x6b5138 } as const;
+
+/** Jégvirág az üveg külső oldalán, és hó a párkányon. */
+export const FROST = { lift: 0.004, opacity: 0.68, sill: { height: 0.085, over: 0.03 } } as const;
+
+/** Villanykapcsolók: a fal síkjában, a `yaw` irányba néznek (0 = dél, 90 = kelet). Az ajtó kilincs felőli oldalán vannak. */
+export const SWITCH = { height: 1.2, size: [0.083, 0.115, 0.016] } as const;
+export const SWITCHES = [
+  { room: 'living', x: 4.94, z: 5.85, yaw: -90 },
+  { room: 'hall', x: 5.25, z: 8.8, yaw: 180 },
+  { room: 'kitchen', x: 6.68, z: 3.94, yaw: 180 },
+  { room: 'bedroom', x: 7.06, z: 5.85, yaw: 90 },
+  { room: 'pantry', x: 4.94, z: 0.84, yaw: -90 },
+] as const;
+
+/** Az ajtótok ennyivel áll ki a falból. A bejárati modellben a lap és a tok egy háló, itt válik ketté (a modell méreteivel). */
+export const DOOR_FRAME = {
+  reveal: 0.02,
+  /** Ennyivel szűkebb a tok a falnyílásnál, oldalt és fent, hogy a vakolat széle ne látsszon. */
+  overlap: 0.006, lining: 0.012,
+  /** A tok nyílásának magassága a tok teljes magasságához képest, a két modellben. */
+  innerTop: { interior: 2.02 / 2.1, front: 2.369 / 2.464 },
+  /** A bejárati ajtó festésének világosítása: a nyers textúra majdnem fekete. */
+  frontTint: [9.5, 6.6, 4.3],
+  frontSplit: { halfWidth: 0.655, height: 2.369 },
+} as const;
 
 /** Szerkezeti méretek, amelyeket a SPEC 4 nem rögzít. */
 export const STRUCTURE = {
@@ -103,7 +131,7 @@ export const PLACEMENTS = {
   familyPhoto: { x: 4.93, y: 1.55, z: 8.0 },
   cellarHook: { x: 4.85, y: 1.5, z: 0.6 },
   dresser: { x: 4.715, y: 0, z: 3.57 },
-  armchair: { x: 0.8, y: 0, z: 8.3 },
+  armchair: { x: 0.77, y: 0, z: 8.2 },
   firewood: { x: 0.46, y: 0, z: 5.8 },
   settingDani: { x: 2.6, y: 0.76, z: 4.74 },
   settingThird: { x: 2.6, y: 0.76, z: 5.26 },
@@ -115,6 +143,8 @@ export const PLACEMENTS = {
   stove: { x: 8.63, y: 0, z: 3.2 },
   pantryShelf: { x: 3.245, y: 0, z: 1.6 },
   bed: { x: 11.29, y: 0, z: 5.08 },
+  bedroomDresser: { x: 11.7, y: 0, z: 7.35 },
+  bedroomArmchair: { x: 7.62, y: 0, z: 8.2 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
 } as const;
@@ -124,10 +154,27 @@ export const TABLE_SETTING = {
   glass: { right: 0.13, forward: 0.17 }, cutlery: { right: 0.19, forward: 0 },
 } as const;
 
+/** Leves a mai tányérokban. A harmadik terítékből ettek, ott alig maradt. */
+export const FOOD = {
+  radius: 0.078, depth: 0.004, lift: 0.019, eatenIndex: 1, eatenRadius: 0.05, eatenLift: 0.01,
+} as const;
+/** Terítő: az asztallap széléig ennyi marad, és ennyire lóg le a rövid oldalakon. */
+export const TABLECLOTH = { thickness: 0.003, inset: 0.12, drop: 0.16 } as const;
+
 /** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
 export const SMALL_PROPS = {
   photo: [0.13, 0.09, 0.002], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
 } as const;
+
+/** Saját geometriájú bútorok a hálóban, dél felé nézve. A hely az aljuk közepe. */
+export const FURNITURE = {
+  wardrobe: { x: 8.9, z: 4.36, size: [1.3, 2.0, 0.58] }, nightstand: { x: 10.46, z: 4.28, size: [0.44, 0.6, 0.38] },
+  knobRadius: 0.014, tint: 0xffffff,
+} as const;
+export const RUG = { x: 9.85, z: 5.95, size: [1.25, 1.85], thickness: 0.012 } as const;
+/** Az ágy és a fotelek a fénytérképhez: a matrac és a támla külön, mert egy tömör doboz mögött fekete lenne a fal. */
+export const BAKE_BED = { under: 0.25, mattress: 0.5, headboard: 0.08 } as const;
+export const MATTRESS_MODELS = ['armchair'] as const;
 
 export const ZONES = {
   /** A ház mögötti sáv szélessége, ahol Dani észreveszi az érintetlen havat. */
@@ -140,7 +187,7 @@ export const PAST_1994 = {
   settings: { north: { x: 2.6, y: 0.76, z: 4.74 }, west: { x: 1.95, y: 0.76, z: 5.0 }, east: { x: 3.25, y: 0.76, z: 5.0 } },
   /** Az üres hely széke félre van húzva, különben eltakarná a tányért a képen. */
   chairs: { empty: { x: 2.1, y: 0, z: 5.85 }, west: { x: 1.4, y: 0, z: 5.0 }, east: { x: 3.8, y: 0, z: 5.0 } },
-  plate: { radius: 0.13, height: 0.02 }, food: { radius: 0.1, height: 0.05 }, glass: { radius: 0.03, height: 0.13 },
+  food: { radius: 0.07, height: 0.035, lift: 0.01 },
 } as const;
 
 /** A koppanás után a kamra mennyezetéről hulló por. */
@@ -149,7 +196,7 @@ export const DUST = { count: 160, duration: 5, fallSpeed: 0.75, drift: 0.12, siz
 export const YARD = {
   bounds: { x0: -9, x1: 21, z0: -8, z1: 30 },
   gate: { x: 6, z: 27 },
-  footprintStride: 0.7, footprintSize: [0.11, 0.01, 0.29], footprintSpread: 0.11, footprintPathWidth: 0.6, maxPlayerPrints: 400,
+  footprintStride: 0.7, footprintPathWidth: 0.6, maxPlayerPrints: 400,
   gateWidth: 1.4, fenceHeight: 1.3, fenceThickness: 0.1,
   /** A kapun kívüli utat hófal zárja le a határon. */
   snowbankHeight: 0.6, snowbankThickness: 0.8,
@@ -162,6 +209,71 @@ export const YARD = {
     { x: -30, y: 3.2, z: -30 }, { x: -20, y: 4.1, z: -38 }, { x: 34, y: 2.8, z: -34 }, { x: 46, y: 3.4, z: 8 },
   ],
 } as const;
+
+/** Hány méter fér egy felületi textúrára. */
+export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, snow: 3, wood: 1, brick: 1, rug: 1 } as const;
+
+/** Beégetett fény (tools/bake_lightmaps.py). A `range` a képen tárolható legnagyobb érték. */
+export const LIGHTMAP = {
+  size: 2048, padding: 4, range: 2, groundMargin: 3,
+  /** Alapréteg (hold, ég, tűz) és lámpánként egy: `textures/lightmap_<név>_<réteg>.webp`. Az udvarra csak az ablakos szobák világítanak ki. */
+  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry'], ground: ['base', 'living', 'bedroom'] },
+  /** Derengés a sötét helyiségekben, a térkép egységében. */
+  fill: [0.0105, 0.0112, 0.014],
+} as const;
+
+/** Meleg fény 2200–2700 K. A tűz és az étkezőlámpa valós idejű, a többi be van égetve. */
+export const LIGHTS = {
+  fire: { color: 0xffac6a, intensity: 7, distance: 12, forward: 0.65, height: 0.45 },
+  lamp: { room: 'living', x: 2.6, y: 2.0, z: 5.0, color: 0xffc78f, intensity: 9, angleDeg: 62, penumbra: 0.75, distance: 7 },
+  /** Mennyezeti izzók, csak a fénytérképen. */
+  static: [
+    { room: 'kitchen', x: 7.2, y: 2.35, z: 2.1, intensity: 4.2 },
+    { room: 'hall', x: 6, y: 2.35, z: 6.6, intensity: 1.9 },
+    { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 2.6 },
+    { room: 'pantry', x: 4, y: 2.35, z: 1.6, intensity: 0.8 },
+  ],
+  /** A játék elején égő lámpák. */
+  litAtStart: ['living', 'hall'],
+  bulbRadius: 0.035, bulbGlow: 7, darkBulb: 0x1c1a17, shadeGlow: 0.32, shade: { radius: 0.21, height: 0.17 }, smallShade: { radius: 0.13, height: 0.09 },
+  /** Hold és égbolt, csak a fénytérképen és az éjszakai tükröződésben. */
+  moon: { x: 14, y: 12, z: 20, color: 0xc3d0e8, intensity: 0.26 }, sky: { color: 0x5f6f8f, intensity: 0.07 },
+  /** Pótlás, ha nincs fénytérkép. */
+  fallback: 0.7,
+} as const;
+
+/** A képszemcse erőssége, 0..1. */
+export const GRAIN = 0.5;
+
+/** Szobánként a környezet tükröződése, és a kinti éjszakai ég. */
+export const PROBES = {
+  height: 1.55, size: 128, blur: 0.02, moonRadius: 1.6, moonGlow: 14, snowGlow: 0x8c9dbd, surfaceIntensity: 0.25, propIntensity: 1.5,
+} as const;
+
+export const FIRE = {
+  /** Kormos hátlap a lángok mögött. */
+  soot: { width: 0.72, height: 0.55, color: 0x0d0805 },
+  flicker: 0.15, width: 0.5, height: 0.42, depth: 0.16, forward: 0.12, base: 0.1, layers: 3, brightness: 1.9,
+  /** Az utójátékban a nappali ablakán visszatükröződő tűz. */
+  reflection: { size: 0.75, offset: 0.476, height: 1.15, opacity: 0.22, fadeTime: 4 },
+} as const;
+
+export const STEAM = { layers: 3, width: 0.13, height: 0.3, opacity: 0.1 } as const;
+
+/** Kéményfüst: szélesség, magasság és a szél sodrása méterben. */
+export const SMOKE = { width: 2.6, height: 5.5, lean: 2.2, lift: 0.02, opacity: 0.6, color: [0.05, 0.057, 0.072] } as const;
+
+export const SNOWFALL = { count: 4500, box: 20, speed: 0.75, drift: 0.35, size: 0.018, opacity: 0.75 } as const;
+
+/** Talpméret: hossz és szélesség. Az érkezőé 43-as, Danié 41-es. */
+export const FOOTPRINTS = { arrival: [0.3, 0.115], player: [0.262, 0.1], lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6] } as const;
+
+export const PICKET = { width: 0.11, gap: 0.045, thickness: 0.025, rail: 0.07, railHeights: [0.3, 1.0] } as const;
+export const ROOF = { overhang: 0.55, rise: 2.6, thickness: 0.22, snow: 0.14, chimney: { width: 0.7, height: 1.3, cap: 0.05, capHeight: 0.14, snow: 0.05, wall: 0.16 } } as const;
+export const FRAME = { width: 0.09, depth: 0.03, mullion: 0.045 } as const;
+
+/** Első indításkor ennyi ideig mérünk, és ezek a képkockaidők (ms) választanak minőséget. */
+export const QUALITY_PROBE = { delay: 2, duration: 3, highBelow: 10, lowAbove: 20 } as const;
 
 export const STORY = {
   rumbleMinClues: 4, rumbleDelay: 8,
@@ -202,7 +314,7 @@ export const FAMILY_PHOTO_ALIGN = {
   /** A múlt melegebb, szemcsés tónusa. */
   sepia: 0.45, warmth: [1.3, 1, 0.66], grain: 0.18,
   /** A falon lógó kép tónusa: a sötét szobában is kivehető legyen. */
-  wallTint: [3.6, 3.6, 3.4],
+  wallTint: [2.7, 3.1, 3.6],
 } as const;
 
 export const REFLECTION = {
@@ -231,7 +343,7 @@ export const AUDIO = {
     radio_loop: { volume: 0.6, refDistance: 4 },
     steps_snow: { volume: 0.35 }, steps_wood: { volume: 0.35 }, steps_tile: { volume: 0.3 },
     door_open: { volume: 0.7, refDistance: 1.2 }, door_close: { volume: 0.8, refDistance: 1.5 },
-    door_locked: { volume: 0.7, refDistance: 1.2 },
+    door_locked: { volume: 0.7, refDistance: 1.2 }, light_switch: { volume: 0.6, refDistance: 0.8 },
     rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },
     knock_pipe: { volume: 1, refDistance: 3 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },

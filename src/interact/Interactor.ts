@@ -7,8 +7,8 @@ import type { Door } from '../world/Door';
 import { clueTargets } from '../world/propLayout';
 import type { World } from '../world/World';
 
-/** Amire a játékos néz: ajtó (zárt is lehet) vagy még meg nem talált nyom. */
-export interface Target { door?: Door | undefined; clue?: ClueId | undefined }
+/** Amire a játékos néz: ajtó (zárt is lehet), villanykapcsoló vagy még meg nem talált nyom. */
+export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined }
 
 /** Zárt ajtó, amelynek megnézése nyom. */
 const DOOR_CLUES: Readonly<Record<string, ClueId>> = { back: 'backDoor' };
@@ -27,7 +27,7 @@ export class Interactor {
     origin.copy(from);
     direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     let nearest = Math.min(INTERACT.range, this.world.solid.raycast(origin, direction, INTERACT.range));
-    let door: Door | undefined, clue: ClueId | undefined;
+    let door: Door | undefined, clue: ClueId | undefined, lamp: string | undefined;
     for (const d of this.world.doors) {
       const distance = d.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; door = d; }
@@ -37,6 +37,16 @@ export class Interactor {
       const distance = item.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; clue = item.clue; }
     }
+    for (const s of this.world.switches.targets) {
+      const distance = s.collider.raycast(origin, direction, INTERACT.range);
+      if (distance < nearest) { nearest = distance; lamp = s.room; }
+    }
+    if (lamp !== undefined) {
+      this.target.clue = this.target.door = undefined;
+      this.target.lamp = lamp;
+      return this.target;
+    }
+    this.target.lamp = undefined;
     if (clue === undefined && door !== undefined) {
       const behind = DOOR_CLUES[door.id];
       if (behind !== undefined && !found.includes(behind)) clue = behind;

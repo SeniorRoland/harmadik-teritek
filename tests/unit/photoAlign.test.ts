@@ -138,13 +138,13 @@ describe('1994', () => {
   });
   it('a múlt bekapcsolva a jelen tárgyait elrejti, kikapcsolva visszahozza', () => {
     const world = new World();
-    const door = world.doors.find((d) => d.id === 'hall-living')!;
-    const shown = () => [world.props.present.visible, world.props.past1994.visible, door.object.visible];
-    expect(shown()).toEqual([true, false, true]);
+    // Az ajtó csukott képét az openings.test.ts ellenőrzi.
+    const shown = () => [world.props.present.visible, world.props.past1994.visible];
+    expect(shown()).toEqual([true, false]);
     world.setPast(true);
-    expect(shown()).toEqual([false, true, false]);
+    expect(shown()).toEqual([false, true]);
     world.setPast(false);
-    expect(shown()).toEqual([true, false, true]);
+    expect(shown()).toEqual([true, false]);
   });
 });
 

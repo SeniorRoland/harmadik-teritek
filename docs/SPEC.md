@@ -155,8 +155,8 @@ A konyha nyugati fala z=3 és z=4 között a nappalival közös, ott nincs átj�
 | Hátsó ajtó | 7,0; 0,0 | belülről reteszelve |
 | Dolgozószoba | 1,5; 3,0 | zárva |
 | Fürdő | 9,0; 2,0 | zárva |
-| Nappali ablak | 2,5; 9,0 | 1,6 × 1,3 m, mellvéd 0,85 m; **záró jelenet** |
-| Háló ablak | 9,5; 9,0 | 1,4 × 1,3 m |
+| Nappali ablak | 2,5; 9,0 | 2,0 × 1,4 m, mellvéd 0,75 m; **záró jelenet** |
+| Háló ablak | 9,5; 9,0 | 2,0 × 1,4 m, mellvéd 0,75 m |
 
 Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 
@@ -175,6 +175,8 @@ Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 | Üres kulcsszög, „PINCE” felirat | 4,85; 1,5; 0,6 | kamra |
 | Pinceajtó | 4,0; 0; 0,1 | kamra északi fala, zárva |
 | Fogas | 6,85; 1,7; 5,2 | előszoba |
+| Szekrény, éjjeliszekrény | 8,9; 0; 4,36 és 10,46; 0; 4,28 | háló, északi fal |
+| Komód, fotel | 11,7; 0; 7,35 és 7,62; 0; 8,2 | háló |
 | **Koppanás hangforrása** | 4,0; −1,8; 1,5 | padló alatt, a kamránál |
 
 ### Udvar
@@ -383,7 +385,8 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 ### 9.1 Fény
 
 - **Hangulat:** kint hideg, kékes éj; bent 2200–2700 K meleg fény. A sötét sarkok sötétek, de nem feketék.
-- **Beégetett fény:** a statikus jelenet közvetett fényét Blenderben kell lightmapbe sütni (2 × 2048², második UV-csatorna). Az otthonos realizmus nagy része ebből jön.
+- **Beégetett fény:** a statikus jelenet közvetett fényét Blenderben kell lightmapbe sütni (ház és udvar, 2048², második UV-csatorna). Az otthonos realizmus nagy része ebből jön. A hold, az ég és a tűz az alapréteg, minden lámpa külön réteg; a játék a kapcsolók szerint összegzi őket.
+- **Villanykapcsolók:** minden lámpás helyiségben egy (`light_switch`), az ajtó kilincs felőli oldalán, 1,2 m magasan. A saját lámpáját kapcsolja, a felirata „Felkapcsol” vagy „Lekapcsol”. A játék elején csak az étkező és az előszoba lámpája ég. A mentés megjegyzi az állásukat. A sötét helyiségben is marad annyi derengés, hogy tájékozódni lehessen.
 - **Valós idejű fény:** kandalló (pontfény, árnyékkal, zajvezérelt villódzás ±15%) és az étkezőlámpa (spotfény, árnyékkal). Más árnyékvető fény nincs.
 - A valós idejű fények közvetlen fényét **ne** süsd a lightmapbe, különben kétszer számít.
 - M1–M3 alatt lightmap nélkül, gyenge `HemisphereLight`-tal is játszható legyen.
@@ -483,6 +486,7 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 | `clock_loop` | Falióra | térbeli |
 | `steps_snow`, `steps_wood`, `steps_tile` | Lépések, egyenként 6 változat | játékos |
 | `door_open`, `door_close`, `door_locked` | Ajtók | térbeli |
+| `light_switch` | Villanykapcsoló kattanása | térbeli |
 | `rumble` | Mély döndülés, 30–60 Hz | térbeli |
 | `glass_rattle` | Megcsördülő poharak | térbeli |
 | `knock_pipe` | Fémcső koppanása, 3 változat | térbeli |
@@ -519,7 +523,8 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 
 - Minden asset bekerül az `ASSETS.md`-be: név, hivatkozás, szerző, licenc, letöltés dátuma, módosítás.
 - Tiltott: CC BY-NC, CC BY-ND, „Editorial”, licenc nélküli fájl.
-- Falak, ajtók, ablakok, fénykép, terítő: saját geometria.
+- Falak, fénykép, terítő, a háló szekrénye, éjjeliszekrénye és szőnyege: saját geometria.
+- Ajtók és ablakok: modell (`interior_door`, `front_door`, `window`). Az ütközésük saját, egyszerű doboz. A bejárat és a hátsó ajtó a `front_door`, a többi az `interior_door`.
 - Hiányzó asset nem állíthatja meg a fejlesztést: a betöltő szürke, méretazonos dobozt tesz a helyére, és figyelmeztet a konzolon.
 
 **Feldolgozás:** `gltf-transform` – Meshopt tömörítés, KTX2 textúrák. A KTX2 kódolásához a KTX-Software parancssori eszköze is kell. A Basis dekóder fájljait a `three/examples/jsm/libs/basis` mappából másold a `public/basis` alá.

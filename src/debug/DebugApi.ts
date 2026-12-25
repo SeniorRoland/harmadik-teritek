@@ -1,13 +1,16 @@
 import type { Game } from '../core/Game';
 import type { AlignPhase } from '../interact/PhotoAlign';
+import { QUALITY, type QualityLevel } from '../render/quality';
 import type { BeatId, ClueId } from '../story/types';
 
 export interface DebugApi {
   state(): {
-    frames: number; paused: boolean; yaw: number; pitch: number; calls: number; triangles: number;
+    frames: number; loaded: boolean; paused: boolean; yaw: number; pitch: number; calls: number; triangles: number;
     x: number; z: number; eyeY: number;
     /** Ajtónként a nyitottság radiánban. */
     doors: Record<string, number>;
+    /** Az égő lámpák helyiségei. */
+    lamps: string[];
     beat: BeatId; clues: ClueId[]; sequence: string | undefined; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
@@ -16,6 +19,8 @@ export interface DebugApi {
   audio(): { running: boolean; ready: boolean; left: number; right: number };
   look(yaw: number, pitch: number): void;
   teleport(x: number, z: number, yaw: number): void;
+  /** Átkapcsolja a helyiség lámpáját. */
+  lamp(room: string): void;
   findClue(id: ClueId): void;
   skipTo(beat: BeatId): void;
   /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
@@ -57,6 +62,10 @@ function meter(game: Game): { left: number; right: number } {
 
 /** Csak fejlesztői módban, ?debug=1 mellett. A mérföldkövekkel bővül, lásd SPEC 13. */
 export function installDebug(game: Game): void {
+  // A mérés ne változtassa meg a képet ellenőrzés közben; kérésre itt is kipróbálható.
+  if (!new URLSearchParams(location.search).has('probe')) game.probe = undefined;
+  const wanted = new URLSearchParams(location.search).get('quality');
+  if (wanted && wanted in QUALITY) game.setQuality(wanted as QualityLevel);
   const info = game.pipeline.renderer.info;
   info.autoReset = false;
   let calls = 0, triangles = 0, lastFrames = 0;
@@ -80,9 +89,10 @@ export function installDebug(game: Game): void {
 
   window.__game = {
     state: () => ({
-      frames: game.frames, paused: game.paused, yaw: game.yaw, pitch: game.pitch, calls, triangles,
+      frames: game.frames, loaded: game.loaded, paused: game.paused, yaw: game.yaw, pitch: game.pitch, calls, triangles,
       x: game.player.position.x, z: game.player.position.z, eyeY: game.player.eyeY,
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
+      lamps: game.world.litLamps(),
       beat: game.story.state.beat, clues: [...game.story.state.clues],
       sequence: game.story.sequence, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score,
@@ -90,6 +100,7 @@ export function installDebug(game: Game): void {
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
     teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
+    lamp(room) { game.world.toggleLamp(room); },
     findClue(id) { game.story.send({ type: 'clue:found', id }); },
     skipTo(beat) { game.skipTo(beat); },
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },

@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { MODELS, type ModelId } from '../../src/core/assetManifest';
+import { DOORS, SWITCHES, WINDOWS } from '../../src/config';
+import { isOuterDoor } from '../../src/world/openings';
+import { MODELS, type ModelId, OPENING_IDS } from '../../src/core/assetManifest';
 import type { Box } from '../../src/world/layout';
 import { propBoxes } from '../../src/world/propLayout';
 
@@ -8,7 +10,12 @@ const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 &&
 
 it('a listában szereplő darabszám egyezik a lerakottal', () => {
   // Dani mellszobra a záró jelenetben (M6) kerül elő.
-  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust')) expect(boxes(id), id).toHaveLength(MODELS[id].count);
+  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'lightSwitch' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
+    expect(boxes(id), id).toHaveLength(MODELS[id].count);
+  }
+  const outer = DOORS.filter(isOuterDoor).length;
+  expect(MODELS.lightSwitch.count).toBe(SWITCHES.length);
+  expect([MODELS.interiorDoor.count, MODELS.frontDoor.count, MODELS.window.count]).toEqual([DOORS.length - outer, outer, WINDOWS.length]);
 });
 
 it('mindhárom teríték tányérból, pohárból és evőeszközből áll, az asztalon, átfedés nélkül', () => {

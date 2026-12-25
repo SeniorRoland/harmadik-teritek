@@ -1,29 +1,40 @@
+import { SWITCH } from '../config';
+
 /**
- * A szükséges modellek listája. A `size` a helyettesítő doboz mérete méterben (szélesség, magasság, mélység).
- * Ha a fájl hiányzik, a betöltő ezt a szürke dobozt teszi a helyére (SPEC 11).
+ * A szükséges modellek listája. A `size` a tárgy mérete méterben, szemből nézve (szélesség, magasság, mélység):
+ * erre méretezzük a modellt. Ha a fájl hiányzik, ekkora szürke doboz kerül a helyére (SPEC 11).
+ * A `front` ennyi fokkal fordítja a nyers modellt, hogy az eleje +Z felé nézzen.
  */
-export interface ModelAsset { file: string; size: readonly [number, number, number]; count: number }
+export interface ModelAsset { file: string; size: readonly [number, number, number]; count: number; front?: number }
 
 export const MODELS = {
   diningChair: { file: 'models/dining_chair.glb', size: [0.45, 1.0, 0.5], count: 3 },
   diningTable: { file: 'models/dining_table.glb', size: [1.8, 0.76, 0.9], count: 1 },
-  armchair: { file: 'models/armchair.glb', size: [0.8, 1.1, 0.8], count: 1 },
-  fireplace: { file: 'models/fireplace.glb', size: [0.5, 1.2, 1.4], count: 1 },
+  armchair: { file: 'models/armchair.glb', size: [0.8, 1.1, 0.8], count: 2 },
+  fireplace: { file: 'models/fireplace.glb', size: [1.4, 1.2, 0.5], count: 1 },
   firewood: { file: 'models/firewood.glb', size: [0.5, 0.4, 0.35], count: 1 },
   plate: { file: 'models/plate.glb', size: [0.24, 0.03, 0.24], count: 3 },
   glassCup: { file: 'models/glass_cup.glb', size: [0.07, 0.13, 0.07], count: 3 },
   /** Kés, villa és kanál egymás mellett; a hosszuk a tányér széléről befelé mutat. */
   cutlery: { file: 'models/cutlery.glb', size: [0.12, 0.02, 0.21], count: 3 },
-  pot: { file: 'models/pot.glb', size: [0.32, 0.25, 0.32], count: 1 },
-  radio: { file: 'models/radio.glb', size: [0.45, 0.3, 0.2], count: 1 },
+  pot: { file: 'models/pot.glb', size: [0.25, 0.23, 0.32], count: 1 },
+  radio: { file: 'models/radio.glb', size: [0.27, 0.39, 0.1], count: 1 },
   wallClock: { file: 'models/wall_clock.glb', size: [0.3, 0.6, 0.15], count: 1 },
-  dresser: { file: 'models/dresser.glb', size: [1.0, 0.9, 0.45], count: 1 },
+  dresser: { file: 'models/dresser.glb', size: [0.85, 0.9, 0.45], count: 2, front: -90 },
   bed: { file: 'models/bed.glb', size: [1.0, 0.9, 2.0], count: 1 },
-  kitchenCabinet: { file: 'models/kitchen_cabinet.glb', size: [1.2, 0.9, 0.6], count: 2 },
+  kitchenCabinet: { file: 'models/kitchen_cabinet.glb', size: [1.2, 0.9, 0.6], count: 2, front: 90 },
   stove: { file: 'models/stove.glb', size: [0.6, 0.9, 0.6], count: 1 },
   pantryShelf: { file: 'models/pantry_shelf.glb', size: [1.2, 1.9, 0.35], count: 1 },
-  coatRack: { file: 'models/coat_rack.glb', size: [0.1, 0.25, 0.9], count: 1 },
+  coatRack: { file: 'models/coat_rack.glb', size: [0.9, 0.25, 0.1], count: 1 },
+  /** Ajtók és ablak: a helyüket és a lap–tok szétválasztást a `world/openings.ts` végzi. */
+  interiorDoor: { file: 'models/interior_door.glb', size: [0.9, 2.05, 0.05], count: 7 },
+  frontDoor: { file: 'models/front_door.glb', size: [1.0, 2.1, 0.08], count: 2 },
+  window: { file: 'models/window.glb', size: [2.0, 1.4, 0.15], count: 2 },
+  /** A helyét a `world/Switches.ts` adja. */
+  lightSwitch: { file: 'models/light_switch.glb', size: SWITCH.size, count: 5 },
   daniBust: { file: 'models/dani_bust.glb', size: [0.5, 0.6, 0.3], count: 1 },
 } as const satisfies Record<string, ModelAsset>;
 
 export type ModelId = keyof typeof MODELS;
+export const OPENING_IDS = ['interiorDoor', 'frontDoor', 'window'] as const satisfies readonly ModelId[];
+export type OpeningId = (typeof OPENING_IDS)[number];

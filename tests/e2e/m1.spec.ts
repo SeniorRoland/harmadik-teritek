@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures';
-import { begin, state } from './helpers';
+import { begin, nextFrame, state } from './helpers';
 
 /** Kis képen a szoftveres megjelenítő gyorsabb, így kevesebbet kell várni a sétára. */
 const SMALL = { width: 480, height: 270 };
@@ -95,6 +95,7 @@ test.describe('M1: bejárható ház', () => {
   });
 
   test('képernyőkép a fő nézetekből', async ({ page }) => {
+    await page.setViewportSize(SMALL); // nagyban az M5 készít képet
     const errors = await begin(page);
     const views = [
       ['kapu', 6, 28.5, 0], ['bejarat', 6, 12, 0], ['etkezo', 4.3, 8.3, 0.5], ['konyha', 8.4, 3.4, 0.7],
@@ -102,9 +103,8 @@ test.describe('M1: bejárható ház', () => {
       ['celzas', 6, 5.4, 0],
     ] as const;
     for (const [name, x, z, yaw] of views) {
-      const { frames } = await state(page);
       await page.evaluate(([a, b, c]) => (window as any).__game.teleport(a, b, c), [x, z, yaw]);
-      await expect.poll(async () => (await state(page)).frames).toBeGreaterThan(frames + 2);
+      await nextFrame(page);
       await page.screenshot({ path: `test-results/m1-${name}.png` });
     }
     expect(errors).toEqual([]);

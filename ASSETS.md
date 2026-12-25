@@ -8,7 +8,9 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 
 | Fájl | Forrás | Licenc | Megjegyzés |
 | --- | --- | --- | --- |
-| `public/audio/*.ogg` (33 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
+| `public/audio/*.ogg` (34 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
+| `public/textures/{floor,plaster,tile,snow,wood,brick,rug}_*.webp`, `footprint_*.webp`, `frost.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, lábnyom, jégvirág. Azonos nevű fájllal cserélhetők |
+| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye |
 | `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder |
 
 ## Beszerzendő modellek
@@ -28,11 +30,11 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 | `armchair.glb` | Fotel | https://polyhaven.com/a/ArmChair_01 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
 | `dining_table.glb` | Étkezőasztal, kb. 1,8 × 0,9 m | https://polyhaven.com/a/painted_wooden_table | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
 | `fireplace.glb` | Kandalló | https://sketchfab.com/3d-models/fireplace-low-poly-d1473f5f384a411f979b99214de9f2a9 | MaX3Dd | CC Attribution | 2026.12.25 15:00 | |
-| `firewood.glb` | Tűzifa | https://sketchfab.com/3d-models/firewood-lena-f70f030e552c4475844af2501e1a611a | think4you | CC Attribution | 2026.12.25 15:00 | |
+| `firewood.glb` | Tűzifa | https://sketchfab.com/3d-models/firewood-lena-f70f030e552c4475844af2501e1a611a | think4you | CC Attribution | 2026.12.25 15:00 | Egyszerűsítve, 206 ezerről 12 ezer háromszögre |
 | `plate.glb` | Tányér (3×) | https://sketchfab.com/3d-models/simple-food-plate-model-fcc930f44133449ea441f04252feae9c | Marco Zakaria | CC Attribution | 2026.12.25 17:58 | |
-| `glass_cup.glb` | Pohár (3×) | https://sketchfab.com/3d-models/glass-cup-5924ddb59c894d37b74368ae56ae3501 | 𝖎𝖆𝖓\|𝖙𝖍𝖗𝖊𝖊𝕯 (Ian3dfab) | CC Attribution | 2026.12.25 17:59 | |
+| `glass_cup.glb` | Pohár (3×) | https://sketchfab.com/3d-models/glass-cup-5924ddb59c894d37b74368ae56ae3501 | 𝖎𝖆𝖓\|𝖙𝖍𝖗𝖊𝖊𝕯 (Ian3dfab) | CC Attribution | 2026.12.25 17:59 | Egyszerűsítve, 42 ezerről 7 ezer háromszögre |
 | `cutlery.glb` | Kés, villa, kanál (3×) | https://sketchfab.com/3d-models/cc0-cutlery-9b1020ffc76a4aa69cfb1ffc303a8e97 | plaggy | CC Attribution | 2026.12.25 18:01 | |
-| `pot.glb` | Lábas merőkanállal | https://sketchfab.com/3d-models/soviet-saucepan-3975162b88ab4dea9b65af87a306f5bd | _GStep_ | CC Attribution | 2026.12.25 15:00 | |
+| `pot.glb` | Lábas merőkanállal | https://sketchfab.com/3d-models/soviet-saucepan-3975162b88ab4dea9b65af87a306f5bd | _GStep_ | CC Attribution | 2026.12.25 15:00 | Egyszerűsítve, 62 ezerről 13 ezer háromszögre |
 | `radio.glb` | Régi rádió | https://sketchfab.com/3d-models/grundig-radio-fr-250-free-am-fm-sw-a8d7fe770fcf40ba8e257f5c73d2d55b | Gherson | CC Attribution | 2026.12.25 15:00 | |
 | `wall_clock.glb` | Falióra | https://sketchfab.com/3d-models/vintage-wall-clock-634a04c45ef04bc68c5240ae265f8537 | Sousinho | CC Attribution | 2026.12.25 15:00 | |
 | `dresser.glb` | Komód | https://sketchfab.com/3d-models/antique-dresser-0a46621504c24197b5653608f474f73b | Darren McNerney 3D | CC Attribution | 2026.12.25 15:00 | |
@@ -42,10 +44,16 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 | `pantry_shelf.glb` | Kamrapolc | https://polyhaven.com/a/Shelf_01 | Gabriel Radić | CC0 | 2026.12.25 15:00 | |
 | `coat_rack.glb` | Fogas | https://sketchfab.com/3d-models/coat-hat-rack-b53aa4a6c9274284b0b35a229adcaae7 | KodaWowo | CC Attribution | 2026.12.25 15:00 | |
 | `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | | |
+| `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |
+| `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
+| `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |
+| `light_switch.glb` | Villanykapcsoló (5×) | https://sketchfab.com/3d-models/light-switch-v2-textured-88abadabd9414b01b4c1ba761f9b65cd | AMMediaGames | CC Attribution | 2026.12.25 | Egyszerűsített háló, 256 képpontos textúra, a billenő külön mozog |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.
 
-## Beszerzendő textúrák és HDRI
+## Textúrák és HDRI, ha a sajátokat cserélnéd
+
+A játék ezek nélkül is teljes: a felületek saját készítésűek, a tükröződés pedig a kész jelenetből készül, HDRI nélkül.
 
 | Mappa | Mi kell | Forrás | Licenc |
 | --- | --- | --- | --- |

@@ -71,12 +71,12 @@ describe('mozgás', () => {
 
 describe('ütközés', () => {
   it('a falnál sugárnyi távolságban megáll', () => {
-    const { player, run } = setup(9.5, 7);
+    const { player, run } = setup(9.5, 6.5);
     run(4, EAST, RUN);
     expect(player.position.x).toBeCloseTo(HOUSE.width - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
   });
   it('ferdén a falnak futva végigcsúszik rajta', () => {
-    const { player, run } = setup(8, 8);
+    const { player, run } = setup(8.6, 8);
     run(3, Math.PI + 1, RUN);
     expect(player.position.x).toBeGreaterThan(11);
     expect(player.position.z).toBeCloseTo(HOUSE.depth - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
