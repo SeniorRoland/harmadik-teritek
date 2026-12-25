@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures';
-import { advance, begin, load, press, state, watchErrors } from './helpers';
+import { advance, begin, load, press, state, watchErrors, PLAIN } from './helpers';
 
 interface Meter { running: boolean; ready: boolean; left: number; right: number }
 const meter = (page: Page) => page.evaluate(() => (window as any).__game.audio() as Meter);
@@ -40,7 +40,7 @@ test.use({ viewport: { width: 320, height: 180 } });
 test.describe('M3: hang és koppanás', () => {
   test('a hang kattintásra indul, szünetben és nyitott napló mellett áll', async ({ page }) => {
     const errors = watchErrors(page);
-    await load(page);
+    await load(page, PLAIN);
     expect((await meter(page)).ready).toBe(false);
     await press(page, 'Új játék');
     await ready(page);
@@ -57,7 +57,7 @@ test.describe('M3: hang és koppanás', () => {
   });
 
   test('a koppanás előtt csend van, utána a rádió néma marad', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     await ready(page);
     await page.evaluate(() => { const g = (window as any).__game; g.teleport(4, 4, 0); g.advance(0.1); });
     const before = await listen(page, 3000);
@@ -79,7 +79,7 @@ test.describe('M3: hang és koppanás', () => {
   ] as const;
   for (const [name, x, z, yaw, side] of places) {
     test(`a koppanás a kamra felől hallatszik: ${name}`, async ({ page }) => {
-      const errors = await begin(page);
+      const errors = await begin(page, PLAIN);
       await ready(page);
       await directional(page);
       await page.evaluate(([a, b, c]) => {

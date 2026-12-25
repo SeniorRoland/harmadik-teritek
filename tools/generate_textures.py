@@ -160,6 +160,55 @@ def rug():
     save('rug', color, weft * 0.4 + warp * weft * 0.3 + fibre * 0.2, 0.95 * np.ones((N, N)), 3)
 
 
+def bark():
+    """Barázdált fakéreg: függőleges, egymásba futó bordák."""
+    warp = (noise(5, 3, 4) - 0.5) * 0.22
+    ridge = np.zeros((N, N))
+    for count, weight in ((9, 0.6), (17, 0.4)):
+        ridge += weight * np.abs(np.sin(np.pi * count * (X + warp)))
+    crack = 1 - smooth(0.12, 0.5, ridge + 0.35 * (noise(12, 5, 5) - 0.5))
+    fine = noise(90, 30, 3, 0.7)
+    color = mix((0.27, 0.235, 0.20), (0.44, 0.40, 0.35), np.clip(ridge * 0.7 + fine * 0.4, 0, 1))
+    color = mix(color, (0.075, 0.06, 0.05), crack * 0.85)
+    color = mix(color, (0.33, 0.37, 0.27), 0.35 * smooth(0.62, 0.8, noise(6, octaves=4)))
+    save('bark', color, ridge * 0.7 * (1 - crack * 0.6) + fine * 0.15, 0.88 + 0.1 * fine, 7)
+
+
+def needles():
+    """Egy fenyőág felülnézetben, átlátszó háttérrel: balról jobbra nő."""
+    from PIL import ImageDraw
+    size, up = 512, 3
+    image = Image.new('RGBA', (size * up, size * up), (18, 30, 20, 0))
+    draw, s = ImageDraw.Draw(image), size * up
+
+    def twig(x, y, angle, length, width):
+        ex, ey = x + np.cos(angle) * length, y + np.sin(angle) * length
+        steps = int(length / s * 260)
+        for i in range(steps):
+            t = i / steps
+            px, py = x + (ex - x) * t, y + (ey - y) * t
+            size_n = s * 0.034 * (1 - 0.55 * t) * rng.uniform(0.7, 1.15)
+            for side in (-1, 1):
+                a = angle + side * rng.uniform(0.5, 1.05)
+                g = rng.uniform(0.65, 1.25)
+                draw.line((px, py, px + np.cos(a) * size_n, py + np.sin(a) * size_n), fill=(int(30 * g), int(56 * g), int(36 * g), 255), width=up * 2)
+        draw.line((x, y, ex, ey), fill=(58, 42, 30, 255), width=width)
+
+    middle = s / 2
+    for i in range(17):
+        t = 0.05 + 0.86 * i / 17
+        reach = s * 0.47 * (1 - t) ** 0.75 * (0.55 + 0.45 * min(1, t * 5))
+        for side in (-1, 1):
+            twig(t * s, middle, side * rng.uniform(0.75, 1.0), reach * rng.uniform(0.85, 1.1), up * 3)
+    twig(0, middle, 0, s * 0.97, up * 6)
+    small = image.resize((size, size), Image.LANCZOS)
+    # Az átlátszó képpontok színe is zöld, hogy a szélük ne sötétedjen.
+    data = np.array(small)
+    data[data[..., 3] < 8, :3] = (30, 50, 34)
+    Image.fromarray(data).save(OUT / 'needles.webp', quality=90, method=6, exact=True)
+    print('needles')
+
+
 def frost():
     """Jégvirág egy ablaktáblára: a szélektől befelé nőnek a tűk, alul megült hó, középen tiszta üveg."""
     n = N // 2
@@ -230,6 +279,6 @@ def footprint():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, snow, wood, footprint, brick, rug, frost)}
+    every = {f.__name__: f for f in (floor, plaster, tile, snow, wood, footprint, brick, rug, frost, bark, needles)}
     for name in sys.argv[1:] or every:
         every[name]()

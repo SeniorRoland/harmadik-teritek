@@ -2,11 +2,11 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  // A kész látványt a processzor rajzolja, öt teszt párhuzamosan: egy kép akár egy másodperc.
+  // A kész látványt a processzor rajzolja, négy teszt párhuzamosan: egy kép akár egy másodperc.
   timeout: 120_000,
   expect: { timeout: 15_000 },
   fullyParallel: true,
-  workers: 5,
+  workers: 4,
   outputDir: 'test-results',
   use: {
     baseURL: 'http://localhost:5173',

@@ -1,7 +1,7 @@
 import { expect, type Page, test } from './fixtures';
 import { FAMILY_PHOTO_ALIGN as F } from '../../src/config';
 import { CLUE_POSES, lookAt } from '../cluePoses';
-import { advance, align, begin, nextFrame, state } from './helpers';
+import { advance, align, begin, nextFrame, state, PLAIN } from './helpers';
 
 /** Leveszi a képet a falról. */
 async function take(page: Page): Promise<void> {
@@ -93,7 +93,7 @@ test.describe('M4: fotóillesztés', () => {
   });
 
   test('rossz helyen nem illeszkedik, a kép visszatehető és újra levehető', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     await take(page);
     await page.keyboard.press('KeyE');
     await advance(page, 5);

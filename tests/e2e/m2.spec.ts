@@ -1,7 +1,7 @@
 import type { ClueId } from '../../src/story/types';
 import { CLUE_POSES, lookAt } from '../cluePoses';
 import { expect, type Page, test } from './fixtures';
-import { advance, align, begin, load, nextFrame, press, state, watchErrors } from './helpers';
+import { advance, align, begin, load, nextFrame, press, state, watchErrors, PLAIN } from './helpers';
 
 const subtitle = (page: Page) => page.locator('.subtitle');
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/m2-${name}.png` });
@@ -49,14 +49,14 @@ test.describe('M2: történet', () => {
     await advance(page, 17);
     await expect(page.locator('.blackout')).toHaveCSS('opacity', '0');
     const s = await state(page);
-    expect([s.beat, s.x, s.z]).toEqual(['approach', 6, 28.5]);
+    expect([s.beat, s.x, s.z]).toEqual(['approach', -26, 28.6]);
     expect(errors).toEqual([]);
   });
 
   test('végigjátszható a koppanásig, és frissítés után onnan folytatódik', async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width: 480, height: 270 });
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     await collect(page, 'footprints');
     await expect(subtitle(page)).toHaveText('Valaki jött. De nem ment el.');
     await page.evaluate(() => { const g = (window as any).__game; g.teleport(6, -2, 0); g.advance(0.05); });
@@ -68,7 +68,7 @@ test.describe('M2: történet', () => {
     expect((await state(page)).beat).toBe('rumble');
     await advance(page, 7);
     await page.reload();
-    await load(page);
+    await load(page, PLAIN);
     await press(page, 'Folytatás');
     expect(await state(page)).toMatchObject({ beat: 'rumble', clues: expect.arrayContaining(['footprints', 'table']) });
 
@@ -81,7 +81,7 @@ test.describe('M2: történet', () => {
     // A jelenet közben kilépő játékos a jelenet elejéről folytatja, ugyanott állva.
     const before = await state(page);
     await page.reload();
-    await load(page);
+    await load(page, PLAIN);
     await press(page, 'Folytatás');
     const after = await state(page);
     expect(after).toMatchObject({ beat: 'knock', sequence: 'knock' });
@@ -121,7 +121,7 @@ test.describe('M2: történet', () => {
   });
 
   test('a napló megállítja az időt, és mutatja a nyomokat meg a kérdéseket', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     await page.evaluate(() => {
       const g = (window as any).__game;
       g.teleport(6, 6, 0);
@@ -150,7 +150,7 @@ test.describe('M2: történet', () => {
   test('sérült mentésnél csak új játék indítható', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('harmadik-teritek:save:v1', '{oops'));
     const errors = watchErrors(page);
-    await load(page);
+    await load(page, PLAIN);
     await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Új játék' })).toBeVisible();
     expect(errors).toEqual([]);

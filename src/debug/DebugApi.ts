@@ -64,6 +64,7 @@ function meter(game: Game): { left: number; right: number } {
 export function installDebug(game: Game): void {
   // A mérés ne változtassa meg a képet ellenőrzés közben; kérésre itt is kipróbálható.
   if (!new URLSearchParams(location.search).has('probe')) game.probe = undefined;
+  game.plain = new URLSearchParams(location.search).has('plain');
   const wanted = new URLSearchParams(location.search).get('quality');
   if (wanted && wanted in QUALITY) game.setQuality(wanted as QualityLevel);
   const info = game.pipeline.renderer.info;

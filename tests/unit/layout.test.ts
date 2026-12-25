@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOORS, HOUSE, WINDOWS, YARD } from '../../src/config';
+import { DOORS, HOUSE, STREET, WINDOWS, YARD } from '../../src/config';
 import { type Box, houseLayout, yardLayout } from '../../src/world/layout';
 
 const house = houseLayout();
@@ -53,9 +53,15 @@ describe('az udvar', () => {
   const yard = yardLayout();
   const blocked = (x: number, z: number) => yard.barriers.some((b) => inside(b, x, 0.4, z));
   it('a határ körben zárt', () => {
-    const { x0, x1, z0, z1 } = YARD.bounds;
-    for (let x = x0; x <= x1; x += 0.25) expect(blocked(x, z0) && blocked(x, z1), `x=${x}`).toBe(true);
-    for (let z = z0; z <= z1; z += 0.25) expect(blocked(x0, z) && blocked(x1, z), `z=${z}`).toBe(true);
+    const { x0, x1, z0 } = YARD.bounds, { walk, ridge } = STREET;
+    for (let x = x0; x <= x1; x += 0.25) expect(blocked(x, z0), `x=${x}`).toBe(true);
+    for (let z = z0; z <= YARD.gate.z; z += 0.25) expect(blocked(x0, z) && blocked(x1, z), `z=${z}`).toBe(true);
+    // Az utca a szomszédok kerítése, a túloldali túrás és a két végén a hófúvás között zárt.
+    for (let x: number = walk.x0; x <= walk.x1; x += 0.25) {
+      expect(blocked(x, ridge.south), `túloldal x=${x}`).toBe(true);
+      if (x < x0 || x > x1) expect(blocked(x, YARD.gate.z), `szomszéd x=${x}`).toBe(true);
+    }
+    for (let z: number = YARD.gate.z; z <= ridge.south; z += 0.25) expect(blocked(walk.x0, z) && blocked(walk.x1, z), `utcavég z=${z}`).toBe(true);
   });
   it('a kerítésen csak a kapunál lehet bemenni', () => {
     for (let x = YARD.bounds.x0; x <= YARD.bounds.x1; x += 0.25) {

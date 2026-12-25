@@ -1,6 +1,6 @@
 import { REFLECTION_TIMELINE as T } from '../../src/config';
 import { expect, type Page, test } from './fixtures';
-import { advance, advanceTo, begin, load, nextFrame, press, state, watchErrors } from './helpers';
+import { advance, advanceTo, begin, load, nextFrame, press, state, watchErrors, PLAIN } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const slide = (page: Page, name: string, value: number) => page.getByRole('slider', { name }).fill(String(value));
@@ -48,7 +48,9 @@ test.describe('M7: menü és beállítások', () => {
   });
 
   test('a beállítások azonnal hatnak, és megmaradnak', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
+    // Az utca a legdrágább nézet; a beállításokhoz mindegy, hol áll a játékos.
+    await page.evaluate(() => (window as any).__game.teleport(6, -4, 0));
     await page.evaluate(() => document.exitPointerLock());
     await button(page, 'Beállítások').click();
     await page.getByLabel('Minőség').selectOption('Közepes');
@@ -82,7 +84,7 @@ test.describe('M7: menü és beállítások', () => {
     await page.evaluate(() => document.exitPointerLock());
     await button(page, 'Vissza a főmenübe').click();
     await expect(page.getByText('Fejhallgató ajánlott.')).toBeVisible();
-    await load(page);
+    await load(page, PLAIN);
     await button(page, 'Beállítások').click();
     await expect(page.getByRole('slider', { name: 'Látószög' })).toHaveValue('75');
     await expect(page.getByLabel('Fejmozgás')).not.toBeChecked();

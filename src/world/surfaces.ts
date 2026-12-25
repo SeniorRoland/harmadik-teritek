@@ -1,9 +1,10 @@
-import { MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture, Vector2 } from 'three';
+import { DoubleSide, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, type Texture, Vector2 } from 'three';
 import { SURFACES } from '../config';
+import { litByStreet, snowOnTop } from './streetLight';
 
 export type SurfaceId = keyof typeof SURFACES;
 export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
-const PLAIN: Readonly<Record<SurfaceId, number>> = { floor: 0x4a3524, plaster: 0xb5a98f, tile: 0x6b4a3a, snow: 0xc4ccd8, wood: 0x6d6e60, brick: 0x7a4030, rug: 0x5a2f28 };
+const PLAIN: Readonly<Record<SurfaceId, number>> = { floor: 0x4a3524, plaster: 0xb5a98f, tile: 0x6b4a3a, snow: 0xc4ccd8, wood: 0x6d6e60, brick: 0x7a4030, rug: 0x5a2f28, bark: 0x4a4038 };
 
 /**
  * A ház és az udvar felületei. Textúra nélkül is használhatók, így a világ megjelenítő nélkül is felépül;
@@ -13,7 +14,9 @@ export class Surfaces {
   readonly materials = Object.fromEntries(SURFACE_IDS.map((id) => [id, new MeshStandardMaterial({
     color: PLAIN[id], roughness: 0.9, name: id,
   })])) as Record<SurfaceId, MeshStandardMaterial>;
-  readonly outside: MeshStandardMaterial[] = [];
+  /** Fenyőágak: átlátszó képű lapok, mindkét oldalról. */
+  readonly needles = litByStreet(new MeshStandardMaterial({ color: 0x22361f, roughness: 0.95, side: DoubleSide, name: 'needles' }), 'street-needles', snowOnTop(0.74, 1.12));
+  readonly outside: MeshStandardMaterial[] = [this.needles];
   private readonly variants: { id: SurfaceId; material: MeshStandardMaterial }[] = [];
 
   /** Ugyanaz a felület külön beállításokkal, például saját fénytérképpel. */
@@ -42,9 +45,16 @@ export class Surfaces {
     }
   }
 
-  /** Kinti felület: az éjszakai ég tükröződését kapja. */
+  setNeedles(map: Texture): void {
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 4;
+    this.needles.setValues({ map, alphaTest: 0.35, color: 0xffffff });
+    this.needles.needsUpdate = true;
+  }
+
+  /** Kinti felület: az éjszakai ég tükröződését és az utcai lámpák fényét kapja. */
   outdoor(id: SurfaceId, color = 0xffffff): MeshStandardMaterial {
-    const material = this.variant(id, color);
+    const material = litByStreet(this.variant(id, color));
     this.outside.push(material);
     return material;
   }

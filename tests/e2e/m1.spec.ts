@@ -1,5 +1,5 @@
 import { expect, type Page, test } from './fixtures';
-import { begin, nextFrame, state } from './helpers';
+import { begin, nextFrame, state, PLAIN } from './helpers';
 
 /** Kis képen a szoftveres megjelenítő gyorsabb, így kevesebbet kell várni a sétára. */
 const SMALL = { width: 480, height: 270 };
@@ -37,10 +37,12 @@ test.describe('M1: bejárható ház', () => {
 
   test('valódi billentyűkkel: kapu, bejárat, nappali', async ({ page }) => {
     await page.setViewportSize(SMALL);
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     const { walk, open } = controls(page);
     const start = await state(page);
-    expect([start.x, start.z]).toEqual([6, 28.5]);
+    expect([start.x, start.z]).toEqual([-26, 28.6]);
+    await walk(-24, 28.6); // az utcán a kapu felé
+    await page.evaluate(() => (window as any).__game.teleport(6, 28.5, 0));
     await page.keyboard.down('ShiftLeft');
     await walk(6, 24); // át a kapun
     await page.keyboard.up('ShiftLeft');
@@ -53,7 +55,7 @@ test.describe('M1: bejárható ház', () => {
 
   test('valódi billentyűkkel: háló, konyha, kamra', async ({ page }) => {
     await page.setViewportSize(SMALL);
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     const { walk, open } = controls(page);
     await page.evaluate(() => (window as any).__game.teleport(6, 6.5, 0));
     await open('hall-bedroom', EAST); await walk(8.5, 6.5); await walk(6, 6.5); await walk(6, 5.4);
@@ -63,7 +65,7 @@ test.describe('M1: bejárható ház', () => {
   });
 
   test('szünetben nem mozog, zárt ajtó nem nyílik, guggolni lehet', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     await page.evaluate(() => (window as any).__game.teleport(7, 1.2, 0));
     await page.waitForTimeout(300);
     await page.keyboard.press('KeyE');
@@ -81,7 +83,7 @@ test.describe('M1: bejárható ház', () => {
   });
 
   test('a nyitott ajtóra célozva „Becsuk” látszik, és az ajtó becsukható', async ({ page }) => {
-    const errors = await begin(page);
+    const errors = await begin(page, PLAIN);
     const { open } = controls(page);
     await page.evaluate(() => (window as any).__game.teleport(6, 5.4, 0));
     await open('hall-kitchen', NORTH);

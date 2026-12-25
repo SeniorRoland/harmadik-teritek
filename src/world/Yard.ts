@@ -1,4 +1,4 @@
-import { Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, type MeshStandardMaterial, SphereGeometry, type Texture } from 'three';
+import { Float32BufferAttribute, Group, Mesh, type MeshStandardMaterial, type Texture } from 'three';
 import { LIGHTMAP, PICKET, YARD } from '../config';
 import { boxesGeometry } from './boxes';
 import { type Box, yardLayout } from './layout';
@@ -26,7 +26,7 @@ export function pickets(b: Box): Box[] {
   return out;
 }
 
-/** Az udvar: hó, kerítés kapunyílással, távoli falusi fények. */
+/** Az udvar: hó és kerítés kapunyílással. */
 export function createYard(surfaces: Surfaces): { object: Group; setLightmap(map: Texture): void } {
   const layout = yardLayout();
   const object = new Group();
@@ -38,19 +38,12 @@ export function createYard(surfaces: Surfaces): { object: Group; setLightmap(map
     return mesh;
   };
   const snow = surfaces.outdoor('snow');
-  const ground = add([...layout.ground, ...layout.snowbank], snow).geometry;
+  const ground = add(layout.ground, snow).geometry;
   const p = ground.getAttribute('position'), uv: number[] = [];
   for (let i = 0; i < p.count; i++) uv.push(...groundUv(p.getX(i), p.getZ(i)));
   ground.setAttribute('uv1', new Float32BufferAttribute(uv, 2));
   add(layout.fence.flatMap(pickets), surfaces.outdoor('wood', 0x7d6e60));
 
-  const lamp = new SphereGeometry(YARD.villageLightRadius, 8, 6);
-  const glow = new MeshBasicMaterial({ color: 0xffc27a, fog: false });
-  for (const l of YARD.villageLights) {
-    const mesh = new Mesh(lamp, glow);
-    mesh.position.set(l.x, l.y, l.z);
-    object.add(mesh);
-  }
   return {
     object,
     setLightmap(map) {

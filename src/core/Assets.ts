@@ -55,6 +55,10 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     map.anisotropy = 8;
     world.setFrost(map);
   })());
+  jobs.push((async () => {
+    const map = await texture('textures/needles.webp');
+    if (map) world.surfaces.setNeedles(map);
+  })());
   for (const id of SURFACE_IDS) jobs.push((async () => {
     const [color, normal, rough] = await Promise.all(['color', 'normal', 'rough'].map((k) => texture(`textures/${id}_${k}.webp`)));
     if (color && normal && rough) world.surfaces.apply(id, { color, normal, rough });

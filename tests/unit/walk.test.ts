@@ -160,7 +160,7 @@ it('a kaputól minden nyitható helyiségbe be lehet jutni, és a házat körbe 
     expect(d?.toggle()).toBe(true);
     run(1.5, yaw, IDLE);
   };
-  for (const [x, z] of [[6, 11], [-3, 11], [-3, -3], [15, -3], [15, 11], [6, 10.3]] as const) go(x, z);
+  for (const [x, z] of [[6, 28.6], [6, 11], [-3, 11], [-3, -3], [15, -3], [15, 11], [6, 10.3]] as const) go(x, z);
   open(NORTH); go(6, 6.5);
   open(WEST); go(3, 6.5); go(6, 6.5);
   open(EAST); go(9, 6.5); go(6, 6.5); go(6, 5.4);

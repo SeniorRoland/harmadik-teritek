@@ -21,7 +21,7 @@ Jelölések: **KELL** = kötelező, **JÓ LENNE** = elhagyható, **KÉSŐBB** = 
 
 Egy önállóan végigjátszható, 15–20 perces fejezet asztali böngészőre. Azt kell eldöntenie, hogy a játék hangulata működik-e.
 
-**A fejezet íve:** Dani a kapunál áll, meglátja a befelé tartó lábnyomokat, belép az üres házba, átvizsgálja, meghallja a három koppanást, végül az ablakban felismeri a saját arcát az ismeretlen férfiéban.
+**A fejezet íve:** Dani a falu széléről a havas utcán a kapuig gyalogol, meglátja a befelé tartó lábnyomokat, belép az üres házba, átvizsgálja, meghallja a három koppanást, végül az ablakban felismeri a saját arcát az ismeretlen férfiéban.
 
 **Benne van**
 
@@ -181,9 +181,11 @@ Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 
 ### Udvar
 
-- Határ: x −9…21, z −8…30. Kapu: (6,0; 27,0). Játékos kezdőhelye: (6,0; 28,5), észak felé néz.
+- Udvar: x −9…21, z −8…27, körben kerítés. Kapu: (6,0; 27,0). Játékos kezdőhelye a falu szélén, a járdán: (−26; 28,6), kelet felé, a kapu irányába néz.
 - A játékos a házat körbe tudja járni. Ez bizonyíték: máshol nincs lábnyom.
-- Kerítésen túl kódolt sötétség, távolban 3–4 falusi fénypont. Elhagyni nem lehet.
+- A kapu előtt kelet–nyugati utca: letaposott járda, túrás, keréknyomos úttest. Dani kb. 30 métert gyalogol rajta a kapuig. Bejárható: x −30…25, z 27…36; a két végét hófúvás, a túloldalát túrás zárja. Elhagyni nem lehet.
+- Az utca két oldalán szomszéd házak világító ablakokkal és füstölő kéményekkel, sárga közvilágítás, csupasz fák és havas fenyők. Csak látvány: a házakba nem lehet bemenni, ember nem látszik.
+- Enyhe köd: a kapuból a nagyapa háza még látszik, az utca vége már nem.
 
 ---
 
@@ -191,7 +193,7 @@ Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 
 | Lépés | Belépési feltétel | Mi történik |
 | --- | --- | --- |
-| `intro` | Új játék | Fekete kép, Antal hangüzenete felirattal, majd képfelnyílás a kapunál |
+| `intro` | Új játék | Fekete kép, Antal hangüzenete felirattal, majd képfelnyílás az utcán, a falu szélén |
 | `approach` | Intro vége | Hóesés, távoli rádió a házból. A `footprints` itt gyűjthető |
 | `explore` | Belépés a házba | Ajtó becsukódik, bent meleg fény, rádió, tűz |
 | `rumble` | Legalább 4 nyom, köztük `table` | 8 mp várakozás, majd mély döndülés a padló alól, poharak megcsördülnek |
@@ -459,7 +461,9 @@ declare module 'n8ao' {
 
 - **Lábnyomok:** előre elhelyezett, normáltérképes lenyomatok a kaputól a bejáratig, bal–jobb váltással, 0,70 m lépéshosszal, 43-as mérettel. Csak befelé mutatnak.
 - **Dani nyomai:** járás közben keletkeznek, `InstancedMesh`, legfeljebb 400 darab. Láthatóan kisebbek (41-es).
-- **Hóesés:** 3000–6000 részecske a kamera körüli 20 m-es dobozban, a házban nem látszik.
+- **Hóesés:** erős, szeles; kb. 26 000 részecske a kamera körüli 22 m-es dobozban, a házban nem látszik. Az utcai lámpák fénye megvilágítja.
+- **Levegő:** kint hideg köd, bent lassan kavargó, a tűz felé derengő füst. A kettőt a ház doboza választja el (`src/render/atmosphere.ts`). Az étkezőlámpa alatt halvány fénykúp látszik.
+- **Tűz:** térbeli láng elszenesedett, izzó hasábok fölött, parázzsal és szikrákkal. Csökkentett villódzásnál mind lassú.
 - **Gőz a tányérok fölött:** 3 áttetsző, zajjal mozgatott lap tányéronként.
 
 ### 9.4 Teljesítménykeret
@@ -590,7 +594,7 @@ Minden mérföldkő végén: `npm run typecheck`, `npm test`, `npm run build` hi
 
 - Csak fejlesztői buildben, `?debug=1` mellett létezik a `window.__game`: `teleport(x, z, yaw)`, `findClue(id)`, `state()`, `skipTo(beat)`, `renderFamilyPhoto()`.
 - A teszt végigviszi a történetet az introtól az `end` lépésig, és elbukik bármely konzolhibánál.
-- Képernyőkép készül az 5 fő nézetből: kapu, étkező, konyha, kamra, ablak.
+- Képernyőkép készül a 6 fő nézetből: utca, kapu, étkező, konyha, kamra, ablak.
 - Fej nélküli Chromium kapcsolói: `--use-angle=swiftshader --enable-unsafe-swiftshader`. Sebességet itt ne mérj.
 
 ---

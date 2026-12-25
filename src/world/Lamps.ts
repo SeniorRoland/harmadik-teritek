@@ -1,6 +1,8 @@
-import { type BufferGeometry, CircleGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, type Object3D, SpotLight, type Texture } from 'three';
+import {
+  AdditiveBlending, type BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, MathUtils, Mesh, MeshStandardMaterial, type Object3D, ShaderMaterial, SpotLight, type Texture,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { HOUSE, LAMP_MODEL, LIGHTS } from '../config';
+import { FOG, HOUSE, LAMP_MODEL, LIGHTS } from '../config';
 import { boxesGeometry } from './boxes';
 import { bounds, flatten, type Part } from './openings';
 import { RoomMaterials } from './RoomMaterials';
@@ -19,6 +21,7 @@ type PieceName = 'bulb' | 'inside' | 'body';
 export class Lamps {
   readonly object = new Group();
   readonly light: SpotLight;
+  private readonly shaft = createShaft();
   private readonly materials = new RoomMaterials();
   private readonly mounts: { room: string; y: number; width: number; group: Group }[];
   private glows: { room: string; material: MeshStandardMaterial; strength: number }[] = [];
@@ -49,7 +52,7 @@ export class Lamps {
     light.shadow.normalBias = 0.02;
     light.shadow.camera.near = 0.1;
     this.light = light;
-    this.object.add(light, light.target);
+    this.object.add(light, light.target, this.shaft);
   }
 
   attach(model: Object3D): void {
@@ -104,11 +107,33 @@ export class Lamps {
   /** A felsorolt helyiségek lámpája ég. A fény nem tűnik el, csak nullára csökken, így nem kell új árnyalóprogram. */
   show(lit: ReadonlySet<string>): void {
     this.lit = lit;
+    this.shaft.visible = lit.has(lamp.room);
     this.light.intensity = lit.has(lamp.room) ? lamp.intensity : 0;
     for (const { room, material, strength } of this.glows) material.emissiveIntensity = lit.has(room) ? strength : 0;
   }
 
   setEnvironment(room: string, map: Texture): void { this.materials.setEnvironment(room, map); }
+}
+
+/** A lámpa fényében látszó füst: lefelé táguló, elhaló kúp. */
+function createShaft(): Mesh {
+  const { top, bottom, length, strength } = FOG.shaft;
+  const shaft = new Mesh(new CylinderGeometry(top, bottom, length, 40, 1, true).translate(0, -length / 2, 0), new ShaderMaterial({
+    uniforms: { color: { value: new Color(lamp.color).multiplyScalar(strength) } },
+    vertexShader: 'varying float vUp; varying vec3 vN, vWorld; void main() { vUp = uv.y; vN = normal; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: /* glsl */ `
+      uniform vec3 color; varying float vUp; varying vec3 vN, vWorld;
+      void main() {
+        vec3 eye = cameraPosition - vWorld;
+        // Az asztalhoz hajolva ne legyen a néző arcában éles lap.
+        float a = pow(abs(dot(normalize(vN), normalize(eye))), 2.0) * vUp * vUp * smoothstep(0.3, 1.4, length(eye));
+        gl_FragColor = vec4(color * a, 1.0);
+      }`,
+    transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
+  }));
+  shaft.name = 'shaft';
+  shaft.position.set(lamp.x, lamp.y, lamp.z);
+  return shaft;
 }
 
 /** A mennyezeti lámpák ernyői a fénytérképhez: a fémernyő nem engedi át felfelé a fényt. */

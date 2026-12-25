@@ -20,6 +20,9 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** Falu és tükröződés nélkül: azoknak a teszteknek, amelyek nem a látványt nézik. */
+export const PLAIN = 'low&plain';
+
 /** Alapból alacsony minőségen: a szoftveres megjelenítőnek ez is lassú. */
 export async function load(page: Page, quality = 'low'): Promise<void> {
   await page.goto(`/?debug=1&quality=${quality}`);

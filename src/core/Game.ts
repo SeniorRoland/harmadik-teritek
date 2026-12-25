@@ -33,6 +33,8 @@ import { Dust } from '../world/Dust';
 import { Lighting } from '../world/Lighting';
 import { roomAt } from '../world/rooms';
 import { World } from '../world/World';
+import { isInsideHouse } from '../world/layout';
+import { Village } from '../world/Village';
 import { ZoneTracker } from '../world/zones';
 import { loadAssets } from './Assets';
 import { Input } from './Input';
@@ -71,6 +73,8 @@ export class Game {
   paused = true;
   /** Minden betöltött, indítható a játék. */
   loaded = false;
+  /** Hibakereséshez: falu, tükröződés és bányászfotó nélkül gyorsabban indul. A látványt nem nézi, aki kéri. */
+  plain = false;
   quality: QualityLevel = loadQuality() ?? 'medium';
   /** Csak az első indításkor mér. */
   probe: QualityProbe | undefined = loadQuality() ? undefined : new QualityProbe((q) => { this.setQuality(q); saveQuality(q); });
@@ -85,6 +89,7 @@ export class Game {
   private readonly timer = new THREE.Timer();
   private readonly director = new SoundDirector(this.world, this.player, this.audio);
   private readonly lighting = new Lighting(this.scene);
+  private readonly village = new Village(this.world.surfaces);
   private readonly dust = new Dust();
   private readonly subtitles = new Subtitles();
   private readonly blackout = new Blackout();
@@ -107,7 +112,7 @@ export class Game {
   private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.scene.add(this.world.object, this.dust.object, this.audio.object, this.camera, this.reflection.glass);
+    this.scene.add(this.world.object, this.village.object, this.dust.object, this.audio.object, this.camera, this.reflection.glass);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
@@ -160,13 +165,17 @@ export class Game {
         this.world.setGroundLightmap(snow.texture);
       }
       renderer.shadowMap.needsUpdate = true;
-      captureProbes(renderer, this.scene, this.world, (lit) => {
+      // A falu és a hó a szobák tükröződésében nem látszik, a hatvan felvételen viszont sokat lassítana.
+      const outdoors = [this.village.object, this.world.snowfall.object];
+      for (const o of outdoors) o.visible = false;
+      if (!this.plain) captureProbes(renderer, this.scene, this.world, (lit) => {
         this.world.lamps.show(lit);
         for (const m of this.mixers) m.mix(renderer, lit);
       });
+      for (const o of outdoors) o.visible = !this.plain;
       this.world.lamps.show(this.world.shownLamps());
     }
-    if (faces.dani && faces.antal) this.developPhoto(faces.dani, faces.antal);
+    if (faces.dani && faces.antal && !this.plain) this.developPhoto(faces.dani, faces.antal);
     if (faces.dani) this.reflection.attach(faces.dani);
     this.applyLamps();
     await renderer.compileAsync(this.scene, this.camera);
@@ -234,6 +243,8 @@ export class Game {
       }
       this.placeCamera();
       this.world.animate(delta, this.camera.position, innerHeight * this.pipeline.renderer.getPixelRatio(), this.reflecting, this.closing?.flare);
+      this.village.update(delta, isInsideHouse(this.camera.position.x, this.camera.position.z, 0));
+      this.lighting.update(delta);
       if (this.world.lampsDirty) this.applyLamps();
       if (this.world.shadowsDirty) {
         this.world.shadowsDirty = false;

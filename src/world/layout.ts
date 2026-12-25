@@ -1,12 +1,12 @@
-import { DOOR, DOORS, HOUSE, ROOMS, STRUCTURE, WINDOWS, YARD } from '../config';
+import { DOOR, DOORS, HOUSE, ROOMS, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD } from '../config';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 
 export interface HouseLayout { walls: Box[]; floor: Box; ceiling: Box; glass: Box[] }
 export interface YardLayout {
-  ground: Box[]; fence: Box[]; snowbank: Box[];
-  /** Minden, ami az udvaron megállít. */
+  ground: Box[]; fence: Box[];
+  /** Minden, ami az udvaron és az utcán megállít. */
   barriers: Box[];
 }
 
@@ -97,24 +97,33 @@ export function yardLayout(): YardLayout {
     box(axis, from - thickness / 2, to + thickness / 2, at - thickness / 2, at + thickness / 2, 0, height);
   const fenceLine = (axis: 'x' | 'z', from: number, to: number, at: number) =>
     barrier(axis, from, to, at, YARD.fenceHeight, YARD.fenceThickness);
-  const bankLine = (axis: 'x' | 'z', from: number, to: number, at: number) =>
-    barrier(axis, from, to, at, YARD.snowbankHeight, YARD.snowbankThickness);
 
   const post = YARD.gateWidth / 2 + YARD.fenceThickness / 2;
   const fence = [
     fenceLine('x', b.x0, b.x1, b.z0), fenceLine('z', b.z0, gate.z, b.x0), fenceLine('z', b.z0, gate.z, b.x1),
     fenceLine('x', b.x0, gate.x - post, gate.z), fenceLine('x', gate.x + post, b.x1, gate.z),
   ];
-  const snowbank = [
-    bankLine('x', b.x0, b.x1, b.z1), bankLine('z', gate.z, b.z1, b.x0), bankLine('z', gate.z, b.z1, b.x1),
+  // Az utca: a szomszédok kerítése, a két végén hófúvás, középen a túrás, amelyen csak a nyílásoknál lehet átmenni.
+  const { walk, ridge, ridgeGaps, gapWidth } = STREET, end = ridge.south;
+  const cuts = [walk.x0, ...ridgeGaps.flatMap((g) => [g - gapWidth / 2, g + gapWidth / 2]), walk.x1];
+  const solid = (x0: number, x1: number, at: number): Box => ({ x0, x1, z0: at - ridge.thickness / 2, z1: at + ridge.thickness / 2, y0: 0, y1: 1.2 });
+  const street = [
+    fenceLine('x', walk.x0, b.x0, gate.z), fenceLine('x', b.x1, walk.x1, gate.z),
+    ...[walk.x0, walk.x1].map((x) => barrier('z', gate.z, end, x, 1.4, 0.4)),
+    solid(walk.x0, walk.x1, ridge.south),
+    ...Array.from({ length: cuts.length / 2 }, (_, i) => solid(cuts[2 * i]!, cuts[2 * i + 1]!, ridge.north)),
   ];
+  const trunks = TREES.filter((t) => t.x > b.x0 && t.x < b.x1 && t.z > b.z0 && t.z < gate.z).map((t) => {
+    const r = TREE.collider * t.scale;
+    return { x0: t.x - r, x1: t.x + r, z0: t.z - r, z1: t.z + r, y0: 0, y1: 2.2 };
+  });
   return {
     // A ház alatt nincs talaj, így a padlóval nem esik egy síkba.
     ground: [
       ground(b.x0 - m, b.x1 + m, b.z0 - m, -o), ground(b.x0 - m, b.x1 + m, HOUSE.depth + o, b.z1 + m),
       ground(b.x0 - m, -o, -o, HOUSE.depth + o), ground(HOUSE.width + o, b.x1 + m, -o, HOUSE.depth + o),
     ],
-    fence, snowbank, barriers: [...fence, ...snowbank],
+    fence, barriers: [...fence, ...street, ...trunks],
   };
 }
 

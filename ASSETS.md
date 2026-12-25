@@ -11,7 +11,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
 | `public/audio/*.ogg` (34 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs | Saját készítés. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
-| `public/textures/{floor,plaster,tile,snow,wood,brick,rug}_*.webp`, `footprint_*.webp`, `frost.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, lábnyom, jégvirág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, csempe, hó, fa, tégla, szőnyeg, lábnyom, jégvirág |
+| `public/textures/{floor,plaster,tile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, csempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder | – |
 

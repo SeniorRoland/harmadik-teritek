@@ -1,4 +1,4 @@
-import { PLAYER, ROOMS, YARD } from '../../../src/config';
+import { PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
 import { PlayerController } from '../../../src/player/PlayerController';
 import { houseLayout } from '../../../src/world/layout';
 import { World } from '../../../src/world/World';
@@ -37,7 +37,7 @@ export function rush(x: number, z: number, seed: number): number {
   const player = new PlayerController(world.colliders);
   player.teleport(x, z);
   const rnd = random(seed);
-  const p = player.position, b = YARD.bounds;
+  const p = player.position, b = YARD.bounds, { walk, ridge } = STREET;
   let yaw = 0, left = 0, frames = 0;
   for (let t = 0; t < 300; t += DT, frames++) {
     if ((left -= DT) <= 0) {
@@ -49,7 +49,9 @@ export function rush(x: number, z: number, seed: number): number {
     const at = `t=${t.toFixed(2)} x=${p.x} z=${p.z}`;
     const room = ROOMS.find((r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1);
     if (room && !room.accessible) throw new Error(`Zárt helyiségben: ${at}`);
-    if (p.x < b.x0 || p.x > b.x1 || p.z < b.z0 || p.z > b.z1 || Math.abs(p.y) > 1e-6) throw new Error(`Kijutott: ${at}`);
+    const onStreet = p.z > YARD.gate.z && p.z < ridge.south && p.x > walk.x0 && p.x < walk.x1;
+    const inYard = p.z <= YARD.gate.z && p.z > b.z0 && p.x > b.x0 && p.x < b.x1;
+    if ((!onStreet && !inYard) || Math.abs(p.y) > 1e-6) throw new Error(`Kijutott: ${at}`);
     if (walls.some((w) => p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1)) throw new Error(`Falban: ${at}`);
     if (frames % 60 === 0 && !canMove(world, p.x, p.z)) throw new Error(`Elakadt: ${at}`);
   }

@@ -8,7 +8,8 @@ export const PLAYER = {
   stepHeight: 0.25, headBob: 0.015, strideLength: 0.7,
   /** A szemmagasság (guggolás, lépcső) ennyi idő alatt simul be. */
   eyeSmoothTime: 0.08,
-  start: { x: 6, z: 28.5, yawDeg: 0 }, // 0 fok = észak (-Z)
+  /** A falu széle, a járdán: 0 fok = észak (-Z), −90 = kelet. */
+  start: { x: -26, z: 28.6, yawDeg: -90 },
 } as const;
 
 export const CAMERA = {
@@ -216,20 +217,78 @@ export const YARD = {
   gate: { x: 6, z: 27 },
   footprintStride: 0.7, footprintPathWidth: 0.6, maxPlayerPrints: 400,
   gateWidth: 1.4, fenceHeight: 1.3, fenceThickness: 0.1,
-  /** A kapun kívüli utat hófal zárja le a határon. */
-  snowbankHeight: 0.6, snowbankThickness: 0.8,
   /** A talaj ennyivel nyúlik a határon túlra, a ködbe. */
   groundMargin: 45,
-  fogNear: 8, fogFar: 42,
-  villageLightRadius: 0.25,
-  /** A CAMERA.far távolságon belül maradnak, és a kaputól nézve nem takarja őket a ház. */
-  villageLights: [
-    { x: -30, y: 3.2, z: -30 }, { x: -20, y: 4.1, z: -38 }, { x: 34, y: 2.8, z: -34 }, { x: 46, y: 3.4, z: 8 },
-  ],
+} as const;
+
+/** Az utca a kapu előtt, kelet–nyugati irányban. `walk`: eddig lehet elmenni rajta. */
+export const STREET = {
+  walk: { x0: -30, x1: 25 }, extent: { x0: -62, x1: 66, z0: 27.06, z1: 70 },
+  sidewalk: { z0: 27.35, z1: 29.55 }, road: { z0: 30.6, z1: 35.8, ruts: [32.3, 33.9] },
+  /** Eltúrt hó az úttest két szélén; a nyílásokon le lehet lépni az útra. */
+  ridge: { north: 30.1, south: 36.3, width: 0.42, height: 0.42, thickness: 0.8 }, ridgeGaps: [-14, 14.5], gapWidth: 1.9,
+  drift: { height: 1.05, width: 1.5 }, southFence: 39.2, cell: 0.2,
+} as const;
+
+/** Közvilágítás: oszlop a túrásban, karos lámpa az út fölött. */
+export const STREET_LAMPS = [{ x: -47 }, { x: -22 }, { x: -3.5 }, { x: 15.5 }, { x: 36 }].map((l) => ({ ...l, z: 30.15 }));
+export const STREET_LAMP = {
+  pole: 7.4, radius: 0.13, arm: 1.1, height: 5.7, color: 0xffa95c, intensity: 17, range: 15,
+  halo: { size: 5.5, strength: 0.34 }, cone: { radius: 3.1, strength: 0.06 }, cable: { radius: 0.013, sag: 0.55, drop: [0.15, 0.55] },
+} as const;
+
+export interface VillageHouse {
+  /** A homlokzat közepe; az északi sor délre, a déli északra néz. */
+  x: number; z: number; side: 'north' | 'south';
+  roof: 'gable' | 'tent'; width: number; depth: number; wall: number; trim: number;
+  /** Az utcai ablakok közül melyik világít. */
+  lit: readonly boolean[]; smoke: boolean; extra?: 'bench' | 'logs' | 'tree' | 'snowman';
+}
+export const VILLAGE_HOUSES: readonly VillageHouse[] = [
+  { x: -18, z: 22.5, side: 'north', roof: 'gable', width: 7, depth: 13, wall: 0xc9b27c, trim: 0x5b4632, lit: [true, true], smoke: true, extra: 'bench' },
+  { x: -34, z: 21, side: 'north', roof: 'tent', width: 10, depth: 9, wall: 0x9fae96, trim: 0xd6d0c2, lit: [false, true, false], smoke: false },
+  { x: 30, z: 22, side: 'north', roof: 'tent', width: 10, depth: 9.5, wall: 0xb7a79a, trim: 0x6a4a34, lit: [true, false, true], smoke: true, extra: 'logs' },
+  { x: 46, z: 22.5, side: 'north', roof: 'gable', width: 7, depth: 12, wall: 0xbfb9a8, trim: 0x44543f, lit: [true, false], smoke: false },
+  { x: -43, z: 43.5, side: 'south', roof: 'gable', width: 7.2, depth: 12, wall: 0xc2bba6, trim: 0x4a3a2c, lit: [false, true], smoke: true },
+  { x: -26, z: 44, side: 'south', roof: 'tent', width: 10.5, depth: 9, wall: 0xb99a78, trim: 0x50402f, lit: [true, true, false], smoke: true, extra: 'snowman' },
+  { x: -9, z: 43, side: 'south', roof: 'gable', width: 7, depth: 13, wall: 0xb8c0bd, trim: 0x37506a, lit: [false, false], smoke: false, extra: 'bench' },
+  { x: 12, z: 43.8, side: 'south', roof: 'tent', width: 10, depth: 9.5, wall: 0xc7a98c, trim: 0x553a2a, lit: [true, false, true], smoke: true, extra: 'tree' },
+  { x: 25, z: 43, side: 'south', roof: 'gable', width: 7.4, depth: 12, wall: 0xa9ab8c, trim: 0x5a4a38, lit: [true, true], smoke: true, extra: 'logs' },
+  { x: 43, z: 44, side: 'south', roof: 'tent', width: 10, depth: 9, wall: 0xb5a690, trim: 0x4c3b2d, lit: [false, true, true], smoke: false },
+];
+export const VILLAGE = {
+  wallHeight: 2.95, plinth: 0.55, overhang: 0.5, rise: { gable: 0.44, tent: 0.3 }, roofThickness: 0.16, snow: 0.2,
+  window: { width: 1.15, height: 1.35, sill: 1.05, trim: 0.11 }, door: { width: 0.95, height: 2.05 },
+  icicles: { spacing: 0.17, min: 0.06, max: 0.34, radius: 0.014 }, glow: 1.5,
+  smoke: { scale: 0.85 },
+} as const;
+
+/** Fák: `kind` szerint lombhullató (csupasz) vagy lucfenyő. A bejárható helyen lévő törzs megállít. */
+export const TREES: readonly { x: number; z: number; kind: 'bare' | 'spruce'; scale: number }[] = [
+  { x: 15.2, z: 19.5, kind: 'bare', scale: 1.05 }, { x: -5.6, z: 15.5, kind: 'bare', scale: 0.85 },
+  { x: 18.6, z: 5, kind: 'spruce', scale: 1 }, { x: 19.2, z: 11, kind: 'spruce', scale: 0.72 }, { x: -7.2, z: -5.5, kind: 'spruce', scale: 1.1 },
+  { x: -11.8, z: 23.5, kind: 'bare', scale: 0.9 }, { x: -25.5, z: 23, kind: 'spruce', scale: 0.95 }, { x: 23.2, z: 24, kind: 'bare', scale: 1 },
+  { x: 38, z: 23, kind: 'spruce', scale: 1.05 }, { x: -42, z: 24, kind: 'bare', scale: 1.1 }, { x: -12, z: 8, kind: 'spruce', scale: 1.25 },
+  { x: 23.5, z: 8, kind: 'bare', scale: 1.15 }, { x: -13, z: -9, kind: 'bare', scale: 1.2 }, { x: 8, z: -13, kind: 'spruce', scale: 1.3 },
+  { x: 14, z: -12, kind: 'bare', scale: 1.1 }, { x: 1, z: -14, kind: 'bare', scale: 1 }, { x: -17.5, z: 41.5, kind: 'bare', scale: 1.05 },
+  { x: -1, z: 41.4, kind: 'spruce', scale: 0.9 }, { x: 19.3, z: 41.5, kind: 'bare', scale: 1.1 }, { x: 33.5, z: 42, kind: 'spruce', scale: 1.1 },
+  { x: -35, z: 42, kind: 'spruce', scale: 1 }, { x: -51, z: 41, kind: 'bare', scale: 1.1 }, { x: 52, z: 42, kind: 'bare', scale: 1 },
+];
+export const TREE = {
+  bare: { height: 7.5, radius: 0.19, variants: 3, /** Oldalágak száma szintenként. */ children: [9, 7, 5, 3], segments: [9, 6, 4, 2, 1], sides: [10, 7, 4, 3, 3] },
+  spruce: { height: 9, radius: 2.3, whorls: 27, trunk: 0.15, variants: 2 }, collider: 0.22,
+} as const;
+
+/** Kinti köd (1/m, szín), és a füstös levegő a házban. */
+export const FOG = {
+  density: 0.036, color: 0x1f2937,
+  haze: { density: 0.075, color: [0.014, 0.0105, 0.008], fire: [0.5, 0.21, 0.07], reach: 0.9, drift: 0.05 },
+  /** Látható fénykúp az étkezőlámpa alatt. */
+  shaft: { top: 0.16, bottom: 1.1, length: 1.45, strength: 0.09 },
 } as const;
 
 /** Hány méter fér egy felületi textúrára. */
-export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, snow: 3, wood: 1, brick: 1, rug: 1 } as const;
+export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8 } as const;
 
 /** Beégetett fény (tools/bake_lightmaps.py). A `range` a képen tárolható legnagyobb érték. */
 export const LIGHTMAP = {
@@ -280,7 +339,14 @@ export const PROBES = {
 export const FIRE = {
   /** Kormos hátlap a lángok mögött. */
   soot: { width: 0.72, height: 0.55, color: 0x0d0805 },
-  flicker: 0.15, width: 0.5, height: 0.42, depth: 0.16, forward: 0.12, base: 0.1, layers: 3, brightness: 1.9,
+  flicker: 0.15, width: 0.62, height: 0.5, depth: 0.2, forward: 0.1, base: 0.1, brightness: 1,
+  /** Fahasábok: vastagság, hossz, hely a tűztér közepétől, dőlés (vízszintes és függőleges). */
+  logs: [
+    { radius: 0.042, length: 0.46, x: -0.045, y: 0.045, z: 0, turn: 0.05, tilt: 0 }, { radius: 0.038, length: 0.44, x: 0.045, y: 0.042, z: 0.01, turn: -0.07, tilt: 0 },
+    { radius: 0.036, length: 0.36, x: 0, y: 0.115, z: -0.05, turn: 0.28, tilt: 0.12 }, { radius: 0.03, length: 0.3, x: 0.005, y: 0.125, z: 0.08, turn: -0.3, tilt: -0.3 },
+  ],
+  embers: { width: 0.5, height: 0.035, depth: 0.19 },
+  sparks: { count: 22, size: 0.0045, rise: 0.5, spread: 0.2, life: 1.3 },
   /** A lángok sebessége, ha a játékos csökkentett villódzást kért. */
   calmSpeed: 0.3,
   /** Az utójátékban a nappali ablakán visszatükröződő tűz. */
@@ -292,7 +358,7 @@ export const STEAM = { layers: 3, width: 0.13, height: 0.3, opacity: 0.1 } as co
 /** Kéményfüst: szélesség, magasság és a szél sodrása méterben. */
 export const SMOKE = { width: 2.6, height: 5.5, lean: 2.2, lift: 0.02, opacity: 0.6, color: [0.05, 0.057, 0.072] } as const;
 
-export const SNOWFALL = { count: 4500, box: 20, speed: 0.75, drift: 0.35, size: 0.018, opacity: 0.75 } as const;
+export const SNOWFALL = { count: 26000, box: 22, speed: 1.25, wind: 0.85, drift: 0.4, size: 0.032, opacity: 0.95 } as const;
 
 /** Talpméret: hossz és szélesség. Az érkezőé 43-as, Danié 41-es. */
 export const FOOTPRINTS = { arrival: [0.3, 0.115], player: [0.262, 0.1], lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6] } as const;

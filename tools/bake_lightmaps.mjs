@@ -54,7 +54,7 @@ const { fire, lamp, moon, sky, static: bulbs } = LIGHTS;
 const { x: fx, z: fz } = (await load('/src/world/Fire.ts')).firePosition();
 writeFileSync(input, JSON.stringify({
   samples: Number(samples), size: LIGHTMAP.size, range: LIGHTMAP.range, shell, ground,
-  boxes: [...boxes, ...yard.snowbank, chimney], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
+  boxes: [...boxes, chimney], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
   shades: mesh(lampShades()), only: process.argv.slice(3),
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, moon, sky,
