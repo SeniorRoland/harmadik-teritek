@@ -22,3 +22,5 @@ export const SOUNDS = {
   breath: { files: one('breath'), group: 'voice', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
+
+export type SoundId = keyof typeof SOUNDS;

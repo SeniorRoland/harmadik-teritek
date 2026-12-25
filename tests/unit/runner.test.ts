@@ -14,7 +14,10 @@ function start(from: StoryState = initialStory()) {
   const said: string[] = [];
   const saves: StoryState[] = [];
   // A mentés JSON-on megy át, mint a játékban.
-  const story = new StoryRunner({ say: (id) => said.push(id), save: (s) => saves.push(JSON.parse(JSON.stringify(s))) });
+  const story = new StoryRunner({
+    say: (id) => said.push(id), save: (s) => saves.push(JSON.parse(JSON.stringify(s))),
+    effect() {}, setRadio() {}, hintSound() {},
+  });
   story.start(from);
   const wait = (s: number) => { for (let i = 0; i < Math.round(s * 10); i++) story.update(0.1); };
   const find = (...ids: ClueId[]) => ids.forEach((id) => story.send({ type: 'clue:found', id }));

@@ -13,7 +13,7 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Szürke dobozokkal végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. **Hang még nincs (M3), ezért a döndülés és a koppanás csak feliratban vagy a hibakereső panelen követhető.**
+Szürke dobozokkal végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
 Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi.
 
@@ -21,7 +21,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M2 kész. Valósítsd meg kizárólag az M3 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M3 kész. Valósítsd meg kizárólag az M4 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
 
 ## Állapot
 
@@ -30,7 +30,7 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | M0 Alap | **kész** | Renderelő, egérzár, szünet, hibakereső panel |
 | M1 Bejárható ház | **kész** | Szürke ház és udvar, nyitható ajtók, ütközés, mozgás, célzópont |
 | M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
-| M3 Hang és koppanás | nincs kész | Ideiglenes hangok, hanglista, a jelenet időzítése és feliratai |
+| M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet. A hangok ideiglenesek |
 | M4 Fotóillesztés | nincs kész | Az illeszkedés számítása, tesztekkel |
 | M5 Látvány | nincs kész | Modell-lista, tömörítő szkript |
 | M6 Záró jelenet | nincs kész | – |
@@ -62,4 +62,4 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 ## Ismert dolgok
 
 - Az `npm audit` közepes szintű figyelmeztetést ad a `@gltf-transform/cli` egyik függőségére. Ez csak fejlesztői eszköz, a játékba nem kerül be. **Ne futtasd az `npm audit fix --force` parancsot**, mert régi verzióra cserélné.
-- A hangok ideiglenesek, számítógéppel előállítottak. Az M3-ban füllel kell ellenőrizni és hangolni őket.
+- A hangok ideiglenesek, számítógéppel előállítottak. Füllel kell ellenőrizni őket; a hangerők a `src/config.ts` `AUDIO.levels` részében hangolhatók.

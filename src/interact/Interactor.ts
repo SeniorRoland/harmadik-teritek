@@ -7,7 +7,7 @@ import type { Door } from '../world/Door';
 import { clueTargets } from '../world/propLayout';
 import type { World } from '../world/World';
 
-/** Amire a játékos néz: nyitható ajtó vagy még meg nem talált nyom. */
+/** Amire a játékos néz: ajtó (zárt is lehet) vagy még meg nem talált nyom. */
 export interface Target { door?: Door | undefined; clue?: ClueId | undefined }
 
 /** Zárt ajtó, amelynek megnézése nyom. */
@@ -37,10 +37,9 @@ export class Interactor {
       const distance = item.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; clue = item.clue; }
     }
-    if (clue === undefined && door?.locked) {
+    if (clue === undefined && door !== undefined) {
       const behind = DOOR_CLUES[door.id];
       if (behind !== undefined && !found.includes(behind)) clue = behind;
-      door = undefined;
     }
     if (clue === undefined && door === undefined) return undefined;
     this.target.clue = clue;

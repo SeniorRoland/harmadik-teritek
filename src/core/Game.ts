@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { AudioEngine } from '../audio/AudioEngine';
+import { SoundDirector } from '../audio/SoundDirector';
 import { CAMERA, PHYSICS, PLAYER } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
@@ -7,7 +9,7 @@ import { verticalFov } from '../player/fov';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
 import { createPipeline, type Pipeline } from '../render/pipeline';
-import { introDarkness } from '../sequences/Sequencer';
+import { introDarkness, type SequenceEffect } from '../sequences/Sequencer';
 import { clueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { initialStory } from '../story/StoryMachine';
@@ -17,7 +19,9 @@ import { Hud } from '../ui/Hud';
 import { Notebook } from '../ui/Notebook';
 import { Overlay, type StartMode } from '../ui/Overlay';
 import { Subtitles } from '../ui/Subtitles';
+import { Dust } from '../world/Dust';
 import { createLighting } from '../world/Lighting';
+import { roomAt } from '../world/rooms';
 import { World } from '../world/World';
 import { ZoneTracker } from '../world/zones';
 import { MODELS } from './assetManifest';
@@ -38,9 +42,13 @@ export class Game {
   readonly input: Input;
   readonly world = new World();
   readonly player = new PlayerController(this.world.colliders);
+  readonly audio = new AudioEngine(this.camera, this.world);
   readonly story = new StoryRunner({
     say: (id) => this.subtitles.say(id),
     save: (state) => this.save(state),
+    effect: (id) => this.effect(id),
+    setRadio: (on) => this.director.setRadio(on),
+    hintSound: (clue) => this.director.hintSound(clue),
   });
   readonly inspector = new Inspector(createInspectMaterials());
   readonly notebook = new Notebook();
@@ -51,6 +59,8 @@ export class Game {
   private started = false;
   private readonly saved = loadSave();
   private readonly timer = new THREE.Timer();
+  private readonly director = new SoundDirector(this.world, this.player, this.audio);
+  private readonly dust = new Dust();
   private readonly subtitles = new Subtitles();
   private readonly blackout = new Blackout();
   private readonly overlay = new Overlay(this.saved !== null);
@@ -65,7 +75,7 @@ export class Game {
 
   constructor(canvas: HTMLCanvasElement) {
     createLighting(this.scene);
-    this.scene.add(this.world.object);
+    this.scene.add(this.world.object, this.dust.object, this.audio.object, this.camera);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, 'medium');
@@ -80,9 +90,11 @@ export class Game {
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.overlay.setVisible(!locked);
-      this.hud.setVisible(locked);
+      this.hud.setVisible(locked && !this.notebook.isOpen && !this.inspector.active);
+      this.audio.setRunning(locked && !this.notebook.isOpen);
     };
     this.overlay.onStart = async (mode) => {
+      void this.audio.start(); // a hang csak felhasználói kattintásból indulhat
       if (!this.started) this.begin(mode);
       if (!(await this.input.requestLock())) this.overlay.showRetry();
     };
@@ -107,6 +119,9 @@ export class Game {
     this.readMove();
     this.world.update(dt, this.player, this.move, this.yaw);
     this.zones.update(this.player.position.x, this.player.position.z);
+    this.director.update();
+    this.audio.update(dt, this.player.position.x, this.player.position.z);
+    this.dust.update(dt);
     this.story.update(dt);
     this.subtitles.update(dt);
     if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
@@ -119,8 +134,15 @@ export class Game {
   /** Hibakereséshez: a megadott lépés elejére ugrik, a nyomok megtartásával. */
   skipTo(beat: BeatId): void {
     this.subtitles.clear();
+    this.audio.reset();
     this.zones.reset();
     this.story.start({ ...this.story.state, beat, beatSeconds: 0, armedSeconds: 0 });
+  }
+
+  private effect(id: SequenceEffect): void {
+    this.director.effect(id);
+    // A por csak annak látszik, aki a kamrában áll.
+    if (id === 'dust' && roomAt(this.player.position.x, this.player.position.z) === 'pantry') this.dust.start();
   }
 
   private get inIntro(): boolean { return this.story.sequence === 'intro'; }
@@ -141,6 +163,7 @@ export class Game {
     this.yaw = p.yaw;
     this.pitch = p.pitch;
     this.world.restoreDoors(save.openDoors, this.player.position);
+    this.director.sync();
   }
 
   private save(story: StoryState): void {
@@ -173,22 +196,31 @@ export class Game {
   }
 
   private act(): void {
-    if (this.target?.door) this.target.door.toggle();
+    const door = this.target?.door;
+    if (door) { if (!door.toggle()) this.director.locked(door); }
     else if (this.target?.clue) {
       const { clue } = this.target;
       if (isInspectable(clue)) this.openInspector(clue);
+      if (clue === 'backDoor') this.rattle('back');
       // A fénykép csak a hátlap elolvasása után számít megtaláltnak.
       if (clue !== 'photo') this.story.send({ type: 'clue:found', id: clue });
     }
   }
 
+  private rattle(doorId: string): void {
+    const door = this.world.doors.find((d) => d.id === doorId);
+    if (door) this.director.locked(door);
+  }
+
   private openNotebook(): void {
+    this.audio.setRunning(false);
     this.notebook.open(clueLog(this.story.state));
     this.setBlocking(true);
   }
 
   private closeNotebook(): void {
     this.notebook.close();
+    this.audio.setRunning(true);
     this.setBlocking(false);
   }
 

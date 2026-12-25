@@ -1,0 +1,132 @@
+import type { Vector3Like } from 'three';
+import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER } from '../config';
+import type { PlayerController } from '../player/PlayerController';
+import type { SequenceEffect } from '../sequences/Sequencer';
+import type { ClueId } from '../story/types';
+import type { Door } from '../world/Door';
+import { OUTSIDE, roomAt } from '../world/rooms';
+import type { World } from '../world/World';
+import type { SoundGroup, SoundId } from './soundbank';
+
+export interface PlayOptions { at?: Vector3Like; volume?: number; /** Másodperc, a hangkártya óráján pontosan ütemezve. */ delay?: number }
+
+/** Amit a hangrendező a hangmotortól vár. */
+export interface SoundOutput {
+  play(id: SoundId, options?: PlayOptions): void;
+  setGroup(group: SoundGroup, level: number, seconds?: number): void;
+  setLoop(id: SoundId, level: number, seconds?: number): void;
+  /** A rádió hangereje ennyi ideig szaggat. */
+  flutterRadio(seconds: number): void;
+  /** Telefonzörej az intróhoz. */
+  static(on: boolean): void;
+}
+
+const { knockSource, table, photo, familyPhoto } = PLACEMENTS;
+const DOOR_HEIGHT = 1;
+
+/** Az elakadást segítő hangok: ajtó nyikorgása, keret koccanása (SPEC 5). */
+const HINTS: Readonly<Partial<Record<ClueId, { id: SoundId; at: Vector3Like }>>> = {
+  table: { id: 'glass_rattle', at: { x: table.x, y: 0.8, z: table.z } },
+  photo: { id: 'door_open', at: photo },
+  backDoor: { id: 'door_locked', at: { x: 7, y: DOOR_HEIGHT, z: 0 } },
+  familyPhoto: { id: 'glass_rattle', at: familyPhoto },
+};
+
+/** Eldönti, mikor mi szóljon: lépések, ajtók, szél, jelenetek. A lejátszást a hangmotor végzi. */
+export class SoundDirector {
+  private steps = 0;
+  private outside: boolean | undefined;
+  private readonly doors: { door: Door; open: boolean; shut: boolean }[];
+
+  constructor(world: World, private readonly player: PlayerController, private readonly out: SoundOutput) {
+    this.doors = world.doors.map((door) => ({ door, open: door.isOpen, shut: door.angle === 0 }));
+  }
+
+  /** Betöltés után: a mostani állapot az új kiindulás, nem szólal meg. */
+  sync(): void {
+    for (const d of this.doors) { d.open = d.door.isOpen; d.shut = d.door.angle === 0; }
+    this.steps = this.stepCount();
+  }
+
+  update(): void {
+    const { x, z } = this.player.position;
+    const room = roomAt(x, z);
+    this.updateWind(room === OUTSIDE);
+    this.updateSteps(room);
+    for (const d of this.doors) {
+      const open = d.door.isOpen, shut = d.door.angle === 0;
+      if (open && !d.open) this.playDoor('door_open', d.door);
+      if (shut && !d.shut) this.playDoor('door_close', d.door);
+      d.open = open;
+      d.shut = shut;
+    }
+  }
+
+  locked(door: Door): void { this.playDoor('door_locked', door); }
+
+  setRadio(on: boolean): void { this.out.setGroup('radio', on ? 1 : 0); }
+
+  hintSound(clue: ClueId): void {
+    const hint = HINTS[clue];
+    if (hint) this.out.play(hint.id, { at: hint.at, volume: AUDIO.hintVolume });
+  }
+
+  effect(id: SequenceEffect): void {
+    const { out } = this;
+    switch (id) {
+      case 'introSilence':
+        out.setGroup('ambient', 0);
+        out.setGroup('radio', 0);
+        out.static(true);
+        break;
+      case 'introOpen':
+        out.static(false);
+        out.setGroup('ambient', 1, INTRO.duration - INTRO.fadeAt);
+        out.setGroup('radio', 1, INTRO.duration - INTRO.fadeAt);
+        break;
+      case 'rumble': out.play('rumble', { at: knockSource }); break;
+      case 'glassRattle': out.play('glass_rattle', { at: { x: table.x, y: 0.8, z: table.z } }); break;
+      case 'radioCrackle': out.flutterRadio(T.radioOff - T.radioCrackle); break;
+      case 'radioOff': out.setGroup('radio', 0); break;
+      case 'ambientDuck': out.setGroup('ambient', T.ambientLevel, T.ambientDuckTime); break;
+      case 'silence':
+        out.setGroup('ambient', 0, T.silenceFade);
+        out.play('breath');
+        break;
+      case 'firstKnocks': this.knock(1); break;
+      case 'secondKnocks': this.knock(T.secondKnockGain); break;
+      case 'ambientReturn': out.setGroup('ambient', 1, T.ambientReturnTime); break;
+      case 'dust': break;
+    }
+  }
+
+  /** A ritmus kötött, ezért egyszerre ütemezzük mindhárom ütést. */
+  private knock(volume: number): void {
+    for (let i = 0; i < T.knockCount; i++) this.out.play('knock_pipe', { at: knockSource, volume, delay: i * T.knockInterval });
+  }
+
+  private playDoor(id: SoundId, door: Door): void {
+    this.out.play(id, { at: { x: door.x, y: DOOR_HEIGHT, z: door.z } });
+  }
+
+  private updateWind(outside: boolean): void {
+    if (outside === this.outside) return;
+    const seconds = this.outside === undefined ? 0 : AUDIO.windFade;
+    this.outside = outside;
+    this.out.setLoop('wind_out', outside ? 1 : 0, seconds);
+    this.out.setLoop('wind_in', outside ? 0 : 1, seconds);
+  }
+
+  private updateSteps(room: string): void {
+    const steps = this.stepCount();
+    if (steps === this.steps) return;
+    this.steps = steps;
+    const { speed, eyeY } = this.player;
+    const crouched = eyeY < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
+    const volume = crouched ? AUDIO.crouchStepVolume : speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? AUDIO.fastStepVolume : 1;
+    const tile = (AUDIO.tileRooms as readonly string[]).includes(room);
+    this.out.play(room === OUTSIDE ? 'steps_snow' : tile ? 'steps_tile' : 'steps_wood', { volume });
+  }
+
+  private stepCount(): number { return Math.floor(this.player.distance / PLAYER.strideLength); }
+}

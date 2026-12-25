@@ -11,6 +11,8 @@ import { Props } from './Props';
 import { createYard } from './Yard';
 
 const scratch = new Vector3();
+const origin = new Vector3();
+const direction = new Vector3();
 
 /** A bejárható tér: a látvány, az ütközés és az ajtók. Megjelenítő nélkül is fut. */
 export class World {
@@ -20,6 +22,8 @@ export class World {
   readonly colliders: readonly CapsuleCollider[];
   /** Minden, ami nem mozog. */
   readonly solid: CapsuleCollider;
+  /** Csak a falak és az üveg: a bútor nem fogja fel a hangot. */
+  private readonly walls: CapsuleCollider;
   private readonly front: Door | undefined;
   /** Betöltés után is igaz, hogy a félbehagyott becsukódás befejeződjön. */
   private wasOutside = true;
@@ -35,6 +39,7 @@ export class World {
       ...h.walls, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers,
       ...propBoxes().filter((p) => p.solid).map((p) => p.box),
     ]));
+    this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider)];
   }
 
@@ -53,6 +58,18 @@ export class World {
   /** Betöltéskor: a felsorolt ajtók nyitva állnak, és az sem csukva, amelyiknek a helyén a játékos áll. */
   restoreDoors(open: readonly string[], player: Vector3): void {
     for (const d of this.doors) if (!d.locked && (open.includes(d.id) || d.collider.overlaps(player))) d.setOpen();
+  }
+
+  /** Fal vagy ajtólap van-e a két pont között, a megadott magasságban. */
+  blocked(ax: number, az: number, bx: number, bz: number, height: number): boolean {
+    origin.set(ax, height, az);
+    direction.set(bx - ax, 0, bz - az);
+    const distance = direction.length();
+    if (distance === 0) return false;
+    direction.divideScalar(distance);
+    if (this.walls.raycast(origin, direction, distance) < distance) return true;
+    for (const d of this.doors) if (d.collider.raycast(origin, direction, distance) < distance) return true;
+    return false;
   }
 
   private closeFrontBehind(p: Vector3): void {

@@ -129,6 +129,9 @@ export const ZONES = {
   behindHouseDepth: 5,
 } as const;
 
+/** A koppanás után a kamra mennyezetéről hulló por. */
+export const DUST = { count: 160, duration: 5, fallSpeed: 0.75, drift: 0.12, size: 0.012 } as const;
+
 export const YARD = {
   bounds: { x0: -9, x1: 21, z0: -8, z1: 30 },
   gate: { x: 6, z: 27 },
@@ -157,8 +160,8 @@ export const STORY = {
 /** Az intro lépései másodpercben. A kép `fadeAt` és `duration` között nyílik fel. */
 export const INTRO = { voicemailAt: 1, fadeAt: 13.5, duration: 16.5 } as const;
 
-/** A döndülés hossza. A hangja az M3-ban készül. */
-export const RUMBLE = { duration: 6 } as const;
+/** A döndülés hossza, és mikor csördülnek meg a poharak. */
+export const RUMBLE = { duration: 6, glassRattle: 0.8 } as const;
 
 /** Egy felirat ideje: alap + karakterenként. */
 export const SUBTITLE = { baseTime: 1.5, perCharacter: 0.06 } as const;
@@ -166,7 +169,7 @@ export const SUBTITLE = { baseTime: 1.5, perCharacter: 0.06 } as const;
 /** 8.1 jelenet, másodpercben a kezdetétől. */
 export const KNOCK_TIMELINE = {
   radioCrackle: 0, radioOff: 2.5, ambientDuck: 2.5, ambientDuckTime: 4, ambientLevel: 0.3,
-  silence: 7, firstKnocks: 9, knockInterval: 0.9, secondKnocks: 14.5, secondKnockGain: 0.7,
+  silence: 7, silenceFade: 0.6, firstKnocks: 9, knockCount: 3, knockInterval: 0.9, secondKnocks: 14.5, secondKnockGain: 0.7,
   dust: 17, daniLine: 19, ambientReturn: 22, ambientReturnTime: 8, end: 30,
 } as const;
 
@@ -182,5 +185,28 @@ export const REFLECTION = {
 } as const;
 
 export const AUDIO = {
-  occludedCutoff: 900, openDoorCutoff: 4000, cutoffFade: 0.15,
+  clearCutoff: 20000, occludedCutoff: 900, openDoorCutoff: 4000, cutoffFade: 0.15,
+  /** A tompítás ennyi időnként számolódik újra. */
+  occlusionInterval: 0.1,
+  /** Ebben a magasságban vizsgáljuk a takarást: a bútorok fölött, az ajtók szemöldöke alatt. */
+  occlusionHeight: 1.5,
+  tileRooms: ['kitchen', 'pantry'],
+  windFade: 1.2, groupFade: 0.2,
+  crouchStepVolume: 0.45, fastStepVolume: 1.4,
+  /** Az intro telefonzöreje és a rádió recsegése, számított zaj. */
+  staticVolume: 0.05,
+  crackle: { steps: 22, min: 0.05, max: 1.1 },
+  hintVolume: 0.5,
+  /** Hangerő, és térbeli hangnál az a távolság, amelyen belül nem halkul. */
+  levels: {
+    wind_out: { volume: 0.4 }, wind_in: { volume: 0.4 },
+    fire_loop: { volume: 1.3, refDistance: 1.2 }, clock_loop: { volume: 0.5, refDistance: 0.8 },
+    radio_loop: { volume: 0.6, refDistance: 4 },
+    steps_snow: { volume: 0.35 }, steps_wood: { volume: 0.35 }, steps_tile: { volume: 0.3 },
+    door_open: { volume: 0.7, refDistance: 1.2 }, door_close: { volume: 0.8, refDistance: 1.5 },
+    door_locked: { volume: 0.7, refDistance: 1.2 },
+    rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },
+    knock_pipe: { volume: 1, refDistance: 3 },
+    breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
+  },
 } as const;

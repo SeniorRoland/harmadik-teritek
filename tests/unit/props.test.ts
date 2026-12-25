@@ -30,7 +30,8 @@ describe('nyomok a világban', () => {
   });
   it('a megtalált nyom már nem célozható', () => {
     expect(aim('coat', ['coat'])).toBeUndefined();
-    expect(aim('backDoor', ['backDoor'])).toBeUndefined();
+    // A zárt ajtó célozható marad, hogy a kilincs zörögjön.
+    expect(aim('backDoor', ['backDoor'])).toMatchObject({ clue: undefined, door: { id: 'back' } });
   });
   it('falon át nem célozható', () =>
     expect(interactor.pick({ x: 6, y: 1.55, z: 8 }, Math.PI / 2, 0, [])).toBeUndefined());

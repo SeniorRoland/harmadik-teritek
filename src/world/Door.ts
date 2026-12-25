@@ -54,6 +54,9 @@ export class Door {
     this.applyAngle();
   }
 
+  /** Az ajtónyílás közepe. */
+  get x(): number { return this.def.x; }
+  get z(): number { return this.def.z; }
   get locked(): boolean { return this.def.state === 'locked'; }
   /** Teljesen nyitva van, vagy éppen nyílik. A résnyire nyitott ajtó még nyitható. */
   get isOpen(): boolean { return this.target === MathUtils.degToRad(DOOR.openAngleDeg); }

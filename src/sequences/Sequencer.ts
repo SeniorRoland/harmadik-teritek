@@ -1,21 +1,49 @@
 import { INTRO, KNOCK_TIMELINE, RUMBLE } from '../config';
 
-interface Cue { at: number; textId: string }
+/** Amit egy jelenet a világtól kér. A hangokat a `SoundDirector`, a port a `Dust` hajtja végre. */
+export type SequenceEffect =
+  | 'introSilence' | 'introOpen' | 'rumble' | 'glassRattle'
+  | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn';
+
+interface Cue { at: number; textId?: string; effect?: SequenceEffect }
 interface Timeline { duration: number; cues: readonly Cue[] }
 
-/** A jelenetek feliratai. A hangjuk az M3-ban, a `reflection` jelenet az M6-ban készül el. */
+const T = KNOCK_TIMELINE;
+
+/** A `reflection` jelenet az M6-ban készül el. */
 const TIMELINES: Readonly<Record<string, Timeline>> = {
-  intro: { duration: INTRO.duration, cues: [{ at: INTRO.voicemailAt, textId: 'intro.voicemail' }] },
-  rumble: { duration: RUMBLE.duration, cues: [] },
-  knock: {
-    duration: KNOCK_TIMELINE.end,
+  intro: {
+    duration: INTRO.duration,
     cues: [
-      { at: KNOCK_TIMELINE.firstKnocks, textId: 'knock.caption' },
-      { at: KNOCK_TIMELINE.secondKnocks, textId: 'knock.caption' },
-      { at: KNOCK_TIMELINE.daniLine, textId: 'knock.dani' },
+      { at: 0, effect: 'introSilence' },
+      { at: INTRO.voicemailAt, textId: 'intro.voicemail' },
+      { at: INTRO.fadeAt, effect: 'introOpen' },
+    ],
+  },
+  rumble: {
+    duration: RUMBLE.duration,
+    cues: [{ at: 0, effect: 'rumble' }, { at: RUMBLE.glassRattle, effect: 'glassRattle' }],
+  },
+  knock: {
+    duration: T.end,
+    cues: [
+      { at: T.radioCrackle, effect: 'radioCrackle' },
+      { at: T.radioOff, effect: 'radioOff' },
+      { at: T.ambientDuck, effect: 'ambientDuck' },
+      { at: T.silence, effect: 'silence' },
+      { at: T.firstKnocks, effect: 'firstKnocks', textId: 'knock.caption' },
+      { at: T.secondKnocks, effect: 'secondKnocks', textId: 'knock.caption' },
+      { at: T.dust, effect: 'dust' },
+      { at: T.daniLine, textId: 'knock.dani' },
+      { at: T.ambientReturn, effect: 'ambientReturn' },
     ],
   },
 };
+
+export interface SequenceOutput {
+  say(textId: string): void;
+  effect(id: SequenceEffect): void;
+}
 
 /** Egyszerre egy jelenetet játszik le játékidőben. */
 export class Sequencer {
@@ -28,13 +56,17 @@ export class Sequencer {
   }
 
   /** A most befejeződött jelenet azonosítóját adja vissza. */
-  update(dt: number, say: (textId: string) => void): string | undefined {
+  update(dt: number, out: SequenceOutput): string | undefined {
     const id = this.active;
     const timeline = id === undefined ? undefined : TIMELINES[id];
     if (!timeline) return undefined;
     const before = this.time;
     this.time += dt;
-    for (const cue of timeline.cues) if (before <= cue.at && this.time > cue.at) say(cue.textId);
+    for (const cue of timeline.cues) {
+      if (before > cue.at || this.time <= cue.at) continue;
+      if (cue.effect) out.effect(cue.effect);
+      if (cue.textId) out.say(cue.textId);
+    }
     if (this.time < timeline.duration) return undefined;
     this.active = undefined;
     return id;

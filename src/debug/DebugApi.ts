@@ -9,6 +9,8 @@ export interface DebugApi {
     doors: Record<string, number>;
     beat: BeatId; clues: ClueId[]; sequence: string | undefined; inspecting: string | undefined;
   };
+  /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
+  audio(): { running: boolean; ready: boolean; left: number; right: number };
   look(yaw: number, pitch: number): void;
   teleport(x: number, z: number, yaw: number): void;
   findClue(id: ClueId): void;
@@ -19,6 +21,34 @@ export interface DebugApi {
 declare global { interface Window { __game?: DebugApi } }
 
 const STEP = 0.05;
+
+let analysers: [AnalyserNode, AnalyserNode] | undefined;
+const samples = new Float32Array(8192);
+
+function meter(game: Game): { left: number; right: number } {
+  const listener = game.audio.listener;
+  if (!listener) return { left: 0, right: 0 };
+  if (!analysers) {
+    const split = listener.context.createChannelSplitter(2);
+    // Az egycsatornás hangok is mindkét fülre jussanak a mérőben.
+    split.channelCount = 2;
+    listener.getInput().connect(split);
+    const tap = (channel: number) => {
+      const a = listener.context.createAnalyser();
+      a.fftSize = samples.length;
+      split.connect(a, channel);
+      return a;
+    };
+    analysers = [tap(0), tap(1)];
+  }
+  const rms = (a: AnalyserNode) => {
+    a.getFloatTimeDomainData(samples);
+    let sum = 0;
+    for (const v of samples) sum += v * v;
+    return Math.sqrt(sum / samples.length);
+  };
+  return { left: rms(analysers[0]), right: rms(analysers[1]) };
+}
 
 /** Csak fejlesztői módban, ?debug=1 mellett. A mérföldkövekkel bővül, lásd SPEC 13. */
 export function installDebug(game: Game): void {
@@ -51,6 +81,7 @@ export function installDebug(game: Game): void {
       beat: game.story.state.beat, clues: [...game.story.state.clues],
       sequence: game.story.sequence, inspecting: game.inspector.active,
     }),
+    audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
     teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
     findClue(id) { game.story.send({ type: 'clue:found', id }); },

@@ -1,0 +1,213 @@
+import { Audio, AudioListener, type Camera, Group, PositionalAudio, type Vector3Like } from 'three';
+import { AUDIO, PLACEMENTS } from '../config';
+import type { World } from '../world/World';
+import { cutoffBetween } from './Occlusion';
+import type { PlayOptions, SoundOutput } from './SoundDirector';
+import { SOUNDS, type SoundDef, type SoundGroup, type SoundId } from './soundbank';
+
+type Node = Audio<AudioNode>;
+interface Voice { node: Node; spatial: PositionalAudio | undefined; filter: BiquadFilterNode | undefined }
+interface Bank { voices: Voice[]; next: number }
+
+const IDS = Object.keys(SOUNDS) as SoundId[];
+const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
+  fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
+};
+/** Játék közben folyamatosan futó hangok. Az `align_hum` a fotóillesztésé (M4). */
+const AMBIENT_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop'];
+/** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
+const SETTLE = 3;
+
+const level = (id: SoundId): { volume: number; refDistance?: number } => AUDIO.levels[id];
+
+/**
+ * Hangmotor. A `start` csak kattintásból hívható, mert a böngésző addig nem enged hangot.
+ * Amíg a hangok töltődnek, a kért hangerők megjegyződnek, az egyszeri hangok kimaradnak.
+ */
+export class AudioEngine implements SoundOutput {
+  readonly object = new Group();
+  ready = false;
+  listener: AudioListener | undefined;
+  private readonly files = new Map<string, Promise<ArrayBuffer | undefined>>();
+  private readonly banks = new Map<SoundId, Bank>();
+  private readonly groups = new Map<SoundGroup, GainNode>();
+  private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
+  private readonly loopLevels = new Map<SoundId, number>();
+  private staticSource: AudioBufferSourceNode | undefined;
+  private staticWanted = false;
+  private wait = 0;
+
+  constructor(private readonly camera: Camera, private readonly world: World) {
+    this.object.name = 'audio';
+    for (const id of IDS) for (const file of SOUNDS[id].files) this.files.set(file, this.fetchFile(file));
+  }
+
+  get context(): AudioContext | undefined { return this.listener?.context; }
+
+  /** Kattintásból hívd. Ismételt hívása ártalmatlan. */
+  async start(): Promise<void> {
+    if (this.listener) return;
+    const listener = this.listener = new AudioListener();
+    this.camera.add(listener);
+    void listener.context.resume();
+    for (const [group, value] of Object.entries(this.groupLevels) as [SoundGroup, number][]) {
+      const gain = listener.context.createGain();
+      gain.gain.value = value;
+      gain.connect(listener.getInput());
+      this.groups.set(group, gain);
+    }
+    if (this.staticWanted) this.static(true);
+    await Promise.all(IDS.map((id) => this.createBank(id, listener)));
+    for (const id of AMBIENT_LOOPS) for (const v of this.banks.get(id)?.voices ?? []) this.launch(v, LOOP_PLACES[id], 0);
+    this.ready = true;
+  }
+
+  /** Szünetben és nyitott napló mellett áll a hang is, így a jelenetek ütemezése nem csúszik el. */
+  setRunning(on: boolean): void {
+    void (on ? this.context?.resume() : this.context?.suspend());
+  }
+
+  play(id: SoundId, { at, volume = 1, delay = 0 }: PlayOptions = {}): void {
+    const bank = this.banks.get(id);
+    const voice = bank?.voices[bank.next];
+    if (!bank || !voice) return;
+    bank.next = (bank.next + 1) % bank.voices.length;
+    if (voice.node.isPlaying) voice.node.stop();
+    voice.node.gain.gain.value = level(id).volume * volume;
+    this.launch(voice, at, delay);
+  }
+
+  setGroup(group: SoundGroup, value: number, seconds: number = AUDIO.groupFade): void {
+    this.groupLevels[group] = value;
+    this.fade(this.groups.get(group)?.gain, value, seconds);
+  }
+
+  setLoop(id: SoundId, value: number, seconds = 0): void {
+    this.loopLevels.set(id, value);
+    for (const v of this.banks.get(id)?.voices ?? []) this.fade(v.node.gain.gain, value * level(id).volume, seconds);
+  }
+
+  flutterRadio(seconds: number): void {
+    const gain = this.groups.get('radio')?.gain;
+    if (!gain || !this.context) return;
+    const { steps, min, max } = AUDIO.crackle;
+    const now = this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    for (let i = 0; i < steps; i++) gain.setValueAtTime(min + Math.random() * (max - min), now + (i * seconds) / steps);
+  }
+
+  static(on: boolean): void {
+    this.staticWanted = on;
+    this.staticSource?.stop();
+    this.staticSource = undefined;
+    const context = this.context, group = this.groups.get('voice');
+    if (!on || !context || !group) return;
+    // Telefonvonal: sávszűrt zaj, benne ritka pattanásokkal.
+    const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (Math.random() < 0.0004 ? 6 : 0.6);
+    const source = this.staticSource = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1400;
+    band.Q.value = 0.6;
+    const gain = context.createGain();
+    gain.gain.value = AUDIO.staticVolume;
+    source.connect(band).connect(gain).connect(group);
+    source.start();
+  }
+
+  /** Jelenet megszakításakor: elhallgatnak az egyszeri hangok, visszaáll a hangerő. */
+  reset(): void {
+    this.static(false);
+    for (const [id, bank] of this.banks) {
+      if (SOUNDS[id].loop) continue;
+      for (const { node } of bank.voices) if (node.isPlaying) node.stop();
+    }
+    this.setGroup('ambient', 1);
+    this.setGroup('radio', 1);
+  }
+
+  /** Újraszámolja a szóló térbeli hangok tompítását. */
+  update(dt: number, x: number, z: number): void {
+    if ((this.wait -= dt) > 0) return;
+    this.wait = AUDIO.occlusionInterval;
+    const now = this.context?.currentTime ?? 0;
+    for (const bank of this.banks.values()) for (const { spatial, filter } of bank.voices) {
+      if (!spatial?.isPlaying || !filter) continue;
+      const cutoff = cutoffBetween(this.world, x, z, spatial.position.x, spatial.position.z);
+      filter.frequency.setTargetAtTime(cutoff, now, AUDIO.cutoffFade / SETTLE);
+    }
+  }
+
+  private launch(voice: Voice, at: Vector3Like | undefined, delay: number): void {
+    const { node, spatial, filter } = voice;
+    if (spatial && filter && at) {
+      spatial.position.copy(at);
+      spatial.updateMatrixWorld(true);
+      // Azonnal a helyén szóljon, ne az előző helyéről csússzon át.
+      const p = spatial.panner;
+      for (const [param, value] of [[p.positionX, at.x], [p.positionY, at.y], [p.positionZ, at.z]] as const) {
+        param.cancelScheduledValues(0);
+        param.value = value;
+      }
+      const { x, z } = this.camera.position;
+      filter.frequency.cancelScheduledValues(0);
+      filter.frequency.value = cutoffBetween(this.world, x, z, at.x, at.z);
+    }
+    node.play(delay);
+  }
+
+  private fade(param: AudioParam | undefined, value: number, seconds: number): void {
+    if (!param || !this.context) return;
+    const now = this.context.currentTime;
+    param.cancelScheduledValues(now);
+    if (seconds === 0) param.setValueAtTime(value, now);
+    else param.setTargetAtTime(value, now, seconds / SETTLE);
+  }
+
+  private async fetchFile(file: string): Promise<ArrayBuffer | undefined> {
+    try {
+      const response = await fetch(import.meta.env.BASE_URL + file);
+      return response.ok ? await response.arrayBuffer() : undefined;
+    } catch { return undefined; }
+  }
+
+  private async createBank(id: SoundId, listener: AudioListener): Promise<void> {
+    const def: SoundDef = SOUNDS[id];
+    const group = this.groups.get(def.group);
+    const voices = await Promise.all(def.files.map(async (file): Promise<Voice | undefined> => {
+      try {
+        const data = await this.files.get(file);
+        if (!data) throw new Error('nem tölthető le');
+        return this.createVoice(id, def, await listener.context.decodeAudioData(data), listener, group);
+      } catch (e) {
+        console.warn(`Hiányzó vagy hibás hang: ${file}`, e);
+        return undefined;
+      }
+    }));
+    this.banks.set(id, { voices: voices.filter((v) => v !== undefined), next: 0 });
+  }
+
+  private createVoice(id: SoundId, def: SoundDef, buffer: AudioBuffer, listener: AudioListener, group: GainNode | undefined): Voice {
+    const spatial = def.spatial ? new PositionalAudio(listener) : undefined;
+    const node: Node = spatial ?? new Audio(listener);
+    node.setBuffer(buffer).setLoop(def.loop);
+    // A Three.js közvetlenül a hallgatóra köt; mi a csoport hangerején vezetjük át.
+    node.gain.disconnect();
+    if (group) node.gain.connect(group);
+    node.gain.gain.value = level(id).volume * (this.loopLevels.get(id) ?? 1);
+    let filter: BiquadFilterNode | undefined;
+    if (spatial) {
+      spatial.setRefDistance(level(id).refDistance ?? 1);
+      filter = listener.context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = AUDIO.clearCutoff;
+      spatial.setFilter(filter);
+    }
+    this.object.add(node);
+    return { node, spatial, filter };
+  }
+}
