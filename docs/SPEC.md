@@ -1,0 +1,619 @@
+# A harmadik teríték: fejlesztési specifikáció, 1. fejezet
+
+Verzió: 1.0 · 2026-12-25 · Célfelhasználás: fejlesztés Claude Code-dal
+
+## 0. Hogyan használd
+
+A projekt váza és az **M0 mérföldkő már kész**, a történeti logika (M2 egy része) is. A pontos állapotot a `README.md` írja le.
+
+1. `npm install`, majd `npm run dev`.
+2. Indítsd el a mappában a Claude Code-ot ezzel:
+
+   > Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M0 kész. Valósítsd meg kizárólag az M1 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+
+3. Mérföldkövenként haladj (13. fejezet). A következőt csak akkor kérd, ha az előzőt kipróbáltad.
+
+Jelölések: **KELL** = kötelező, **JÓ LENNE** = elhagyható, **KÉSŐBB** = nem az 1. fejezet része.
+
+---
+
+## 1. Cél és terjedelem
+
+Egy önállóan végigjátszható, 15–20 perces fejezet asztali böngészőre. Azt kell eldöntenie, hogy a játék hangulata működik-e.
+
+**A fejezet íve:** Dani a kapunál áll, meglátja a befelé tartó lábnyomokat, belép az üres házba, átvizsgálja, meghallja a három koppanást, végül az ablakban felismeri a saját arcát az ismeretlen férfiéban.
+
+**Benne van**
+
+- Előkert és udvar, a ház teljes földszintje
+- Belső nézetes mozgás, tárgyvizsgálat, nyomozónapló
+- Fotóillesztés egy betanító feladattal
+- Térbeli hang, a koppanás-jelenet, a záró tükörjelenet
+- Főmenü, beállítások, mentés, feliratok
+
+**Nincs benne**
+
+- Mozgó karakter, ellenfél, bujkálás, játékos halála
+- Pince, padlás, dolgozószoba és fürdő (zárt ajtók)
+- Elmélettábla, kopogás mint játékosi művelet, lámpa mint mechanika
+- Mobil, érintés, kontroller, többnyelvűség
+
+**Nem cél, és hibának számít:** hirtelen ijesztés, küldetésnyíl, folyamatosan látható célszöveg, harsány zene.
+
+---
+
+## 2. Technológia
+
+A verziók 2026-12-25-én, együtt telepítve ellenőrzöttek.
+
+| Csomag | Verzió | Mire |
+| --- | --- | --- |
+| three | `~0.187.0` | Megjelenítés (WebGLRenderer) |
+| @types/three | `~0.187.0` | Típusok |
+| postprocessing | `6.39.6` | Bloom, élsimítás, tónusleképezés |
+| n8ao | `2.1.2` | Környezeti takarás |
+| three-mesh-bvh | `0.10.1` | Ütközés és gyors raycast |
+| vite | `^8.4.6` | Fejlesztői szerver, build |
+| typescript | `^7.1.2` | Szigorú mód |
+| vitest | `^5.1.2` | Logikai tesztek |
+| @playwright/test | `^1.66.1` | Végigjátszási teszt |
+| @gltf-transform/cli | `^4.5.1` | Assetek tömörítése |
+
+Node.js: 22.12 vagy újabb.
+
+**Verziócsapdák**
+
+- **Ne frissítsd a three-t 0.188-ra.** A `postprocessing` 6.39.6 a `three < 0.188.0` tartományt támogatja.
+- `PCFSoftShadowMap` helyett `PCFShadowMap` kell. A régi már csak figyelmeztetést ad.
+- `THREE.Clock` helyett `THREE.Timer`. A `Clock` elavult.
+- HDR-hez `HDRLoader`-t használj, ne az `RGBELoader`-t.
+- Az `n8ao` nem ad típusokat. Kell hozzá a 9.2-ben lévő `n8ao.d.ts`.
+
+**Döntések**
+
+- **WebGL, nem WebGPU:** az effektcsomagok erre készültek.
+- **Nincs fizikai motor:** kapszula–BVH ütközés elég. A felborult szék statikus.
+- **Nincs UI-keretrendszer:** a felület HTML/CSS a vászon fölött.
+
+---
+
+## 3. Felépítés
+
+**Alapelv:** a történet logikája nem ismeri a Three.js-t. Így böngésző nélkül tesztelhető, és a későbbi fejezetek is erre épülhetnek.
+
+```text
+src/
+  main.ts                 indítás
+  core/                   Game, EventBus, Input, Settings, Save, Assets
+  story/                  TISZTA LOGIKA, three import TILOS
+    types.ts  StoryMachine.ts  ClueLog.ts
+    chapter1/ clues.ts  beats.ts  texts.hu.ts
+  world/                  House, Yard, Footprints, Door, Lighting, Snow
+  player/                 PlayerController, CapsuleCollider, HeadBob
+  interact/               Interactor, Inspector, alignScore, PhotoAlign
+  audio/                  AudioEngine, Occlusion, soundbank.ts
+  render/                 pipeline.ts, quality.ts
+  sequences/              KnockSequence, ReflectionSequence, Intro
+  ui/                     Hud, Subtitles, Notebook, Menu, styles.css
+  debug/                  DebugApi, DebugPanel
+public/
+  models/ textures/ audio/ basis/
+tools/                    bake_lightmaps.py, optimize-assets.mjs
+tests/                    unit/  e2e/
+ASSETS.md                 minden asset forrása és licence
+```
+
+**Adatfolyam:** a játékvilág eseményt küld (`clue:found`, `zone:enter`), a `StoryMachine` eldönti, mi következik, és parancsot ad ki (`playSequence`, `say`, `setRadio`), amelyet a világ végrehajt.
+
+A típusok a `src/story/types.ts`, a logika a `src/story/StoryMachine.ts` fájlban van, tesztekkel. A `reduceStory(state, event)` tiszta függvény: új állapotot és parancslistát ad vissza. Új játéknál és betöltés után egyszer a `resumeStory(state)` parancsait is végre kell hajtani.
+
+A világ kötelező eseményei: `clue:found`, `zone:enter` és `zone:leave` (`house`, `livingWindow`), `sequence:done`, `ui:blocking` (tárgyvizsgálat és illesztés nyitása, zárása), valamint `tick`. Szünetben és nyitott napló mellett nincs `tick`.
+
+---
+
+## 4. A ház
+
+Mértékegység: méter, 1 egység = 1 m. Az origó a ház **északnyugati** sarka. X kelet felé, Z dél felé, Y felfelé nő.
+Külméret 12,0 × 9,0 m, belmagasság 2,75 m, külső fal 0,40 m, belső fal 0,12 m. A koordináták faltengelyre értendők.
+
+```text
+ z=0  +--------+-----+--[É]-------+---------+
+      |DOLGOZÓ |KAMRA|   KONYHA   | FÜRDŐ   |
+      |(zárva) |     K            Z (zárva) |
+ z=3  +---Z----+-----+            |         |
+      |              |            |         |
+ z=4  |              +--A--+------+---------+
+      |  NAPPALI-    |     |                |
+      |  ÉTKEZŐ      A ELŐ-A     HÁLÓ       |
+      |              |SZOBA|                |
+ z=9  +---[abl]------+-[B]-+------[abl]-----+
+     x=0     x=3    x=5   x=7    x=9      x=12
+
+ A = nyitható ajtó   Z = zárt ajtó   K = kamraajtó
+ B = bejárat         É = hátsó ajtó (belülről zárva)
+```
+
+| Helyiség | X | Z | Bejárható |
+| --- | --- | --- | --- |
+| Nappali-étkező | 0–5 | 3–9 | igen |
+| Előszoba | 5–7 | 4–9 | igen |
+| Konyha | 5–9 | 0–4 | igen |
+| Kamra | 3–5 | 0–3 | igen |
+| Háló | 7–12 | 4–9 | igen |
+| Dolgozószoba | 0–3 | 0–3 | nem |
+| Fürdő | 9–12 | 0–4 | nem |
+
+A konyha nyugati fala z=3 és z=4 között a nappalival közös, ott nincs átjáró.
+
+| Nyílás | Közép (x, z) | Állapot |
+| --- | --- | --- |
+| Bejárat | 6,0; 9,0 | nyitható, belépés után becsukódik |
+| Előszoba–nappali | 5,0; 6,5 | résnyire nyitva, fény szűrődik ki |
+| Előszoba–konyha | 6,0; 4,0 | nyitható |
+| Előszoba–háló | 7,0; 6,5 | nyitható |
+| Konyha–kamra | 5,0; 1,5 | nyitható |
+| Hátsó ajtó | 7,0; 0,0 | belülről reteszelve |
+| Dolgozószoba | 1,5; 3,0 | zárva |
+| Fürdő | 9,0; 2,0 | zárva |
+| Nappali ablak | 2,5; 9,0 | 1,6 × 1,3 m, mellvéd 0,85 m; **záró jelenet** |
+| Háló ablak | 9,5; 9,0 | 1,4 × 1,3 m |
+
+Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
+
+### Fontos tárgyak helye
+
+| Tárgy | Hely (x, y, z) | Megjegyzés |
+| --- | --- | --- |
+| Kandalló | 0,3; 0; 6,8 | nyugati fal, ég |
+| Étkezőasztal | 2,6; 0; 5,0 | kb. 1,8 × 0,9 m |
+| Antal széke | 1,2; 0; 5,3 | háttal fekve, az asztalfőtől eldőlve |
+| Fénykép | 1,55; 0,01; 5,75 | képpel lefelé, a szék mellett |
+| Dani széke, érintetlen teríték | 2,6; 0; 4,2 | |
+| Harmadik szék, megkezdett tányér | 2,6; 0; 5,8 | az asztal déli oldalán |
+| Rádió | 4,6; 0,9; 3,5 | komódon |
+| Családi fénykép | 4,93; 1,55; 8,0 | keleti falon, keretben |
+| Üres kulcsszög, „PINCE” felirat | 4,85; 1,5; 0,6 | kamra |
+| Pinceajtó | 4,0; 0; 0,1 | kamra északi fala, zárva |
+| Fogas | 6,85; 1,7; 5,2 | előszoba |
+| **Koppanás hangforrása** | 4,0; −1,8; 1,5 | padló alatt, a kamránál |
+
+### Udvar
+
+- Határ: x −9…21, z −8…30. Kapu: (6,0; 27,0). Játékos kezdőhelye: (6,0; 28,5), észak felé néz.
+- A játékos a házat körbe tudja járni. Ez bizonyíték: máshol nincs lábnyom.
+- Kerítésen túl kódolt sötétség, távolban 3–4 falusi fénypont. Elhagyni nem lehet.
+
+---
+
+## 5. Történeti lépések
+
+| Lépés | Belépési feltétel | Mi történik |
+| --- | --- | --- |
+| `intro` | Új játék | Fekete kép, Antal hangüzenete felirattal, majd képfelnyílás a kapunál |
+| `approach` | Intro vége | Hóesés, távoli rádió a házból. A `footprints` itt gyűjthető |
+| `explore` | Belépés a házba | Ajtó becsukódik, bent meleg fény, rádió, tűz |
+| `rumble` | Legalább 4 nyom, köztük `table` | 8 mp várakozás, majd mély döndülés a padló alól, poharak megcsördülnek |
+| `knock` | `rumble` után legalább 40 mp, **és** `photo`, `backDoor`, `familyPhoto` megvan, **és** összesen legalább 7 nyom | A koppanás-jelenet (8.1) |
+| `aftermath` | Koppanás vége | A rádió néma. A nappali ablaka halványan felfénylik, a tűz visszatükröződik |
+| `reflection` | A játékos 1,5 m-en belül van a nappali ablakánál, a fénykép nála van | A záró jelenet (8.2) |
+| `end` | Jelenet vége | Fejezetcím, vissza a menübe |
+
+**Szabályok**
+
+- A `rumble` és a `knock` nem indulhat, amíg a játékos tárgyat vizsgál, naplót olvas vagy fotót illeszt. Megvárja a bezárást, majd még 3 mp-et.
+- Az eseményeket a játékos a ház bármely pontján átélheti.
+- Mentés minden lépésváltáskor és minden új nyomnál. Ha a játékos jelenet közben lép ki, betöltéskor az a jelenet elölről indul; befejezett jelenet nem ismétlődik.
+- Ha mind a négy kötelező nyom megvan, de 5 percig nem gyűlik össze a 7, a `knock` akkor is elindul.
+
+**Elakadás elleni segítség** (célszöveg helyett a világ jelez)
+
+| Ha ennyi ideje nincs új nyom | Jelzés |
+| --- | --- |
+| 90 mp | Dani egy mondata a legközelebbi hiányzó nyomról |
+| 180 mp | Finom hang a hiányzó kötelező nyom helyéről (ajtó nyikorgása, keret koccanása) |
+| 300 mp | A naplóban aláhúzott kérdés jelenik meg |
+
+---
+
+## 6. Nyomok és szövegek
+
+A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani rövid, belső mondatokban beszél.
+
+| Id | Hol | Kötelező | Dani mondata | Naplóbejegyzés |
+| --- | --- | --- | --- | --- |
+| `footprints` | Kerti út | nem | „Valaki jött. De nem ment el.” | Egyetlen, frissen érkező lábnyomsor. Kifelé egy sem vezet. |
+| `table` | Asztal | **igen** | „Még gőzölög. Most tették le a merőkanalat.” | A halászlé forró. Legfeljebb fél órája tálalták. |
+| `thirdPlate` | Harmadik tányér | nem | „Hárman? Csak engem várt.” | Három teríték. A harmadikból már ettek. |
+| `chair` | Felborult szék | nem | „Papa széke.” | Nagyapa széke feldőlve. Semmi más nem tört el. |
+| `photo` | Padló | **igen** | „Papa… és ez ki?” | Fénykép: nagyapa fiatalon, mellette egy ismeretlen férfi. |
+| `coat` | Fogas | nem | „Elvitte a kabátját. És a csizmáját is.” | Felöltözve ment el. De merre? |
+| `backDoor` | Hátsó ajtó | **igen** | „Belülről van bereteszelve.” | A hátsó ajtó belülről zárva. |
+| `cellarHook` | Kamra | nem | „A pincekulcs mindig itt lógott.” | A pinceajtó zárva, a kulcs eltűnt. |
+| `familyPhoto` | Nappali fala | **igen** | „Ezt sosem vettem észre.” | 1994 karácsonya: akkor is volt egy üres teríték az asztalon. |
+| `yardSnow` | A ház mögött | nem | „Itt senki nem járt.” | A ház körül érintetlen a hó. Aki bement, nem jött ki. |
+
+**A fénykép**
+
+- Előlap: két bányász egy lámpakamra előtt, mögöttük fali óra (13:30) és bilétatábla. A 317-es kampó üres.
+- Hátlap, idegen kézírással: „1986. XII. 24. Ő a harmadik.”
+- A játékos a vizsgálat során KELL, hogy megfordítsa. A nyom csak a hátlap elolvasása után számít megtaláltnak.
+
+**Antal üzenete (intro)**
+
+> „Dani, én vagyok az. Papa. Gyere fel idén karácsonykor, jó? Valamit oda kell adnom. Régen oda kellett volna. Halászlé lesz. … Vigyázz az úton.”
+
+**Segítő mondatok**
+
+| Hiányzó nyom | Mondat |
+| --- | --- |
+| `table` | „Az asztal meg van terítve.” |
+| `photo` | „Valami van a szék mellett a földön.” |
+| `backDoor` | „Hátul is ki lehet menni. A konyhán át.” |
+| `familyPhoto` | „Az a régi kép a falon… mintha innen készült volna.” |
+
+---
+
+## 7. Játékmechanika
+
+### 7.1 Mozgás
+
+| Paraméter | Érték |
+| --- | --- |
+| Szemmagasság | 1,70 m (guggolva 1,05 m) |
+| Séta | 1,9 m/s |
+| Gyors séta | 2,9 m/s |
+| Gyorsulás / lassulás | 10 / 12 m/s² |
+| Kapszula | sugár 0,28 m, magasság 1,78 m |
+| Lépcsőzés | legfeljebb 0,25 m |
+| Látószög | vízszintes 90°, állítható 75–105° |
+| Fejmozgás | 1,5 cm, kikapcsolható |
+
+A kamera `fov` értéke függőleges, ezért a vízszintes beállításból a képarány alapján kell átszámolni, és átméretezéskor frissíteni.
+
+### 7.2 Irányítás
+
+| Gomb | Művelet |
+| --- | --- |
+| W A S D | Mozgás |
+| Egér | Nézelődés |
+| E vagy bal gomb | Megnéz, kinyit |
+| Bal gomb húzva | Vizsgált tárgy forgatása |
+| F | Fénykép elővétele, eltevése |
+| Tab | Nyomozónapló |
+| Shift / C | Gyors séta / guggolás |
+| Esc | Szünet, visszalépés |
+
+- A billentyűket `KeyboardEvent.code` alapján kezeld, hogy a magyar kiosztás ne számítson.
+- Az egérzárat csak felhasználói kattintásra kérd. Ha a zár megszűnik, a játék **mindig** álljon szünetre.
+
+### 7.3 Interakció
+
+- Sugár a képernyő közepéből, 2,0 m-ig. Csak az `interactive` réteget nézi, de a falak takarnak.
+- Jelzés: 4 px-es pont, amely célzáskor gyűrűvé nyílik, mellette egy szó („Megnéz”, „Kinyit”). Körvonalas kiemelés nincs.
+- Minden interaktív tárgy láthatatlan, legalább 12 cm-es célfelületet kap.
+
+### 7.4 Tárgyvizsgálat
+
+A tárgy 0,35 m-re kerül a kamera elé, a háttér elhomályosul és 60%-ra sötétül. Húzással forog, görgővel 0,8–2,0× közelít. A bezárás visszateszi az eredeti helyére, kivéve a fényképet, amely Daninál marad.
+
+### 7.5 Fotóillesztés
+
+Ez a játék fő mechanikája. Itt egy könnyű változata tanítja meg.
+
+1. A játékos leemeli a keretes családi képet. A kép félig áttetszően a látómezőbe kerül.
+2. Meg kell találnia a helyet, ahonnan a kép készült: kamera (4,4; 1,55; 8,3), célpont (2,6; 0,8; 5,0).
+3. A közeledést hang és élesedés jelzi, számok és nyilak nem.
+4. Ha a feltételek 0,6 mp-ig teljesülnek, a kép 0,8 mp alatt pontosan ráugrik a térre, és 6 mp-re látszik a múlt.
+
+| Feltétel | Tűrés |
+| --- | --- |
+| Vízszintes távolság | 0,35 m |
+| Nézésirány eltérése | 6° |
+
+Mivel a kép saját látószöggel készült, illesztéskor a kamera látószöge 0,8 mp alatt a kép látószögére (függőleges 45°) vált, utána vissza.
+
+**Mit mutat a múlt:** 1994-es karácsonyfa, három családi teríték, és egy negyedik, üres. Kivitelezés: a nappali második tárgykészlete (`past1994` csoport) jelenik meg, a jelené eltűnik, a kép szemcsés és melegebb tónusú.
+
+**A családi kép textúrája ebből a jelenetből készül** kamerarendereléssel, ezért a kettő mindig pontosan egyezik. Eszköz: `?debug=1` módban a `renderFamilyPhoto()` hívás PNG-t ment.
+
+```ts
+export interface AlignTarget {
+  position: { x: number; z: number };
+  yaw: number; pitch: number;          // radián
+  posTolerance: number;                // 0.35
+  angleTolerance: number;              // 6 fok radiánban
+}
+export declare function alignScore(cam: { x: number; z: number; yaw: number; pitch: number },
+                           t: AlignTarget): { score: number; aligned: boolean };
+// score: 0..1, a hang és az élesség ebből számol. Tiszta függvény, egységteszttel.
+```
+
+### 7.6 Nyomozónapló
+
+Kockás füzet, kézírásos betűtípussal. Bal oldalon a nyomok a megtalálás sorrendjében, jobb oldalon a nyitott kérdések:
+
+- „Hová tűnt Papa, ha senki nem ment ki?” (`backDoor` vagy `yardSnow` után)
+- „Kinek szólt a harmadik tányér?” (`thirdPlate` vagy `familyPhoto` után)
+- „Ki a férfi a képen?” (`photo` után)
+- „Ki kopogott?” (`knock` után)
+
+A napló megnyitása megállítja az időt.
+
+---
+
+## 8. Kulcsjelenetek
+
+### 8.1 Három koppanás
+
+A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
+
+| Idő | Esemény |
+| --- | --- |
+| 0,0 mp | A rádió recsegni kezd |
+| 2,5 mp | A rádió elhallgat. A tűz és a szél 4 mp alatt 30%-ra halkul |
+| 7,0 mp | Teljes csend, csak Dani lélegzete |
+| 9,0 mp | **Kopp. Kopp. Kopp.** Fém a fémen, 0,9 mp-enként, a padló alól |
+| 14,5 mp | Ugyanez másodszor, valamivel gyengébben |
+| 17,0 mp | Por hullik a kamra mennyezetéről, ha a játékos ott van |
+| 19,0 mp | Dani: „…Papa?” |
+| 22,0 mp | A környezeti hangok 8 mp alatt visszatérnek. A rádió néma marad |
+
+- A játékos végig szabadon mozoghat. A kamerát nem vesszük el.
+- A hang térbeli, a forrása rögzített, így követhető a kamráig. Ott a pinceajtó zárva.
+- A ritmus kötött: három ütés, szünet, három ütés. A 4. fejezetben ez jelentést kap.
+
+### 8.2 Az arc az ablakban
+
+1. Az ablakhoz lépve Dani magától előveszi a fényképet. Az irányítás 1 mp alatt finoman átkerül a jelenethez.
+2. A kamera az ablaküveg elé áll: (2,5; 1,62; 8,2), dél felé.
+3. Az üvegen a szoba és a tűz tükörképe, kint fekete éjszaka és hó.
+4. A tűz fellobban. Dani arca kirajzolódik az üvegen.
+5. A fénykép felemelkedik az arc mellé. A két arc **azonos**.
+6. Dani: „Ez… én vagyok.” 2 mp csend, majd még egyetlen, távoli koppanás.
+7. Vágás feketére. Cím: **1. fejezet: A harmadik teríték**.
+
+**Megvalósítás:** nem valódi tükör. Az üveg mögé, a tükrözött helyre (z ≈ 9,8) kerül Dani mellszobor-modellje és egy előre renderelt, tükrözött szobakép, külön rétegen, 25–40% átlátszósággal. Ez csak a jelenet alatt látszik.
+
+**KELL:** Imre arca a fényképen ugyanabból az arcmodellből készüljön, más hajjal, bajusszal és sisakkal. Ezen áll vagy bukik a fordulat.
+
+---
+
+## 9. Megjelenítés
+
+### 9.1 Fény
+
+- **Hangulat:** kint hideg, kékes éj; bent 2200–2700 K meleg fény. A sötét sarkok sötétek, de nem feketék.
+- **Beégetett fény:** a statikus jelenet közvetett fényét Blenderben kell lightmapbe sütni (2 × 2048², második UV-csatorna). Az otthonos realizmus nagy része ebből jön.
+- **Valós idejű fény:** kandalló (pontfény, árnyékkal, zajvezérelt villódzás ±15%) és az étkezőlámpa (spotfény, árnyékkal). Más árnyékvető fény nincs.
+- A valós idejű fények közvetlen fényét **ne** süsd a lightmapbe, különben kétszer számít.
+- M1–M3 alatt lightmap nélkül, gyenge `HemisphereLight`-tal is játszható legyen.
+- Környezeti tükröződés: egy éjszakai HDRI kint, egy sötét, meleg szoba-HDRI bent, `PMREMGenerator`-ral.
+
+### 9.2 Renderelő
+
+Ez a kód a fenti verziókkal típusellenőrzött, buildelt és fej nélküli Chromiumban hiba nélkül lefutott.
+
+```ts
+import * as THREE from 'three';
+import {
+  EffectComposer, RenderPass, EffectPass, BloomEffect, VignetteEffect,
+  NoiseEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode,
+} from 'postprocessing';
+import { N8AOPostPass } from 'n8ao';
+
+export function createPipeline(
+  canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera,
+) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas, antialias: false, stencil: false, depth: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.NoToneMapping;   // a tónusleképezést az effekt végzi
+
+  const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+  composer.addPass(new RenderPass(scene, camera));
+
+  const ao = new N8AOPostPass(scene, camera, innerWidth, innerHeight);
+  ao.configuration.aoRadius = 0.6;
+  ao.configuration.intensity = 2.5;
+  composer.addPass(ao);
+
+  composer.addPass(new EffectPass(camera,
+    new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, intensity: 0.5 }),
+    new SMAAEffect(),
+    new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+    new VignetteEffect({ darkness: 0.45, offset: 0.3 }),
+    new NoiseEffect({ premultiply: true }),
+  ));
+  return { renderer, composer };
+}
+```
+
+`src/n8ao.d.ts`:
+
+```ts
+declare module 'n8ao' {
+  import type { Pass } from 'postprocessing';
+  import type { Scene, Camera } from 'three';
+  export class N8AOPostPass extends Pass {
+    constructor(scene: Scene, camera: Camera, width?: number, height?: number);
+    configuration: {
+      aoRadius: number; distanceFalloff: number; intensity: number;
+      halfRes: boolean; [key: string]: unknown;
+    };
+    setQualityMode(mode: 'Performance' | 'Low' | 'Medium' | 'High' | 'Ultra'): void;
+  }
+}
+```
+
+### 9.3 Hó, lábnyom, gőz
+
+- **Lábnyomok:** előre elhelyezett, normáltérképes lenyomatok a kaputól a bejáratig, bal–jobb váltással, 0,70 m lépéshosszal, 43-as mérettel. Csak befelé mutatnak.
+- **Dani nyomai:** járás közben keletkeznek, `InstancedMesh`, legfeljebb 400 darab. Láthatóan kisebbek (41-es).
+- **Hóesés:** 3000–6000 részecske a kamera körüli 20 m-es dobozban, a házban nem látszik.
+- **Gőz a tányérok fölött:** 3 áttetsző, zajjal mozgatott lap tányéronként.
+
+### 9.4 Teljesítménykeret
+
+| Mérőszám | Keret |
+| --- | --- |
+| Célgép | GTX 1660 vagy hasonló, 1080p, közepes minőség |
+| Képkockasebesség | 60 fps, 95%-ban 20 ms alatt |
+| Rajzolási hívás | legfeljebb 400 |
+| Látható háromszög | legfeljebb 1 millió |
+| Teljes letöltés | legfeljebb 90 MB, az első játszható képig 45 MB |
+| Textúra | KTX2; kulcstárgy 2K, többi 1K |
+
+Minőségi szintek: **Alacsony** (AO ki, árnyék 1024, pixelarány 1,0), **Közepes** (AO félfelbontás, árnyék 2048, 1,25), **Magas** (teljes AO, árnyék 2048, 1,5). Első indításkor 3 mp-es mérés választ.
+
+---
+
+## 10. Hang
+
+A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
+
+| Id | Hang | Típus |
+| --- | --- | --- |
+| `wind_out` / `wind_in` | Szél kint / tompítva bent | környezet |
+| `fire_loop` | Tűz ropogása | térbeli |
+| `radio_loop` | Recsegő karácsonyi dallam | térbeli |
+| `clock_loop` | Falióra | térbeli |
+| `steps_snow`, `steps_wood`, `steps_tile` | Lépések, egyenként 6 változat | játékos |
+| `door_open`, `door_close`, `door_locked` | Ajtók | térbeli |
+| `rumble` | Mély döndülés, 30–60 Hz | térbeli |
+| `glass_rattle` | Megcsördülő poharak | térbeli |
+| `knock_pipe` | Fémcső koppanása, 3 változat | térbeli |
+| `breath` | Dani lélegzete | játékos |
+| `align_hum` | Illesztés közbeni zúgás | felület |
+
+- **Térbeli hang:** `THREE.PositionalAudio`, HRTF panorámával. A közeli fal mögötti források aluláteresztő szűrőt kapnak `setFilter()`-rel (900 Hz, a váltás 150 ms). A nyitott ajtó 4000 Hz-re emel.
+- **Némítás jelenetben:** csoportonkénti hangerő (`ambient`, `radio`, `voice`, `sfx`), exponenciális átmenettel.
+- **Zene nincs.** A rádióban saját feldolgozású, közkincs dallam szóljon (például Csendes éj), ne letöltött felvétel. A dallam közkincs, egy konkrét felvétel nem feltétlenül az.
+- **Antal hangja:** ideiglenesen csak felirat és telefonzörej. Végleges hang: saját felvétel.
+- Az `AudioContext` csak az első kattintás után indulhat.
+
+---
+
+## 11. Assetek
+
+**Letöltés kézzel történik.** A Poly Haven feltételei tiltják az engedély nélküli automatizált begyűjtést, ezért ne írass letöltő szkriptet.
+
+| Mi kell | Forrás | Állapot |
+| --- | --- | --- |
+| Étkezőszék, 3 db | [Painted Wooden Chair 02](https://polyhaven.com/a/painted_wooden_chair_02) | CC0, megvan |
+| Fotel a kandallóhoz | [ArmChair 01](https://polyhaven.com/a/ArmChair_01) | CC0, megvan; díszes, kopottabbá kell tenni |
+| Étkezőasztal, 1,6–2,0 m | Poly Haven, Sketchfab (CC0 vagy CC BY) | keresendő |
+| Kandalló, tűzifa | Poly Haven, Sketchfab | keresendő |
+| Tányér, pohár, evőeszköz, lábas | Poly Haven, Sketchfab | keresendő |
+| Régi rádió, falióra, komód, ágy | Poly Haven, Sketchfab | keresendő |
+| Konyhaszekrény, tűzhely, polc | Poly Haven, Sketchfab | keresendő |
+| Padló, vakolat, csempe, hó, fa | [ambientCG](https://docs.ambientcg.com/license), [Poly Haven](https://polyhaven.com/license) | CC0 |
+| Éjszakai HDRI | Poly Haven | CC0 |
+| Dani és Imre arca, Antal a képen | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | MIT, a licencszöveg mellékelendő |
+| Hangok | Freesound, **CC0 szűrővel**, vagy saját felvétel | keresendő |
+
+**Szabályok**
+
+- Minden asset bekerül az `ASSETS.md`-be: név, hivatkozás, szerző, licenc, letöltés dátuma, módosítás.
+- Tiltott: CC BY-NC, CC BY-ND, „Editorial”, licenc nélküli fájl.
+- Falak, ajtók, ablakok, fénykép, terítő: saját geometria.
+- Hiányzó asset nem állíthatja meg a fejlesztést: a betöltő szürke, méretazonos dobozt tesz a helyére, és figyelmeztet a konzolon.
+
+**Feldolgozás:** `gltf-transform` – Meshopt tömörítés, KTX2 textúrák. A KTX2 kódolásához a KTX-Software parancssori eszköze is kell. A Basis dekóder fájljait a `three/examples/jsm/libs/basis` mappából másold a `public/basis` alá.
+
+---
+
+## 12. Felület, beállítás, mentés
+
+- **Főmenü:** Új játék, Folytatás, Beállítások, Készítők (az `ASSETS.md` alapján). Háttér: a ház kívülről, havazásban, egy világító ablakkal.
+- **Beállítások:** minőség, látószög, egérérzékenység, fényerő, három hangerő, felirat mérete, fejmozgás, villódzás csökkentése, függőleges tengely megfordítása.
+- **Felirat:** alapból bekapcsolva, a fontos hangokra is: „[Három koppanás a padló alól]”.
+- **Fényérzékenység:** a tűz villódzása 3 Hz alatt maradjon. A csökkentett mód állandó fényt ad.
+- **Fényerő-beállítás** az első indításkor: „Állítsd be úgy, hogy a bal oldali jel épp ne látszódjon.”
+- **Mentés:** `localStorage`, kulcs `harmadik-teritek:save:v1`, `try/catch`-ben. Sérült vagy régi verziójú mentésnél a játék új játékkal indul, összeomlás nélkül.
+
+```ts
+export interface SaveV1 {
+  version: 1;
+  chapter: 1;
+  story: StoryState;
+  player: { x: number; y: number; z: number; yaw: number; pitch: number };
+  openDoors: string[];
+  savedAt: string;   // ISO 8601
+}
+```
+
+---
+
+## 13. Mérföldkövek
+
+Minden mérföldkő végén: `npm run typecheck`, `npm test`, `npm run build` hibátlan.
+
+| # | Tartalom | Elfogadási feltétel |
+| --- | --- | --- |
+| **M0** Alap ✔ kész | Vite, TypeScript, pipeline, `Timer`, egérzár, hibakereső felület | Egy megvilágított doboz körül lehet nézni. Nincs hiba a konzolon |
+| **M1** Bejárható ház | Szürke ház a 4. fejezet méreteivel, ajtók, ütközés, udvar | Minden nyitható helyiségbe be lehet jutni. 5 perc falnak rohanás alatt sem lehet átjutni vagy elakadni |
+| **M2** Történet | `StoryMachine`, mind a 10 nyom, napló, felirat, mentés | Szürke dobozokkal végigjátszható a `knock` lépésig. Frissítés után onnan folytatódik |
+| **M3** Hang és koppanás | Hangmotor, tompítás, a 8.1 jelenet | Csukott szemmel, fejhallgatóval megmutatható a koppanás iránya |
+| **M4** Fotóillesztés | 7.5, a múltbeli jelenettel | 3 kipróbálóból legalább 2 segítség nélkül megoldja 3 percen belül |
+| **M5** Látvány | Végleges assetek, lightmap, hó, lábnyomok, gőz, tűz | Teljesül a 9.4 teljesítménykeret |
+| **M6** Záró jelenet | 8.2, arcmodell, fénykép | A kipróbálók kérdés nélkül kimondják, hogy a két arc azonos |
+| **M7** Csiszolás | Menü, beállítások, készítők, súgójelzések | Teljes végigjátszás 15–20 perc, elakadás nélkül |
+
+**Az M3 a döntési pont.** Ha a koppanás szürke dobozok között sem működik, az assetek nem mentik meg. Itt érdemes megállni és hangolni.
+
+### Tesztek
+
+**Egységteszt (vitest)**
+
+- A `rumble` nem indul 3 nyomnál, és nem indul `table` nélkül.
+- A `knock` nem indul, ha a négy kötelező nyom közül bármelyik hiányzik.
+- A befejezett `knock` betöltött mentés után sem ismétlődik.
+- Négy kötelező nyommal, 5 perc eseménytelenség után a `knock` 7 nyom nélkül is elindul.
+- Nyitott napló mellett egyik jelenet sem indul.
+- Ugyanaz a nyom kétszer nem kerül be.
+- `alignScore`: pontos helyen 1, a tűrés határán kívül `aligned = false`, 359° és 1° között az eltérés 2°.
+- Sérült mentés új játékot ad.
+
+**Végigjátszási teszt (Playwright)**
+
+- Csak fejlesztői buildben, `?debug=1` mellett létezik a `window.__game`: `teleport(x, z, yaw)`, `findClue(id)`, `state()`, `skipTo(beat)`, `renderFamilyPhoto()`.
+- A teszt végigviszi a történetet az introtól az `end` lépésig, és elbukik bármely konzolhibánál.
+- Képernyőkép készül az 5 fő nézetből: kapu, étkező, konyha, kamra, ablak.
+- Fej nélküli Chromium kapcsolói: `--use-angle=swiftshader --enable-unsafe-swiftshader`. Sebességet itt ne mérj.
+
+---
+
+## 14. Szabályok a Claude Code-nak (CLAUDE.md)
+
+- Egyszerre egy mérföldkövön dolgozz. A végén állj meg, és írd le, mit futtattál le.
+- A `src/story` mappában tilos a `three` importja.
+- A szövegeket ne írd át, és ne tegyél hozzá újat. Minden szöveg a `texts.hu.ts`-ben van.
+- A méretek és időzítések egyetlen `config.ts`-ben legyenek.
+- Ne frissítsd a `three` csomagot, és ne adj hozzá új függőséget kérdés nélkül.
+- Ne tölts le assetet. Ha hiányzik, használj helyettesítő dobozt, és vedd fel az `ASSETS.md` hiánylistájára.
+- A ciklusban ne hozz létre új `Vector3`, `Matrix4` vagy anyag példányt.
+- Eltávolításkor szabadítsd fel a geometriát, az anyagot és a textúrát.
+- A látványt képernyőképpel ellenőrizd, ne csak a kódból következtess.
+- Ha a specifikáció ellentmondásos, kérdezz, ne találgass.
+
+---
+
+## 15. Kockázatok
+
+| Kockázat | Kezelés |
+| --- | --- |
+| Az arcok nem elég hihetők közelről | A záró jelenetben tükröződés, félhomály és szemcse takar. M6 előtt készüljön egy állókép-próba |
+| Az ingyenes tárgyak stílusa eltér | Egységes kopottság, színkorrekció és beégetett fény; kevesebb, de összeillő tárgy |
+| A lightmap elakasztja a munkát | Nélküle is játszható. Ha M5-ben nem megy, AO és gyenge kitöltőfény marad |
+| A játékos nem talál kötelező nyomot | Háromlépcsős segítség az 5. fejezetben |
+| A fotóillesztés nehéz | A tűrés a `config.ts`-ben; 2 perc után 0,6 m-re és 10°-ra lazul |
+
+## 16. Amit ez a specifikáció hozzátett a sztorihoz
+
+- **Az 1994-es családi kép** új nyom. Megtanítja a fotóillesztést, és előre jelzi, hogy Antal minden évben terít Imrének.
+- **A pinceajtó zárva van, a kulcsa hiányzik.** Így az 1. fejezetben nem derül ki idő előtt, merre ment Antal. A 3. fejezet elején a lámpás alak hagyja nyitva.
+- **Az események sűrítettek:** a sztori szerint a döndülés 17:25-kor, a koppanás 17:35-kor van. A játékban a haladás indítja őket.

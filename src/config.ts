@@ -1,0 +1,147 @@
+/** Minden méret és időzítés egy helyen. Hossz: méter, idő: másodperc, szög: fok. Forrás: docs/SPEC.md */
+
+export const PLAYER = {
+  eyeHeight: 1.7, crouchEyeHeight: 1.05,
+  walkSpeed: 1.9, fastSpeed: 2.9,
+  acceleration: 10, deceleration: 12,
+  capsuleRadius: 0.28, capsuleHeight: 1.78,
+  stepHeight: 0.25, headBob: 0.015, strideLength: 0.7,
+  /** A szemmagasság (guggolás, lépcső) ennyi idő alatt simul be. */
+  eyeSmoothTime: 0.08,
+  start: { x: 6, z: 28.5, yawDeg: 0 }, // 0 fok = észak (-Z)
+} as const;
+
+export const CAMERA = {
+  horizontalFovDeg: 90, minHorizontalFovDeg: 75, maxHorizontalFovDeg: 105,
+  near: 0.05, far: 80,
+} as const;
+
+/** Az ütközés rögzített, kis lépésekben fut, így nem lehet átugrani a falat. */
+export const PHYSICS = {
+  maxStep: 1 / 120, maxFrameDelta: 0.1, resolveIterations: 8, skin: 1e-4,
+} as const;
+
+export const INTERACT = {
+  range: 2, minTargetSize: 0.12,
+  inspectDistance: 0.35, inspectZoomMin: 0.8, inspectZoomMax: 2, backgroundDim: 0.6,
+} as const;
+
+export interface Rect { x0: number; x1: number; z0: number; z1: number }
+export interface Room extends Rect { id: string; name: string; accessible: boolean }
+
+export const HOUSE = { width: 12, depth: 9, ceiling: 2.75, outerWall: 0.4, innerWall: 0.12 } as const;
+
+/** Origó: a ház északnyugati sarka. X kelet, Z dél, Y fel. Faltengelyre értve. */
+export const ROOMS: readonly Room[] = [
+  { id: 'living', name: 'Nappali-étkező', x0: 0, x1: 5, z0: 3, z1: 9, accessible: true },
+  { id: 'hall', name: 'Előszoba', x0: 5, x1: 7, z0: 4, z1: 9, accessible: true },
+  { id: 'kitchen', name: 'Konyha', x0: 5, x1: 9, z0: 0, z1: 4, accessible: true },
+  { id: 'pantry', name: 'Kamra', x0: 3, x1: 5, z0: 0, z1: 3, accessible: true },
+  { id: 'bedroom', name: 'Háló', x0: 7, x1: 12, z0: 4, z1: 9, accessible: true },
+  { id: 'study', name: 'Dolgozószoba', x0: 0, x1: 3, z0: 0, z1: 3, accessible: false },
+  { id: 'bath', name: 'Fürdő', x0: 9, x1: 12, z0: 0, z1: 4, accessible: false },
+];
+
+export interface DoorDef {
+  id: string; x: number; z: number;
+  /** A fal iránya, amelyben az ajtó van. */
+  wall: 'x' | 'z';
+  width: number; height: number;
+  state: 'closed' | 'ajar' | 'locked';
+  /** A zsanér a nyílás kisebb vagy nagyobb koordinátájú szélén van. */
+  hinge: 'min' | 'max';
+  /** Merre nyílik: a falra merőleges tengely negatív vagy pozitív iránya. */
+  swing: -1 | 1;
+}
+
+export const DOOR = {
+  thickness: 0.04, gap: 0.005, openAngleDeg: 90, ajarAngleDeg: 12, openTime: 0.8,
+  handle: { height: 1.0, inset: 0.08, size: 0.1 },
+  /** A bejárat ilyen mélyen a házban lévő játékos mögött csukódik be. */
+  frontAutoCloseDepth: 1.4,
+} as const;
+
+export const DOORS: readonly DoorDef[] = [
+  { id: 'front', x: 6, z: 9, wall: 'x', width: 1.0, height: 2.1, state: 'closed', hinge: 'max', swing: -1 },
+  { id: 'hall-living', x: 5, z: 6.5, wall: 'z', width: 0.9, height: 2.05, state: 'ajar', hinge: 'max', swing: -1 },
+  { id: 'hall-kitchen', x: 6, z: 4, wall: 'x', width: 0.9, height: 2.05, state: 'closed', hinge: 'min', swing: -1 },
+  { id: 'hall-bedroom', x: 7, z: 6.5, wall: 'z', width: 0.9, height: 2.05, state: 'closed', hinge: 'max', swing: 1 },
+  { id: 'kitchen-pantry', x: 5, z: 1.5, wall: 'z', width: 0.9, height: 2.05, state: 'closed', hinge: 'max', swing: 1 },
+  { id: 'back', x: 7, z: 0, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
+  { id: 'study', x: 1.5, z: 3, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: -1 },
+  { id: 'bath', x: 9, z: 2, wall: 'z', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
+  { id: 'cellar', x: 4, z: 0.1, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
+];
+
+export const WINDOWS = [
+  { id: 'living', x: 2.5, z: 9, width: 1.6, height: 1.3, sill: 0.85 },
+  { id: 'bedroom', x: 9.5, z: 9, width: 1.4, height: 1.3, sill: 0.85 },
+] as const;
+
+/** Szerkezeti méretek, amelyeket a SPEC 4 nem rögzít. */
+export const STRUCTURE = {
+  slab: 0.2, glassThickness: 0.02,
+  /** A pinceajtó fülkéje mögött ennyi fal marad az ajtólap síkjáig. */
+  nicheClearance: 0.03,
+} as const;
+
+export const PLACEMENTS = {
+  fireplace: { x: 0.3, y: 0, z: 6.8 },
+  table: { x: 2.6, y: 0, z: 5.0 },
+  chairAntal: { x: 1.2, y: 0, z: 5.3 },
+  photo: { x: 1.55, y: 0.01, z: 5.75 },
+  chairDani: { x: 2.6, y: 0, z: 4.2 },
+  chairThird: { x: 2.6, y: 0, z: 5.8 },
+  radio: { x: 4.6, y: 0.9, z: 3.5 },
+  familyPhoto: { x: 4.93, y: 1.55, z: 8.0 },
+  cellarHook: { x: 4.85, y: 1.5, z: 0.6 },
+  coatRack: { x: 6.85, y: 1.7, z: 5.2 },
+  knockSource: { x: 4.0, y: -1.8, z: 1.5 },
+} as const;
+
+export const YARD = {
+  bounds: { x0: -9, x1: 21, z0: -8, z1: 30 },
+  gate: { x: 6, z: 27 },
+  footprintStride: 0.7, maxPlayerPrints: 400,
+  gateWidth: 1.4, fenceHeight: 1.3, fenceThickness: 0.1,
+  /** A kapun kívüli utat hófal zárja le a határon. */
+  snowbankHeight: 0.6, snowbankThickness: 0.8,
+  /** A talaj ennyivel nyúlik a határon túlra, a ködbe. */
+  groundMargin: 45,
+  fogNear: 8, fogFar: 42,
+  villageLightRadius: 0.25,
+  /** A CAMERA.far távolságon belül maradnak, és a kaputól nézve nem takarja őket a ház. */
+  villageLights: [
+    { x: -30, y: 3.2, z: -30 }, { x: -20, y: 4.1, z: -38 }, { x: 34, y: 2.8, z: -34 }, { x: 46, y: 3.4, z: 8 },
+  ],
+} as const;
+
+export const STORY = {
+  rumbleMinClues: 4, rumbleDelay: 8,
+  knockMinClues: 7, knockMinAfterRumble: 40, knockFallbackIdle: 300,
+  /** Vizsgálódás után ennyit várunk, mielőtt jelenet indulhat. */
+  cooldownAfterUi: 3,
+  hintSay: 90, hintSound: 180, hintNotebook: 300,
+} as const;
+
+/** 8.1 jelenet, másodpercben a kezdetétől. */
+export const KNOCK_TIMELINE = {
+  radioCrackle: 0, radioOff: 2.5, ambientDuck: 2.5, ambientDuckTime: 4, ambientLevel: 0.3,
+  silence: 7, firstKnocks: 9, knockInterval: 0.9, secondKnocks: 14.5, secondKnockGain: 0.7,
+  dust: 17, daniLine: 19, ambientReturn: 22, ambientReturnTime: 8, end: 30,
+} as const;
+
+export const FAMILY_PHOTO_ALIGN = {
+  camera: { x: 4.4, y: 1.55, z: 8.3 }, target: { x: 2.6, y: 0.8, z: 5.0 },
+  posTolerance: 0.35, angleToleranceDeg: 6,
+  relaxedAfter: 120, relaxedPosTolerance: 0.6, relaxedAngleToleranceDeg: 10,
+  holdTime: 0.6, snapTime: 0.8, pastDuration: 6, verticalFovDeg: 45,
+} as const;
+
+export const REFLECTION = {
+  triggerDistance: 1.5, camera: { x: 2.5, y: 1.62, z: 8.2 }, bustZ: 9.8, blendTime: 1,
+} as const;
+
+export const AUDIO = {
+  occludedCutoff: 900, openDoorCutoff: 4000, cutoffFade: 0.15,
+} as const;

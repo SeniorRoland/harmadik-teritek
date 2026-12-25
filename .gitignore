@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.local
+.DS_Store
+# Nyers, letöltött assetek: nagyok, és egy részük nem terjeszthető tovább
+assets-src/**
+!assets-src/**/
+!assets-src/**/README.md

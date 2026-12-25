@@ -1,0 +1,85 @@
+import { MathUtils, Vector3 } from 'three';
+import { PHYSICS, PLAYER } from '../config';
+import { type CapsuleCollider, resolveAll } from './CapsuleCollider';
+
+export interface MoveInput {
+  /** −1…1, előre pozitív. */
+  forward: number;
+  /** −1…1, jobbra pozitív. */
+  right: number;
+  fast: boolean; crouch: boolean;
+}
+
+const DOWN = new Vector3(0, -1, 0);
+const probe = new Vector3();
+const before = new Vector3();
+
+export class PlayerController {
+  /** A láb helye. */
+  readonly position = new Vector3();
+  eyeY: number = PLAYER.eyeHeight;
+  /** A megtett út, a fejmozgáshoz. */
+  distance = 0;
+  private vx = 0;
+  private vz = 0;
+
+  constructor(private readonly colliders: readonly CapsuleCollider[]) {}
+
+  get speed(): number { return Math.hypot(this.vx, this.vz); }
+
+  teleport(x: number, z: number): void {
+    this.position.set(x, 0, z);
+    this.vx = this.vz = 0;
+    this.eyeY = PLAYER.eyeHeight;
+  }
+
+  /** Egy képkocka, kis lépésekre bontva. */
+  step(dt: number, input: MoveInput, yaw: number): void {
+    const n = Math.ceil(dt / PHYSICS.maxStep);
+    for (let i = 0; i < n; i++) this.substep(dt / n, input, yaw);
+  }
+
+  substep(h: number, input: MoveInput, yaw: number): void {
+    this.accelerate(h, input, yaw);
+    const p = this.position;
+    before.copy(p);
+    p.x += this.vx * h;
+    p.z += this.vz * h;
+    if (!resolveAll(this.colliders, p)) p.copy(before);
+    this.snapToGround();
+    // A falba ütköző sebességrész elvész, a fallal párhuzamos megmarad.
+    this.vx = (p.x - before.x) / h;
+    this.vz = (p.z - before.z) / h;
+    this.distance += Math.hypot(p.x - before.x, p.z - before.z);
+
+    const eye = p.y + (input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight);
+    this.eyeY = MathUtils.damp(this.eyeY, eye, 1 / PLAYER.eyeSmoothTime, h);
+  }
+
+  private accelerate(h: number, input: MoveInput, yaw: number): void {
+    const length = Math.hypot(input.forward, input.right);
+    let tx = 0, tz = 0;
+    if (length > 0) {
+      const speed = (input.fast && !input.crouch ? PLAYER.fastSpeed : PLAYER.walkSpeed) / Math.max(1, length);
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      tx = (-sin * input.forward + cos * input.right) * speed;
+      tz = (-cos * input.forward - sin * input.right) * speed;
+    }
+    const dx = tx - this.vx, dz = tz - this.vz;
+    const gap = Math.hypot(dx, dz);
+    const change = (length > 0 ? PLAYER.acceleration : PLAYER.deceleration) * h;
+    if (gap <= change) { this.vx = tx; this.vz = tz; } else {
+      this.vx += (dx / gap) * change;
+      this.vz += (dz / gap) * change;
+    }
+  }
+
+  private snapToGround(): void {
+    const reach = PLAYER.stepHeight + PHYSICS.skin;
+    probe.copy(this.position);
+    probe.y += reach;
+    let nearest = Infinity;
+    for (const c of this.colliders) nearest = Math.min(nearest, c.raycast(probe, DOWN, reach * 2));
+    if (nearest !== Infinity) this.position.y = probe.y - nearest;
+  }
+}

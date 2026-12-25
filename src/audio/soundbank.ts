@@ -1,0 +1,24 @@
+export type SoundGroup = 'ambient' | 'radio' | 'voice' | 'sfx';
+export interface SoundDef { files: readonly string[]; group: SoundGroup; loop: boolean; spatial: boolean; caption?: string }
+
+const variants = (name: string, n: number) => Array.from({ length: n }, (_, i) => `audio/${name}_${i + 1}.ogg`);
+const one = (name: string) => [`audio/${name}.ogg`];
+
+export const SOUNDS = {
+  wind_out: { files: one('wind_out'), group: 'ambient', loop: true, spatial: false },
+  wind_in: { files: one('wind_in'), group: 'ambient', loop: true, spatial: false },
+  fire_loop: { files: one('fire_loop'), group: 'ambient', loop: true, spatial: true },
+  clock_loop: { files: one('clock_loop'), group: 'ambient', loop: true, spatial: true },
+  radio_loop: { files: one('radio_loop'), group: 'radio', loop: true, spatial: true },
+  steps_snow: { files: variants('steps_snow', 6), group: 'sfx', loop: false, spatial: false },
+  steps_wood: { files: variants('steps_wood', 6), group: 'sfx', loop: false, spatial: false },
+  steps_tile: { files: variants('steps_tile', 6), group: 'sfx', loop: false, spatial: false },
+  door_open: { files: one('door_open'), group: 'sfx', loop: false, spatial: true },
+  door_close: { files: one('door_close'), group: 'sfx', loop: false, spatial: true },
+  door_locked: { files: one('door_locked'), group: 'sfx', loop: false, spatial: true },
+  rumble: { files: one('rumble'), group: 'sfx', loop: false, spatial: true },
+  glass_rattle: { files: one('glass_rattle'), group: 'sfx', loop: false, spatial: true },
+  knock_pipe: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'knock.caption' },
+  breath: { files: one('breath'), group: 'voice', loop: false, spatial: false },
+  align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
+} as const satisfies Record<string, SoundDef>;

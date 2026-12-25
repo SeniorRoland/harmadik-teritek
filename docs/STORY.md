@@ -1,0 +1,222 @@
+# A harmadik teríték – játéktörténet
+
+2026\. dec. 25. · @Roland
+
+## Alapötlet
+
+Szenteste Dani megérkezik a nagyapjához egy mecseki bányászfaluba. Az étel meleg, a tűz ég, de a ház üres. A friss hóban egyetlen lábnyomsor vezet a házhoz, és **egy sem vezet el onnan**. Az asztalon három teríték van, pedig ketten vacsoráztak volna.
+
+A nyomozás egy negyvenéves bűnhöz vezet. 1986 szentestéjén a nagyapa befalaztatott egy égő bányavágatot, miközben odabent még élt valaki. Az az ember van a fényképen, és ő Dani vér szerinti nagyapja.
+
+- **Műfaj:** belső nézetes nyomozós thriller-horror, harc nélkül. Fegyver nincs, csak fény, rejtőzés és következtetés.
+- **Játékidő:** 3–4 óra, nagyjából valós időérzettel, 24-én 16:55-től 25-én hajnalig.
+- **A félelem forrása:** három koppanás a falban. A játékos órákig fenyegetésnek hiszi, pedig **a nagyapja kér vele segítséget**.
+- **Téma:** mit ér a szeretet, ha hazugságra épült?
+- **Természetfeletti:** minden jelenségnek van földi magyarázata, egyetlenegyet kivéve. Az a játék utolsó hangja.
+
+## Szereplők
+
+Három élő szereplő jelenik meg testközelben: Pál, Gábor és Antal. A többiek hangban, fényképen és iratokban léteznek, így kevés karaktermodell elég.
+
+| Szereplő | Amit mutat | Amit titkol |
+| --- | --- | --- |
+| **Keresztes Dániel (Dani), 26** – a játékos | Fotórestaurátor egy levéltárban. Három éve nem járt itt, bűntudata van. | Nem tudja, hogy Antal nem a vér szerinti nagyapja. |
+| **Keresztes Antal, 80** – a nagyapa | Szűkszavú, gondos ember, egykori aknász. | Ő építtette meg a gátat 1986-ban. Örökbe fogadta az áldozat lányát. |
+| **Vass Imre, 1986-ban 33** – az ismeretlen a képen | A hivatalos irat szerint karácsonykor disszidált. | Sosem hagyta el a falut: a gát mögött halt meg. Dani anyjának apja. |
+| **„Marci bácsi”, 62** – a szomszéd | Kedves éjjeliőr, teát hoz, segít keresni. | Valójában **Hegedűs Pál**, akit 1986-ban halottnak nyilvánítottak. Ő a lámpás alak. |
+| **Rácz Gábor, 55** – a polgármester | Hókotróval jön, intézkedik, megnyugtat. | Az ő cége árasztja el a bányát. El akarja tüntetni apja bűnének iratait. |
+| **Rácz Ottó, októberben halt meg 87 évesen** | Köztiszteletben álló egykori bányaigazgató. | Hazudott Antalnak és Pálnak is. A történet valódi bűnöse. |
+| **Keresztes Anna, 48** – Dani anyja | Grazban él, telefonon elérhető. | Nyolcévesen azt mondták neki, hogy az apja elhagyta. |
+
+**Bodó Lajos** a harmadik bennrekedt bányász volt. Ő a robbanásban azonnal meghalt.
+
+## Ami valójában történt
+
+Ez a teljes igazság. A játékos csak darabokban és rossz sorrendben ismeri meg.
+
+### 1986: a Borbála-akna
+
+1. **December 24., 13:30.** Műszakkezdés. Pál lefényképezi Antalt és Imrét a lámpakamra előtt. Imre villanyszerelő, és napokkal korábban írásban jelentette, hogy a gázérzékelőket lekötötték az éves terv miatt.
+2. **17:40.** Robbanás és tűz a keleti mezőben. Lajos meghal. Imre és Pál él, de bennrekedt.
+3. **18:52.** A diszpécser jelenti Rácz Ottónak, hogy a nyugati mező kiürült, ott már senki nincs veszélyben.
+4. **19:10.** Ottó mást mond Antalnak: nyugaton 43 ember van, és csak a keleti vágat azonnali elzárása mentheti meg őket. Antal elkezdi a gátat.
+5. **21:30.** Elkészül a gát. Antal három koppanást hall mögüle a csövön. Szól Ottónak, aki szerint csak a cső hűl.
+6. **December 27.** Pál egy szűk légaknán kijut, és segítséget kér. Imre lába beszorult, de él. Ottó megígéri a mentést, aztán nem küld senkit.
+7. **December 28.** Ottó azt mondja Pálnak, hogy Imre meghalt, és **Antal nem engedte kibontani a gátat**. Új nevet és állást ad neki a hallgatásáért.
+8. **1987–88.** Imre papíron disszidens lesz. Antal rájön, hogy a nyugati mező üres volt, de Imre túléléséről nem tud. Házat vesz a régi kutatótáró fölött, hogy hallja, ha kopognak. Imre özvegyének halála után feleségével örökbe fogadja Annát.
+
+### 2026: mi borította fel a csendet
+
+- **Október:** Ottó meghal. Pált többé semmi nem köti. A kutatótárón át bejár Antal pincéjébe, és éjszakánként kopog a falon. Antal azt hiszi, Imre az.
+- **November:** Gábor megtalálja apja széfjében a papírokat. Cége december 27-én kezdené elárasztani a bányát, és ezzel minden bizonyíték víz alá kerülne.
+- **December közepe:** Antal felhívja Danit: „Gyere idén. Valamit oda kell adnom.”
+
+### A mai este, percre pontosan
+
+| Idő | Mi történik valójában | Mit lát belőle Dani |
+| --- | --- | --- |
+| 16:25 | Pál most először a főbejáraton jön. Antal leülteti a harmadik terítékhez, amelyet minden évben Imrének tesz ki. | Egy érkező lábnyomsor, megkezdett harmadik tányér |
+| 16:45 | Pál leteszi a fényképet, és elmondja, ki ő, és hogy Imre napokig élt. Antal felugrik, a széke feldől. | Felborult szék, mellette a kép. **Dulakodásnak látszik, de nem az.** |
+| 16:50 | Pál azt mondja, Imre levele ott van lent a gátnál. Antal azonnal indul vele a pincén át. Pál bezárja maguk mögött a pinceajtót, és elteszi a kulcsot. | Senki lábnyoma nem vezet el a háztól |
+| 17:10 | – | Dani megérkezik |
+| 17:25 | Pál rázárja Antalra a mentőkamra vasajtaját. Azt akarja, hogy egy éjszakán át ő kopogjon. | Távoli döndülés a padló alatt |
+| 17:35 | Antal a régi sűrítettlevegő-csövön jelez. A cső a ház pincéjében végződik. | Az első három koppanás |
+| 18:40 | Pál a felszínen visszaér, és „Marci bácsiként” becsönget. | Kedves szomszéd, szénporos mandzsettával |
+| 21:40 | Gábor titokban beindítja a szivattyúkat, három nappal korábban. | Morajlás a völgyből, a kopogás ritmusa felgyorsul |
+| 01:00 | A víz eléri a mentőkamrát. | A végső határidő |
+
+## A teljes cselekmény
+
+Minden fejezet egy kérdésre válaszol, és egy rosszabbat hagy maga után.
+
+### Prológus: Hazafelé (16:55)
+
+Dani autója elakad a hóban, a falu szélétől gyalog megy tovább. A telefonján meghallgatja Antal üzenetét, aztán elmegy a térerő. A kapunál meglátja az egyetlen, befelé tartó lábnyomsort.
+
+### 1. A harmadik teríték (17:10)
+
+- A játékos szabadon bejárhatja a nappalit, a konyhát és a hálót. Gőzölög a halászlé, szól a rádió, ég a tűz.
+- Három teríték, három pohár. A harmadik tányérból ettek. A szék mellett ott a fénykép, a hátulján idegen írás: **„1986. XII. 24. Ő a harmadik.”**
+- Dani körbejárja a házat: a hátsó ajtó belülről zárva, a hó érintetlen. Antal kabátja hiányzik, a csizmája is. A kamrából nyíló pinceajtó zárva, a kulcs eltűnt a szögről. A falon egy 1994-es karácsonyi családi kép lóg. A fotóillesztés megmutatja, hogy már akkor is volt az asztalon egy üres teríték.
+- A padló alól döndülés hallatszik, majd **három koppanás**. A rádió elhallgat.
+- **Fejezetzárás:** a tükröződő ablakban Dani a fénykép mellé kerül. Az ismeretlen férfi arca az övé.
+
+### 2. Nyomok a hóban (18:00)
+
+- A vezetékes telefonon a segélyhívó azt mondja, hogy a hágó járhatatlan, reggelig nem jut fel senki.
+- 18:40-kor becsönget Marci bácsi. Teát hoz, együtt keresik Antalt a fáskamrában és a kútnál. A figyelmes játékos észreveszi a szénport és a karbid szagát, amelyet Dani szóvá is tehet.
+- A lábnyomok csizmaméretét a játékos megmérheti. Marci bácsié egyezik. Ha rákérdez, azt feleli: „Délután hoztam neki bejglit.” A konyhában nincs bejgli.
+- 19:00-kor megjön Gábor a hókotróval. Udvarias, és túl sokat kérdez Antal papírjairól. A fényképet el akarja kérni.
+- **Fejezetzárás:** mindketten elmennek. Dani egyedül marad, és a kert végében kigyullad egy bányászlámpa. Nem mozdul. Aztán kialszik.
+
+### 3. A kopogó ház (19:45)
+
+- A padláson van Antal zárt doboza. A kód Anna örökbefogadásának dátuma, amelyet egy családi kép hátulja ad meg.
+- A dobozban van a **kopogásnapló**: 40 karácsony, minden évben ugyanaz a mondat: „Csend.” Október óta viszont: „Ma megint kopogott. Hárommal kezdi, mint akkor.”
+- A lámpás alak bejut a házba. Régi mentőálarcot visel, és hallani a szelepes légzését. A játékosnak bújnia kell. Az alak nem támad, hanem **becsukja az ajtókat**, és a kijárat felé tereli Danit.
+- Az alak a pincén át távozik, és nyitva hagyja az addig zárt pinceajtót. Lent friss sárnyom vezet a befőttespolchoz. Mögötte kibontott téglafal és sötét táró.
+- A táróban vasrács zárja el az utat. A kulcsa a rajta lévő tábla szerint az akna lámpakamrájában van.
+- **Fejezetzárás:** a rács túloldalán ott hever Antal szemüvege.
+
+### 4. Borbála-akna (21:00)
+
+- Út az erdőn át a felhagyott bányaüzemhez. Az ablakok mögött néha megjelenik a lámpafény.
+- **Lámpakamra:** a fényképet a helyszínre illesztve kiderül, hogy Imre 317-es bilétája hiányzott a tábláról. Lent volt tehát, nem disszidált.
+- **Diszpécserszoba:** a szalagon az 1986-os este. „A nyugati mező üres” – 18 perccel Ottó parancsa előtt.
+- **Gábor konténerirodája:** Ottó széfjének iratai. Köztük a decemberi feljegyzés: „H. P. kijött. V. I. él. K. A. nem tudhat róla.”
+- 21:40-kor beindulnak a szivattyúk. Gábor rajtakapja Danit, és először kedvesen alkudozik: Antal nyugodt öregsége a papírokért. Odakint nagyot csattan valami, Gábor kinéz, Dani pedig elmenekül. A zajt a lámpás alak okozta.
+- **Fejezetzárás:** Dani felismeri a kopogás mintáját a falra festett bányászjelzések közt. Három ütés, szünet, három ütés: **„Élünk. Segítség.”**
+
+### 5. Tűz a házban (22:30)
+
+- Dani visszafut a kulccsal. Gábor megelőzte: felgyújtotta a dolgozószobát, hogy a napló elégjen.
+- Csöng a telefon a füstben: Anna az. A játékos eldönti, mit mond neki. **Első nagy döntés.**
+- Egyetlen dolgot lehet kimenteni: a kopogásnaplót, az örökbefogadási iratot vagy a családi albumot. **Második nagy döntés.**
+- A főbejárat beomlik. Az egyetlen út lefelé vezet.
+- **Fejezetzárás:** a kapun túl, a hóban Marci bácsi áll, kezében a mentőálarccal, és nézi a tüzet. Aztán megfordul az akna felé.
+
+### 6. A gát (23:30)
+
+- Bányavágatok, térdig érő víz, romló levegő. A karbidlámpa lángja jelzi a gázt: ha megnyúlik és kékül, vissza kell fordulni.
+- A lámpás alak itt már vadászik. A játékos a csöveken kopogva elterelheti, de a kopogásra Antal is válaszol, és ez elárulhatja Danit.
+- Éjfélkor a légaknán át lehallatszik az éjféli mise harangja. Minden elcsendesedik, az alak is megáll, és leveszi az álarcot. **Marci bácsi az.**
+- Pál rejtekhelyén negyven év karácsonyi gyertyacsonkjai és a saját gyászjelentése. Itt derül ki az igazi neve.
+- **Fejezetzárás:** Dani eléri a mentőkamrát. Antal hangja az ajtó mögül: „Imre?”
+
+### 7. Három koppanás (00:30)
+
+- Pál elállja az utat, nála van a kulcs. Nem gonosz, hanem hazugságban élt negyven évet. „Ő hagyta ott. Hallotta, és ott hagyta.”
+- A végső jelenet **bizonyításpárbaj**: Daninak a megszerzett tárgyakkal kell igazolnia, hogy Ottó mindkettejüknek hazudott. Rossz sorrend vagy hiányzó bizonyíték esetén Pál nem hisz neki.
+- Megérkezik Gábor, hogy elvegye az iratokat, és lezárja a felső ajtót. A víz emelkedik.
+- Kinyílik a kamra. Antal bevallja Daninak, kicsoda Imre. A gát repedésén át elérhető Imre bádogdoboza: a gázjelentés másolata és egy levél a lányának.
+- **Harmadik nagy döntés:** a víz miatt a doboz és a felső ajtó közül csak az egyikhez érnek oda időben, kivéve ha Pál segít.
+
+### Epilógus: egy évvel később
+
+Terített asztal, más-más emberekkel a döntések szerint. Valaki kiteszi az Imrének szánt tányért. A bánya addigra el van árasztva, a cső el van vágva. **Három koppanás.** Sötét.
+
+## Bizonyítékok
+
+Nyolc fő bizonyíték van. A Pállal folytatott párbajhoz a 4., 5. és 6. kell, ebben a sorrendben.
+
+| # | Bizonyíték | Hol van | Mit bizonyít | Mire gondol előbb a játékos |
+| --- | --- | --- | --- | --- |
+| 1 | Fénykép | Étkező | Imre 1986. december 24-én a bányában volt | Ő a támadó |
+| 2 | Kopogásnapló | Padlás | Antal negyven éve bűntudatban él | Antal elméje megbomlott |
+| 3 | A 317-es biléta üres helye | Lámpakamra | Imre nem jött fel a műszakból | Imre lent bujkál |
+| 4 | Diszpécserszalag | Diszpécserszoba | A gátra nem volt szükség, Ottó tudta | Antal tudott róla |
+| 5 | Antal vallomása a naplóban | A napló utolsó lapja | Antal hallotta a kopogást, és jelentette | Antal hagyta ott őket |
+| 6 | Ottó feljegyzése | Gábor konténere | Ottó tudta, hogy Imre él, és elhallgatta Antal elől | – |
+| 7 | Örökbefogadási irat | Padlás | Anna Imre lánya | Antal elrabolta a gyereket |
+| 8 | Imre bádogdoboza | A gát mögött | A gázjelentés és a búcsúlevél | – |
+
+Az 5. bizonyítékot Dani lefotózza, amikor a naplót megtalálja. Így a párbaj akkor is megnyerhető, ha a napló elég a tűzben.
+
+### Félrevezető szálak
+
+- **A felborult szék** erőszakra utal, pedig megdöbbenés okozta.
+- **A lámpás alak** gyilkosnak látszik, de az első felében csak el akarja riasztani Danit a veszély elől.
+- **Gábor** a segítség egyetlen reménye, valójában ő a legveszélyesebb.
+- **Imre arca** kísértethistóriát sejtet, pedig vérrokonság a magyarázat.
+
+## Döntések és befejezések
+
+Négy befejezés van. A bizonyításpárbaj és a harmadik döntés választ köztük, az első két döntés az epilógust színezi.
+
+| Befejezés | Feltétel | Mi történik |
+| --- | --- | --- |
+| **Nyitott gát** (teljes igazság) | Pált meggyőzöd, és vele együtt a dobozt is kihozod | Antal, Pál és Dani hajnalban feljut. Gábort letartóztatják. Imrét eltemetik, Pál visszakapja a nevét. |
+| **Csend** | Pált meggyőzöd, de elégeted Ottó iratait, hogy megvédd Antalt | Mindenki él. Imre neve hivatalosan disszidens marad, és Anna legfeljebb Danitól tudja az igazat. Dani kezdi el a saját kopogásnaplóját. |
+| **A gát két oldala** | Pált nem győzöd meg, de időben kinyitod a kamrát | Antal megmenekül. Pál lent marad a vízben, és másodszor is eltűnik. A hivatalos irat szerint már rég halott. |
+| **Víz alatt** | Későn érsz oda, vagy átadod az iratokat Gábornak | Antal meghal. A hír szerint egy zavart idős férfi eltévedt a hóban. |
+
+### Hogyan hatnak a korábbi döntések
+
+- **Mit mondasz Annának?** Ha az igazat, az epilógusban ott ül az asztalnál. Ha hazudsz, a széke üres.
+- **Mit mentesz ki a tűzből?** A naplóval Antal nyilvánosan vallhat. Az örökbefogadási irattal Anna érti meg a múltját. Az albummal a családi kötelék marad meg, bizonyíték nélkül.
+
+### Imre levele (a „Nyitott gát” zárása)
+
+> „Annuskám! Valaki falat épít közénk. Ne haragudj rá. Hallom, hogy közben sír.”
+
+## Játékmechanika és félelemkeltés
+
+Négy mechanika viszi a játékot, és mindegyik a történetből következik.
+
+- **Fotóillesztés:** Dani felemeli a régi képet, és a valódi helyszínhez igazítja. Ha egyezik, a múlt rövid időre rávetül a jelenre, és kiderül, mi változott. Az 1. fejezetben az 1994-es családi kép tanítja meg. Ugyanaz a helyszín két állapotban használható, ami kevés munkát igényel.
+- **Kopogás:** a csöveken jelezni lehet. Eleinte csak hallod, a 4. fejezettől érted, a 6.-ban használod: Antal irányt mutat vele, az üldözőt elcsalja.
+- **Lámpa:** a fény segít látni, de elárul. A bányában a láng a gázt is mutatja.
+- **Elmélettábla:** a bizonyítékokat össze lehet kötni. Téves elméletet is fel lehet állítani, és Dani monológjai ahhoz igazodnak.
+
+### A félelem adagolása
+
+1. **Otthonos, de rossz:** meleg étel, karácsonyi rádió, senki sehol.
+2. **Megfigyelnek:** fény a kertben, becsukott ajtó, amely nyitva volt.
+3. **Bent van:** légzés a szekrényajtó túloldalán.
+4. **Nem ő a rossz:** a félelem Gábor kedvessége felé fordul.
+5. **Az idő fogy:** víz, gáz, egyre gyengébb kopogás.
+
+Hirtelen ijesztésből az egész játékban legfeljebb három legyen. A többit a hang és a csend végezze el.
+
+## Helyszínek, assetek és karakterek
+
+Öt helyszín elég a teljes történethez: a ház pincével és padlással, a kert és az erdei út, a bányaüzem, a vágatrendszer, valamint a leégő ház mint a ház második állapota.
+
+| Forrás | Mire jó itt | Licenc |
+| --- | --- | --- |
+| [Poly Haven](https://polyhaven.com/license) | HDRI-fények, fa, tégla, hó, bútorok | CC0, forrásmegjelölés nem kötelező |
+| [ambientCG](https://docs.ambientcg.com/license) | Szikla, beton, rozsda, bányafal anyagai | CC0, forrásmegjelölés nem kötelező |
+| [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) | Pál, Gábor, Antal: 115 csontvázazott alak, van arcmimikás változat | MIT, a licencszöveget mellékelni kell |
+| [Mixamo](https://helpx.adobe.com/hu/creative-cloud/faq/mixamo-faq.html) | Járás, lopakodás, keresés, bújás mozgásai | Ingyenes, játékban használható, a nyers fájl nem terjeszthető |
+
+### Amit érdemes előre tudni
+
+- **A karakter a gyenge pont.** Az ingyenes arcok közelről nem érik el a fotórealizmust. Ezért visel Pál álarcot, ezért ül Antal félhomályban, és ezért hallani Annát csak telefonon.
+- **Az öreg Antal** valószínűleg egyedi arctextúrát igényel egy kész alapmodellen.
+- **A fényképek** új, saját készítésű képek legyenek. Imre arca Dani arcmodelljéből készüljön, hogy a hasonlóság hiteles legyen.
+- **Mixamo böngészős játékban:** a mozgásokat a karakterfájlba kell csomagolni, külön letölthető nyers fájlként ne legyenek elérhetők.
+- **Kitalált elemek:** a falu, a Borbála-akna, a baleset és minden szereplő.
+
+### Javasolt első mérföldkő
+
+Először csak az 1. fejezet készüljön el: egy ház, nulla mozgó karakter, a fénykép, a hang és a három koppanás. Ha ez a 15 perc félelmetes, a többi is az lesz.

@@ -1,0 +1,124 @@
+import { DOOR, DOORS, HOUSE, ROOMS, STRUCTURE, WINDOWS, YARD } from '../config';
+
+/** Tengelypárhuzamos téglatest, méterben. */
+export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+
+export interface HouseLayout { walls: Box[]; floor: Box; ceiling: Box; glass: Box[] }
+export interface YardLayout {
+  ground: Box[]; fence: Box[]; snowbank: Box[];
+  /** Minden, ami az udvaron megállít. */
+  barriers: Box[];
+}
+
+/** Fal egy tengelyvonalon: `axis` a futásirány, `at` a rá merőleges koordináta. */
+interface Wall { axis: 'x' | 'z'; at: number; from: number; to: number }
+interface Opening { from: number; to: number; y0: number; y1: number }
+
+const box = (axis: 'x' | 'z', a0: number, a1: number, c0: number, c1: number, y0: number, y1: number): Box =>
+  axis === 'x' ? { x0: a0, x1: a1, z0: c0, z1: c1, y0, y1 } : { x0: c0, x1: c1, z0: a0, z1: a1, y0, y1 };
+
+const isOuter = (w: Wall) => w.at === 0 || w.at === (w.axis === 'x' ? HOUSE.depth : HOUSE.width);
+const halfThickness = (w: Wall) => (isOuter(w) ? HOUSE.outerWall : HOUSE.innerWall) / 2;
+
+/** A helyiségek éleiből összevont, átfedés nélküli falvonalak. */
+function wallLines(): Wall[] {
+  const edges: Wall[] = ROOMS.flatMap((r) => [
+    { axis: 'x' as const, at: r.z0, from: r.x0, to: r.x1 }, { axis: 'x' as const, at: r.z1, from: r.x0, to: r.x1 },
+    { axis: 'z' as const, at: r.x0, from: r.z0, to: r.z1 }, { axis: 'z' as const, at: r.x1, from: r.z0, to: r.z1 },
+  ]).sort((a, b) => a.from - b.from);
+  const lines: Wall[] = [];
+  for (const e of edges) {
+    const joined = lines.find((l) => l.axis === e.axis && l.at === e.at && e.from <= l.to);
+    if (joined) joined.to = Math.max(joined.to, e.to);
+    else lines.push({ ...e });
+  }
+  return lines;
+}
+
+function openingsOf(w: Wall): Opening[] {
+  const doors = DOORS.filter((d) => d.id !== 'cellar' && d.wall === w.axis && (w.axis === 'x' ? d.z : d.x) === w.at)
+    .map((d) => ({ c: w.axis === 'x' ? d.x : d.z, width: d.width, y0: 0, y1: d.height }));
+  const windows = WINDOWS.filter((o) => w.axis === 'x' && o.z === w.at)
+    .map((o) => ({ c: o.x, width: o.width, y0: o.sill, y1: o.sill + o.height }));
+  return [...doors, ...windows]
+    .filter((o) => o.c > w.from && o.c < w.to)
+    .map((o) => ({ from: o.c - o.width / 2, to: o.c + o.width / 2, y0: o.y0, y1: o.y1 }))
+    .sort((a, b) => a.from - b.from);
+}
+
+function wallBoxes(w: Wall): Box[] {
+  const t = halfThickness(w);
+  const part = (a0: number, a1: number, y0: number, y1: number) => box(w.axis, a0, a1, w.at - t, w.at + t, y0, y1);
+  const out: Box[] = [];
+  // A végek túlnyúlnak a tengelyen, hogy a sarkok is tömörek legyenek.
+  let start = w.from - t;
+  for (const o of openingsOf(w)) {
+    out.push(part(start, o.from, 0, HOUSE.ceiling), part(o.from, o.to, o.y1, HOUSE.ceiling));
+    if (o.y0 > 0) out.push(part(o.from, o.to, 0, o.y0));
+    start = o.to;
+  }
+  out.push(part(start, w.to + t, 0, HOUSE.ceiling));
+  return out;
+}
+
+/** A pinceajtó nem vág át a külső falon: a fal belső oldalán lévő fülkében áll. */
+function carveCellarNiche(walls: Box[]): Box[] {
+  const door = DOORS.find((d) => d.id === 'cellar');
+  if (!door) return walls;
+  const from = door.x - door.width / 2, to = door.x + door.width / 2;
+  const back = door.z - DOOR.thickness / 2 - STRUCTURE.nicheClearance;
+  return walls.flatMap((w) => {
+    if (!(w.z0 < door.z && w.z1 > door.z && w.x0 < from && w.x1 > to && w.y0 === 0)) return [w];
+    return [
+      { ...w, x1: from }, { ...w, x0: to },
+      { ...w, x0: from, x1: to, z1: back },
+      { ...w, x0: from, x1: to, z0: back, y0: door.height },
+    ];
+  });
+}
+
+export function houseLayout(): HouseLayout {
+  const o = HOUSE.outerWall / 2;
+  const slab = (y0: number, y1: number): Box => ({ x0: -o, x1: HOUSE.width + o, z0: -o, z1: HOUSE.depth + o, y0, y1 });
+  const g = STRUCTURE.glassThickness / 2;
+  return {
+    walls: carveCellarNiche(wallLines().flatMap(wallBoxes)),
+    floor: slab(-STRUCTURE.slab, 0),
+    ceiling: slab(HOUSE.ceiling, HOUSE.ceiling + STRUCTURE.slab),
+    glass: WINDOWS.map((w) => box('x', w.x - w.width / 2, w.x + w.width / 2, w.z - g, w.z + g, w.sill, w.sill + w.height)),
+  };
+}
+
+export function yardLayout(): YardLayout {
+  const { bounds: b, gate, groundMargin: m } = YARD;
+  const o = HOUSE.outerWall / 2;
+  const ground = (x0: number, x1: number, z0: number, z1: number): Box => ({ x0, x1, z0, z1, y0: -STRUCTURE.slab, y1: 0 });
+  const barrier = (axis: 'x' | 'z', from: number, to: number, at: number, height: number, thickness: number) =>
+    box(axis, from - thickness / 2, to + thickness / 2, at - thickness / 2, at + thickness / 2, 0, height);
+  const fenceLine = (axis: 'x' | 'z', from: number, to: number, at: number) =>
+    barrier(axis, from, to, at, YARD.fenceHeight, YARD.fenceThickness);
+  const bankLine = (axis: 'x' | 'z', from: number, to: number, at: number) =>
+    barrier(axis, from, to, at, YARD.snowbankHeight, YARD.snowbankThickness);
+
+  const post = YARD.gateWidth / 2 + YARD.fenceThickness / 2;
+  const fence = [
+    fenceLine('x', b.x0, b.x1, b.z0), fenceLine('z', b.z0, gate.z, b.x0), fenceLine('z', b.z0, gate.z, b.x1),
+    fenceLine('x', b.x0, gate.x - post, gate.z), fenceLine('x', gate.x + post, b.x1, gate.z),
+  ];
+  const snowbank = [
+    bankLine('x', b.x0, b.x1, b.z1), bankLine('z', gate.z, b.z1, b.x0), bankLine('z', gate.z, b.z1, b.x1),
+  ];
+  return {
+    // A ház alatt nincs talaj, így a padlóval nem esik egy síkba.
+    ground: [
+      ground(b.x0 - m, b.x1 + m, b.z0 - m, -o), ground(b.x0 - m, b.x1 + m, HOUSE.depth + o, b.z1 + m),
+      ground(b.x0 - m, -o, -o, HOUSE.depth + o), ground(HOUSE.width + o, b.x1 + m, -o, HOUSE.depth + o),
+    ],
+    fence, snowbank, barriers: [...fence, ...snowbank],
+  };
+}
+
+/** Bent van-e a pont, és legalább `margin` mélyen a bejárattól. */
+export function isInsideHouse(x: number, z: number, margin: number): boolean {
+  return x > 0 && x < HOUSE.width && z > 0 && z < HOUSE.depth - margin;
+}

@@ -1,0 +1,5 @@
+*.ogg binary
+*.wasm binary
+*.glb binary
+*.ktx2 binary
+* text=auto eol=lf
