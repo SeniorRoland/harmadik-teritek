@@ -1,5 +1,5 @@
 // A ház és az udvar beégetett fénye Blenderrel, fej nélkül.
-// Használat: node tools/bake_lightmaps.mjs [mintaszám]
+// Használat: node tools/bake_lightmaps.mjs [mintaszám [réteg...]]   pl. 256 kitchen hall: csak ezek a rétegek
 // A Blender helye a BLENDER környezeti változóval adható meg.
 // Akkor kell újra futtatni, ha változik az alaprajz, a bútorok helye vagy a config LIGHTS része.
 import { spawnSync } from 'node:child_process';
@@ -18,6 +18,7 @@ const { createShell } = await load('/src/world/Shell.ts');
 const { Surfaces } = await load('/src/world/surfaces.ts');
 const { yardLayout } = await load('/src/world/layout.ts');
 const { bakeOccluders } = await load('/src/world/Furniture.ts');
+const { lampShades } = await load('/src/world/Lamps.ts');
 const { groundUv, pickets } = await load('/src/world/Yard.ts');
 const { roofParts } = await load('/src/world/Exterior.ts');
 
@@ -54,6 +55,7 @@ const { x: fx, z: fz } = (await load('/src/world/Fire.ts')).firePosition();
 writeFileSync(input, JSON.stringify({
   samples: Number(samples), size: LIGHTMAP.size, range: LIGHTMAP.range, shell, ground,
   boxes: [...boxes, ...yard.snowbank, chimney], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
+  shades: mesh(lampShades()), only: process.argv.slice(3),
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, moon, sky,
   layers: LIGHTMAP.layers, out: resolve('public/textures'),

@@ -228,25 +228,34 @@ export const LIGHTS = {
   lamp: { room: 'living', x: 2.6, y: 2.0, z: 5.0, color: 0xffc78f, intensity: 9, angleDeg: 62, penumbra: 0.75, distance: 7 },
   /** Mennyezeti izzók, csak a fénytérképen. */
   static: [
-    { room: 'kitchen', x: 7.2, y: 2.35, z: 2.1, intensity: 4.2 },
-    { room: 'hall', x: 6, y: 2.35, z: 6.6, intensity: 1.9 },
-    { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 2.6 },
-    { room: 'pantry', x: 4, y: 2.35, z: 1.6, intensity: 0.8 },
+    { room: 'kitchen', x: 7.2, y: 2.35, z: 2.1, intensity: 7 },
+    { room: 'hall', x: 6, y: 2.35, z: 6.6, intensity: 3 },
+    { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 4.8 },
+    { room: 'pantry', x: 4, y: 2.35, z: 1.6, intensity: 1.3 },
   ],
   /** A játék elején égő lámpák. */
   litAtStart: ['living', 'hall'],
-  bulbRadius: 0.035, bulbGlow: 7, darkBulb: 0x1c1a17, shadeGlow: 0.32, shade: { radius: 0.21, height: 0.17 }, smallShade: { radius: 0.13, height: 0.09 },
+  /** Az izzó és az ernyő belsejének izzása. */
+  bulbGlow: 7, shadeGlow: 1.1,
   /** Hold és égbolt, csak a fénytérképen és az éjszakai tükröződésben. */
   moon: { x: 14, y: 12, z: 20, color: 0xc3d0e8, intensity: 0.26 }, sky: { color: 0x5f6f8f, intensity: 0.07 },
   /** Pótlás, ha nincs fénytérkép. */
   fallback: 0.7,
 } as const;
 
+/**
+ * A lámpamodell: az étkezőé nagyobb, a többi kisebb (átmérő, méter). A többi szám a modell szélességéhez mért arány,
+ * az izzó aljától mérve: az izzó közepe és sugara, az ernyő alja, teteje és nyakának sugara, a zsinór közepe.
+ */
+export const LAMP_MODEL = { width: 0.42, smallWidth: 0.32, bulbCenter: 0.16, bulbRadius: 0.13, shadeBottom: 0.074, shadeTop: 0.434, neckRadius: 0.19, cordMiddle: 1.3 } as const;
+
 /** A képszemcse erőssége, 0..1. */
 export const GRAIN = 0.5;
 
 /** Szobánként a környezet tükröződése, és a kinti éjszakai ég. */
 export const PROBES = {
+  /** A mennyezeti lámpás szobák tárgyai csak a tükröződésből kapnak fényt, ezért az erősebb. */
+  ceilingLampIntensity: 2.4,
   height: 1.55, size: 128, blur: 0.02, moonRadius: 1.6, moonGlow: 14, snowGlow: 0x8c9dbd, surfaceIntensity: 0.25, propIntensity: 1.5,
 } as const;
 

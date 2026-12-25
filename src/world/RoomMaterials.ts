@@ -1,5 +1,5 @@
 import { type Material, MeshStandardMaterial, type Texture } from 'three';
-import { PROBES } from '../config';
+import { LIGHTS, PROBES } from '../config';
 import { OUTSIDE } from './rooms';
 
 /** Helyiségenként a benne látszó tárgyak anyagai, mert minden szobának más a tükröződése. */
@@ -26,7 +26,7 @@ export class RoomMaterials {
       // Csak az első kép kér új árnyalóprogramot, a lámpa kapcsolása nem.
       if (!m.envMap) m.needsUpdate = true;
       m.envMap = map;
-      m.envMapIntensity = room === OUTSIDE ? 1 : PROBES.propIntensity;
+      m.envMapIntensity = room === OUTSIDE ? 1 : room === LIGHTS.lamp.room ? PROBES.propIntensity : PROBES.ceilingLampIntensity;
     }
   }
 

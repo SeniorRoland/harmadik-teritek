@@ -10,7 +10,7 @@ const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 &&
 
 it('a listában szereplő darabszám egyezik a lerakottal', () => {
   // Dani mellszobra a záró jelenetben (M6) kerül elő.
-  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'lightSwitch' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
+  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'lightSwitch' && m !== 'lamp' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
     expect(boxes(id), id).toHaveLength(MODELS[id].count);
   }
   const outer = DOORS.filter(isOuterDoor).length;

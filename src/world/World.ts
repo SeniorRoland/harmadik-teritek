@@ -150,6 +150,7 @@ export class World {
     this.props.setEnvironment(room, map);
     this.house.setEnvironment(room, map);
     this.switches.setEnvironment(room, map);
+    this.lamps.setEnvironment(room, map);
     this.furniture.setEnvironment(room, map);
     const use = (m: { envMap: Texture | null; envMapIntensity: number; needsUpdate: boolean }, intensity: number) => {
       if (!m.envMap) m.needsUpdate = true;

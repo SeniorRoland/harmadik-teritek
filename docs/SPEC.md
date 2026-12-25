@@ -386,6 +386,7 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 
 - **Hangulat:** kint hideg, kékes éj; bent 2200–2700 K meleg fény. A sötét sarkok sötétek, de nem feketék.
 - **Beégetett fény:** a statikus jelenet közvetett fényét Blenderben kell lightmapbe sütni (ház és udvar, 2048², második UV-csatorna). Az otthonos realizmus nagy része ebből jön. A hold, az ég és a tűz az alapréteg, minden lámpa külön réteg; a játék a kapcsolók szerint összegzi őket.
+- **Lámpák:** mind az öt helyen ugyanaz a modell (`lamp`), az étkezőben nagyobb. A fémernyő felfelé nem enged át fényt. Égő lámpánál az izzó és az ernyő belseje világít.
 - **Villanykapcsolók:** minden lámpás helyiségben egy (`light_switch`), az ajtó kilincs felőli oldalán, 1,2 m magasan. A saját lámpáját kapcsolja, a felirata „Felkapcsol” vagy „Lekapcsol”. A játék elején csak az étkező és az előszoba lámpája ég. A mentés megjegyzi az állásukat. A sötét helyiségben is marad annyi derengés, hogy tájékozódni lehessen.
 - **Valós idejű fény:** kandalló (pontfény, árnyékkal, zajvezérelt villódzás ±15%) és az étkezőlámpa (spotfény, árnyékkal). Más árnyékvető fény nincs.
 - A valós idejű fények közvetlen fényét **ne** süsd a lightmapbe, különben kétszer számít.

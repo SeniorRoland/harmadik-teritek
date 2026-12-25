@@ -47,6 +47,7 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 | `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |
 | `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
 | `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |
+| `lamp.glb` | Mennyezeti lámpa (5×) | https://sketchfab.com/3d-models/lamp-02-lowpoly-0f5519beb6644e5ea714055382c20d5f | chris_models | CC Attribution | 2026.12.25 | Tömörített textúra, szobánként méretezve, a zsinór hossza igazítva, az izzó és az ernyő belseje kapcsolható |
 | `light_switch.glb` | Villanykapcsoló (5×) | https://sketchfab.com/3d-models/light-switch-v2-textured-88abadabd9414b01b4c1ba761f9b65cd | AMMediaGames | CC Attribution | 2026.12.25 | Egyszerűsített háló, 256 képpontos textúra, a billenő külön mozog |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.

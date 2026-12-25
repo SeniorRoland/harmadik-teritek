@@ -89,11 +89,14 @@ for b in data['boxes']:
 for m in data['meshes']:
     add_mesh('roof', m['position'], m['index'], (0.4, 0.42, 0.45))
 
+# A fémernyő belsejében pattogó fény csak szemcsézne, ezért fekete; amit lefelé visszaverne, az az izzók erejében van.
+add_mesh('shades', data['shades']['position'], data['shades']['index'], (0, 0, 0))
+
 # A three.js kandela értékei wattban: P = 4π · I.
 bulbs = {}
 for s in data['bulbs']:
     o = bulbs[s['room']] = add_light('POINT', s, 4 * math.pi * s['intensity'])
-    o.data.shadow_soft_size = 0.07
+    o.data.shadow_soft_size = 0.04
 moon = add_light('SUN', data['moon'], data['moon']['intensity'])
 moon.data.angle = math.radians(1.5)
 moon.rotation_euler = Vector(moon.location).to_track_quat('Z', 'Y').to_euler()
@@ -174,6 +177,8 @@ for name, objects in (('house', shell), ('ground', [ground])):
     # A valós idejű tűz és étkezőlámpa házon belüli közvetlen fényét a játék adja.
     live = {'INDIRECT'} if name == 'house' else everything
     for layer in data['layers'][name]:
+        if data['only'] and layer not in data['only']:
+            continue
         if layer == 'base':
             passes = [bake(objects, [moon], everything, sky), bake(objects, [fire], live, 0)]
         elif layer == data['lamp']['room']:
