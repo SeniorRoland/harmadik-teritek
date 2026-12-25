@@ -1,16 +1,15 @@
-import { DOOR, DOORS, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, YARD } from '../config';
-import { MODELS } from '../core/assetManifest';
+import { DOOR, DOORS, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, TABLE_SETTING, YARD } from '../config';
+import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
 
-type ModelId = keyof typeof MODELS;
 type Size = readonly [number, number, number];
 interface Place { x: number; y: number; z: number }
 
 export interface PropBox { model: ModelId; box: Box; solid: boolean }
 
 /** Ezek az 1994-es jelenetben nincsenek ott, vagy máshogy állnak. */
-const TODAY_ONLY: readonly ModelId[] = ['diningChair', 'tableSetting', 'pot'];
+const TODAY_ONLY: readonly ModelId[] = ['diningChair', 'plate', 'glassCup', 'cutlery', 'pot'];
 export const isTodayOnly = (p: PropBox): boolean => TODAY_ONLY.includes(p.model);
 
 /** A hely a doboz aljának közepe. */
@@ -23,6 +22,26 @@ const turned = ([w, h, d]: Size): Size => [d, h, w];
 /** Háttal lefelé, nyugatra dőlve. */
 const lying = ([w, h, d]: Size): Size => [h, d, w];
 
+/** Tányér, pohár és evőeszköz egy helyre. A `dx`, `dz` irányba néz, aki ott ül. */
+function settingBoxes(p: Place, dx: number, dz: number): PropBox[] {
+  const at = ({ right, forward }: { right: number; forward: number }): Place =>
+    ({ x: p.x + dx * forward - dz * right, y: p.y, z: p.z + dz * forward + dx * right });
+  const cutlery = MODELS.cutlery.size;
+  return [
+    { model: 'plate', box: standing(p, MODELS.plate.size), solid: false },
+    { model: 'glassCup', box: standing(at(TABLE_SETTING.glass), MODELS.glassCup.size), solid: false },
+    { model: 'cutlery', box: standing(at(TABLE_SETTING.cutlery), dx === 0 ? cutlery : turned(cutlery)), solid: false },
+  ];
+}
+const thirdSetting = (): PropBox[] => settingBoxes(PLACEMENTS.settingThird, 0, -1);
+
+/** A dobozokat együtt befoglaló doboz. */
+const around = (all: readonly Box[]): Box => ({
+  x0: Math.min(...all.map((b) => b.x0)), x1: Math.max(...all.map((b) => b.x1)),
+  y0: Math.min(...all.map((b) => b.y0)), y1: Math.max(...all.map((b) => b.y1)),
+  z0: Math.min(...all.map((b) => b.z0)), z1: Math.max(...all.map((b) => b.z1)),
+});
+
 /** Az összes modell helyettesítő doboza. A falra szerelt és az asztalon álló tárgyaknak nem lehet nekimenni. */
 export function propBoxes(): PropBox[] {
   const P = PLACEMENTS;
@@ -33,9 +52,7 @@ export function propBoxes(): PropBox[] {
     prop('diningChair', standing(P.chairDani, size('diningChair'))),
     prop('diningChair', standing(P.chairThird, size('diningChair'))),
     prop('diningChair', standing(P.chairAntal, lying(size('diningChair')))),
-    prop('tableSetting', standing(P.settingDani, size('tableSetting')), false),
-    prop('tableSetting', standing(P.settingThird, size('tableSetting')), false),
-    prop('tableSetting', standing(P.settingAntal, turned(size('tableSetting'))), false),
+    ...settingBoxes(P.settingDani, 0, 1), ...thirdSetting(), ...settingBoxes(P.settingAntal, 1, 0),
     prop('pot', standing(P.pot, size('pot')), false),
     prop('fireplace', standing(P.fireplace, size('fireplace'))),
     prop('firewood', standing(P.firewood, size('firewood'))),
@@ -61,14 +78,14 @@ export interface Past1994 {
 /** Az 1994-es jelenet elrendezése. */
 export function past1994Boxes(): Past1994 {
   const { settings, chairs, tree } = PAST_1994;
-  const plate = MODELS.tableSetting.size, chair = MODELS.diningChair.size;
+  const plate = MODELS.plate.size, chair = MODELS.diningChair.size;
   const door = DOORS.find((d) => d.id === 'hall-living')!;
   return {
     chairs: [
       standing(PLACEMENTS.chairDani, chair), standing(chairs.empty, chair),
       standing(chairs.west, turned(chair)), standing(chairs.east, turned(chair)),
     ],
-    familySettings: [standing(settings.north, plate), standing(settings.west, turned(plate)), standing(settings.east, turned(plate))],
+    familySettings: [standing(settings.north, plate), standing(settings.west, plate), standing(settings.east, plate)],
     emptySetting: standing(PLACEMENTS.settingThird, plate),
     tree: standing({ x: tree.x, y: 0, z: tree.z }, [tree.radius * 2, tree.height, tree.radius * 2]),
     door: standing({ x: door.x, y: 0, z: door.z }, [DOOR.thickness, door.height, door.width]),
@@ -109,7 +126,7 @@ export function clueTargets(): { clue: ClueId; box: Box }[] {
   const targets: { clue: ClueId; box: Box }[] = [
     { clue: 'footprints', box: path },
     { clue: 'table', box: at(PLACEMENTS.table) }, { clue: 'table', box: at(PLACEMENTS.pot) },
-    { clue: 'thirdPlate', box: at(PLACEMENTS.settingThird) },
+    { clue: 'thirdPlate', box: around(thirdSetting().map((p) => p.box)) },
     { clue: 'chair', box: at(PLACEMENTS.chairAntal) },
     { clue: 'coat', box: at(PLACEMENTS.coatRack) },
     { clue: 'photo', box: photoBox() },

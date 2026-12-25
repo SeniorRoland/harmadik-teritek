@@ -132,7 +132,7 @@ describe('1994', () => {
     }
   });
   it('az üres teríték ott van, ahol ma a harmadik', () => {
-    const third = propBoxes().filter((p) => p.model === 'tableSetting').map((p) => p.box);
+    const third = propBoxes().filter((p) => p.model === 'plate').map((p) => p.box);
     expect(third.some((b) => Math.abs(b.x0 + b.x1 - past.emptySetting.x0 - past.emptySetting.x1) < 0.01
       && Math.abs(b.z0 + b.z1 - past.emptySetting.z0 - past.emptySetting.z1) < 0.01)).toBe(true);
   });

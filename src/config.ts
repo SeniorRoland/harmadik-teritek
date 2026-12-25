@@ -119,6 +119,11 @@ export const PLACEMENTS = {
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
 } as const;
 
+/** Egy teríték a tányér közepétől, az ott ülő felől nézve: jobbra és előre. */
+export const TABLE_SETTING = {
+  glass: { right: 0.13, forward: 0.17 }, cutlery: { right: 0.19, forward: 0 },
+} as const;
+
 /** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
 export const SMALL_PROPS = {
   photo: [0.13, 0.09, 0.002], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],

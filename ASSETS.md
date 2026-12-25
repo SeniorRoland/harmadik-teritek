@@ -27,18 +27,20 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 | `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
 | `armchair.glb` | Fotel | https://polyhaven.com/a/ArmChair_01 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
 | `dining_table.glb` | Étkezőasztal, kb. 1,8 × 0,9 m | https://polyhaven.com/a/painted_wooden_table | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
-| `fireplace.glb` | Kandalló | keresendő | | | | |
-| `firewood.glb` | Tűzifa | keresendő | | | | |
-| `table_setting.glb` | Tányér, pohár, evőeszköz | keresendő | | | | |
-| `pot.glb` | Lábas merőkanállal | keresendő | | | | |
-| `radio.glb` | Régi rádió | keresendő | | | | |
-| `wall_clock.glb` | Falióra | keresendő | | | | |
-| `dresser.glb` | Komód | keresendő | | | | |
-| `bed.glb` | Ágy | keresendő | | | | |
-| `kitchen_cabinet.glb` | Konyhaszekrény | keresendő | | | | |
-| `stove.glb` | Tűzhely | keresendő | | | | |
-| `pantry_shelf.glb` | Kamrapolc | keresendő | | | | |
-| `coat_rack.glb` | Fogas | keresendő | | | | |
+| `fireplace.glb` | Kandalló | https://sketchfab.com/3d-models/fireplace-low-poly-d1473f5f384a411f979b99214de9f2a9 | MaX3Dd | CC Attribution | 2026.12.25 15:00 | |
+| `firewood.glb` | Tűzifa | https://sketchfab.com/3d-models/firewood-lena-f70f030e552c4475844af2501e1a611a | think4you | CC Attribution | 2026.12.25 15:00 | |
+| `plate.glb` | Tányér (3×) | https://sketchfab.com/3d-models/simple-food-plate-model-fcc930f44133449ea441f04252feae9c | Marco Zakaria | CC Attribution | 2026.12.25 17:58 | |
+| `glass_cup.glb` | Pohár (3×) | https://sketchfab.com/3d-models/glass-cup-5924ddb59c894d37b74368ae56ae3501 | 𝖎𝖆𝖓\|𝖙𝖍𝖗𝖊𝖊𝕯 (Ian3dfab) | CC Attribution | 2026.12.25 17:59 | |
+| `cutlery.glb` | Kés, villa, kanál (3×) | https://sketchfab.com/3d-models/cc0-cutlery-9b1020ffc76a4aa69cfb1ffc303a8e97 | plaggy | CC Attribution | 2026.12.25 18:01 | |
+| `pot.glb` | Lábas merőkanállal | https://sketchfab.com/3d-models/soviet-saucepan-3975162b88ab4dea9b65af87a306f5bd | _GStep_ | CC Attribution | 2026.12.25 15:00 | |
+| `radio.glb` | Régi rádió | https://sketchfab.com/3d-models/grundig-radio-fr-250-free-am-fm-sw-a8d7fe770fcf40ba8e257f5c73d2d55b | Gherson | CC Attribution | 2026.12.25 15:00 | |
+| `wall_clock.glb` | Falióra | https://sketchfab.com/3d-models/vintage-wall-clock-634a04c45ef04bc68c5240ae265f8537 | Sousinho | CC Attribution | 2026.12.25 15:00 | |
+| `dresser.glb` | Komód | https://sketchfab.com/3d-models/antique-dresser-0a46621504c24197b5653608f474f73b | Darren McNerney 3D | CC Attribution | 2026.12.25 15:00 | |
+| `bed.glb` | Ágy | https://sketchfab.com/3d-models/old-bed-210be84bcb5449f5a9f66a923c8ae307 | donnichols | CC Attribution | 2026.12.25 15:00 | |
+| `kitchen_cabinet.glb` | Konyhaszekrény | https://sketchfab.com/3d-models/vintage-cabinet-38f968825cf749ae8e485ca014a32be0 | thiezubu | CC Attribution | 2026.12.25 15:00 | |
+| `stove.glb` | Tűzhely | https://sketchfab.com/3d-models/gas-stove-d4d525cc8418453dbd46eb3bff26cb6b | Stanz | CC Attribution | 2026.12.25 15:00 | |
+| `pantry_shelf.glb` | Kamrapolc | https://polyhaven.com/a/Shelf_01 | Gabriel Radić | CC0 | 2026.12.25 15:00 | |
+| `coat_rack.glb` | Fogas | https://sketchfab.com/3d-models/coat-hat-rack-b53aa4a6c9274284b0b35a229adcaae7 | KodaWowo | CC Attribution | 2026.12.25 15:00 | |
 | `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | | |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.

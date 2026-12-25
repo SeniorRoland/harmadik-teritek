@@ -10,7 +10,10 @@ export const MODELS = {
   armchair: { file: 'models/armchair.glb', size: [0.8, 1.1, 0.8], count: 1 },
   fireplace: { file: 'models/fireplace.glb', size: [0.5, 1.2, 1.4], count: 1 },
   firewood: { file: 'models/firewood.glb', size: [0.5, 0.4, 0.35], count: 1 },
-  tableSetting: { file: 'models/table_setting.glb', size: [0.45, 0.15, 0.35], count: 3 },
+  plate: { file: 'models/plate.glb', size: [0.24, 0.03, 0.24], count: 3 },
+  glassCup: { file: 'models/glass_cup.glb', size: [0.07, 0.13, 0.07], count: 3 },
+  /** Kés, villa és kanál egymás mellett; a hosszuk a tányér széléről befelé mutat. */
+  cutlery: { file: 'models/cutlery.glb', size: [0.12, 0.02, 0.21], count: 3 },
   pot: { file: 'models/pot.glb', size: [0.32, 0.25, 0.32], count: 1 },
   radio: { file: 'models/radio.glb', size: [0.45, 0.3, 0.2], count: 1 },
   wallClock: { file: 'models/wall_clock.glb', size: [0.3, 0.6, 0.15], count: 1 },
@@ -22,3 +25,5 @@ export const MODELS = {
   coatRack: { file: 'models/coat_rack.glb', size: [0.1, 0.25, 0.9], count: 1 },
   daniBust: { file: 'models/dani_bust.glb', size: [0.5, 0.6, 0.3], count: 1 },
 } as const satisfies Record<string, ModelAsset>;
+
+export type ModelId = keyof typeof MODELS;

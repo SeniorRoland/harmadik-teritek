@@ -5,13 +5,14 @@ interface Meter { running: boolean; ready: boolean; left: number; right: number 
 const meter = (page: Page) => page.evaluate(() => (window as any).__game.audio() as Meter);
 const loudness = async (page: Page) => { const m = await meter(page); return m.left + m.right; };
 
-/** A legnagyobb jelszint fülenként a megadott valós időben. */
-const listen = (page: Page, ms: number) => page.evaluate((time) => new Promise<{ left: number; right: number }>((done) => {
-  const g = (window as any).__game, max = { left: 0, right: 0 }, until = performance.now() + time;
+/** A legnagyobb jelszint fülenként a megadott valós időben, és hány hangos pillanat szólt irány nélkül. */
+const listen = (page: Page, ms: number) => page.evaluate((time) => new Promise<{ left: number; right: number; flat: number }>((done) => {
+  const g = (window as any).__game, max = { left: 0, right: 0, flat: 0 }, until = performance.now() + time;
   const id = setInterval(() => {
     const m = g.audio();
     max.left = Math.max(max.left, m.left);
     max.right = Math.max(max.right, m.right);
+    if (m.left > 0.06 && Math.abs(m.left / m.right - 1) < 0.0005) max.flat++;
     if (performance.now() > until) { clearInterval(id); done(max); }
   }, 40);
 }), ms);
@@ -21,6 +22,17 @@ async function ready(page: Page): Promise<void> {
   await expect.poll(async () => (await meter(page)).ready, { timeout: 20_000 }).toBe(true);
   await expect.poll(() => loudness(page), { timeout: 20_000 }).toBeGreaterThan(0.002);
   await page.waitForTimeout(500);
+}
+
+/**
+ * Megvárja, hogy legyen iránya a hangoknak. A böngésző a hang indulásakor kezdi betölteni a fejmodellt (HRTF),
+ * és addig mindkét fülbe ugyanazt adja; terhelt gépen ez másodpercekig tart. A rádió itt jobbról szól.
+ */
+async function directional(page: Page): Promise<void> {
+  await page.evaluate(() => { const g = (window as any).__game; g.teleport(2, 3.5, 0); g.advance(0.1); });
+  const started = Date.now();
+  await expect.poll(async () => { const m = await meter(page); return m.right / m.left; }, { timeout: 20_000 }).toBeGreaterThan(1.05);
+  console.log(`irányhallás kész: ${Date.now() - started} ms`);
 }
 
 test.use({ viewport: { width: 320, height: 180 } });
@@ -69,6 +81,7 @@ test.describe('M3: hang és koppanás', () => {
     test(`a koppanás a kamra felől hallatszik: ${name}`, async ({ page }) => {
       const errors = await begin(page);
       await ready(page);
+      await directional(page);
       await page.evaluate(([a, b, c]) => {
         const g = (window as any).__game;
         g.teleport(a, b, c);
@@ -84,6 +97,7 @@ test.describe('M3: hang és koppanás', () => {
       console.log(`${name}: ${db.toFixed(1)} dB különbség, szint ${near.toFixed(4)}`);
       expect(near).toBeGreaterThan(0.01);
       expect(db).toBeGreaterThan(1.5);
+      expect(heard.flat, 'mindhárom ütésnek van iránya').toBe(0);
       expect(errors).toEqual([]);
     });
   }
