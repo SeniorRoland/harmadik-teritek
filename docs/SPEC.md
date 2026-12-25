@@ -160,6 +160,8 @@ A konyha nyugati fala z=3 és z=4 között a nappalival közös, ott nincs átj�
 
 Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 
+A ház lábazaton áll: a padló a 0, a hó felszíne −0,34 m. A bejárathoz egyetlen, 2,6 m széles lépcső vezet, a teteje −0,17 m. A hátsó ajtónál nincs lépcső.
+
 ### Fontos tárgyak helye
 
 | Tárgy | Hely (x, y, z) | Megjegyzés |
@@ -178,6 +180,20 @@ Ajtólap: 0,90 × 2,05 m. Bejárat: 1,00 × 2,10 m.
 | Szekrény, éjjeliszekrény | 8,9; 0; 4,36 és 10,46; 0; 4,28 | háló, északi fal |
 | Komód, fotel | 11,7; 0; 7,35 és 7,62; 0; 8,2 | háló |
 | **Koppanás hangforrása** | 4,0; −1,8; 1,5 | padló alatt, a kamránál |
+
+### Berendezés
+
+A helyek és méretek a `src/config.ts` `DECOR` részében vannak.
+
+| Helyiség | Mi van benne |
+| --- | --- |
+| Nappali-étkező | Könyvespolc, festmények, családi képek, fali szőttes, szobanövények, gyertyatartók a kandallón |
+| Előszoba | Fényképek, rongyszőnyeg, növény |
+| Konyha | Két tányéros falipolc, hímzett falvédő, kis asztal, paprikafüzér, kenyér, kanna |
+| Kamra | Rúdon kolbász, sonka, szalonna; a polcon liszt, cukor, konzerv, tészta, befőtt; ládák |
+| Háló | Karácsonyfa égősorral és régi díszekkel (mindig ég), könyvespolc, szarvasos fali szőnyeg, fekete-fehér fényképek, virágos pad |
+
+A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőtt arca nem lehet a falon, mert az Imréé is (8.2). A képek nem tartalmaznak szöveget.
 
 ### Udvar
 
@@ -530,8 +546,8 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 
 - Minden asset bekerül az `ASSETS.md`-be: név, hivatkozás, szerző, licenc, letöltés dátuma, módosítás.
 - Tiltott: CC BY-NC, CC BY-ND, „Editorial”, licenc nélküli fájl.
-- Falak, fénykép, terítő, a háló szekrénye, éjjeliszekrénye és szőnyege: saját geometria.
-- Ajtók és ablakok: modell (`interior_door`, `front_door`, `window`). Az ütközésük saját, egyszerű doboz. A bejárat és a hátsó ajtó a `front_door`, a többi az `interior_door`.
+- Falak, fénykép, terítő, a háló szekrénye, éjjeliszekrénye és szőnyege, valamint a teljes berendezés (4. fejezet): saját geometria.
+- Ajtók és ablakok: modell (`interior_door`, `front_door`, `window`). Az ütközésük saját, egyszerű doboz. A bejárat a `front_door`, a többi, a hátsó ajtó is, az `interior_door`.
 - Hiányzó asset nem állíthatja meg a fejlesztést: a betöltő szürke, méretazonos dobozt tesz a helyére, és figyelmeztet a konzolon.
 
 **Feldolgozás:** `gltf-transform` – Meshopt tömörítés, KTX2 textúrák. A KTX2 kódolásához a KTX-Software parancssori eszköze is kell. A Basis dekóder fájljait a `three/examples/jsm/libs/basis` mappából másold a `public/basis` alá.

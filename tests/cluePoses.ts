@@ -2,7 +2,7 @@ import type { ClueId } from '../src/story/types';
 
 /** Ahonnan a játékos a nyomot megnézi: hol áll, és melyik pontra céloz. A `yardSnow` helyhez kötött, nem célozható. */
 export const CLUE_POSES: Record<Exclude<ClueId, 'yardSnow'>, { stand: [x: number, z: number]; aim: [x: number, y: number, z: number] }> = {
-  footprints: { stand: [6, 22], aim: [6, 0, 21.2] },
+  footprints: { stand: [6, 22], aim: [6, -0.34, 21.2] },
   table: { stand: [3.5, 6.0], aim: [3.15, 0.88, 5.0] },
   thirdPlate: { stand: [3.3, 6.0], aim: [2.6, 0.84, 5.28] },
   chair: { stand: [1.9, 6.2], aim: [1.2, 0.3, 5.3] },

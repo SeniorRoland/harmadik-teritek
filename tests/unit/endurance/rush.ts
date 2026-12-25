@@ -1,4 +1,4 @@
-import { PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
+import { GROUND, PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
 import { PlayerController } from '../../../src/player/PlayerController';
 import { houseLayout } from '../../../src/world/layout';
 import { World } from '../../../src/world/World';
@@ -51,7 +51,7 @@ export function rush(x: number, z: number, seed: number): number {
     if (room && !room.accessible) throw new Error(`Zárt helyiségben: ${at}`);
     const onStreet = p.z > YARD.gate.z && p.z < ridge.south && p.x > walk.x0 && p.x < walk.x1;
     const inYard = p.z <= YARD.gate.z && p.z > b.z0 && p.x > b.x0 && p.x < b.x1;
-    if ((!onStreet && !inYard) || Math.abs(p.y) > 1e-6) throw new Error(`Kijutott: ${at}`);
+    if ((!onStreet && !inYard) || p.y > 1e-6 || p.y < GROUND.level - 1e-6) throw new Error(`Kijutott: ${at}`);
     if (walls.some((w) => p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1)) throw new Error(`Falban: ${at}`);
     if (frames % 60 === 0 && !canMove(world, p.x, p.z)) throw new Error(`Elakadt: ${at}`);
   }

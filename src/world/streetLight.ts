@@ -1,9 +1,9 @@
 import { Color, type MeshStandardMaterial } from 'three';
-import { STREET_LAMP as L, STREET_LAMPS } from '../config';
+import { GROUND, STREET_LAMP as L, STREET_LAMPS } from '../config';
 
 const f = (v: number) => v.toFixed(4);
 const tint = new Color(L.color).multiplyScalar(L.intensity);
-export const lampHead = (lamp: { x: number; z: number }) => ({ x: lamp.x, y: L.height, z: lamp.z + L.arm });
+export const lampHead = (lamp: { x: number; z: number }) => ({ x: lamp.x, y: GROUND.level + L.height, z: lamp.z + L.arm });
 
 /** Az utcai lámpák fénye egy ponton. Árnyék nélkül, ezért csak kinti felület kapja. */
 export const STREET_LIGHT_GLSL = /* glsl */ `

@@ -2,6 +2,7 @@ import { Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAKE_BED, FURNITURE, MATTRESS_MODELS, RUG, SURFACES } from '../config';
 import { boxesGeometry } from './boxes';
+import { decorOccluders } from './decor/layout';
 import type { Box } from './layout';
 import { propBoxes } from './propLayout';
 import type { RoomMaterials } from './RoomMaterials';
@@ -26,7 +27,7 @@ export function bakeOccluders(): Box[] {
     const y1 = (MATTRESS_MODELS as readonly string[]).includes(model) ? b.y0 + (b.y1 - b.y0) * 0.45 : b.y1;
     return [{ ...b, y0: Math.max(b.y0, 0.06), y1 }];
   });
-  return [...props, ...furnitureBoxes().map(({ box }) => ({ ...box, y0: 0.06 }))];
+  return [...props, ...furnitureBoxes().map(({ box }) => ({ ...box, y0: 0.06 })), ...decorOccluders()];
 }
 
 /** Ajtólap kerettel és süllyesztett betéttel, a `z` síkon, dél felé nézve. */

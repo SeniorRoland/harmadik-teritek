@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { DOORS, SWITCHES, WINDOWS } from '../../src/config';
-import { isOuterDoor } from '../../src/world/openings';
+import { hasFrontModel } from '../../src/world/openings';
 import { MODELS, type ModelId, OPENING_IDS } from '../../src/core/assetManifest';
 import type { Box } from '../../src/world/layout';
 import { propBoxes } from '../../src/world/propLayout';
@@ -13,7 +13,7 @@ it('a listában szereplő darabszám egyezik a lerakottal', () => {
   for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'antalBust' && m !== 'lightSwitch' && m !== 'lamp' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
     expect(boxes(id), id).toHaveLength(MODELS[id].count);
   }
-  const outer = DOORS.filter(isOuterDoor).length;
+  const outer = DOORS.filter(hasFrontModel).length;
   expect(MODELS.lightSwitch.count).toBe(SWITCHES.length);
   expect([MODELS.interiorDoor.count, MODELS.frontDoor.count, MODELS.window.count]).toEqual([DOORS.length - outer, outer, WINDOWS.length]);
 });

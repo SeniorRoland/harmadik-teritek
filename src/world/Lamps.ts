@@ -3,6 +3,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOG, HOUSE, LAMP_MODEL, LIGHTS } from '../config';
+import { showBulbs } from './bulbs';
 import { boxesGeometry } from './boxes';
 import { bounds, flatten, type Part } from './openings';
 import { RoomMaterials } from './RoomMaterials';
@@ -22,7 +23,7 @@ export class Lamps {
   readonly object = new Group();
   readonly light: SpotLight;
   private readonly shaft = createShaft();
-  private readonly materials = new RoomMaterials();
+  private readonly materials = new RoomMaterials(false);
   private readonly mounts: { room: string; y: number; width: number; group: Group }[];
   private glows: { room: string; material: MeshStandardMaterial; strength: number }[] = [];
   private lit: ReadonlySet<string> = new Set();
@@ -107,6 +108,7 @@ export class Lamps {
   /** A felsorolt helyiségek lámpája ég. A fény nem tűnik el, csak nullára csökken, így nem kell új árnyalóprogram. */
   show(lit: ReadonlySet<string>): void {
     this.lit = lit;
+    showBulbs(lit);
     this.shaft.visible = lit.has(lamp.room);
     this.light.intensity = lit.has(lamp.room) ? lamp.intensity : 0;
     for (const { room, material, strength } of this.glows) material.emissiveIntensity = lit.has(room) ? strength : 0;

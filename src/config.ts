@@ -33,7 +33,7 @@ export const SETTINGS = {
 } as const;
 
 /** A főmenü háttere: a ház az udvar felől. */
-export const MENU = { camera: { x: 7.2, y: 1.6, z: 17.5 }, yawDeg: 40, pitchDeg: 3, horizontalFovDeg: 72 } as const;
+export const MENU = { camera: { x: 7.2, y: 1.4, z: 17.5 }, yawDeg: 40, pitchDeg: 3, horizontalFovDeg: 72 } as const;
 
 /** Az ütközés rögzített, kis lépésekben fut, így nem lehet átugrani a falat. */
 export const PHYSICS = {
@@ -109,6 +109,11 @@ export const WINDOW_MODEL = { inset: 0.04, halfDepth: 0.075, /** A függöny sz�
 
 /** Jégvirág az üveg külső oldalán, és hó a párkányon. */
 export const FROST = { lift: 0.004, opacity: 0.68, sill: { height: 0.085, over: 0.03 } } as const;
+
+/** A ház lábazaton áll: a padló a 0, a hó felszíne ennyivel lejjebb van. */
+export const GROUND = { level: -0.34, plinth: { out: 0.05, color: 0xd8d2c6 } } as const;
+/** Egyetlen széles lépcső, a bejáratnál. A teteje félúton van a hó és a padló közt; a két szélén megmaradt a hó. */
+export const STEP = { x: 6, width: 2.6, depth: 0.62, slab: 0.06, nosing: 0.03, snow: { width: 0.62, height: 0.07 }, color: 0xe6e0d4, /** Ennyivel mellette nézi a hó megvilágítását, és ennyiszer erősebben: a függőleges lapokat a hold szemből éri. */ sample: 0.3, boost: 2.4 } as const;
 
 /** Villanykapcsolók: a fal síkjában, a `yaw` irányba néznek (0 = dél, 90 = kelet). Az ajtó kilincs felőli oldalán vannak. */
 export const SWITCH = { height: 1.2, size: [0.083, 0.115, 0.016] } as const;
@@ -194,6 +199,88 @@ export const RUG = { x: 9.85, z: 5.95, size: [1.25, 1.85], thickness: 0.012 } as
 /** Az ágy és a fotelek a fénytérképhez: a matrac és a támla külön, mert egy tömör doboz mögött fekete lenne a fal. */
 export const BAKE_BED = { under: 0.25, mattress: 0.5, headboard: 0.08 } as const;
 export const MATTRESS_MODELS = ['armchair'] as const;
+
+/** A saját készítésű képek, szőttesek és a faerezet helye a közös képen: x, y, szélesség, magasság képpontban (render/wallArt.ts). */
+export const ART_SIZE = 2048;
+export const ART = {
+  stag: [0, 0, 1024, 640], kilim: [1024, 0, 1024, 640],
+  cloth: [0, 640, 704, 448], winter: [704, 640, 640, 448], lake: [1344, 640, 640, 448],
+  stillLife: [0, 1088, 384, 448], church: [384, 1088, 384, 448], antal: [768, 1088, 320, 448], miner: [1088, 1088, 320, 448],
+  wedding: [1408, 1088, 320, 448], girl: [1728, 1088, 320, 448],
+  family: [0, 1536, 576, 420], mine: [576, 1536, 576, 420], sled: [1152, 1536, 448, 420], grain: [1600, 1536, 448, 420],
+  plain: [0, 1984, 64, 64],
+} as const satisfies Record<string, readonly [number, number, number, number]>;
+export type ArtId = keyof typeof ART;
+
+/** Antal két arcképe a falon, a mellszoborból. Dani felnőtt arca nem lehet a falon: az Imréé (SPEC 8.2). */
+export const WALL_PORTRAITS = {
+  looks: [
+    { art: 'antal', jacket: 0x26262a, yawDeg: 14, tiltDeg: 0, helmet: false }, { art: 'miner', jacket: 0x55544f, yawDeg: -12, tiltDeg: -2, helmet: true },
+  ],
+  camera: { fovDeg: 21, y: -0.06, distance: 1.55 }, light: { x: -0.9, y: 0.9, z: 1.6, key: 2.6, fill: 0.7 },
+} as const;
+
+/**
+ * Berendezés saját geometriából. A falra kerülők helye a fal síkjának pontja, a `yaw` irányba néznek
+ * (0 = dél, 90 = kelet), az `y` a közepük. A képek mérete a keret nélkül értendő.
+ */
+export const DECOR = {
+  pictures: [
+    { room: 'living', art: 'winter', x: 2.56, y: 1.72, z: 3.06, yaw: 0, w: 0.54, h: 0.38, frame: 'gold' },
+    { room: 'living', art: 'miner', x: 3.13, y: 1.68, z: 3.06, yaw: 0, w: 0.2, h: 0.28, frame: 'dark' },
+    { room: 'living', art: 'lake', x: 0.2, y: 1.86, z: 6.8, yaw: 90, w: 0.84, h: 0.58, frame: 'gold' },
+    { room: 'living', art: 'church', x: 0.2, y: 1.68, z: 5.3, yaw: 90, w: 0.36, h: 0.42, frame: 'dark' },
+    { room: 'living', art: 'family', x: 0.2, y: 1.7, z: 8.1, yaw: 90, w: 0.38, h: 0.277, frame: 'dark' },
+    { room: 'hall', art: 'mine', x: 5.06, y: 1.62, z: 7.6, yaw: 90, w: 0.44, h: 0.32, frame: 'dark' },
+    { room: 'hall', art: 'sled', x: 6.94, y: 1.62, z: 7.7, yaw: -90, w: 0.3, h: 0.28, frame: 'dark' },
+    { room: 'kitchen', art: 'stillLife', x: 7.65, y: 1.55, z: 3.94, yaw: 180, w: 0.36, h: 0.42, frame: 'light' },
+    { room: 'bedroom', art: 'wedding', x: 7.06, y: 1.62, z: 7.5, yaw: 90, w: 0.26, h: 0.364, frame: 'dark' },
+    { room: 'bedroom', art: 'family', x: 7.06, y: 1.62, z: 8.05, yaw: 90, w: 0.42, h: 0.306, frame: 'dark' },
+    { room: 'bedroom', art: 'antal', x: 11.8, y: 1.66, z: 7.35, yaw: -90, w: 0.29, h: 0.406, frame: 'dark' },
+    { room: 'bedroom', art: 'girl', x: 11.8, y: 1.6, z: 6.85, yaw: -90, w: 0.2, h: 0.28, frame: 'light' },
+    { room: 'bedroom', art: 'sled', x: 10.05, y: 1.6, z: 4.06, yaw: 0, w: 0.24, h: 0.225, frame: 'dark' },
+    { room: 'bedroom', art: 'miner', x: 10.46, y: 1.66, z: 4.06, yaw: 0, w: 0.2, h: 0.28, frame: 'light' },
+  ],
+  frame: { width: 0.035, depth: 0.024, mat: 0.022 },
+  hangings: [
+    { room: 'living', art: 'kilim', x: 4.94, y: 1.62, z: 4.92, yaw: -90, w: 1.46, h: 0.92, fringe: true },
+    { room: 'bedroom', art: 'stag', x: 11.8, y: 1.5, z: 5.08, yaw: -90, w: 1.7, h: 1.06, fringe: true },
+    { room: 'kitchen', art: 'cloth', x: 8.94, y: 1.4, z: 3.2, yaw: -90, w: 0.8, h: 0.5, fringe: false },
+  ],
+  bookcases: [
+    { room: 'living', x: 0.2, z: 3.98, yaw: 90, w: 1.2, h: 1.95, d: 0.28, shelves: 5 },
+    { room: 'bedroom', x: 7.06, z: 4.82, yaw: 90, w: 1.0, h: 1.72, d: 0.27, shelves: 4 },
+  ],
+  /** Tányéros falipolcok a konyhaszekrények fölött. */
+  plateRacks: [{ room: 'kitchen', x: 5.72, y: 1.36, z: 0.2, yaw: 0, w: 1.12, h: 0.66, d: 0.17 }, { room: 'kitchen', x: 8.28, y: 1.36, z: 0.2, yaw: 0, w: 1.12, h: 0.66, d: 0.17 }],
+  plants: [
+    { room: 'living', kind: 'rubber', x: 4.7, y: 0, z: 7.42, size: 1.45, solid: true },
+    { room: 'living', kind: 'ivy', x: 0.36, y: 1.95, z: 4.36, size: 0.7, solid: false },
+    { room: 'hall', kind: 'snake', x: 6.74, y: 0, z: 8.58, size: 0.85, solid: true },
+    { room: 'kitchen', kind: 'geranium', x: 8.72, y: 0.9, z: 0.42, size: 0.34, solid: false },
+    { room: 'bedroom', kind: 'geranium', x: 8.98, y: 0.46, z: 8.62, size: 0.4, solid: false },
+    { room: 'bedroom', kind: 'snake', x: 9.36, y: 0.46, z: 8.63, size: 0.5, solid: false },
+    { room: 'bedroom', kind: 'fern', x: 9.76, y: 0.46, z: 8.6, size: 0.42, solid: false },
+    { room: 'bedroom', kind: 'poinsettia', x: 10.12, y: 0.46, z: 8.62, size: 0.42, solid: false },
+    { room: 'bedroom', kind: 'fern', x: 11.62, y: 0.9, z: 7.02, size: 0.34, solid: false },
+  ],
+  /** Virágtartó pad a háló ablaka alatt. */
+  bench: { room: 'bedroom', x: 9.55, z: 8.8, yaw: 180, w: 1.5, h: 0.46, d: 0.32 },
+  table: { room: 'kitchen', x: 7.65, z: 3.94, yaw: 180, w: 0.9, h: 0.75, d: 0.5 },
+  mantel: { room: 'living', x: 0.2, y: 1.2, z: 6.8, yaw: 90 },
+  dresserTop: { room: 'bedroom', x: 11.8, y: 0.9, z: 7.35, yaw: -90 },
+  nightstandTop: { room: 'bedroom', x: 10.46, y: 0.6, z: 4.09, yaw: 0 },
+  counter: { room: 'kitchen', x: 5.7, y: 0.9, z: 0.2, yaw: 0 }, stoveTop: { room: 'kitchen', x: 8.94, y: 0.9, z: 3.2, yaw: -90 },
+  runner: { room: 'hall', x: 6, z: 6.4, w: 0.8, d: 2.6 },
+  /** A kamrapolc deszkáinak teteje a modellből mérve. */
+  pantryShelf: { room: 'pantry', x: 3.07, z: 1.6, yaw: 90, w: 1.06, d: 0.3, boards: [0.35, 0.6, 0.86, 1.12, 1.37, 1.63, 1.9] },
+  /** Füstölt áru rúdon, a déli fal előtt, alatta ládák, hogy ne lehessen belesétálni. */
+  smokedRod: { room: 'pantry', x: 4, y: 2.24, z: 2.94, yaw: 180, w: 1.86, out: 0.24 },
+  crates: { room: 'pantry', x: 3.88, z: 2.94, yaw: 180, w: 1.5, h: 0.36, d: 0.46 },
+  paprika: { room: 'kitchen', x: 8.94, y: 1.95, z: 1.16, yaw: -90 },
+  tree: { room: 'bedroom', x: 11.17, z: 8.2, corner: { x1: 11.785, z1: 8.785 }, radius: 0.56, height: 2.05, stand: 0.3, solid: 0.32, bulbs: 84, balls: 58, sweets: 26, straws: 16, glow: 0.013 },
+} as const;
+export type PlantKind = (typeof DECOR.plants)[number]['kind'];
 
 export const ZONES = {
   /** A ház mögötti sáv szélessége, ahol Dani észreveszi az érintetlen havat. */
@@ -307,9 +394,13 @@ export const LIGHTS = {
   static: [
     { room: 'kitchen', x: 7.2, y: 2.35, z: 2.1, intensity: 7 },
     { room: 'hall', x: 6, y: 2.35, z: 6.6, intensity: 3 },
-    { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 4.8 },
+    { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 9 },
     { room: 'pantry', x: 4, y: 2.35, z: 1.6, intensity: 1.3 },
   ],
+  /** A karácsonyfa égősora a hálóban. Mindig ég, az alaprétegen van. */
+  tree: { room: 'bedroom', x: 11.0, y: 1.05, z: 7.95, color: 0xffa552, intensity: 0.9 },
+  /** A mennyezeti izzó közvetlen fénye a bútorokon: a fénytérkép csak a falakat világítja. `near`: ennél közelebb már nem erősebb. */
+  bulb: { strength: 1, near: 0.6 },
   /** A játék elején égő lámpák. */
   litAtStart: ['living', 'hall'],
   /** Az izzó és az ernyő belsejének izzása. */
@@ -331,8 +422,8 @@ export const GRAIN = 0.5;
 
 /** Szobánként a környezet tükröződése, és a kinti éjszakai ég. */
 export const PROBES = {
-  /** A mennyezeti lámpás szobák tárgyai csak a tükröződésből kapnak fényt, ezért az erősebb. */
-  ceilingLampIntensity: 2.4,
+  /** A mennyezeti lámpás szobák tárgyai: a visszavert fény. Az izzó közvetlen fényét a `world/bulbs.ts` adja hozzá. */
+  ceilingLampIntensity: 1.5,
   height: 1.55, size: 128, blur: 0.02, moonRadius: 1.6, moonGlow: 14, snowGlow: 0x8c9dbd, surfaceIntensity: 0.25, propIntensity: 1.5,
 } as const;
 

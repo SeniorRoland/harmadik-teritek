@@ -6,6 +6,16 @@ export type SurfaceId = keyof typeof SURFACES;
 export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
 const PLAIN: Readonly<Record<SurfaceId, number>> = { floor: 0x4a3524, plaster: 0xb5a98f, tile: 0x6b4a3a, snow: 0xc4ccd8, wood: 0x6d6e60, brick: 0x7a4030, rug: 0x5a2f28, bark: 0x4a4038 };
 
+function withGlow(material: MeshStandardMaterial): MeshStandardMaterial {
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 glow;\nvarying vec3 vGlow;\nvoid main() {\nvGlow = glow;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vGlow;\nvoid main() {')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow;');
+  };
+  material.customProgramCacheKey = () => 'glow';
+  return material;
+}
+
 /**
  * A ház és az udvar felületei. Textúra nélkül is használhatók, így a világ megjelenítő nélkül is felépül;
  * a képeket az `apply` teszi rá.
@@ -16,6 +26,8 @@ export class Surfaces {
   })])) as Record<SurfaceId, MeshStandardMaterial>;
   /** Fenyőágak: átlátszó képű lapok, mindkét oldalról. */
   readonly needles = litByStreet(new MeshStandardMaterial({ color: 0x22361f, roughness: 0.95, side: DoubleSide, name: 'needles' }), 'street-needles', snowOnTop(0.74, 1.12));
+  /** A karácsonyfa ágai: hó nélkül, az égők derengésével (`glow` csúcsadat). */
+  readonly indoorNeedles = withGlow(new MeshStandardMaterial({ color: 0x22361f, roughness: 0.85, side: DoubleSide, name: 'indoorNeedles' }));
   readonly outside: MeshStandardMaterial[] = [this.needles];
   private readonly variants: { id: SurfaceId; material: MeshStandardMaterial }[] = [];
 
@@ -48,8 +60,10 @@ export class Surfaces {
   setNeedles(map: Texture): void {
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 4;
-    this.needles.setValues({ map, alphaTest: 0.35, color: 0xffffff });
-    this.needles.needsUpdate = true;
+    for (const m of [this.needles, this.indoorNeedles]) {
+      m.setValues({ map, alphaTest: 0.35, color: m === this.needles ? 0xffffff : 0xb4c4a4 });
+      m.needsUpdate = true;
+    }
   }
 
   /** Kinti felület: az éjszakai ég tükröződését és az utcai lámpák fényét kapja. */

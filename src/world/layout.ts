@@ -1,4 +1,4 @@
-import { DOOR, DOORS, HOUSE, ROOMS, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD } from '../config';
+import { DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD } from '../config';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
@@ -6,6 +6,8 @@ export interface Box { x0: number; x1: number; y0: number; y1: number; z0: numbe
 export interface HouseLayout { walls: Box[]; floor: Box; ceiling: Box; glass: Box[] }
 export interface YardLayout {
   ground: Box[]; fence: Box[];
+  /** Lábazat a ház alatt, és a lépcső. */
+  plinth: Box; step: Box;
   /** Minden, ami az udvaron és az utcán megállít. */
   barriers: Box[];
 }
@@ -91,10 +93,10 @@ export function houseLayout(): HouseLayout {
 
 export function yardLayout(): YardLayout {
   const { bounds: b, gate, groundMargin: m } = YARD;
-  const o = HOUSE.outerWall / 2;
-  const ground = (x0: number, x1: number, z0: number, z1: number): Box => ({ x0, x1, z0, z1, y0: -STRUCTURE.slab, y1: 0 });
+  const o = HOUSE.outerWall / 2, { level } = GROUND, p = o + GROUND.plinth.out;
+  const ground = (x0: number, x1: number, z0: number, z1: number): Box => ({ x0, x1, z0, z1, y0: level - STRUCTURE.slab, y1: level });
   const barrier = (axis: 'x' | 'z', from: number, to: number, at: number, height: number, thickness: number) =>
-    box(axis, from - thickness / 2, to + thickness / 2, at - thickness / 2, at + thickness / 2, 0, height);
+    box(axis, from - thickness / 2, to + thickness / 2, at - thickness / 2, at + thickness / 2, level, level + height);
   const fenceLine = (axis: 'x' | 'z', from: number, to: number, at: number) =>
     barrier(axis, from, to, at, YARD.fenceHeight, YARD.fenceThickness);
 
@@ -106,7 +108,7 @@ export function yardLayout(): YardLayout {
   // Az utca: a szomszédok kerítése, a két végén hófúvás, középen a túrás, amelyen csak a nyílásoknál lehet átmenni.
   const { walk, ridge, ridgeGaps, gapWidth } = STREET, end = ridge.south;
   const cuts = [walk.x0, ...ridgeGaps.flatMap((g) => [g - gapWidth / 2, g + gapWidth / 2]), walk.x1];
-  const solid = (x0: number, x1: number, at: number): Box => ({ x0, x1, z0: at - ridge.thickness / 2, z1: at + ridge.thickness / 2, y0: 0, y1: 1.2 });
+  const solid = (x0: number, x1: number, at: number): Box => ({ x0, x1, z0: at - ridge.thickness / 2, z1: at + ridge.thickness / 2, y0: level, y1: level + 1.2 });
   const street = [
     fenceLine('x', walk.x0, b.x0, gate.z), fenceLine('x', b.x1, walk.x1, gate.z),
     ...[walk.x0, walk.x1].map((x) => barrier('z', gate.z, end, x, 1.4, 0.4)),
@@ -115,7 +117,7 @@ export function yardLayout(): YardLayout {
   ];
   const trunks = TREES.filter((t) => t.x > b.x0 && t.x < b.x1 && t.z > b.z0 && t.z < gate.z).map((t) => {
     const r = TREE.collider * t.scale;
-    return { x0: t.x - r, x1: t.x + r, z0: t.z - r, z1: t.z + r, y0: 0, y1: 2.2 };
+    return { x0: t.x - r, x1: t.x + r, z0: t.z - r, z1: t.z + r, y0: level, y1: level + 2.2 };
   });
   return {
     // A ház alatt nincs talaj, így a padlóval nem esik egy síkba.
@@ -123,8 +125,23 @@ export function yardLayout(): YardLayout {
       ground(b.x0 - m, b.x1 + m, b.z0 - m, -o), ground(b.x0 - m, b.x1 + m, HOUSE.depth + o, b.z1 + m),
       ground(b.x0 - m, -o, -o, HOUSE.depth + o), ground(HOUSE.width + o, b.x1 + m, -o, HOUSE.depth + o),
     ],
+    plinth: { x0: -p, x1: HOUSE.width + p, z0: -p, z1: HOUSE.depth + p, y0: level - STRUCTURE.slab, y1: -0.004 },
+    step: STEP_BOX,
     fence, barriers: [...fence, ...street, ...trunks],
   };
+}
+
+const STEP_BOX: Box = {
+  x0: STEP.x - STEP.width / 2, x1: STEP.x + STEP.width / 2, y0: GROUND.level - STRUCTURE.slab, y1: GROUND.level / 2,
+  z0: HOUSE.depth + HOUSE.outerWall / 2, z1: HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth,
+};
+
+/** A járható felület magassága: padló, lépcső vagy hó. */
+export function floorHeight(x: number, z: number): number {
+  const o = HOUSE.outerWall / 2;
+  if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
+  const b = STEP_BOX;
+  return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.y1 : GROUND.level;
 }
 
 /** Bent van-e a pont, és legalább `margin` mélyen a bejárattól. */

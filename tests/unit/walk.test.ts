@@ -63,9 +63,9 @@ describe('mozgás', () => {
   });
   it('a szem 1,70 m-en van, guggolva 1,05 m-en', () => {
     const { player, run } = setup(6, 20);
-    expect(player.eyeY).toBeCloseTo(PLAYER.eyeHeight);
+    expect(player.eyeY - player.position.y).toBeCloseTo(PLAYER.eyeHeight);
     run(1, NORTH, { ...IDLE, crouch: true });
-    expect(player.eyeY).toBeCloseTo(PLAYER.crouchEyeHeight, 2);
+    expect(player.eyeY - player.position.y).toBeCloseTo(PLAYER.crouchEyeHeight, 2);
   });
 });
 
@@ -76,10 +76,11 @@ describe('ütközés', () => {
     expect(player.position.x).toBeCloseTo(HOUSE.width - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
   });
   it('ferdén a falnak futva végigcsúszik rajta', () => {
-    const { player, run } = setup(8.6, 8);
-    run(3, Math.PI + 1, RUN);
+    // Kint, a ház déli falánál.
+    const { player, run } = setup(8.6, 10);
+    run(1.4, -1, RUN);
     expect(player.position.x).toBeGreaterThan(11);
-    expect(player.position.z).toBeCloseTo(HOUSE.depth - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
+    expect(player.position.z).toBeCloseTo(HOUSE.depth + HOUSE.outerWall / 2 + PLAYER.capsuleRadius, 2);
   });
   it('óriási képkockaidő sem viszi át a falon', () => {
     const { world, player } = setup(11, 7);

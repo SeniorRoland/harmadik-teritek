@@ -13,7 +13,7 @@ const samples = process.argv[2] ?? '256';
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true }, cacheDir: join(tmpdir(), 'harmadik-bake-vite'), logLevel: 'error' });
 const load = (file) => vite.ssrLoadModule(file);
-const { DOOR, DOORS, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
+const { DOOR, DOORS, GROUND, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
 const { createShell } = await load('/src/world/Shell.ts');
 const { Surfaces } = await load('/src/world/surfaces.ts');
 const { yardLayout } = await load('/src/world/layout.ts');
@@ -35,7 +35,7 @@ const ground = { position: [], uv: [], index: [], color: [0.62, 0.68, 0.78] };
 for (const g of yard.ground) {
   const x0 = Math.max(g.x0, b.x0 - m), x1 = Math.min(g.x1, b.x1 + m), z0 = Math.max(g.z0, b.z0 - m), z1 = Math.min(g.z1, b.z1 + m);
   const first = ground.position.length / 3;
-  for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { ground.position.push(x, 0, z); ground.uv.push(...groundUv(x, z)); }
+  for (const [x, z] of [[x0, z1], [x1, z1], [x1, z0], [x0, z0]]) { ground.position.push(x, GROUND.level, z); ground.uv.push(...groundUv(x, z)); }
   ground.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
 }
 
@@ -50,14 +50,14 @@ const mesh = (g) => ({ position: attribute(g, 'position'), index: g.index ? Arra
 
 const dir = mkdtempSync(join(tmpdir(), 'harmadik-bake-'));
 const input = join(dir, 'scene.json');
-const { fire, lamp, moon, sky, static: bulbs } = LIGHTS;
+const { fire, lamp, moon, sky, tree, static: bulbs } = LIGHTS;
 const { x: fx, z: fz } = (await load('/src/world/Fire.ts')).firePosition();
 writeFileSync(input, JSON.stringify({
   samples: Number(samples), size: LIGHTMAP.size, range: LIGHTMAP.range, shell, ground,
-  boxes: [...boxes, chimney], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
+  boxes: [...boxes, chimney, yard.plinth, yard.step], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
   shades: mesh(lampShades()), only: process.argv.slice(3),
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
-  bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, moon, sky,
+  bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, tree, moon, sky,
   layers: LIGHTMAP.layers, out: resolve('public/textures'),
 }));
 await vite.close();

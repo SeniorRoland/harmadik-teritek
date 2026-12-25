@@ -75,6 +75,8 @@ export function bounds(parts: readonly Part[]): Box3 {
 
 const isHandle = (p: Part): boolean => /Handle|DOORKNOB/.test(p.name);
 export const isOuterDoor = (d: DoorDef): boolean => d.wall === 'x' && (d.z === 0 || d.z === HOUSE.depth);
+/** A bejáraté a díszes modell; a hátsó ajtó ugyanolyan, mint a beltériek, csak vastag falban áll. */
+export const hasFrontModel = (d: DoorDef): boolean => d.id === 'front';
 /** A csukott lap iránya, ahogy a `Door` számolja. */
 export const closedYaw = (d: DoorDef): number =>
   (d.wall === 'x' ? (d.hinge === 'min' ? 0 : Math.PI) : d.hinge === 'min' ? -Math.PI / 2 : Math.PI / 2);
@@ -87,7 +89,7 @@ export function doorParts(def: DoorDef, model: Object3D): { leaf: Part[]; frame:
   const all = flatten(model);
   let panel: Part[], frame: Part[];
   const extras = all.filter((p) => !/DOOR_BASE|DoorFrame|Door_MAT/.test(p.name));
-  if (isOuterDoor(def)) {
+  if (hasFrontModel(def)) {
     const { halfWidth, height } = DOOR_FRAME.frontSplit;
     const pieces = all.filter((p) => p.name.includes('DOOR_BASE')).map((p) => split(p, (x, y) => Math.abs(x) < halfWidth && y < height));
     panel = pieces.flatMap(([a]) => a);
@@ -100,17 +102,17 @@ export function doorParts(def: DoorDef, model: Object3D): { leaf: Part[]; frame:
   const width = def.width - DOOR.gap, height = def.height - DOOR.gap;
   const sx = width / (b.max.x - b.min.x), sy = height / (b.max.y - b.min.y), sz = (sx + sy) / 2;
   const cz = (b.min.z + b.max.z) / 2;
-  if (isOuterDoor(def)) {
+  if (hasFrontModel(def)) {
     // A modellnek csak kívül van kilincse, a belső oldalra a tükörképe kerül.
     const mirror = new Matrix4().makeScale(1, 1, -1).setPosition(0, 0, 2 * cz);
     extras.push(...extras.filter(isHandle).map((p) => moved(p, mirror)));
   }
   // A külső ajtó díszes oldala kifelé néz: ha a helyi +Z befelé mutat, tükrözünk.
   const outward = def.z > HOUSE.depth / 2 ? 1 : -1;
-  const side = isOuterDoor(def) && Math.cos(closedYaw(def)) * outward < 0 ? -1 : 1;
+  const side = hasFrontModel(def) && Math.cos(closedYaw(def)) * outward < 0 ? -1 : 1;
   const leafMatrix = new Matrix4().makeScale(sx, sy, sz * side).setPosition(-t / 2 - b.min.x * sx, -b.min.y * sy, -cz * sz * side);
 
-  if (isOuterDoor(def)) {
+  if (hasFrontModel(def)) {
     // A modell tokjának csak az elején van díszléc, a hátoldalára a tükörképe kerül.
     const { min, max } = bounds(frame), mirror = new Matrix4().makeScale(1, 1, -1).setPosition(0, 0, min.z + max.z);
     frame.push(...frame.map((p) => moved(p, mirror)));
@@ -123,10 +125,16 @@ export function doorParts(def: DoorDef, model: Object3D): { leaf: Part[]; frame:
   const depth = (z1 - z0) / (f.max.z - f.min.z) * side;
   const { overlap, innerTop } = DOOR_FRAME;
   const fx = (def.width - 2 * overlap) / (b.max.x - b.min.x);
-  const fy = (def.height - overlap) / ((f.max.y - f.min.y) * (isOuterDoor(def) ? innerTop.front : innerTop.interior));
-  const frameMatrix = new Matrix4().makeScale(fx, fy, depth)
-    .setPosition(-((b.min.x + b.max.x) / 2) * fx, -f.min.y * fy, (z0 + z1) / 2 - ((f.min.z + f.max.z) / 2) * depth);
-  const placed = frame.map((p) => moved(p, frameMatrix));
+  const fy = (def.height - overlap) / ((f.max.y - f.min.y) * (hasFrontModel(def) ? innerTop.front : innerTop.interior));
+  const framed = (from: number, to: number, scale: number) => {
+    const m = new Matrix4().makeScale(fx, fy, scale)
+      .setPosition(-((b.min.x + b.max.x) / 2) * fx, -f.min.y * fy, (from + to) / 2 - ((f.min.z + f.max.z) / 2) * scale);
+    return frame.map((p) => moved(p, m));
+  };
+  // A beltéri tok vékony falhoz való: a vastagban mindkét fal síkjába kerül egy, köztük bélés.
+  const thin = HOUSE.innerWall + 2 * DOOR_FRAME.reveal, thinScale = thin / (f.max.z - f.min.z);
+  const placed = isOuterDoor(def) && !hasFrontModel(def)
+    ? [...framed(z0, z0 + thin, thinScale), ...framed(z1 - thin, z1, thinScale)] : framed(z0, z1, depth);
   if (isOuterDoor(def)) placed.push(lining(def, frame[0]!, z0, z1));
   return { leaf: [...panel, ...extras].map((p) => moved(p, leafMatrix)), frame: placed };
 }

@@ -1,4 +1,4 @@
-import { HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
+import { GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
@@ -122,8 +122,8 @@ export function clueTargets(): { clue: ClueId; box: Box }[] {
     return found.box;
   };
   const path: Box = {
-    x0: YARD.gate.x - YARD.footprintPathWidth / 2, x1: YARD.gate.x + YARD.footprintPathWidth / 2, y0: 0, y1: 0,
-    z0: HOUSE.depth + HOUSE.outerWall, z1: YARD.gate.z,
+    x0: YARD.gate.x - YARD.footprintPathWidth / 2, x1: YARD.gate.x + YARD.footprintPathWidth / 2, y0: GROUND.level, y1: GROUND.level,
+    z0: HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth, z1: YARD.gate.z,
   };
   const targets: { clue: ClueId; box: Box }[] = [
     { clue: 'footprints', box: path },

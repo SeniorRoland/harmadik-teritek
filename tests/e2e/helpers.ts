@@ -20,7 +20,7 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-/** Falu és tükröződés nélkül: azoknak a teszteknek, amelyek nem a látványt nézik. */
+/** Falu, berendezés és tükröződés nélkül: azoknak a teszteknek, amelyek nem a látványt nézik. */
 export const PLAIN = 'low&plain';
 
 /** Alapból alacsony minőségen: a szoftveres megjelenítőnek ez is lassú. */

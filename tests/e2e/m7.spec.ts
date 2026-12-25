@@ -36,7 +36,7 @@ test.describe('M7: menü és beállítások', () => {
     // Mentés mellett az új játék rákérdez.
     await page.evaluate(() => (window as any).__game.findClue('footprints'));
     await page.reload();
-    await load(page);
+    await load(page, PLAIN);
     await button(page, 'Új játék').click();
     await expect(page.getByText('Az eddigi mentés elvész.')).toBeVisible();
     await button(page, 'Mégsem').click();

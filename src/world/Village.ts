@@ -3,7 +3,7 @@ import {
   Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, TubeGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOG, HOUSE, STREET as S, STREET_LAMP as L, STREET_LAMPS, TREE, TREES, VILLAGE as V, VILLAGE_HOUSES, YARD } from '../config';
+import { FOG, GROUND, HOUSE, STREET as S, STREET_LAMP as L, STREET_LAMPS, TREE, TREES, VILLAGE as V, VILLAGE_HOUSES, YARD } from '../config';
 import { OUTDOOR_FADE_GLSL } from '../render/atmosphere';
 import { NOISE_GLSL } from './noise';
 import { Smoke } from './Smoke';
@@ -93,7 +93,7 @@ function streetMaterial(surfaces: Surfaces): MeshStandardMaterial {
 /** Az ablakok belülről világítanak: függöny, bútorok árnya, az egyikben karácsonyfa színes égőkkel. */
 const glassMaterial = () => new ShaderMaterial({
   uniforms: { fogColor: { value: new Color(FOG.color) } },
-  vertexShader: 'attribute vec3 look; varying vec2 vUv; varying vec3 vLook, vWorld; void main() { vUv = uv; vLook = look; vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  vertexShader: 'attribute vec3 look; varying vec2 vUv; varying vec3 vLook, vWorld; void main() { vUv = uv; vLook = look; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
     uniform vec3 fogColor;
     varying vec2 vUv;
@@ -131,7 +131,7 @@ const haloMaterial = () => new ShaderMaterial({
     ${OUTDOOR_FADE_GLSL}
     void main() {
       vUv = uv * 2.0 - 1.0;
-      vec4 center = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+      vec4 center = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
       vFade = outdoorFade(center.xyz);
       vec4 view = viewMatrix * center;
       // Kicsit a néző felé húzva, hogy a búra ne vágja ketté.
@@ -149,7 +149,7 @@ const haloMaterial = () => new ShaderMaterial({
 const coneMaterial = () => new ShaderMaterial({
   uniforms: { color: { value: new Color(L.color) }, time: { value: 0 } },
   vertexShader: `varying vec3 vNormal, vWorld; varying float vDown;
-    void main() { vec4 w = instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; vNormal = normal; vDown = 1.0 - uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; vNormal = normal; vDown = 1.0 - uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: /* glsl */ `
     uniform vec3 color; uniform float time; varying vec3 vNormal, vWorld; varying float vDown;
     ${NOISE_GLSL}
@@ -174,6 +174,7 @@ export class Village {
 
   constructor(private readonly surfaces: Surfaces) {
     this.object.name = 'village';
+    this.object.position.y = GROUND.level;
     this.add(streetGeometry(), streetMaterial(surfaces), 'street');
     this.houses();
     this.lamps();
@@ -259,7 +260,7 @@ export class Village {
     const m = new Matrix4(), heads = STREET_LAMPS.map(lampHead);
     const spread = (geometry: Geometry, material: ShaderMaterial | MeshBasicMaterial, name: string) => {
       const mesh = new InstancedMesh(geometry, material, heads.length);
-      heads.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
+      heads.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, L.height, p.z)));
       mesh.name = name;
       mesh.frustumCulled = false;
       this.object.add(mesh);

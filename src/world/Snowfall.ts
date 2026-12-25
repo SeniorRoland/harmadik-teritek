@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, Vector3 } from 'three';
 import { STREET_LIGHT_GLSL } from './streetLight';
-import { HOUSE, ROOF, SNOWFALL } from '../config';
+import { GROUND, HOUSE, ROOF, SNOWFALL } from '../config';
 
 /** Hóesés a kamera körüli dobozban. A mozgást a videókártya számolja, a házban nem látszik. */
 export class Snowfall {
@@ -33,7 +33,7 @@ export class Snowfall {
           bool inside = all(greaterThan(world, houseMin)) && all(lessThan(world, houseMax));
           vec4 view = viewMatrix * vec4(world, 1.0);
           float far = length(view.xyz);
-          vAlpha = (inside || world.y < 0.0) ? 0.0 : (1.0 - smoothstep(${(box * 0.3).toFixed(1)}, ${(box / 2).toFixed(1)}, far)) * smoothstep(0.9, 2.4, far);
+          vAlpha = (inside || world.y < ${GROUND.level.toFixed(2)}) ? 0.0 : (1.0 - smoothstep(${(box * 0.3).toFixed(1)}, ${(box / 2).toFixed(1)}, far)) * smoothstep(0.9, 2.4, far);
           gl_Position = vAlpha > 0.0 ? projectionMatrix * view : vec4(2.0, 2.0, 2.0, 1.0);
           vColor = vec3(0.27, 0.32, 0.41) + 0.9 * streetLight(world, vec3(0.0, 1.0, 0.0));
           gl_PointSize = max(1.5, ${size.toFixed(3)} * (0.6 + 0.8 * seed) * height * projectionMatrix[1][1] / max(0.1, -view.z));

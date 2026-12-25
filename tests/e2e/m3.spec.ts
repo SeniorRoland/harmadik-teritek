@@ -73,9 +73,10 @@ test.describe('M3: hang és koppanás', () => {
   });
 
   // Minden helyen úgy áll a játékos, hogy a kamra oldalra essen. A nézésirány: 0 = észak, π/2 = nyugat.
+  // Úgy állunk, hogy a hang lehetőleg oldalról jöjjön: háttal alig volna különbség a két fül között.
   const places = [
     ['kamra', 4.6, 1.5, 0, 'left'], ['konyha', 7, 2, 0, 'left'], ['előszoba', 6.5, 7.5, -Math.PI / 2, 'left'],
-    ['nappali', 2, 7, Math.PI / 2, 'right'], ['háló', 9, 6, Math.PI, 'right'], ['udvar', -3, 1.5, 0, 'right'],
+    ['nappali', 2, 7, Math.PI / 2, 'right'], ['háló', 9, 6, 2.4, 'right'], ['udvar', -3, 1.5, 0, 'right'],
   ] as const;
   for (const [name, x, z, yaw, side] of places) {
     test(`a koppanás a kamra felől hallatszik: ${name}`, async ({ page }) => {

@@ -1,5 +1,6 @@
 import type { ClueId } from '../../src/story/types';
 import { CLUE_POSES, lookAt } from '../cluePoses';
+import { floorHeight } from '../../src/world/layout';
 import { expect, type Page, test } from './fixtures';
 import { advance, align, begin, load, nextFrame, press, state, watchErrors, PLAIN } from './helpers';
 
@@ -9,7 +10,7 @@ const shot = (page: Page, name: string) => page.screenshot({ path: `test-results
 /** A nyomhoz áll, ráfordul, és megvárja, hogy a célzópont jelezze. */
 async function aim(page: Page, id: Exclude<ClueId, 'yardSnow'>): Promise<void> {
   const { stand, aim: at } = CLUE_POSES[id];
-  const { yaw, pitch } = lookAt([stand[0], 1.7, stand[1]], at);
+  const { yaw, pitch } = lookAt([stand[0], floorHeight(stand[0], stand[1]) + 1.7, stand[1]], at);
   await page.evaluate(([x, z, a, b]) => {
     const g = (window as any).__game;
     g.teleport(x, z, a);

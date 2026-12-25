@@ -1,5 +1,6 @@
 import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import { FOOTPRINTS as F, HOUSE, PLAYER, YARD } from '../config';
+import { FOOTPRINTS as F, GROUND, HOUSE, PLAYER, STEP, YARD } from '../config';
+import { floorHeight } from './layout';
 import { OUTSIDE, roomAt } from './rooms';
 
 /** `yaw`: merre mutat az orra; 0 = észak, a ház felé. */
@@ -8,7 +9,7 @@ export interface Print { x: number; z: number; yaw: number; side: 1 | -1 }
 /** Az érkező nyomai a kaputól a bejáratig. Kifelé vezető nyom nincs. */
 export function arrivalPrints(): Print[] {
   const out: Print[] = [];
-  const last = HOUSE.depth + HOUSE.outerWall;
+  const last = HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth + F.arrival[0] / 2;
   let side: 1 | -1 = 1;
   for (let z: number = YARD.gate.z, i = 0; z > last; z -= YARD.footprintStride, i++) {
     out.push({ x: YARD.gate.x + side * F.spread, z, yaw: -side * 0.09 + Math.sin(i * 2.7) * 0.04, side });
@@ -30,7 +31,7 @@ class PrintMesh {
   }
   set(index: number, p: Print): void {
     // A bal láb a jobb tükörképe.
-    matrix.compose(position.set(p.x, F.lift, p.z), turn.setFromAxisAngle(UP, p.yaw), scale.set(this.size[1] * F.margin[1], 1, this.size[0] * F.margin[0]));
+    matrix.compose(position.set(p.x, GROUND.level + F.lift, p.z), turn.setFromAxisAngle(UP, p.yaw), scale.set(this.size[1] * F.margin[1], 1, this.size[0] * F.margin[0]));
     this.object.setMatrixAt(index, matrix);
     this.object.count = Math.max(this.object.count, index + 1);
     this.object.instanceMatrix.needsUpdate = true;
@@ -70,7 +71,7 @@ export class PlayerPrints {
     const dx = x - this.x, dz = z - this.z, length = Math.hypot(dx, dz);
     // Ha nagyot ugrott, áthelyezték: nincs irány, nincs nyom.
     const moved = length > 1e-5 && length < PLAYER.strideLength * 1.5;
-    if (steps !== this.steps && moved && roomAt(x, z) === OUTSIDE) {
+    if (steps !== this.steps && moved && roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level) {
       const side = steps % 2 === 0 ? 1 : -1;
       this.mesh.set(this.total++ % YARD.maxPlayerPrints, {
         x: x + (-dz / length) * side * F.spread, z: z + (dx / length) * side * F.spread, yaw: Math.atan2(-dx, -dz), side,

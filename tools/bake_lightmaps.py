@@ -106,7 +106,10 @@ lamp = add_light('SPOT', data['lamp'], 4 * math.pi * data['lamp']['intensity'])
 lamp.data.spot_size = math.radians(data['lamp']['angleDeg'] * 2)
 lamp.data.spot_blend = data['lamp']['penumbra']
 lamp.data.shadow_soft_size = 0.08
-every_light = [moon, fire, lamp, *bulbs.values()]
+# A karácsonyfa égősora: egy nagyobb, lágy fényforrás a fa közepén.
+tree = add_light('POINT', data['tree'], 4 * math.pi * data['tree']['intensity'])
+tree.data.shadow_soft_size = 0.3
+every_light = [moon, fire, tree, lamp, *bulbs.values()]
 
 world = bpy.data.worlds.new('w')
 scene.world = world
@@ -171,7 +174,7 @@ def save(layers, path):
     out.save(filepath=path, quality=94)
 
 
-# Az alapréteg a hold, az ég és a tűz; a lámpák külön rétegek, hogy a játékban kapcsolhatók legyenek.
+# Az alapréteg a hold, az ég, a tűz és a karácsonyfa; a lámpák külön rétegek, hogy a játékban kapcsolhatók legyenek.
 everything, sky = {'DIRECT', 'INDIRECT'}, data['sky']['intensity']
 for name, objects in (('house', shell), ('ground', [ground])):
     # A valós idejű tűz és étkezőlámpa házon belüli közvetlen fényét a játék adja.
@@ -180,7 +183,7 @@ for name, objects in (('house', shell), ('ground', [ground])):
         if data['only'] and layer not in data['only']:
             continue
         if layer == 'base':
-            passes = [bake(objects, [moon], everything, sky), bake(objects, [fire], live, 0)]
+            passes = [bake(objects, [moon], everything, sky), bake(objects, [fire], live, 0), bake(objects, [tree], everything, 0)]
         elif layer == data['lamp']['room']:
             passes = [bake(objects, [lamp], live, 0)]
         else:

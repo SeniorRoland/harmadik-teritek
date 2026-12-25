@@ -7,7 +7,7 @@ import { Door } from './Door';
 import { createExterior, windowFrames } from './Exterior';
 import { frostGeometry, sillSnow } from './frost';
 import { houseLayout } from './layout';
-import { closedYaw, doorParts, doorRooms, flatten, isOuterDoor, type Part, split } from './openings';
+import { closedYaw, doorParts, doorRooms, flatten, hasFrontModel, isOuterDoor, type Part, split } from './openings';
 import { RoomMaterials } from './RoomMaterials';
 import { OUTSIDE, roomAt } from './rooms';
 import { createShell } from './Shell';
@@ -63,11 +63,11 @@ export class House {
     // A belső ajtó tokjának egyik léce a modellben fordítva néz, egyoldalas anyaggal átlátszana.
     if (id === 'interiorDoor') model.traverse((o) => { if (o instanceof Mesh) Object.assign(o.material as Material, { side: DoubleSide, shadowSide: BackSide }); });
     if (id === 'window') this.attachWindows(model);
-    else for (const door of this.doors) if (isOuterDoor(door.def) === (id === 'frontDoor')) this.attachDoor(door, model);
+    else for (const door of this.doors) if (hasFrontModel(door.def) === (id === 'frontDoor')) this.attachDoor(door, model);
   }
 
   private attachDoor(door: Door, model: Object3D): void {
-    const { def } = door, { leaf, frame } = isOuterDoor(def) ? this.painted(doorParts(def, model)) : doorParts(def, model), rooms = doorRooms(def);
+    const { def } = door, { leaf, frame } = hasFrontModel(def) ? this.painted(doorParts(def, model)) : doorParts(def, model), rooms = doorRooms(def);
     door.attach(this.meshes(leaf, rooms));
     const group = new Group();
     group.name = `frame:${def.id}`;

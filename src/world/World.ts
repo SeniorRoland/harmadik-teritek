@@ -4,6 +4,8 @@ import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
 import { boxesGeometry } from './boxes';
+import { Decor } from './Decor';
+import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
 import { Fire } from './Fire';
 import { createArrivalPrints, createPrintMaterial, PlayerPrints } from './Footprints';
@@ -31,6 +33,7 @@ export class World {
   readonly object = new Group();
   readonly props = new Props();
   readonly surfaces = new Surfaces();
+  readonly decor = new Decor(this.surfaces);
   readonly fire = new Fire();
   readonly lamps = new Lamps();
   readonly snowfall = new Snowfall();
@@ -67,14 +70,14 @@ export class World {
     this.props.present.add(this.steam.object);
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
-      this.switches.object, this.smoke.object, createFurniture(this.surfaces, this.furniture),
+      this.switches.object, this.smoke.object, createFurniture(this.surfaces, this.furniture), this.decor.object,
       createArrivalPrints(this.printMaterial), this.prints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
     this.solid = new CapsuleCollider(boxesGeometry([
-      ...h.walls, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers,
-      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box),
+      ...h.walls, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
+      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box),
     ]));
     this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider)];
@@ -153,6 +156,7 @@ export class World {
     this.switches.setEnvironment(room, map);
     this.lamps.setEnvironment(room, map);
     this.furniture.setEnvironment(room, map);
+    this.decor.setEnvironment(room, map);
     const use = (m: { envMap: Texture | null; envMapIntensity: number; needsUpdate: boolean }, intensity: number) => {
       if (!m.envMap) m.needsUpdate = true;
       m.envMap = map;

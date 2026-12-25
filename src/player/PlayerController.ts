@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { PHYSICS, PLAYER } from '../config';
+import { floorHeight } from '../world/layout';
 import { type CapsuleCollider, resolveAll } from './CapsuleCollider';
 
 export interface MoveInput {
@@ -28,9 +29,9 @@ export class PlayerController {
   get speed(): number { return Math.hypot(this.vx, this.vz); }
 
   teleport(x: number, z: number): void {
-    this.position.set(x, 0, z);
+    this.position.set(x, floorHeight(x, z), z);
     this.vx = this.vz = 0;
-    this.eyeY = PLAYER.eyeHeight;
+    this.eyeY = this.position.y + PLAYER.eyeHeight;
   }
 
   /** Egy képkocka, kis lépésekre bontva. */

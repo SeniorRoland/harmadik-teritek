@@ -131,8 +131,8 @@ export class SoundDirector {
     const steps = this.stepCount();
     if (steps === this.steps) return;
     this.steps = steps;
-    const { speed, eyeY } = this.player;
-    const crouched = eyeY < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
+    const { speed, eyeY, position } = this.player;
+    const crouched = eyeY - position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
     const volume = crouched ? AUDIO.crouchStepVolume : speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? AUDIO.fastStepVolume : 1;
     const tile = (AUDIO.tileRooms as readonly string[]).includes(room);
     this.out.play(room === OUTSIDE ? 'steps_snow' : tile ? 'steps_tile' : 'steps_wood', { volume });

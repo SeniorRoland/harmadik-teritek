@@ -5,6 +5,7 @@ import { Inspector } from '../../src/interact/Inspector';
 import { Interactor } from '../../src/interact/Interactor';
 import { PlayerController } from '../../src/player/PlayerController';
 import { CLUE_IDS, type ClueId } from '../../src/story/types';
+import { floorHeight } from '../../src/world/layout';
 import { propBoxes } from '../../src/world/propLayout';
 import { World } from '../../src/world/World';
 import { ZoneTracker } from '../../src/world/zones';
@@ -18,13 +19,13 @@ describe('nyomok a világban', () => {
   const interactor = new Interactor(world);
   const aim = (id: ClueId, found: ClueId[] = []) => {
     const { stand, aim: at } = CLUE_POSES[id as keyof typeof CLUE_POSES];
-    const { yaw, pitch } = lookAt([stand[0], PLAYER.eyeHeight, stand[1]], at);
-    return interactor.pick({ x: stand[0], y: PLAYER.eyeHeight, z: stand[1] }, yaw, pitch, found);
+    const y = floorHeight(stand[0], stand[1]) + PLAYER.eyeHeight, { yaw, pitch } = lookAt([stand[0], y, stand[1]], at);
+    return interactor.pick({ x: stand[0], y, z: stand[1] }, yaw, pitch, found);
   };
   it('a helyhez kötött nyom kivételével mind célozható', () =>
     expect([...poses.map(([id]) => id), 'yardSnow'].sort()).toEqual([...CLUE_IDS].sort()));
   it.each(poses)('%s: egy szabad helyről álló helyzetben elérhető', (id, { stand }) => {
-    const feet = new Vector3(stand[0], 0, stand[1]);
+    const feet = new Vector3(stand[0], floorHeight(stand[0], stand[1]), stand[1]);
     expect(world.colliders.some((c) => c.overlaps(feet))).toBe(false);
     expect(aim(id)?.clue).toBe(id);
   });

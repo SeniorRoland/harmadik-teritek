@@ -14,6 +14,7 @@ import { BASE_LAYER, LightmapMixer } from '../render/LightmapMixer';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { SEPIA_GLSL } from '../render/sepia';
 import { captureProbes } from '../render/probes';
+import { drawWallArt } from '../render/wallArt';
 import { loadQuality, QUALITY, type QualityLevel, QualityProbe, saveQuality } from '../render/quality';
 import { drawMinersPhoto } from '../render/MinersPhoto';
 import { disposeModel } from '../world/faces';
@@ -165,6 +166,8 @@ export class Game {
         this.world.setGroundLightmap(snow.texture);
       }
       renderer.shadowMap.needsUpdate = true;
+      if (this.plain) this.world.decor.object.visible = false;
+      else this.world.decor.setArt(drawWallArt(renderer, faces.antal));
       // A falu és a hó a szobák tükröződésében nem látszik, a hatvan felvételen viszont sokat lassítana.
       const outdoors = [this.village.object, this.world.snowfall.object];
       for (const o of outdoors) o.visible = false;

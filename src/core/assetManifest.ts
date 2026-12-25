@@ -27,8 +27,8 @@ export const MODELS = {
   pantryShelf: { file: 'models/pantry_shelf.glb', size: [1.2, 1.9, 0.35], count: 1 },
   coatRack: { file: 'models/coat_rack.glb', size: [0.9, 0.25, 0.1], count: 1 },
   /** Ajtók és ablak: a helyüket és a lap–tok szétválasztást a `world/openings.ts` végzi. */
-  interiorDoor: { file: 'models/interior_door.glb', size: [0.9, 2.05, 0.05], count: 7 },
-  frontDoor: { file: 'models/front_door.glb', size: [1.0, 2.1, 0.08], count: 2 },
+  interiorDoor: { file: 'models/interior_door.glb', size: [0.9, 2.05, 0.05], count: 8 },
+  frontDoor: { file: 'models/front_door.glb', size: [1.0, 2.1, 0.08], count: 1 },
   window: { file: 'models/window.glb', size: [2.0, 1.4, 0.15], count: 2 },
   /** A helyét a `world/Switches.ts` adja. */
   lightSwitch: { file: 'models/light_switch.glb', size: SWITCH.size, count: 5 },

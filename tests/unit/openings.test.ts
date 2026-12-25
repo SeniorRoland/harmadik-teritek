@@ -2,7 +2,7 @@ import { Box3, BoxGeometry, type BufferGeometry, DoubleSide, Group, Mesh, MeshSt
 import { describe, expect, it } from 'vitest';
 import { DOOR, DOORS, HOUSE, WINDOW_MODEL, WINDOWS } from '../../src/config';
 import { World } from '../../src/world/World';
-import { doorParts, isOuterDoor } from '../../src/world/openings';
+import { doorParts, hasFrontModel } from '../../src/world/openings';
 
 const wood = new MeshStandardMaterial();
 const part = (name: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material = wood) => {
@@ -29,7 +29,7 @@ const box = (list: { geometry: BufferGeometry }[]) => {
 
 describe('ajtómodellek', () => {
   it.each(DOORS)('$id: a lap pontosan a régi ajtólap helyére kerül', (d) => {
-    const outer = d.id === 'front' || d.id === 'back';
+    const outer = d.id === 'front';
     const { leaf } = doorParts(d, outer ? front() : interior());
     const b = box(leaf);
     expect(b.min.x).toBeCloseTo(-DOOR.thickness / 2);
@@ -45,7 +45,7 @@ describe('ajtómodellek', () => {
     expect(b.max.z - b.min.z).toBeGreaterThan(HOUSE.outerWall);
   });
   it.each(DOORS)('$id: a tok a falnyílás szélét is eltakarja', (d) => {
-    const { frame } = doorParts(d, isOuterDoor(d) ? front() : interior());
+    const { frame } = doorParts(d, hasFrontModel(d) ? front() : interior());
     let side = Infinity, top = Infinity;
     for (const { geometry } of frame) {
       const p = geometry.getAttribute('position');
@@ -87,7 +87,7 @@ describe('ajtómodellek', () => {
     expect(b.max.z).toBeGreaterThan(0.03);
   });
   it('a lapok kifelé néznek akkor is, ha a modellt tükrözni kell', () => {
-    for (const id of ['front', 'back']) for (const { geometry: g } of doorParts(DOORS.find((d) => d.id === id)!, front()).leaf) {
+    for (const id of ['front', 'back']) for (const { geometry: g } of doorParts(DOORS.find((d) => d.id === id)!, id === 'front' ? front() : interior()).leaf) {
       const p = g.getAttribute('position'), n = g.getAttribute('normal');
       const [a, b, c, m] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
       for (let i = 0; i < p.count; i += 3) {

@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { MINERS_PHOTO as P } from '../config';
 
-export interface MinerLook { jacket: number; /** Imre: más haj és bajusz ugyanazon az arcon. */ disguise: boolean; tiltDeg: number }
+export interface MinerLook { jacket: number; /** Imre: más haj és bajusz ugyanazon az arcon. */ disguise: boolean; tiltDeg: number; /** Alapból sisakban van. */ helmet?: boolean }
 
 const isHead = (m: Mesh): boolean => /head/.test((m.material as MeshStandardMaterial).name);
 const meshes = (root: Object3D): Mesh[] => {
@@ -36,7 +36,7 @@ export function createMiner(face: Object3D, clothes: Object3D, look: MinerLook):
   }
   skull.updateMatrixWorld(true);
   if (look.disguise) skull.add(moustache(heads), hair());
-  skull.add(...helmet());
+  if (look.helmet !== false) skull.add(...helmet());
   miner.add(skull);
   skull.rotation.z = MathUtils.degToRad(look.tiltDeg);
   return miner;
