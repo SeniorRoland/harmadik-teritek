@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  BloomEffect, EffectComposer, EffectPass, NoiseEffect, RenderPass,
+  BloomEffect, EffectComposer, EffectPass, KawaseBlurPass, KernelSize, NoiseEffect, RenderPass,
   SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
@@ -11,10 +11,12 @@ export interface Pipeline {
   composer: EffectComposer;
   setSize(width: number, height: number): void;
   setQuality(level: QualityLevel): void;
+  /** Elmossa a hátteret, és fölé rajzolja a vizsgált tárgy jelenetét. */
+  setInspecting(on: boolean): void;
 }
 
 export function createPipeline(
-  canvas: HTMLCanvasElement, scene: THREE.Scene, camera: THREE.PerspectiveCamera, level: QualityLevel,
+  canvas: HTMLCanvasElement, scene: THREE.Scene, inspectScene: THREE.Scene, camera: THREE.PerspectiveCamera, level: QualityLevel,
 ): Pipeline {
   const renderer = new THREE.WebGLRenderer({
     canvas, antialias: false, stencil: false, depth: false, powerPreference: 'high-performance',
@@ -29,6 +31,12 @@ export function createPipeline(
   ao.configuration.aoRadius = 0.6;
   ao.configuration.intensity = 2.5;
   composer.addPass(ao);
+  const blur = new KawaseBlurPass({ kernelSize: KernelSize.LARGE });
+  const inspect = new RenderPass(inspectScene, camera);
+  inspect.clearPass.setClearFlags(false, true, false); // az elmosott kép megmarad, csak a mélység törlődik
+  blur.enabled = inspect.enabled = false;
+  composer.addPass(blur);
+  composer.addPass(inspect);
   composer.addPass(new EffectPass(
     camera,
     new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, intensity: 0.5 }),
@@ -45,6 +53,7 @@ export function createPipeline(
       camera.updateProjectionMatrix();
       composer.setSize(width, height);
     },
+    setInspecting(on) { blur.enabled = inspect.enabled = on; },
     setQuality(next) {
       const q = QUALITY[next];
       renderer.setPixelRatio(Math.min(devicePixelRatio, q.maxPixelRatio));

@@ -1,3 +1,3 @@
 # sequences
 
-M2: `Intro`. M3: `KnockSequence` (időzítés: `config.ts` KNOCK_TIMELINE). M6: `ReflectionSequence`. Lásd SPEC 8.
+Kész: `Sequencer` (az intro, a döndülés és a koppanás időzítése, feliratai). M3: a hangok. M6: `ReflectionSequence`. Lásd SPEC 8.

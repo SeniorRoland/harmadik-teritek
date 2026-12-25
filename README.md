@@ -13,15 +13,15 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-A kapu előtt állsz, és bejárhatod a szürke házat meg az udvart. **Tárgyak, nyomok és hang még nincsenek, ezek az M2-ben és az M3-ban készülnek el.**
+Szürke dobozokkal végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. **Hang még nincs (M3), ezért a döndülés és a koppanás csak feliratban vagy a hibakereső panelen követhető.**
 
-Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb ajtó, Shift gyors séta, C guggolás, Esc szünet.
+Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi.
 
 ## Folytatás Claude Code-dal
 
 Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M1 kész. Valósítsd meg kizárólag az M2 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M2 kész. Valósítsd meg kizárólag az M3 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
 
 ## Állapot
 
@@ -29,8 +29,8 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | --- | --- | --- |
 | M0 Alap | **kész** | Renderelő, egérzár, szünet, hibakereső panel |
 | M1 Bejárható ház | **kész** | Szürke ház és udvar, nyitható ajtók, ütközés, mozgás, célzópont |
-| M2 Történet | részben | Történeti logika, szövegek, mentés ellenőrzése, tesztekkel. Hiányzik: tárgyak, napló, felirat, bekötés a játékba |
-| M3 Hang és koppanás | nincs kész | Ideiglenes hangok, hanglista, a jelenet időzítése |
+| M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
+| M3 Hang és koppanás | nincs kész | Ideiglenes hangok, hanglista, a jelenet időzítése és feliratai |
 | M4 Fotóillesztés | nincs kész | Az illeszkedés számítása, tesztekkel |
 | M5 Látvány | nincs kész | Modell-lista, tömörítő szkript |
 | M6 Záró jelenet | nincs kész | – |

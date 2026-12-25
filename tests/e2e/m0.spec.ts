@@ -1,18 +1,15 @@
 import { expect, test } from './fixtures';
+import { watchErrors } from './helpers';
 
 test('M0: a jelenet elindul, lehet nézelődni, és nincs hiba', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    // A szoftveres megjelenítő teljesítményjelzése nem a játék hibája.
-    if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) errors.push(m.text());
-  });
+  const errors = watchErrors(page);
   await page.goto('/?debug=1');
   await page.waitForFunction(() => (window as any).__game?.state().frames > 3, undefined, { timeout: 40_000 });
   await page.screenshot({ path: 'test-results/m0-start.png' });
 
   await page.getByRole('button', { name: 'Új játék' }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__game.state().paused)).toBe(false);
+  await page.evaluate(() => (window as any).__game.skipTo('approach'));
   // Szimulált egérzár mellett nincs relatív elmozdulás, ezért saját eseményt küldünk.
   const turned = await page.evaluate(() => {
     const g = (window as any).__game;

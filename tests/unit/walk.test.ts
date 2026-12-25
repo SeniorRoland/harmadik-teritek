@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOORS, HOUSE, PLAYER, ROOMS } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
+import { Interactor } from '../../src/interact/Interactor';
 import { World } from '../../src/world/World';
 
 const DT = 1 / 60;
@@ -25,7 +26,9 @@ function setup(x: number, z: number) {
     }
     throw new Error(`Nem ért ide: ${tx}, ${tz}; itt áll: ${player.position.x}, ${player.position.z}`);
   };
-  return { world, player, run, walkTo };
+  const interactor = new Interactor(world);
+  const doorAt = (from: { x: number; y: number; z: number }, yaw: number) => interactor.pick(from, yaw, 0, [])?.door;
+  return { world, player, run, walkTo, doorAt };
 }
 
 describe('mozgás', () => {
@@ -68,19 +71,20 @@ describe('mozgás', () => {
 
 describe('ütközés', () => {
   it('a falnál sugárnyi távolságban megáll', () => {
-    const { player, run } = setup(2.5, 6);
-    run(4, WEST, RUN);
-    expect(player.position.x).toBeCloseTo(HOUSE.outerWall / 2 + PLAYER.capsuleRadius, 2);
+    const { player, run } = setup(9.5, 7);
+    run(4, EAST, RUN);
+    expect(player.position.x).toBeCloseTo(HOUSE.width - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
   });
   it('ferdén a falnak futva végigcsúszik rajta', () => {
-    const { player, run } = setup(2.5, 7);
-    run(3, WEST - 0.6, RUN);
-    expect(player.position.z).toBeLessThan(4.5);
+    const { player, run } = setup(8, 8);
+    run(3, Math.PI + 1, RUN);
+    expect(player.position.x).toBeGreaterThan(11);
+    expect(player.position.z).toBeCloseTo(HOUSE.depth - HOUSE.outerWall / 2 - PLAYER.capsuleRadius, 2);
   });
   it('óriási képkockaidő sem viszi át a falon', () => {
-    const { world, player } = setup(1, 6);
-    for (let i = 0; i < 50; i++) world.update(5, player, RUN, WEST);
-    expect(player.position.x).toBeGreaterThan(HOUSE.outerWall / 2);
+    const { world, player } = setup(11, 7);
+    for (let i = 0; i < 50; i++) world.update(5, player, RUN, EAST);
+    expect(player.position.x).toBeLessThan(HOUSE.width - HOUSE.outerWall / 2);
   });
 });
 
@@ -134,17 +138,17 @@ describe('ajtók', () => {
     expect(front.isOpen).toBe(true);
   });
   it('a középen célzott ajtót találja meg, 2 m-ig, falon át nem', () => {
-    const { world } = setup(6, 6);
-    expect(world.doorAt({ x: 6, y: 1.7, z: 5.5 }, NORTH, 0)?.id).toBe('hall-kitchen');
-    expect(world.doorAt({ x: 6, y: 1.7, z: 6.5 }, NORTH, 0)).toBeUndefined();
-    expect(world.doorAt({ x: 5.2, y: 1.7, z: 4.5 }, NORTH, 0)).toBeUndefined();
+    const { doorAt } = setup(6, 6);
+    expect(doorAt({ x: 6, y: 1.7, z: 5.5 }, NORTH)?.id).toBe('hall-kitchen');
+    expect(doorAt({ x: 6, y: 1.7, z: 6.5 }, NORTH)).toBeUndefined();
+    expect(doorAt({ x: 5.2, y: 1.7, z: 4.5 }, NORTH)).toBeUndefined();
     // A fürdőajtó a kamra felől nézve két fal mögött van.
-    expect(world.doorAt({ x: 7.5, y: 1.7, z: 4.4 }, NORTH, 0)).toBeUndefined();
+    expect(doorAt({ x: 7.5, y: 1.7, z: 4.4 }, NORTH)).toBeUndefined();
   });
 });
 
 it('a kaputól minden nyitható helyiségbe be lehet jutni, és a házat körbe lehet járni', () => {
-  const { world, player, run, walkTo } = setup(PLAYER.start.x, PLAYER.start.z);
+  const { player, run, walkTo, doorAt } = setup(PLAYER.start.x, PLAYER.start.z);
   const visited = new Set<string>();
   const go = (x: number, z: number) => {
     walkTo(x, z);
@@ -152,7 +156,7 @@ it('a kaputól minden nyitható helyiségbe be lehet jutni, és a házat körbe 
     if (room) visited.add(room.id);
   };
   const open = (yaw: number) => {
-    const d = world.doorAt({ x: player.position.x, y: player.eyeY, z: player.position.z }, yaw, 0);
+    const d = doorAt({ x: player.position.x, y: player.eyeY, z: player.position.z }, yaw);
     expect(d?.toggle()).toBe(true);
     run(1.5, yaw, IDLE);
   };

@@ -22,8 +22,15 @@ export const PHYSICS = {
 } as const;
 
 export const INTERACT = {
-  range: 2, minTargetSize: 0.12,
+  range: 2, minTargetSize: 0.12, targetMargin: 0.02,
   inspectDistance: 0.35, inspectZoomMin: 0.8, inspectZoomMax: 2, backgroundDim: 0.6,
+} as const;
+
+export const INSPECT = {
+  /** Radián képpontonként, illetve nagyítás görgőegységenként. */
+  dragSpeed: 0.008, wheelSpeed: 0.0012,
+  /** A fénykép hátlapja akkor elolvasott, ha ennyire szemből és ennyi ideig látszik. */
+  readAngleDeg: 40, readTime: 0.8,
 } as const;
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -95,14 +102,37 @@ export const PLACEMENTS = {
   radio: { x: 4.6, y: 0.9, z: 3.5 },
   familyPhoto: { x: 4.93, y: 1.55, z: 8.0 },
   cellarHook: { x: 4.85, y: 1.5, z: 0.6 },
+  dresser: { x: 4.715, y: 0, z: 3.57 },
+  armchair: { x: 0.8, y: 0, z: 8.3 },
+  firewood: { x: 0.46, y: 0, z: 5.8 },
+  settingDani: { x: 2.6, y: 0.76, z: 4.74 },
+  settingThird: { x: 2.6, y: 0.76, z: 5.26 },
+  settingAntal: { x: 1.95, y: 0.76, z: 5.0 },
+  pot: { x: 3.15, y: 0.76, z: 5.0 },
+  wallClock: { x: 3.6, y: 1.5, z: 3.135 },
+  cabinetEast: { x: 8.3, y: 0, z: 0.5 },
+  cabinetWest: { x: 5.7, y: 0, z: 0.5 },
+  stove: { x: 8.63, y: 0, z: 3.2 },
+  pantryShelf: { x: 3.245, y: 0, z: 1.6 },
+  bed: { x: 11.29, y: 0, z: 5.08 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
+} as const;
+
+/** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
+export const SMALL_PROPS = {
+  photo: [0.13, 0.09, 0.002], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
+} as const;
+
+export const ZONES = {
+  /** A ház mögötti sáv szélessége, ahol Dani észreveszi az érintetlen havat. */
+  behindHouseDepth: 5,
 } as const;
 
 export const YARD = {
   bounds: { x0: -9, x1: 21, z0: -8, z1: 30 },
   gate: { x: 6, z: 27 },
-  footprintStride: 0.7, maxPlayerPrints: 400,
+  footprintStride: 0.7, footprintSize: [0.11, 0.01, 0.29], footprintSpread: 0.11, footprintPathWidth: 0.6, maxPlayerPrints: 400,
   gateWidth: 1.4, fenceHeight: 1.3, fenceThickness: 0.1,
   /** A kapun kívüli utat hófal zárja le a határon. */
   snowbankHeight: 0.6, snowbankThickness: 0.8,
@@ -123,6 +153,15 @@ export const STORY = {
   cooldownAfterUi: 3,
   hintSay: 90, hintSound: 180, hintNotebook: 300,
 } as const;
+
+/** Az intro lépései másodpercben. A kép `fadeAt` és `duration` között nyílik fel. */
+export const INTRO = { voicemailAt: 1, fadeAt: 13.5, duration: 16.5 } as const;
+
+/** A döndülés hossza. A hangja az M3-ban készül. */
+export const RUMBLE = { duration: 6 } as const;
+
+/** Egy felirat ideje: alap + karakterenként. */
+export const SUBTITLE = { baseTime: 1.5, perCharacter: 0.06 } as const;
 
 /** 8.1 jelenet, másodpercben a kezdetétől. */
 export const KNOCK_TIMELINE = {

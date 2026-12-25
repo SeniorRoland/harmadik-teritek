@@ -1,4 +1,5 @@
 import type { Game } from '../core/Game';
+import type { BeatId, ClueId } from '../story/types';
 
 export interface DebugApi {
   state(): {
@@ -6,11 +7,18 @@ export interface DebugApi {
     x: number; z: number; eyeY: number;
     /** Ajtónként a nyitottság radiánban. */
     doors: Record<string, number>;
+    beat: BeatId; clues: ClueId[]; sequence: string | undefined; inspecting: string | undefined;
   };
-  teleport(x: number, z: number, yaw: number): void;
   look(yaw: number, pitch: number): void;
+  teleport(x: number, z: number, yaw: number): void;
+  findClue(id: ClueId): void;
+  skipTo(beat: BeatId): void;
+  /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
+  advance(seconds: number): void;
 }
 declare global { interface Window { __game?: DebugApi } }
+
+const STEP = 0.05;
 
 /** Csak fejlesztői módban, ?debug=1 mellett. A mérföldkövekkel bővül, lásd SPEC 13. */
 export function installDebug(game: Game): void {
@@ -29,7 +37,8 @@ export function installDebug(game: Game): void {
       triangles = Math.round(info.render.triangles / n);
       info.reset();
       lastFrames = game.frames;
-      panel.textContent = `fps ${n * 2}\nhívás ${calls}\nháromszög ${triangles}\nszünet ${game.paused ? 'igen' : 'nem'}`;
+      const { beat, clues } = game.story.state;
+      panel.textContent = `fps ${n * 2}\nhívás ${calls}\nháromszög ${triangles}\nszünet ${game.paused ? 'igen' : 'nem'}\nlépés ${beat}\nnyom ${clues.length}`;
     }
   };
   setInterval(sample, 500);
@@ -39,8 +48,13 @@ export function installDebug(game: Game): void {
       frames: game.frames, paused: game.paused, yaw: game.yaw, pitch: game.pitch, calls, triangles,
       x: game.player.position.x, z: game.player.position.z, eyeY: game.player.eyeY,
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
+      beat: game.story.state.beat, clues: [...game.story.state.clues],
+      sequence: game.story.sequence, inspecting: game.inspector.active,
     }),
-    teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
+    teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
+    findClue(id) { game.story.send({ type: 'clue:found', id }); },
+    skipTo(beat) { game.skipTo(beat); },
+    advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
   };
 }

@@ -1,21 +1,8 @@
 import { expect, type Page, test } from './fixtures';
+import { begin, state } from './helpers';
 
-interface State { frames: number; paused: boolean; x: number; z: number; eyeY: number; doors: Record<string, number> }
-const state = (page: Page) => page.evaluate(() => (window as any).__game.state() as State);
-
-async function begin(page: Page): Promise<string[]> {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => {
-    if (['error', 'warning'].includes(m.type()) && !m.text().includes('GL Driver Message')) errors.push(m.text());
-  });
-  await page.goto('/?debug=1');
-  await page.waitForFunction(() => (window as any).__game?.state().frames > 3, undefined, { timeout: 40_000 });
-  await page.getByRole('button', { name: 'Új játék' }).click();
-  await expect.poll(async () => (await state(page)).paused).toBe(false);
-  return errors;
-}
-
+/** Kis képen a szoftveres megjelenítő gyorsabb, így kevesebbet kell várni a sétára. */
+const SMALL = { width: 480, height: 270 };
 const NORTH = 0, WEST = Math.PI / 2, EAST = -Math.PI / 2;
 
 test.describe('M1: bejárható ház', () => {
@@ -49,6 +36,7 @@ test.describe('M1: bejárható ház', () => {
   };
 
   test('valódi billentyűkkel: kapu, bejárat, nappali', async ({ page }) => {
+    await page.setViewportSize(SMALL);
     const errors = await begin(page);
     const { walk, open } = controls(page);
     const start = await state(page);
@@ -64,6 +52,7 @@ test.describe('M1: bejárható ház', () => {
   });
 
   test('valódi billentyűkkel: háló, konyha, kamra', async ({ page }) => {
+    await page.setViewportSize(SMALL);
     const errors = await begin(page);
     const { walk, open } = controls(page);
     await page.evaluate(() => (window as any).__game.teleport(6, 6.5, 0));

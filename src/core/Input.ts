@@ -1,9 +1,10 @@
-/** Billentyűk (KeyboardEvent.code szerint) és egérzár. */
+/** Billentyűk (KeyboardEvent.code szerint), egérgomb (`Mouse0`), görgő és egérzár. */
 export class Input {
   readonly keys = new Set<string>();
   onLook: (dx: number, dy: number) => void = () => {};
-  /** E vagy bal egérgomb, lenyomásonként egyszer. */
-  onAction: () => void = () => {};
+  /** Billentyű vagy bal egérgomb, lenyomásonként egyszer. */
+  onPress: (code: string) => void = () => {};
+  onWheel: (delta: number) => void = () => {};
   onLockChange: (locked: boolean) => void = () => {};
 
   constructor(private readonly element: HTMLElement) {
@@ -11,9 +12,15 @@ export class Input {
       if (!this.locked) return;
       if (e.code === 'Tab') e.preventDefault();
       this.keys.add(e.code);
-      if (e.code === 'KeyE' && !e.repeat) this.onAction();
+      if (!e.repeat) this.onPress(e.code);
     });
-    addEventListener('mousedown', (e) => { if (this.locked && e.button === 0) this.onAction(); });
+    addEventListener('mousedown', (e) => {
+      if (!this.locked || e.button !== 0) return;
+      this.keys.add('Mouse0');
+      this.onPress('Mouse0');
+    });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.keys.delete('Mouse0'); });
+    addEventListener('wheel', (e) => { if (this.locked) this.onWheel(e.deltaY); }, { passive: true });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => { if (this.locked) this.onLook(e.movementX, e.movementY); });

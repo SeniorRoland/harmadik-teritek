@@ -25,3 +25,26 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 }
 .crosshair.target i { width: 18px; height: 18px; background: transparent; outline: 1.5px solid rgb(233 220 198 / 0.85); }
 .crosshair span { position: absolute; left: 18px; translate: 0 -50%; text-shadow: 0 0 4px #000; }
+.overlay { z-index: 4; }
+.overlay button[hidden] { display: none; }
+.debug { z-index: 5; }
+.blackout { position: fixed; inset: 0; z-index: 1; background: #000; pointer-events: none; }
+.subtitle {
+  position: fixed; z-index: 2; left: 50%; bottom: 8vh; translate: -50% 0; margin: 0; width: max-content; max-width: min(44rem, 86vw);
+  padding: 0.35em 0.9em; background: rgb(0 0 0 / 0.55); color: #f2ead9; border-radius: 0.2em; pointer-events: none;
+  font: 1.35rem/1.45 Georgia, 'Times New Roman', serif; text-align: center; text-wrap: balance;
+}
+.subtitle:empty { display: none; }
+.notebook {
+  position: fixed; z-index: 3; inset: 0; margin: auto; display: grid; grid-template-columns: 1.15fr 1fr;
+  width: min(66rem, 94vw); height: min(41rem, 90vh); color: #25304f; box-shadow: 0 1rem 4rem #000;
+  background:
+    linear-gradient(90deg, transparent 49%, rgb(60 45 20 / 0.35) 53.5%, transparent 58%),
+    repeating-linear-gradient(rgb(90 120 160 / 0.22) 0 1px, transparent 1px 1.25rem),
+    repeating-linear-gradient(90deg, rgb(90 120 160 / 0.22) 0 1px, transparent 1px 1.25rem),
+    #ece4cf;
+  font: clamp(0.8rem, 2.35vh, 1.1rem)/1.35 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+}
+.notebook[hidden] { display: none; }
+.notebook ul { margin: 0; padding: 1.5rem 2rem; list-style: none; display: flex; flex-direction: column; gap: 0.55em; overflow: hidden; }
+.notebook .hint { text-decoration: underline; text-underline-offset: 0.25em; }

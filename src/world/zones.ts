@@ -1,0 +1,34 @@
+import { HOUSE, PLAYER, REFLECTION, ROOMS, WINDOWS, ZONES } from '../config';
+
+export type Zone = 'house' | 'livingWindow' | 'behindHouse';
+
+const living = ROOMS.find((r) => r.id === 'living')!;
+const livingWindow = WINDOWS.find((w) => w.id === 'living')!;
+const OUT = HOUSE.outerWall / 2 + PLAYER.capsuleRadius;
+
+const TESTS: Readonly<Record<Zone, (x: number, z: number) => boolean>> = {
+  house: (x, z) => x > 0 && x < HOUSE.width && z > 0 && z < HOUSE.depth - OUT,
+  livingWindow: (x, z) => x < living.x1 && z > living.z0 && z < living.z1
+    && Math.hypot(x - livingWindow.x, z - livingWindow.z) < REFLECTION.triggerDistance,
+  behindHouse: (x, z) => x > 0 && x < HOUSE.width && z < -OUT && z > -OUT - ZONES.behindHouseDepth,
+};
+const NAMES = Object.keys(TESTS) as Zone[];
+
+/** Belépéskor és kilépéskor egyszer szól. */
+export class ZoneTracker {
+  private readonly inside = new Set<Zone>();
+
+  constructor(private readonly onChange: (zone: Zone, inside: boolean) => void) {}
+
+  update(x: number, z: number): void {
+    for (const zone of NAMES) {
+      const now = TESTS[zone](x, z);
+      if (now === this.inside.has(zone)) continue;
+      if (now) this.inside.add(zone); else this.inside.delete(zone);
+      this.onChange(zone, now);
+    }
+  }
+
+  /** Betöltés után: a zónák újra jelentkeznek. */
+  reset(): void { this.inside.clear(); }
+}

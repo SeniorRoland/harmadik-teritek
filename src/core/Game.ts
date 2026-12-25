@@ -1,19 +1,35 @@
 import * as THREE from 'three';
-import { CAMERA, PLAYER } from '../config';
+import { CAMERA, PHYSICS, PLAYER } from '../config';
+import { Inspector, type Inspectable } from '../interact/Inspector';
+import { Interactor, type Target } from '../interact/Interactor';
+import { createInspectMaterials } from '../interact/photoTextures';
 import { verticalFov } from '../player/fov';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
 import { createPipeline, type Pipeline } from '../render/pipeline';
+import { introDarkness } from '../sequences/Sequencer';
+import { clueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
+import { initialStory } from '../story/StoryMachine';
+import type { BeatId, ClueId, StoryState } from '../story/types';
+import { Blackout } from '../ui/Blackout';
 import { Hud } from '../ui/Hud';
-import { Overlay } from '../ui/Overlay';
+import { Notebook } from '../ui/Notebook';
+import { Overlay, type StartMode } from '../ui/Overlay';
+import { Subtitles } from '../ui/Subtitles';
 import { createLighting } from '../world/Lighting';
-import type { Door } from '../world/Door';
 import { World } from '../world/World';
+import { ZoneTracker } from '../world/zones';
+import { MODELS } from './assetManifest';
 import { Input } from './Input';
+import { loadSave, type SaveV1, writeSave } from './Save';
+import { StoryRunner } from './StoryRunner';
 
 const LOOK_SPEED = 0.0022;
 const MAX_PITCH = Math.PI / 2 - 0.02;
+/** Kézbe vehető nyomok. A többi nyom ránézésre megvan. */
+const INSPECTABLE: readonly ClueId[] = ['photo', 'familyPhoto'] satisfies readonly Inspectable[];
+const isInspectable = (clue: ClueId): clue is Inspectable => INSPECTABLE.includes(clue);
 
 export class Game {
   readonly scene = new THREE.Scene();
@@ -22,41 +38,56 @@ export class Game {
   readonly input: Input;
   readonly world = new World();
   readonly player = new PlayerController(this.world.colliders);
+  readonly story = new StoryRunner({
+    say: (id) => this.subtitles.say(id),
+    save: (state) => this.save(state),
+  });
+  readonly inspector = new Inspector(createInspectMaterials());
+  readonly notebook = new Notebook();
   paused = true;
   frames = 0;
   yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
   pitch = 0;
+  private started = false;
+  private readonly saved = loadSave();
   private readonly timer = new THREE.Timer();
-  private readonly overlay = new Overlay();
+  private readonly subtitles = new Subtitles();
+  private readonly blackout = new Blackout();
+  private readonly overlay = new Overlay(this.saved !== null);
   private readonly hud = new Hud();
+  private readonly interactor = new Interactor(this.world);
+  private readonly zones = new ZoneTracker((zone, inside) => {
+    if (zone !== 'behindHouse') this.story.send({ type: inside ? 'zone:enter' : 'zone:leave', zone });
+    else if (inside) this.story.send({ type: 'clue:found', id: 'yardSnow' });
+  });
   private readonly move: MoveInput = { forward: 0, right: 0, fast: false, crouch: false };
-  private aimed: Door | undefined;
+  private target: Target | undefined;
 
   constructor(canvas: HTMLCanvasElement) {
     createLighting(this.scene);
     this.scene.add(this.world.object);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
-    this.pipeline = createPipeline(canvas, this.scene, this.camera, 'medium');
+    this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, 'medium');
     this.resize();
     addEventListener('resize', () => this.resize());
 
     this.input = new Input(canvas);
-    this.input.onLook = (dx, dy) => {
-      this.yaw -= dx * LOOK_SPEED;
-      this.pitch = THREE.MathUtils.clamp(this.pitch - dy * LOOK_SPEED, -MAX_PITCH, MAX_PITCH);
-    };
+    this.input.onLook = (dx, dy) => this.look(dx, dy);
+    this.input.onWheel = (delta) => { if (this.inspector.active) this.inspector.zoom(delta); };
+    this.input.onPress = (code) => this.press(code);
     // Ha az egérzár bármi okból megszűnik, a játék mindig megáll.
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.overlay.setVisible(!locked);
       this.hud.setVisible(locked);
     };
-    this.input.onAction = () => this.aimed?.toggle();
-    this.overlay.onStart = async () => {
+    this.overlay.onStart = async (mode) => {
+      if (!this.started) this.begin(mode);
       if (!(await this.input.requestLock())) this.overlay.showRetry();
     };
     this.timer.connect(document);
+    console.warn(`Helyettesítő dobozok a modellek helyén (betöltésük: M5): ${Object.values(MODELS).map((m) => m.file).join(', ')}`);
   }
 
   start(): void {
@@ -69,21 +100,146 @@ export class Game {
     });
   }
 
-  private update(dt: number): void {
+  /** Egy képkockányi játékidő. Nyitott napló mellett áll az idő. */
+  update(delta: number): void {
+    if (this.notebook.isOpen) return;
+    const dt = Math.min(delta, PHYSICS.maxFrameDelta);
+    this.readMove();
+    this.world.update(dt, this.player, this.move, this.yaw);
+    this.zones.update(this.player.position.x, this.player.position.z);
+    this.story.update(dt);
+    this.subtitles.update(dt);
+    if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
+
+    this.blackout.set(introDarkness(this.story.sequence, this.story.sequenceTime));
+    this.placeCamera();
+    this.aim();
+  }
+
+  /** Hibakereséshez: a megadott lépés elejére ugrik, a nyomok megtartásával. */
+  skipTo(beat: BeatId): void {
+    this.subtitles.clear();
+    this.zones.reset();
+    this.story.start({ ...this.story.state, beat, beatSeconds: 0, armedSeconds: 0 });
+  }
+
+  private get inIntro(): boolean { return this.story.sequence === 'intro'; }
+
+  private begin(mode: StartMode): void {
+    this.started = true;
+    const save = mode === 'continue' ? this.saved : null;
+    if (save) this.restore(save);
+    this.story.start(save?.story ?? initialStory());
+    this.syncTakeables();
+    // Az első képkocka már a jelenet szerint sötét, nem villan be a kép.
+    this.blackout.set(introDarkness(this.story.sequence, this.story.sequenceTime));
+  }
+
+  private restore(save: SaveV1): void {
+    const p = save.player;
+    this.player.teleport(p.x, p.z);
+    this.yaw = p.yaw;
+    this.pitch = p.pitch;
+    this.world.restoreDoors(save.openDoors, this.player.position);
+  }
+
+  private save(story: StoryState): void {
+    const { x, y, z } = this.player.position;
+    writeSave({
+      version: 1, chapter: 1, story, player: { x, y, z, yaw: this.yaw, pitch: this.pitch },
+      openDoors: this.world.openDoors(), savedAt: new Date().toISOString(),
+    });
+  }
+
+  private look(dx: number, dy: number): void {
+    if (this.notebook.isOpen || this.inIntro) return;
+    if (this.inspector.active) {
+      if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
+      return;
+    }
+    this.yaw -= dx * LOOK_SPEED;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * LOOK_SPEED, -MAX_PITCH, MAX_PITCH);
+  }
+
+  private press(code: string): void {
+    if (this.inIntro) return;
+    if (this.notebook.isOpen) {
+      if (code === 'Tab' || code === 'KeyE') this.closeNotebook();
+    } else if (this.inspector.active) {
+      if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
+    } else if (code === 'Tab') this.openNotebook();
+    else if (code === 'KeyF') { if (this.story.state.clues.includes('photo')) this.openInspector('photo'); }
+    else if (code === 'KeyE' || code === 'Mouse0') this.act();
+  }
+
+  private act(): void {
+    if (this.target?.door) this.target.door.toggle();
+    else if (this.target?.clue) {
+      const { clue } = this.target;
+      if (isInspectable(clue)) this.openInspector(clue);
+      // A fénykép csak a hátlap elolvasása után számít megtaláltnak.
+      if (clue !== 'photo') this.story.send({ type: 'clue:found', id: clue });
+    }
+  }
+
+  private openNotebook(): void {
+    this.notebook.open(clueLog(this.story.state));
+    this.setBlocking(true);
+  }
+
+  private closeNotebook(): void {
+    this.notebook.close();
+    this.setBlocking(false);
+  }
+
+  private openInspector(id: Inspectable): void {
+    this.placeCamera();
+    this.inspector.open(id, this.camera);
+    this.pipeline.setInspecting(true);
+    this.setBlocking(true);
+    this.syncTakeables();
+  }
+
+  private closeInspector(): void {
+    this.inspector.close();
+    this.pipeline.setInspecting(false);
+    this.setBlocking(false);
+    this.syncTakeables();
+  }
+
+  private setBlocking(on: boolean): void {
+    this.hud.setTarget(false);
+    this.hud.setVisible(!on);
+    this.story.send({ type: 'ui:blocking', on });
+  }
+
+  /** A kézben lévő tárgy nincs a helyén; az elolvasott fénykép Daninál marad. */
+  private syncTakeables(): void {
+    for (const [clue, mesh] of Object.entries(this.world.props.takeable)) {
+      mesh.visible = this.inspector.active !== clue && !(clue === 'photo' && this.story.state.clues.includes('photo'));
+    }
+  }
+
+  private readMove(): void {
     const { input, move } = this;
-    move.forward = input.axis('KeyS', 'KeyW');
-    move.right = input.axis('KeyA', 'KeyD');
+    const free = !this.inspector.active && !this.inIntro;
+    move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
+    move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
     move.crouch = input.keys.has('KeyC');
-    this.world.update(dt, this.player, move, this.yaw);
+  }
 
-    this.placeCamera();
-    const door = this.world.doorAt(this.camera.position, this.yaw, this.pitch);
-    this.aimed = door?.locked ? undefined : door;
-    this.hud.setTarget(this.aimed !== undefined, this.aimed && TEXTS[this.aimed.isOpen ? 'action.close' : 'action.open']);
+  private aim(): void {
+    if (this.inspector.active || this.inIntro) { this.target = undefined; return; }
+    this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues);
+    const door = this.target?.door;
+    const word = door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
+    this.hud.setTarget(this.target !== undefined, this.target && TEXTS[word]);
   }
 
   private placeCamera(): void {
+    // Vizsgálat közben a kamera áll, különben a tárgy elcsúszna előle.
+    if (this.inspector.active) return;
     const { position, eyeY, distance, speed } = this.player;
     this.camera.position.set(position.x, eyeY + headBobOffset(distance, speed), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);

@@ -65,6 +65,12 @@ export class Door {
     return true;
   }
 
+  /** Átmenet nélkül kitárja (betöltéskor). */
+  setOpen(): void {
+    this.angle = this.target = MathUtils.degToRad(DOOR.openAngleDeg);
+    this.applyAngle();
+  }
+
   close(): void { this.target = 0; }
 
   /**
