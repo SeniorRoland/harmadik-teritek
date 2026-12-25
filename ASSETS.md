@@ -24,9 +24,9 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 
 | Kész fájl neve | Mi ez | Javasolt forrás | Szerző | Licenc | Letöltve | Módosítás |
 | --- | --- | --- | --- | --- | --- | --- |
-| `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | | |
-| `armchair.glb` | Fotel | https://polyhaven.com/a/ArmChair_01 | | CC0 | | |
-| `dining_table.glb` | Étkezőasztal, kb. 1,8 × 0,9 m | keresendő | | | | |
+| `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
+| `armchair.glb` | Fotel | https://polyhaven.com/a/ArmChair_01 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
+| `dining_table.glb` | Étkezőasztal, kb. 1,8 × 0,9 m | https://polyhaven.com/a/painted_wooden_table | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
 | `fireplace.glb` | Kandalló | keresendő | | | | |
 | `firewood.glb` | Tűzifa | keresendő | | | | |
 | `table_setting.glb` | Tányér, pohár, evőeszköz | keresendő | | | | |
