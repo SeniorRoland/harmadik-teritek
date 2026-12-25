@@ -13,15 +13,13 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Végigjátszható a fejezet a koppanásig, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
+Végigjátszható az egész 1. fejezet, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
 Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi.
 
 ## Folytatás Claude Code-dal
 
-Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
-
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M6 kész. Valósítsd meg kizárólag az M7 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbálást vagy mérést kér, az az állapottáblában van.
 
 ## Állapot
 
@@ -34,7 +32,7 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
 | M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, hóesés, lábnyomok, tető, minőségválasztás az első indításkor |
 | M6 Záró jelenet | **kész, kipróbálókkal még igazolandó** | Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
-| M7 Csiszolás | nincs kész | – |
+| M7 Csiszolás | **kész, a játékidő kipróbálókkal még igazolandó** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
 
 ## Parancsok
 

@@ -13,8 +13,26 @@ export const PLAYER = {
 
 export const CAMERA = {
   horizontalFovDeg: 90, minHorizontalFovDeg: 75, maxHorizontalFovDeg: 105,
+  /** Radián képpontonként, 100%-os egérérzékenységnél. */
+  lookSpeed: 0.0022,
   near: 0.05, far: 80,
 } as const;
+
+/** A beállítások határai. A hangerő és a fényerő szorzó, 1 = 100%. */
+export const SETTINGS = {
+  fov: { min: CAMERA.minHorizontalFovDeg, max: CAMERA.maxHorizontalFovDeg, step: 1, initial: CAMERA.horizontalFovDeg, unit: '°' },
+  sensitivity: { min: 0.2, max: 3, step: 0.05, initial: 1, unit: '%' },
+  brightness: { min: 0.7, max: 1.5, step: 0.02, initial: 1, unit: '%' },
+  ambient: { min: 0, max: 1, step: 0.05, initial: 1, unit: '%' },
+  voice: { min: 0, max: 1, step: 0.05, initial: 1, unit: '%' },
+  sfx: { min: 0, max: 1, step: 0.05, initial: 1, unit: '%' },
+  subtitleScale: { small: 0.8, medium: 1, large: 1.35 },
+  /** A fényerő-beállítás bal és jobb jele, 0..1. */
+  marks: [0.05, 0.2],
+} as const;
+
+/** A főmenü háttere: a ház az udvar felől. */
+export const MENU = { camera: { x: 7.2, y: 1.6, z: 17.5 }, yawDeg: 40, pitchDeg: 3, horizontalFovDeg: 72 } as const;
 
 /** Az ütközés rögzített, kis lépésekben fut, így nem lehet átugrani a falat. */
 export const PHYSICS = {
@@ -263,6 +281,8 @@ export const FIRE = {
   /** Kormos hátlap a lángok mögött. */
   soot: { width: 0.72, height: 0.55, color: 0x0d0805 },
   flicker: 0.15, width: 0.5, height: 0.42, depth: 0.16, forward: 0.12, base: 0.1, layers: 3, brightness: 1.9,
+  /** A lángok sebessége, ha a játékos csökkentett villódzást kért. */
+  calmSpeed: 0.3,
   /** Az utójátékban a nappali ablakán visszatükröződő tűz. */
   reflection: { size: 0.75, offset: 0.476, height: 1.15, opacity: 0.22, fadeTime: 4 },
 } as const;

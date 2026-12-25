@@ -1,9 +1,9 @@
 import { expect, test } from './fixtures';
 import { REFLECTION_TIMELINE as T } from '../../src/config';
-import { advance, advanceTo, begin, load, nextFrame, press, state } from './helpers';
+import { advance, advanceTo, begin, nextFrame, state } from './helpers';
 
 test.describe('M6: záró jelenet', () => {
-  test('az ablaknál elindul, végigmegy a címig, és frissítés után is a cím fogad', async ({ page }) => {
+  test('az ablaknál elindul, végigmegy a címig, utána a főmenü fogad', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await begin(page);
     // Az ablaknál hátlapjára fordított fénykép: a nyom megtalálása közben indul a jelenet.
@@ -35,18 +35,14 @@ test.describe('M6: záró jelenet', () => {
 
     await advanceTo(page, T.black + 0.1);
     await expect(page.locator('.blackout')).toHaveCSS('opacity', '1');
-    await advanceTo(page, T.end + 0.1);
-    expect((await state(page)).beat).toBe('end');
+    await advanceTo(page, T.end - 0.5);
     const title = page.getByRole('heading', { name: '1. fejezet: A harmadik teríték' });
     await expect(title).toBeVisible();
-    await page.waitForTimeout(2000);
     await page.screenshot({ path: 'test-results/m6-4-cim.png' });
 
-    await page.reload();
-    await load(page);
+    await expect(page.getByText('Fejhallgató ajánlott.')).toBeVisible({ timeout: 40_000 });
     await expect(title).toBeHidden();
-    await press(page, 'Folytatás');
-    await expect(title).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
     expect(errors).toEqual([]);
   });
 });

@@ -376,7 +376,7 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 
 **Megvalósítás:** nem valódi tükör. Az üveg mögé, a tükrözött helyre (z ≈ 9,5) kerül Dani mellszobor-modellje és egy előre renderelt, tükrözött szobakép, külön rétegen, a szoba kb. 30%-os, az arc 55%-os erősséggel (a tűz fellobbanásakor erősebben). Ez csak a jelenet alatt látszik. A szobakép a jelenet első képkockájában készül, így a lámpák és az ajtók állása is stimmel.
 
-A jelenet alatt a játékos nem irányít. A végén a cím marad a képen; a befejezett fejezet mentését folytatva is ez fogad.
+A jelenet alatt a játékos nem irányít. A cím után a főmenü jön; a befejezett fejezetet nem lehet folytatni, csak újat kezdeni.
 
 **KELL:** Imre arca a fényképen ugyanabból az arcmodellből készüljön, más hajjal, bajusszal és sisakkal. Ezen áll vagy bukik a fordulat.
 
@@ -537,7 +537,7 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 ## 12. Felület, beállítás, mentés
 
 - **Főmenü:** Új játék, Folytatás, Beállítások, Készítők (az `ASSETS.md` alapján). Háttér: a ház kívülről, havazásban, egy világító ablakkal.
-- **Beállítások:** minőség, látószög, egérérzékenység, fényerő, három hangerő, felirat mérete, fejmozgás, villódzás csökkentése, függőleges tengely megfordítása.
+- **Beállítások:** minőség, látószög, egérérzékenység, fényerő, három hangerő (környezet a rádióval, beszéd, hatások), felirat mérete, fejmozgás, villódzás csökkentése, függőleges tengely megfordítása.
 - **Felirat:** alapból bekapcsolva, a fontos hangokra is: „[Három koppanás a padló alól]”.
 - **Fényérzékenység:** a tűz villódzása 3 Hz alatt maradjon. A csökkentett mód állandó fényt ad.
 - **Fényerő-beállítás** az első indításkor: „Állítsd be úgy, hogy a bal oldali jel épp ne látszódjon.”

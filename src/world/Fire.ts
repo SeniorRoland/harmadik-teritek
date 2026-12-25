@@ -7,9 +7,9 @@ import { NOISE_GLSL } from './noise';
 
 const FIREPLACE_DEPTH = MODELS.fireplace.size[2];
 
-/** A tűz fényének szorzója, 1 ± FIRE.flicker. */
+/** A tűz fényének szorzója, 1 ± FIRE.flicker. Minden összetevője 3 Hz alatt van, a fényérzékenyek miatt (SPEC 12). */
 export const flicker = (t: number): number =>
-  1 + FIRE.flicker * (0.5 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1) + 0.3 * Math.sin(t * 17.7 + 2) + 0.2 * Math.sin(t * 29.3));
+  1 + FIRE.flicker * (0.5 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1) + 0.3 * Math.sin(t * 17.7 + 2) + 0.2 * Math.sin(t * 13.3));
 
 /** A fény a tűztér előtt áll, különben a kandalló eltakarná. */
 export const firePosition = (): { x: number; z: number } => ({
@@ -22,6 +22,8 @@ export class Fire {
   readonly light = new PointLight(LIGHTS.fire.color, LIGHTS.fire.intensity, LIGHTS.fire.distance);
   private readonly material: ShaderMaterial;
   private readonly reflection: ShaderMaterial;
+  /** Csökkentett villódzás: állandó fény, lassú lángok. */
+  steady = false;
   private time = 0;
   private glow = 0;
 
@@ -87,8 +89,8 @@ export class Fire {
 
   /** `reflecting`: az utójátékban az ablak is felfénylik. `flare`: a fellobbanás szorzója. */
   update(dt: number, reflecting: boolean, flare = 1): void {
-    this.time += dt;
-    const f = flicker(this.time);
+    this.time += this.steady ? dt * FIRE.calmSpeed : dt;
+    const f = this.steady ? 1 : flicker(this.time);
     this.light.intensity = LIGHTS.fire.intensity * f * flare;
     this.material.uniforms['brightness']!.value = FIRE.brightness * flare;
     this.material.uniforms['time']!.value = this.time;

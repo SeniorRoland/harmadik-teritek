@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, PHYSICS, PLAYER, REFLECTION } from '../config';
+import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, MENU, PHYSICS, PLAYER, REFLECTION, SETTINGS } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -27,7 +27,7 @@ import type { BeatId, StoryState } from '../story/types';
 import { Blackout } from '../ui/Blackout';
 import { Hud } from '../ui/Hud';
 import { Notebook } from '../ui/Notebook';
-import { Overlay, type StartMode } from '../ui/Overlay';
+import { Menu, type StartMode } from '../ui/Menu';
 import { Subtitles } from '../ui/Subtitles';
 import { Dust } from '../world/Dust';
 import { Lighting } from '../world/Lighting';
@@ -37,13 +37,16 @@ import { ZoneTracker } from '../world/zones';
 import { loadAssets } from './Assets';
 import { Input } from './Input';
 import { loadSave, type SaveV1, writeSave } from './Save';
+import { loadSettings, saveSettings } from './Settings';
 import { StoryRunner } from './StoryRunner';
 
-const LOOK_SPEED = 0.0022;
 const MAX_PITCH = Math.PI / 2 - 0.02;
 const PHOTO_POSE = familyPhotoPose();
 /** Dél felé néz, az ablakra. */
 const WINDOW_POSE = { yaw: Math.PI + THREE.MathUtils.degToRad(REFLECTION.turnDeg), pitch: 0 };
+
+/** A befejezett fejezetet nincs mit folytatni. */
+const unfinished = (save: SaveV1 | null): SaveV1 | null => (save?.story.beat === 'end' ? null : save);
 
 export class Game {
   readonly scene = new THREE.Scene();
@@ -71,19 +74,25 @@ export class Game {
   quality: QualityLevel = loadQuality() ?? 'medium';
   /** Csak az első indításkor mér. */
   probe: QualityProbe | undefined = loadQuality() ? undefined : new QualityProbe((q) => { this.setQuality(q); saveQuality(q); });
+  readonly settings = loadSettings();
   frames = 0;
   yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
   pitch = 0;
   private started = false;
+  private leaving = false;
   private readonly mixers: LightmapMixer[] = [];
-  private readonly saved = loadSave();
+  private readonly saved = unfinished(loadSave());
   private readonly timer = new THREE.Timer();
   private readonly director = new SoundDirector(this.world, this.player, this.audio);
   private readonly lighting = new Lighting(this.scene);
   private readonly dust = new Dust();
   private readonly subtitles = new Subtitles();
   private readonly blackout = new Blackout();
-  private readonly overlay = new Overlay(this.saved !== null);
+  private readonly menu = new Menu({
+    hasSave: this.saved !== null, settings: this.settings, quality: () => this.quality,
+    setQuality: (q) => { this.probe = undefined; this.setQuality(q); saveQuality(q); },
+    changed: () => { saveSettings(this.settings); this.applySettings(); },
+  });
   private readonly hud = new Hud();
   private readonly interactor = new Interactor(this.world);
   private readonly zones = new ZoneTracker((zone, inside) => {
@@ -113,7 +122,7 @@ export class Game {
         .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = sepia(diffuseColor.rgb, vMapUv, 1.0);');
     };
     wall.color.setRGB(...FAMILY_PHOTO_ALIGN.wallTint);
-    this.resize();
+    this.applySettings();
     addEventListener('resize', () => this.resize());
 
     this.input = new Input(canvas);
@@ -123,14 +132,15 @@ export class Game {
     // Ha az egérzár bármi okból megszűnik, a játék mindig megáll.
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
-      this.overlay.setVisible(!locked);
+      this.menu.setVisible(!locked);
       this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && (this.inIntro || !this.scripted));
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
-    this.overlay.onStart = async (mode) => {
+    this.menu.onQuit = () => { this.save(this.story.state); location.reload(); };
+    this.menu.onStart = async (mode) => {
       void this.audio.start(); // a hang csak felhasználói kattintásból indulhat
       if (!this.started) this.begin(mode);
-      if (!(await this.input.requestLock())) this.overlay.showRetry();
+      if (!(await this.input.requestLock())) this.menu.showRetry();
     };
     this.timer.connect(document);
     void this.load();
@@ -138,7 +148,7 @@ export class Game {
 
   private async load(): Promise<void> {
     const { renderer } = this.pipeline;
-    const { house, ground, faces } = await loadAssets(this.world, (done) => this.overlay.setProgress(done * 0.95));
+    const { house, ground, faces } = await loadAssets(this.world, (done) => this.menu.setProgress(done * 0.95));
     if (house.has(BASE_LAYER)) {
       this.lighting.useBaked();
       const walls = new LightmapMixer(house, LIGHTMAP.fill);
@@ -162,7 +172,7 @@ export class Game {
     await renderer.compileAsync(this.scene, this.camera);
     this.capturePhoto();
     this.loaded = true;
-    this.overlay.setProgress(1);
+    this.menu.setProgress(1);
   }
 
   /** A kapcsolók állása szerint összerakja a beégetett fényt és a tükröződéseket. */
@@ -190,6 +200,15 @@ export class Game {
     shadowMap.needsUpdate = true;
     this.familyPhoto.capture(this.pipeline.renderer, this.scene, this.world);
     this.world.shadowsDirty = true;
+  }
+
+  private applySettings(): void {
+    const s = this.settings;
+    this.pipeline.setBrightness(s.brightness);
+    for (const id of ['ambient', 'voice', 'sfx'] as const) this.audio.setVolume(id, s[id]);
+    this.world.fire.steady = s.reduceFlicker;
+    document.documentElement.style.setProperty('--subtitle-scale', String(SETTINGS.subtitleScale[s.subtitles]));
+    this.resize();
   }
 
   setQuality(level: QualityLevel): void {
@@ -245,6 +264,8 @@ export class Game {
     this.updateScreen();
     this.placeCamera();
     this.aim();
+    // A cím után vissza a főmenübe: az oldal újratöltése mindent alaphelyzetbe tesz.
+    if (this.ended && !this.leaving) { this.leaving = true; location.reload(); }
   }
 
   /** Hibakereséshez: a megadott lépés elejére ugrik, a nyomok megtartásával. */
@@ -339,7 +360,6 @@ export class Game {
     this.story.start(save?.story ?? initialStory());
     this.syncTakeables();
     // Az első képkocka már a jelenet szerint sötét, nem villan be a kép.
-    if (this.ended) this.director.effect('cutToBlack');
     this.updateScreen();
   }
 
@@ -368,8 +388,9 @@ export class Game {
       return;
     }
     if (this.align.cinematic) return;
-    this.yaw -= dx * LOOK_SPEED;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * LOOK_SPEED, -MAX_PITCH, MAX_PITCH);
+    const speed = CAMERA.lookSpeed * this.settings.sensitivity;
+    this.yaw -= dx * speed;
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * speed * (this.settings.invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
   }
 
   private press(code: string): void {
@@ -468,14 +489,24 @@ export class Game {
   private placeCamera(): void {
     // Vizsgálat közben a kamera áll, különben a tárgy elcsúszna előle.
     if (this.inspector.active) return;
+    if (!this.started) { this.placeMenuCamera(); return; }
     const { position, eyeY, distance, speed } = this.player;
-    this.camera.position.set(position.x, eyeY + headBobOffset(distance, speed), position.z);
+    this.camera.position.set(position.x, eyeY + (this.settings.headBob ? headBobOffset(distance, speed) : 0), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);
     else this.blendCamera(this.align.blend, FAMILY_PHOTO_ALIGN.camera, PHOTO_POSE, FAMILY_PHOTO_ALIGN.verticalFovDeg);
     this.familyPhoto.update(this.align, this.camera);
     if (closing) this.inspector.hold(this.camera, closing.photoUp, closing.photoBeside);
+  }
+
+  /** A főmenü mögött a ház látszik az udvarról. */
+  private placeMenuCamera(): void {
+    const { camera } = this;
+    camera.position.copy(MENU.camera);
+    camera.rotation.set(THREE.MathUtils.degToRad(MENU.pitchDeg), THREE.MathUtils.degToRad(MENU.yawDeg), 0);
+    const fov = verticalFov(MENU.horizontalFovDeg, camera.aspect);
+    if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   }
 
   /** A játékos szemétől a megadott nézőpontig viszi a kamerát, a látószöggel együtt. */
@@ -492,7 +523,7 @@ export class Game {
   }
 
   private resize(): void {
-    this.fov = this.camera.fov = verticalFov(CAMERA.horizontalFovDeg, innerWidth / innerHeight);
+    this.fov = this.camera.fov = verticalFov(this.settings.fov, innerWidth / innerHeight);
     this.pipeline.setSize(innerWidth, innerHeight);
   }
 }

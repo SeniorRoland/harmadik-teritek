@@ -6,12 +6,14 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 
 ## Már a projektben
 
-| Fájl | Forrás | Licenc | Megjegyzés |
-| --- | --- | --- | --- |
-| `public/audio/*.ogg` (34 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
-| `public/textures/{floor,plaster,tile,snow,wood,brick,rug}_*.webp`, `footprint_*.webp`, `frost.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, lábnyom, jégvirág. Azonos nevű fájllal cserélhetők |
-| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye |
-| `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder |
+A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credits.ts`), ezért az oszlopok sorrendje kötött.
+
+| Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
+| --- | --- | --- | --- | --- |
+| `public/audio/*.ogg` (34 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs | Saját készítés. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
+| `public/textures/{floor,plaster,tile,snow,wood,brick,rug}_*.webp`, `footprint_*.webp`, `frost.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, lábnyom, jégvirág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, csempe, hó, fa, tégla, szőnyeg, lábnyom, jégvirág |
+| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
+| `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder | – |
 
 ## Beszerzendő modellek
 
@@ -52,8 +54,8 @@ Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm ru
 | `stove.glb` | Tűzhely | https://sketchfab.com/3d-models/gas-stove-d4d525cc8418453dbd46eb3bff26cb6b | Stanz | CC Attribution | 2026.12.25 15:00 | |
 | `pantry_shelf.glb` | Kamrapolc | https://polyhaven.com/a/Shelf_01 | Gabriel Radić | CC0 | 2026.12.25 15:00 | |
 | `coat_rack.glb` | Fogas | https://sketchfab.com/3d-models/coat-hat-rack-b53aa4a6c9274284b0b35a229adcaae7 | KodaWowo | CC Attribution | 2026.12.25 15:00 | |
-| `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20 | Microsoft | MIT | 2026.12.25 | Mellszoborrá vágva, leengedett karral (`tools/convert_avatars.py`), tömörített textúra. Licencszöveg: `public/licenses/microsoft-rocketbox.txt` |
-| `antal_bust.glb` | Antal arca a fényképen | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13 | Microsoft | MIT | 2026.12.25 | Mint a `dani_bust.glb` |
+| `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.25 | Mellszoborrá vágva, leengedett karral, tömörített textúra |
+| `antal_bust.glb` | Antal arca a fényképen | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.25 | Mellszoborrá vágva, leengedett karral, tömörített textúra |
 | `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |
 | `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
 | `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |

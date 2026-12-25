@@ -28,6 +28,9 @@ export async function load(page: Page, quality = 'low'): Promise<void> {
 
 export async function press(page: Page, name: 'Új játék' | 'Folytatás'): Promise<void> {
   await page.getByRole('button', { name }).click();
+  // Az első új játék előtt a fényerőt kell beállítani.
+  const next = page.getByRole('button', { name: 'Tovább' });
+  if (await next.isVisible()) await next.click();
   await expect.poll(async () => (await state(page)).paused).toBe(false);
 }
 

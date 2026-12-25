@@ -38,7 +38,7 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .subtitle {
   position: fixed; z-index: 2; left: 50%; bottom: 8vh; translate: -50% 0; margin: 0; width: max-content; max-width: min(44rem, 86vw);
   padding: 0.35em 0.9em; background: rgb(0 0 0 / 0.55); color: #f2ead9; border-radius: 0.2em; pointer-events: none;
-  font: 1.35rem/1.45 Georgia, 'Times New Roman', serif; text-align: center; text-wrap: balance;
+  font: calc(1.35rem * var(--subtitle-scale, 1))/1.45 Georgia, 'Times New Roman', serif; text-align: center; text-wrap: balance;
 }
 .subtitle:empty { display: none; }
 .notebook {
@@ -60,3 +60,31 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .overlay progress::-webkit-progress-value { background: #a8763e; }
 .overlay progress::-moz-progress-bar { background: #a8763e; }
 .overlay progress[hidden] { display: block; visibility: hidden; }
+
+.overlay section { display: grid; justify-items: center; gap: 1.1rem; }
+.overlay section[hidden], .overlay p[hidden] { display: none; }
+.overlay button { min-width: 15rem; }
+.overlay .small { font-size: 0.95rem; opacity: 0.75; }
+.overlay .row { display: flex; gap: 1rem; }
+.overlay .row button { min-width: 8rem; }
+.overlay h2 { margin: 0; font-size: 1.9rem; font-weight: 400; }
+/* Főmenü: bal oldalon a gombok, jobbra kilátszik a ház. */
+.overlay.title { justify-content: start; padding-left: 8vw; background: linear-gradient(90deg, rgb(5 7 11 / 0.85), rgb(5 7 11 / 0.45) 45%, transparent 75%); }
+.overlay .form { gap: 0.55rem; width: min(34rem, 90vw); max-height: 94vh; overflow-y: auto; padding: 0.5rem; }
+.overlay .form label { display: grid; grid-template-columns: 1fr 12rem 3.2rem; align-items: center; gap: 1rem; width: 100%; }
+.overlay .form input, .overlay .form select { accent-color: #a8763e; font: inherit; }
+.overlay .form input[type='checkbox'] { justify-self: start; width: 1.15rem; height: 1.15rem; }
+.overlay .form select { padding: 0.2rem 0.4rem; color: inherit; background: #14110d; border: 1px solid #a8763e; }
+.overlay .form :focus-visible { outline: 2px solid #e9dcc6; outline-offset: 2px; }
+.overlay .form output { text-align: right; }
+.overlay .form button { margin-top: 0.6rem; }
+.overlay .marks { display: flex; justify-content: center; gap: 6rem; width: 100%; padding: 3rem 0; background: #000; }
+.overlay .marks i { width: 6rem; height: 6rem; border-radius: 50%; }
+.overlay .credits { width: min(44rem, 88vw); }
+.overlay .credits > div { max-height: 66vh; overflow-y: auto; width: 100%; padding-right: 1rem; scrollbar-color: #a8763e transparent; }
+.overlay .credits h3 { margin: 0.8rem 0 0.4rem; font-weight: 400; font-size: 1.25rem; color: #c8965a; }
+.overlay .credits ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.overlay .credits a { color: inherit; }
+.overlay .credits small { display: block; opacity: 0.65; }
+/* A beállítás, a készítők és a kérdés alatt olvasható háttér kell. */
+.overlay:not(:has(> section:first-child:not([hidden]))) { background: rgb(5 7 11 / 0.88); }

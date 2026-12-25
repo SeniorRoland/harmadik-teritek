@@ -4,6 +4,7 @@ import {
   SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
+import { BrightnessEffect } from './brightness';
 import { PastEffect } from './sepia';
 import { GRAIN } from '../config';
 import { QUALITY, type QualityLevel } from './quality';
@@ -13,6 +14,7 @@ export interface Pipeline {
   composer: EffectComposer;
   setSize(width: number, height: number): void;
   setQuality(level: QualityLevel): void;
+  setBrightness(value: number): void;
   /** Elmossa a hátteret, és fölé rajzolja a vizsgált tárgy jelenetét. */
   setInspecting(on: boolean): void;
   /** A kézben tartott családi kép rajzolása, elmosás nélkül. */
@@ -48,7 +50,7 @@ export function createPipeline(
   blur.enabled = inspect.enabled = false;
   composer.addPass(blur);
   composer.addPass(inspect);
-  const past = new PastEffect();
+  const past = new PastEffect(), brightness = new BrightnessEffect();
   const grain = new NoiseEffect({ premultiply: true });
   grain.blendMode.opacity.value = GRAIN;
   composer.addPass(new EffectPass(
@@ -57,6 +59,7 @@ export function createPipeline(
     new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1, intensity: 0.5 }),
     new SMAAEffect(),
     new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+    brightness,
     new VignetteEffect({ darkness: 0.45, offset: 0.3 }),
     grain,
   ));
@@ -70,6 +73,7 @@ export function createPipeline(
     },
     setInspecting(on) { blur.enabled = inspect.enabled = on; },
     setAligning(on) { inspect.enabled = on; },
+    setBrightness(value) { brightness.brightness = value; },
     setPast(amount) { past.amount = amount; },
     setQuality(next) {
       const q = QUALITY[next];

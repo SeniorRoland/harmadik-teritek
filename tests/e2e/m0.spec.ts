@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { watchErrors } from './helpers';
+import { press, watchErrors } from './helpers';
 
 test('M0: a jelenet elindul, lehet nézelődni, és nincs hiba', async ({ page }) => {
   const errors = watchErrors(page);
@@ -7,8 +7,7 @@ test('M0: a jelenet elindul, lehet nézelődni, és nincs hiba', async ({ page }
   await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 40_000 });
   await page.screenshot({ path: 'test-results/m0-start.png' });
 
-  await page.getByRole('button', { name: 'Új játék' }).click();
-  await expect.poll(() => page.evaluate(() => (window as any).__game.state().paused)).toBe(false);
+  await press(page, 'Új játék');
   await page.evaluate(() => (window as any).__game.skipTo('approach'));
   // Szimulált egérzár mellett nincs relatív elmozdulás, ezért saját eseményt küldünk.
   const turned = await page.evaluate(() => {

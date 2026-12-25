@@ -7,6 +7,9 @@ import { SOUNDS, type SoundDef, type SoundGroup, type SoundId } from './soundban
 
 type Node = Audio<AudioNode>;
 interface Voice { node: Node; spatial: PositionalAudio | undefined; filter: BiquadFilterNode | undefined }
+/** A beállítások három hangereje. */
+export type VolumeId = 'ambient' | 'voice' | 'sfx';
+const VOLUME_OF: Readonly<Record<SoundGroup, VolumeId>> = { ambient: 'ambient', radio: 'ambient', voice: 'voice', sfx: 'sfx' };
 interface Bank { voices: Voice[]; next: number }
 
 const IDS = Object.keys(SOUNDS) as SoundId[];
@@ -32,6 +35,8 @@ export class AudioEngine implements SoundOutput {
   private readonly banks = new Map<SoundId, Bank>();
   private readonly groups = new Map<SoundGroup, GainNode>();
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
+  private readonly volumes = new Map<VolumeId, GainNode>();
+  private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
   private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0]]);
   private staticSource: AudioBufferSourceNode | undefined;
   private staticWanted = false;
@@ -50,10 +55,16 @@ export class AudioEngine implements SoundOutput {
     const listener = this.listener = new AudioListener();
     this.camera.add(listener);
     void listener.context.resume();
-    for (const [group, value] of Object.entries(this.groupLevels) as [SoundGroup, number][]) {
+    for (const [id, value] of Object.entries(this.volumeLevels) as [VolumeId, number][]) {
       const gain = listener.context.createGain();
       gain.gain.value = value;
       gain.connect(listener.getInput());
+      this.volumes.set(id, gain);
+    }
+    for (const [group, value] of Object.entries(this.groupLevels) as [SoundGroup, number][]) {
+      const gain = listener.context.createGain();
+      gain.gain.value = value;
+      gain.connect(this.volumes.get(VOLUME_OF[group])!);
       this.groups.set(group, gain);
     }
     if (this.staticWanted) this.static(true);
@@ -75,6 +86,13 @@ export class AudioEngine implements SoundOutput {
     if (voice.node.isPlaying) voice.node.stop();
     voice.node.gain.gain.value = level(id).volume * volume;
     this.launch(voice, at, delay);
+  }
+
+  /** A játékos beállítása; a jelenetek hangerejétől független. */
+  setVolume(id: VolumeId, value: number): void {
+    this.volumeLevels[id] = value;
+    const gain = this.volumes.get(id);
+    if (gain) gain.gain.value = value;
   }
 
   setGroup(group: SoundGroup, value: number, seconds: number = AUDIO.groupFade): void {
