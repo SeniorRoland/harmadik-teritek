@@ -2,7 +2,7 @@ import {
   BoxGeometry, type Camera, DirectionalLight, Group, HemisphereLight, MathUtils, Mesh, MeshBasicMaterial,
   PlaneGeometry, Quaternion, Scene, Vector3, type Material,
 } from 'three';
-import { INSPECT, INTERACT, SMALL_PROPS } from '../config';
+import { INSPECT, INTERACT, REFLECTION, SMALL_PROPS } from '../config';
 import type { ClueId } from '../story/types';
 
 export type Inspectable = Extract<ClueId, 'photo'>;
@@ -10,6 +10,7 @@ export interface InspectMaterials { photoFront: Material; photoBack: Material; e
 
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
+const FORWARD = new Vector3(0, 0, 1);
 const turn = new Quaternion();
 const facing = new Vector3();
 
@@ -19,6 +20,7 @@ export class Inspector {
   active: Inspectable | undefined;
   private readonly rig = new Group();
   private readonly meshes: Readonly<Record<Inspectable, Mesh>>;
+  private readonly dim: Mesh;
   private zoomLevel = 1;
   private readSeconds = 0;
   private read = false;
@@ -30,7 +32,7 @@ export class Inspector {
     this.meshes = {
       photo: card(SMALL_PROPS.photo, m.photoFront, m.photoBack),
     };
-    const dim = new Mesh(new PlaneGeometry(20, 20), new MeshBasicMaterial({
+    const dim = this.dim = new Mesh(new PlaneGeometry(20, 20), new MeshBasicMaterial({
       color: 0x000000, transparent: true, opacity: 1 - INTERACT.backgroundDim, depthTest: false, depthWrite: false,
     }));
     dim.position.z = -1;
@@ -43,11 +45,14 @@ export class Inspector {
     this.scene.add(this.rig, new HemisphereLight(0xffffff, 0x8a8078, 0.8));
   }
 
+  get photo(): Mesh { return this.meshes.photo; }
+  /** A fénykép előlapjának anyaga: ide kerül a bányászfotó. */
+  get photoFront(): Material { return (this.meshes.photo.material as Material[])[4]!; }
   get distance(): number { return INTERACT.inspectDistance / this.zoomLevel; }
 
   open(id: Inspectable, camera: Camera): void {
     this.active = id;
-    this.rig.visible = true;
+    this.rig.visible = this.dim.visible = true;
     this.zoomLevel = 1;
     this.readSeconds = 0;
     this.read = false;
@@ -62,6 +67,21 @@ export class Inspector {
     this.active = undefined;
     this.rig.visible = false;
   }
+
+  /** A záró jelenetben Dani kezében: `up` alulról emeli be, `beside` az arc mellé viszi (0..1). */
+  hold(camera: Camera, up: number, beside: number): void {
+    const { distance, hidden, low, beside: side, tiltDeg } = REFLECTION.photo;
+    const { photo } = this.meshes;
+    this.rig.visible = photo.visible = true;
+    this.dim.visible = false;
+    this.rig.position.copy(camera.position);
+    this.rig.quaternion.copy(camera.quaternion);
+    const mix = (a: number, b: number, c: number) => MathUtils.lerp(MathUtils.lerp(a, b, up), c, beside);
+    photo.position.set(mix(hidden.x, low.x, side.x), mix(hidden.y, low.y, side.y), -distance);
+    photo.quaternion.setFromAxisAngle(FORWARD, MathUtils.degToRad(tiltDeg) * (1 - beside * 0.5));
+  }
+
+  release(): void { this.rig.visible = false; }
 
   /** Húzás képpontban. */
   rotate(dx: number, dy: number): void {

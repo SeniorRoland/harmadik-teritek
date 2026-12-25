@@ -24,6 +24,15 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 
 **Más forrásból származó `.glb`:** közvetlenül `assets-src/models/<fájlnév>.glb`.
 
+**Arcok (Microsoft Rocketbox):** nincs `.glb`, az `.fbx` és a `.tga` fájlok kellenek. A fájl oldalán a „Download raw file” gomb tölti le őket.
+
+| Mappa | Az `Export` mappából | A `Textures` mappából |
+| --- | --- | --- |
+| `assets-src/models/dani_bust/` | `Male_Adult_20.fbx` | `m027_head_color.tga`, `m027_head_normal.tga`, `m027_head_specular.tga`, `m027_body_color.tga`, `m027_body_normal.tga` |
+| `assets-src/models/antal_bust/` | `Male_Adult_13.fbx` | `m010_head_color.tga`, `m010_head_normal.tga`, `m010_head_specular.tga`, `m010_body_color.tga`, `m010_body_normal.tga` |
+
+Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm run assets -- --webp dani_bust antal_bust`.
+
 | Kész fájl neve | Mi ez | Javasolt forrás | Szerző | Licenc | Letöltve | Módosítás |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
@@ -43,7 +52,8 @@ Minden külső fájlt itt kell rögzíteni, mielőtt a `public` mappába kerül.
 | `stove.glb` | Tűzhely | https://sketchfab.com/3d-models/gas-stove-d4d525cc8418453dbd46eb3bff26cb6b | Stanz | CC Attribution | 2026.12.25 15:00 | |
 | `pantry_shelf.glb` | Kamrapolc | https://polyhaven.com/a/Shelf_01 | Gabriel Radić | CC0 | 2026.12.25 15:00 | |
 | `coat_rack.glb` | Fogas | https://sketchfab.com/3d-models/coat-hat-rack-b53aa4a6c9274284b0b35a229adcaae7 | KodaWowo | CC Attribution | 2026.12.25 15:00 | |
-| `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft | MIT | | |
+| `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20 | Microsoft | MIT | 2026.12.25 | Mellszoborrá vágva, leengedett karral (`tools/convert_avatars.py`), tömörített textúra. Licencszöveg: `public/licenses/microsoft-rocketbox.txt` |
+| `antal_bust.glb` | Antal arca a fényképen | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13 | Microsoft | MIT | 2026.12.25 | Mint a `dani_bust.glb` |
 | `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |
 | `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
 | `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |

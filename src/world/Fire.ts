@@ -85,11 +85,12 @@ export class Fire {
 
   get reflectionOpacity(): number { return this.reflection.uniforms['opacity']!.value as number; }
 
-  /** `reflecting`: az utójátékban az ablak is felfénylik. */
-  update(dt: number, reflecting: boolean): void {
+  /** `reflecting`: az utójátékban az ablak is felfénylik. `flare`: a fellobbanás szorzója. */
+  update(dt: number, reflecting: boolean, flare = 1): void {
     this.time += dt;
     const f = flicker(this.time);
-    this.light.intensity = LIGHTS.fire.intensity * f;
+    this.light.intensity = LIGHTS.fire.intensity * f * flare;
+    this.material.uniforms['brightness']!.value = FIRE.brightness * flare;
     this.material.uniforms['time']!.value = this.time;
     this.glow = Math.min(1, Math.max(0, this.glow + (reflecting ? dt : -dt) / FIRE.reflection.fadeTime));
     this.reflection.uniforms['opacity']!.value = FIRE.reflection.opacity * this.glow * f;

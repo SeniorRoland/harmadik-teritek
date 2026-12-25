@@ -91,6 +91,11 @@ export class House {
   }
 
   /** A jégvirág képe: amíg nincs betöltve, az üveg tiszta. */
+  /** A jégvirág halványítása: 1 = teljes. A záró jelenetben különben az arcot takarná. */
+  fadeFrost(level: number): void {
+    if (this.frost.map) for (const { material } of this.ice) material.opacity = FROST.opacity * level;
+  }
+
   setFrost(map: Texture): void {
     for (const m of [this.frost, ...this.ice.map((i) => i.material)]) {
       m.map = map;

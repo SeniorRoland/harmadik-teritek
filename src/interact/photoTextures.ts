@@ -17,7 +17,7 @@ function paint(size: readonly [number, number, number], draw: (g: CanvasRenderin
   return new MeshStandardMaterial({ map, roughness: 0.7 });
 }
 
-/** Ideiglenes képek. A végleges fénykép az M6-ban készül el a játék jelenetéből. */
+/** A fénykép két oldala. Az előlapra a betöltéskor a `MinersPhoto` rajzolja a képet; arcmodell nélkül ez a vázlat marad. */
 export function createInspectMaterials(): InspectMaterials {
   const rect = (g: CanvasRenderingContext2D, color: string, x: number, y: number, w: number, h: number) => {
     g.fillStyle = color;

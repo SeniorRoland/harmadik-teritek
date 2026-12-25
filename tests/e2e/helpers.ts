@@ -5,7 +5,7 @@ import { expect, type Page } from './fixtures';
 export interface State {
   frames: number; paused: boolean; x: number; z: number; eyeY: number; yaw: number; doors: Record<string, number>;
   calls: number; triangles: number; lamps: string[];
-  beat: string; clues: string[]; sequence?: string; inspecting?: string; aligning: string;
+  beat: string; clues: string[]; sequence?: string; sequenceTime: number; inspecting?: string; aligning: string;
 }
 export const state = (page: Page) => page.evaluate(() => (window as any).__game.state() as State);
 
@@ -41,6 +41,13 @@ export async function begin(page: Page, quality?: string): Promise<string[]> {
 }
 
 export const advance = (page: Page, seconds: number) => page.evaluate((s) => (window as any).__game.advance(s), seconds);
+
+/** A futó jelenet megadott pillanatáig játszik: a közben kirajzolt képkockák idejét is beszámítja. */
+export const advanceTo = (page: Page, second: number) => page.evaluate((s) => {
+  const g = (window as any).__game;
+  g.advance(Math.max(0, s - g.state().sequenceTime));
+  return document.querySelector('.subtitle')?.textContent;
+}, second);
 
 /** A családi kép nézőpontjába állítja a játékost. */
 export const align = (page: Page) => page.evaluate(([x, z, yaw, pitch]) => {

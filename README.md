@@ -21,7 +21,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 
-> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M5 kész. Valósítsd meg kizárólag az M6 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
+> Olvasd el a CLAUDE.md, a README.md és a docs/SPEC.md fájlt. Az M6 kész. Valósítsd meg kizárólag az M7 mérföldkövet. Az elfogadási feltételeket futtatással igazold, utána állj meg.
 
 ## Állapot
 
@@ -33,7 +33,7 @@ Indítsd el a Claude Code-ot ebben a mappában, és add neki ezt:
 | M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet. A hangok ideiglenesek |
 | M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
 | M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, hóesés, lábnyomok, tető, minőségválasztás az első indításkor |
-| M6 Záró jelenet | nincs kész | – |
+| M6 Záró jelenet | **kész, kipróbálókkal még igazolandó** | Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
 | M7 Csiszolás | nincs kész | – |
 
 ## Parancsok

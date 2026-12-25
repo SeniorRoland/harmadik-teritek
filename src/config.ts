@@ -326,8 +326,52 @@ export const FAMILY_PHOTO_ALIGN = {
   wallTint: [2.7, 3.1, 3.6],
 } as const;
 
+/** 8.2 jelenet. A kamera a keleti ablaktábla közepe előtt áll, mert középen az osztóléc takarná az arcot. */
 export const REFLECTION = {
-  triggerDistance: 1.5, camera: { x: 2.5, y: 1.62, z: 8.2 }, bustZ: 9.8, blendTime: 1,
+  triggerDistance: 1.5, camera: { x: 2.95, y: 1.62, z: 8.2 }, blendTime: 1,
+  /** Kicsit balra néz, így az arc a kép jobb felére kerül, a fénykép a bal felére. */
+  turnDeg: 7, verticalFovDeg: 32,
+  /** Ennyire halványul el közben a jégvirág, hogy ne takarja az arcot. */
+  frostLevel: 0.2,
+  glassLift: 0.005, roomOpacity: 0.28, faceOpacity: 0.55,
+  /** A szoba tükörképe; a `clear` méteren belül minden kimarad az üvegtől számítva (keret, függöny). */
+  room: { width: 1280, height: 800, verticalFovDeg: 54, clear: 0.3 },
+  /** A fejtető ennyivel van a szem fölött. */
+  bustTop: 0.12,
+  /** A tűz Dani arcán: a szemhez képest, a nyugati oldalról. */
+  light: { x: -0.6, y: -0.15, z: -1, intensity: 2.4 }, fill: { sky: 0x6f86b0, ground: 0x6b3a1c, intensity: 0.6 },
+  flare: { rise: 0.5, fall: 2.5, peak: 2.2, rest: 1.35 },
+  /** A kézben tartott fénykép a kamera előtt: félig felemelve, majd az arc mellett. */
+  photo: { distance: 0.36, hidden: { x: -0.08, y: -0.22 }, low: { x: -0.08, y: -0.12 }, beside: { x: -0.103, y: 0.008 }, tiltDeg: 4 },
+  /** A koppanás hangereje: távoli. */
+  knockGain: 0.45, silenceTime: 0.4,
+} as const;
+
+/**
+ * Az 1986-os fénykép: Antal és Imre a lámpakamra előtt. A méterek a két szem közti ponthoz mérnek,
+ * a tábla és az óra helye a kép arányában van.
+ */
+export const MINERS_PHOTO = {
+  width: 1664, height: 1152, border: 0.035, backgroundBlur: 1.6, grain: 0.09, vignette: 0.55, black: 0.07, white: 0.9,
+  camera: { verticalFovDeg: 21, distance: 2, y: -0.07 },
+  flash: { x: 0.5, y: 0.7, z: 2, intensity: 2.6, fill: 0.7 },
+  antal: { x: -0.25, y: -0.03, z: 0, yawDeg: 6, tiltDeg: -1.5, jacket: 0x4a4a48, disguise: false },
+  imre: { x: 0.21, y: 0.01, z: 0.05, yawDeg: -4, tiltDeg: 1.5, jacket: 0x353534, disguise: true },
+  moustache: { y: -0.072, halfWidth: 0.036, halfHeight: 0.0085, droop: 0.007, thickness: 0.004, columns: 72, rows: 10, color: 0x4a3a2c },
+  /** A sisak alól kilógó haj: a halántéktól hátul körbe. Az `openDeg` az arc felőli nyílás fele. */
+  hair: { top: 0.06, bottom: -0.062, z: -0.085, radius: [0.088, 0.105], openDeg: 66, bulge: 0.14, columns: 420, rows: 8, color: 0x4a3a2c },
+  helmet: {
+    y: 0.052, z: -0.075, radius: [0.103, 0.112, 0.128], brim: { width: 0.12, height: 0.012 }, tiltDeg: -6, color: 0xd9d6cc,
+    lamp: { radius: 0.021, depth: 0.04, y: 0.04, forward: -0.012 },
+  },
+  clock: { hour: 13, minute: 30, x: 0.47, y: 0.13, radius: 0.085 },
+  board: { first: 301, columns: 6, rows: 5, missing: 317, x: 0.76, y: 0.07, width: 0.215, height: 0.5 },
+} as const;
+
+/** 8.2 jelenet, másodpercben a kezdetétől. A mondat után két másodperc csend, aztán egyetlen koppanás. */
+export const REFLECTION_TIMELINE = {
+  photoUp: 0.4, photoUpTime: 1.2, room: 1, roomTime: 2, flare: 4, faceTime: 1.8,
+  photoBeside: 7.5, photoBesideTime: 1.6, line: 11, knock: 15.4, black: 17.4, title: 18.4, end: 23,
 } as const;
 
 export const AUDIO = {

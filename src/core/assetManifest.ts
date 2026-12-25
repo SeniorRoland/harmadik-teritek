@@ -34,7 +34,9 @@ export const MODELS = {
   lightSwitch: { file: 'models/light_switch.glb', size: SWITCH.size, count: 5 },
   /** Az étkező lámpájának mérete. A kisebbeket és a zsinór hosszát a `world/Lamps.ts` állítja be. */
   lamp: { file: 'models/lamp.glb', size: [LAMP_MODEL.width, HOUSE.ceiling - LIGHTS.lamp.y + LAMP_MODEL.bulbCenter * LAMP_MODEL.width, LAMP_MODEL.width], count: 5 },
-  daniBust: { file: 'models/dani_bust.glb', size: [0.5, 0.6, 0.3], count: 1 },
+  /** Mellszobrok a záró jelenethez és a fényképhez. Az origójuk a két szem között van (`tools/convert_avatars.py`). */
+  daniBust: { file: 'models/dani_bust.glb', size: [0.58, 0.84, 0.32], count: 1 },
+  antalBust: { file: 'models/antal_bust.glb', size: [0.6, 0.84, 0.32], count: 1 },
 } as const satisfies Record<string, ModelAsset>;
 
 export type ModelId = keyof typeof MODELS;

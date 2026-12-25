@@ -8,11 +8,16 @@ import { MODELS, OPENING_IDS } from './assetManifest';
 
 export type LightmapName = keyof typeof LIGHTMAP.layers;
 
+export interface LoadedAssets extends Record<LightmapName, Map<string, Texture>> {
+  /** Mellszobrok a záró jelenethez és a fényképhez. */
+  faces: Partial<Record<'dani' | 'antal', Object3D>>;
+}
+
 /**
  * Betölti a modelleket, a textúrákat és a fénytérképeket. Hiányzó fájl nem állítja meg a játékot:
  * a szürke doboz, az egyszínű felület vagy a pótfény marad. A fénytérkép rétegeit adja vissza.
  */
-export async function loadAssets(world: World, onProgress: (done: number) => void): Promise<Record<LightmapName, Map<string, Texture>>> {
+export async function loadAssets(world: World, onProgress: (done: number) => void): Promise<LoadedAssets> {
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), textures = new TextureLoader();
   const missing: string[] = [];
   const url = (file: string) => import.meta.env.BASE_URL + file;
@@ -21,6 +26,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
   };
   const texture = (file: string) => attempt(file, () => textures.loadAsync(url(file)));
   const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>() };
+  const faces: LoadedAssets['faces'] = {};
 
   const jobs: Promise<void>[] = world.props.placeholders().map(async (id) => {
     const { file } = MODELS[id];
@@ -31,6 +37,10 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const { file } = MODELS[id];
     const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
     if (model) world.attachOpening(id, model);
+  })());
+  for (const [who, { file }] of [['dani', MODELS.daniBust], ['antal', MODELS.antalBust]] as const) jobs.push((async () => {
+    const model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
+    if (model) faces[who] = model;
   })());
   jobs.push((async () => {
     const { file } = MODELS.lightSwitch, model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
@@ -71,5 +81,5 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
   let done = 0;
   await Promise.all(jobs.map((j) => j.then(() => onProgress(++done / jobs.length))));
   if (missing.length) console.warn(`Hiányzó fájlok, helyettesítő látvánnyal: ${missing.join(', ')}`);
-  return lightmaps;
+  return { ...lightmaps, faces };
 }

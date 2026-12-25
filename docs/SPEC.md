@@ -367,14 +367,16 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 ### 8.2 Az arc az ablakban
 
 1. Az ablakhoz lépve Dani magától előveszi a fényképet. Az irányítás 1 mp alatt finoman átkerül a jelenethez.
-2. A kamera az ablaküveg elé áll: (2,5; 1,62; 8,2), dél felé.
+2. A kamera az ablaküveg elé áll: (2,95; 1,62; 8,2), dél felé. Középen (x = 2,5) az ablak osztóléce takarná az arcot. Közben a jégvirág elhalványul.
 3. Az üvegen a szoba és a tűz tükörképe, kint fekete éjszaka és hó.
 4. A tűz fellobban. Dani arca kirajzolódik az üvegen.
 5. A fénykép felemelkedik az arc mellé. A két arc **azonos**.
 6. Dani: „Ez… én vagyok.” 2 mp csend, majd még egyetlen, távoli koppanás.
 7. Vágás feketére. Cím: **1. fejezet: A harmadik teríték**.
 
-**Megvalósítás:** nem valódi tükör. Az üveg mögé, a tükrözött helyre (z ≈ 9,8) kerül Dani mellszobor-modellje és egy előre renderelt, tükrözött szobakép, külön rétegen, 25–40% átlátszósággal. Ez csak a jelenet alatt látszik.
+**Megvalósítás:** nem valódi tükör. Az üveg mögé, a tükrözött helyre (z ≈ 9,5) kerül Dani mellszobor-modellje és egy előre renderelt, tükrözött szobakép, külön rétegen, a szoba kb. 30%-os, az arc 55%-os erősséggel (a tűz fellobbanásakor erősebben). Ez csak a jelenet alatt látszik. A szobakép a jelenet első képkockájában készül, így a lámpák és az ajtók állása is stimmel.
+
+A jelenet alatt a játékos nem irányít. A végén a cím marad a képen; a befejezett fejezet mentését folytatva is ez fogad.
 
 **KELL:** Imre arca a fényképen ugyanabból az arcmodellből készüljön, más hajjal, bajusszal és sisakkal. Ezen áll vagy bukik a fordulat.
 

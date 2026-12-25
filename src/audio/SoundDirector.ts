@@ -1,5 +1,5 @@
 import type { Vector3Like } from 'three';
-import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER, SWITCH, SWITCHES } from '../config';
+import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { SequenceEffect } from '../sequences/Sequencer';
 import type { ClueId } from '../story/types';
@@ -104,7 +104,9 @@ export class SoundDirector {
       case 'firstKnocks': this.knock(1); break;
       case 'secondKnocks': this.knock(T.secondKnockGain); break;
       case 'ambientReturn': out.setGroup('ambient', 1, T.ambientReturnTime); break;
-      case 'dust': break;
+      case 'lastKnock': out.play('knock_pipe', { at: knockSource, volume: REFLECTION.knockGain }); break;
+      case 'cutToBlack': out.setGroup('ambient', 0, REFLECTION.silenceTime); break;
+      case 'reflectionStart': case 'fireFlare': case 'dust': break;
     }
   }
 

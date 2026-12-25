@@ -97,8 +97,8 @@ export class World {
   }
 
   /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */
-  animate(dt: number, eye: Vector3, viewHeight: number, reflecting: boolean): void {
-    this.fire.update(dt, reflecting);
+  animate(dt: number, eye: Vector3, viewHeight: number, reflecting: boolean, flare = 1): void {
+    this.fire.update(dt, reflecting, flare);
     this.steam.update(dt);
     this.smoke.update(dt);
     this.snowfall.update(dt, eye, viewHeight);
@@ -110,6 +110,7 @@ export class World {
     this.shadowsDirty = true;
   }
 
+  fadeFrost(level: number): void { this.house.fadeFrost(level); }
   setFrost(map: Texture): void { this.house.setFrost(map); }
 
   /** A bekapcsolva hagyott lámpák helyiségei. */

@@ -1,16 +1,16 @@
-import { INTRO, KNOCK_TIMELINE, RUMBLE } from '../config';
+import { INTRO, KNOCK_TIMELINE, REFLECTION_TIMELINE as R, RUMBLE } from '../config';
 
 /** Amit egy jelenet a világtól kér. A hangokat a `SoundDirector`, a port a `Dust` hajtja végre. */
 export type SequenceEffect =
   | 'introSilence' | 'introOpen' | 'rumble' | 'glassRattle'
-  | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn';
+  | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn'
+  | 'reflectionStart' | 'fireFlare' | 'lastKnock' | 'cutToBlack';
 
 interface Cue { at: number; textId?: string; effect?: SequenceEffect }
 interface Timeline { duration: number; cues: readonly Cue[] }
 
 const T = KNOCK_TIMELINE;
 
-/** A `reflection` jelenet az M6-ban készül el. */
 const TIMELINES: Readonly<Record<string, Timeline>> = {
   intro: {
     duration: INTRO.duration,
@@ -36,6 +36,16 @@ const TIMELINES: Readonly<Record<string, Timeline>> = {
       { at: T.dust, effect: 'dust' },
       { at: T.daniLine, textId: 'knock.dani' },
       { at: T.ambientReturn, effect: 'ambientReturn' },
+    ],
+  },
+  reflection: {
+    duration: R.end,
+    cues: [
+      { at: 0, effect: 'reflectionStart' },
+      { at: R.flare, effect: 'fireFlare' },
+      { at: R.line, textId: 'reflection.dani' },
+      { at: R.knock, effect: 'lastKnock' },
+      { at: R.black, effect: 'cutToBlack' },
     ],
   },
 };
