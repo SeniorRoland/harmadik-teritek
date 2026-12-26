@@ -30,7 +30,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbál
 | M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
 | M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet. A hangok ideiglenesek |
 | M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
-| M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), berendezett szobák, karácsonyfa, lábazat és lépcső, felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, lábnyomok, tető; falusi utca házakkal, fákkal és közvilágítással, köd, erős hóesés, füstös levegő a házban, minőségválasztás az első indításkor |
+| M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), berendezett szobák, karácsonyfa, lábazat és lépcső, havas udvar melléképülettel, paddal és kúttal, felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, lábnyomok, tető; falusi utca házakkal, fákkal és közvilágítással, köd, erős hóesés, füstös levegő a házban, minőségválasztás az első indításkor |
 | M6 Záró jelenet | **kész, kipróbálókkal még igazolandó** | Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
 | M7 Csiszolás | **kész, a játékidő kipróbálókkal még igazolandó** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
 
@@ -41,7 +41,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbál
 | `npm run dev` | Fejlesztői szerver |
 | `npm run build` | Típusellenőrzés és kész build a `dist` mappába |
 | `npm test` | Logikai tesztek |
-| `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala |
+| `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala. Windowson a videókártya rajzol; `SOFTWARE_GL=1` mellett a processzor, sokkal lassabban |
 | `npm run test:perf` | Képkockaidő valódi videókártyán, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
 | `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. három és fél perc). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák. A falu nincs benne: azt futás közben világítják az utcai lámpák |
 | `python tools/generate_textures.py` | A felületi textúrák előállítása (numpy és Pillow kell hozzá) |

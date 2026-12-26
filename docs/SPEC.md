@@ -197,8 +197,9 @@ A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőt
 
 ### Udvar
 
-- Udvar: x −9…21, z −8…27, körben kerítés. Kapu: (6,0; 27,0). Játékos kezdőhelye a falu szélén, a járdán: (−26; 28,6), kelet felé, a kapu irányába néz.
+- Udvar: x −9…21, z −8…27, körben havas léckerítés. Kapu: (6,0; 27,0). Játékos kezdőhelye a falu szélén, a járdán: (−26; 28,6), kelet felé, a kapu irányába néz.
 - A játékos a házat körbe tudja járni. Ez bizonyíték: máshol nincs lábnyom.
+- Az udvar tárgyai: féltetős melléképület fásszínnel a nyugati kerítésnél (a háztól nyugatra, zárva), havas pad, kerekes kút, favágó tuskó, madáretető, gyümölcsfák és fenyők. Csak látvány és akadály, nem lehet őket megnézni; lábnyom nem vezet hozzájuk. Az ösvény két oldalán 1,5 m szabad.
 - A kapu előtt kelet–nyugati utca: letaposott járda, túrás, keréknyomos úttest. Dani kb. 30 métert gyalogol rajta a kapuig. Bejárható: x −30…25, z 27…36; a két végét hófúvás, a túloldalát túrás zárja. Elhagyni nem lehet.
 - Az utca két oldalán szomszéd házak világító ablakokkal és füstölő kéményekkel, sárga közvilágítás, csupasz fák és havas fenyők. Csak látvány: a házakba nem lehet bemenni, ember nem látszik.
 - Enyhe köd: a kapuból a nagyapa háza még látszik, az utca vége már nem.
@@ -611,7 +612,7 @@ Minden mérföldkő végén: `npm run typecheck`, `npm test`, `npm run build` hi
 - Csak fejlesztői buildben, `?debug=1` mellett létezik a `window.__game`: `teleport(x, z, yaw)`, `findClue(id)`, `state()`, `skipTo(beat)`, `renderFamilyPhoto()`.
 - A teszt végigviszi a történetet az introtól az `end` lépésig, és elbukik bármely konzolhibánál.
 - Képernyőkép készül a 6 fő nézetből: utca, kapu, étkező, konyha, kamra, ablak.
-- Fej nélküli Chromium kapcsolói: `--use-angle=swiftshader --enable-unsafe-swiftshader`. Sebességet itt ne mérj.
+- Fej nélküli Chromium kapcsolói Windowson: `--use-angle=d3d11 --force_high_performance_gpu`, hogy a videókártya rajzoljon. Máshol, vagy `SOFTWARE_GL=1` mellett: `--use-angle=swiftshader --enable-unsafe-swiftshader`. Sebességet itt ne mérj.
 
 ---
 

@@ -1,3 +1,4 @@
+import { SOFTWARE_GL } from '../../playwright.config';
 import { expect, test } from './fixtures';
 import { advance, begin, load, nextFrame, press, state, watchErrors } from './helpers';
 import { BUDGET, VIEWS } from './views';
@@ -93,7 +94,7 @@ test.describe('M5: látvány', () => {
     await page.goto('/?debug=1&probe=1');
     await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 40_000 });
     await press(page, 'Új játék');
-    // A szoftveres megjelenítő lassú, ezért alacsonyat kell választania.
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('harmadik-teritek:quality')), { timeout: 30_000 }).toBe('low');
+    // A szoftveres megjelenítő lassú, ott alacsonyat kell választania.
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('harmadik-teritek:quality')), { timeout: 30_000 }).toMatch(SOFTWARE_GL ? /^low$/ : /^(low|medium|high)$/);
   });
 });

@@ -13,8 +13,9 @@ export function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
-    // A szoftveres megjelenítő jelzése nem hiba.
-    const expected = ['GL Driver Message', 'KHR_parallel_shader_compile'].some((t) => m.text().includes(t));
+    // A megjelenítő jelzése nem hiba. Az X3595 az n8ao árnyékszűrőjéé a Windows fordítójától; mellette más figyelmeztetés már hiba.
+    const onlyAo = /warning X3595/.test(m.text()) && [...m.text().matchAll(/(?:warning|error) X\d+/g)].every(([w]) => w === 'warning X3595');
+    const expected = onlyAo || ['GL Driver Message', 'KHR_parallel_shader_compile'].some((t) => m.text().includes(t));
     if (['error', 'warning'].includes(m.type()) && !expected) errors.push(m.text());
   });
   return errors;

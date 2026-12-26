@@ -14,6 +14,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 | `public/textures/{floor,plaster,tile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, csempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
+| Udvar: melléképület, pad, kút, tuskó, madáretető, hó a kerítésen | Saját készítés: `src/world/yardObjects.ts` | Saját | Futás közben készül, külön fájl nélkül | – |
 | `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder | – |
 
 ## Beszerzendő modellek

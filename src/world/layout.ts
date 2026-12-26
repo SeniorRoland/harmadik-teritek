@@ -1,4 +1,4 @@
-import { DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD } from '../config';
+import { DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
@@ -91,6 +91,21 @@ export function houseLayout(): HouseLayout {
   };
 }
 
+/** Az udvar tárgyai, amelyeknek neki lehet menni. */
+export function yardSolids(): { id: string; box: Box }[] {
+  const { shed: s, bench, well, block, feeder } = YARD_OBJECTS, y0 = GROUND.level;
+  const around = (p: { x: number; z: number }, w: number, d: number, height: number): Box =>
+    ({ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2, y0, y1: y0 + height });
+  return [
+    { id: 'shed', box: { x0: s.x, x1: s.x + s.width, z0: s.z, z1: s.z + s.depth, y0, y1: y0 + s.back } },
+    // A pad kelet felé néz, ezért a hossza a Z mentén fut.
+    { id: 'bench', box: around(bench, bench.depth, bench.length, bench.height) },
+    { id: 'well', box: around(well, well.size, well.size, well.post) },
+    { id: 'block', box: around(block, block.size, block.size, block.height) },
+    { id: 'feeder', box: around(feeder, feeder.size, feeder.size, feeder.height) },
+  ];
+}
+
 export function yardLayout(): YardLayout {
   const { bounds: b, gate, groundMargin: m } = YARD;
   const o = HOUSE.outerWall / 2, { level } = GROUND, p = o + GROUND.plinth.out;
@@ -127,7 +142,7 @@ export function yardLayout(): YardLayout {
     ],
     plinth: { x0: -p, x1: HOUSE.width + p, z0: -p, z1: HOUSE.depth + p, y0: level - STRUCTURE.slab, y1: -0.004 },
     step: STEP_BOX,
-    fence, barriers: [...fence, ...street, ...trunks],
+    fence, barriers: [...fence, ...street, ...trunks, ...yardSolids().map((s) => s.box)],
   };
 }
 

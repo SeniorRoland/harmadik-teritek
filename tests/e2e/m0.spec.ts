@@ -1,3 +1,4 @@
+import { SOFTWARE_GL } from '../../playwright.config';
 import { expect, test } from './fixtures';
 import { press, watchErrors } from './helpers';
 
@@ -6,6 +7,13 @@ test('M0: a jelenet elindul, lehet nézelődni, és nincs hiba', async ({ page }
   await page.goto('/?debug=1');
   await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 40_000 });
   await page.screenshot({ path: 'test-results/m0-start.png' });
+  // A processzor csak kérésre rajzolhat: lassú, és leterheli a gépet.
+  const renderer = await page.evaluate(() => {
+    const gl = document.querySelector<HTMLCanvasElement>('#view')!.getContext('webgl2')!;
+    return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')!.UNMASKED_RENDERER_WEBGL) as string;
+  });
+  console.log(renderer);
+  expect(/SwiftShader|Basic Render/.test(renderer)).toBe(SOFTWARE_GL);
 
   await press(page, 'Új játék');
   await page.evaluate(() => (window as any).__game.skipTo('approach'));

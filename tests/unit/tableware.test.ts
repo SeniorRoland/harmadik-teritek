@@ -3,7 +3,7 @@ import { DOORS, SWITCHES, WINDOWS } from '../../src/config';
 import { hasFrontModel } from '../../src/world/openings';
 import { MODELS, type ModelId, OPENING_IDS } from '../../src/core/assetManifest';
 import type { Box } from '../../src/world/layout';
-import { propBoxes } from '../../src/world/propLayout';
+import { past1994Boxes, propBoxes, tableclothBoxes } from '../../src/world/propLayout';
 
 const boxes = (id: string) => propBoxes().filter((p) => p.model === id).map((p) => p.box);
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
@@ -23,8 +23,17 @@ it('mindhárom teríték tányérból, pohárból és evőeszközből áll, az a
   const pieces = ['plate', 'glassCup', 'cutlery', 'pot'].flatMap(boxes);
   expect(pieces).toHaveLength(10);
   for (const b of pieces) {
-    expect(b.y0).toBeCloseTo(table!.y1);
+    expect(b.y0).toBeCloseTo(table!.y1, 1);
     expect(b.x0 >= table!.x0 && b.x1 <= table!.x1 && b.z0 >= table!.z0 && b.z1 <= table!.z1).toBe(true);
   }
   pieces.forEach((a, i) => pieces.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
+});
+
+it('a teríték a terítőn áll, nem lóg bele és nem lebeg, 1994-ben sem', () => {
+  const cloth = tableclothBoxes()[0]!.y1;
+  const past = past1994Boxes().pieces.filter((p) => p.model !== 'diningChair').map((p) => p.box);
+  for (const b of [...['plate', 'glassCup', 'cutlery', 'pot'].flatMap(boxes), ...past]) {
+    expect(b.y0).toBeGreaterThan(cloth);
+    expect(b.y0 - cloth).toBeLessThan(0.001);
+  }
 });

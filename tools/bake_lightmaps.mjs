@@ -20,6 +20,7 @@ const { yardLayout } = await load('/src/world/layout.ts');
 const { bakeOccluders } = await load('/src/world/Furniture.ts');
 const { lampShades } = await load('/src/world/Lamps.ts');
 const { groundUv, pickets } = await load('/src/world/Yard.ts');
+const { YARD_BUCKETS, yardObjects } = await load('/src/world/yardObjects.ts');
 const { roofParts } = await load('/src/world/Exterior.ts');
 
 const attribute = (g, name) => Array.from(g.getAttribute(name).array);
@@ -46,6 +47,8 @@ for (const d of DOORS) if (d.state !== 'ajar') {
 }
 const { boxesGeometry } = await load('/src/world/boxes.ts');
 const { gables, shell: roof, chimney } = roofParts();
+// A hókupacok a talajba simulnak: árnyékvetőként fekete gyűrűt hagynának maguk körül.
+const objects = yardObjects();
 const mesh = (g) => ({ position: attribute(g, 'position'), index: g.index ? Array.from(g.index.array) : null });
 
 const dir = mkdtempSync(join(tmpdir(), 'harmadik-bake-'));
@@ -54,7 +57,7 @@ const { fire, lamp, moon, sky, tree, static: bulbs } = LIGHTS;
 const { x: fx, z: fz } = (await load('/src/world/Fire.ts')).firePosition();
 writeFileSync(input, JSON.stringify({
   samples: Number(samples), size: LIGHTMAP.size, range: LIGHTMAP.range, shell, ground,
-  boxes: [...boxes, chimney, yard.plinth, yard.step], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets)))],
+  boxes: [...boxes, chimney, yard.plinth, yard.step], meshes: [mesh(gables), mesh(roof), mesh(boxesGeometry(yard.fence.flatMap(pickets))), ...YARD_BUCKETS.filter((id) => id !== 'snow').map((id) => mesh(objects.merged(id)))],
   shades: mesh(lampShades()), only: process.argv.slice(3),
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, tree, moon, sky,

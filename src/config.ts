@@ -144,6 +144,9 @@ export const STRUCTURE = {
   nicheClearance: 0.03,
 } as const;
 
+/** Az asztallap 0,76 m-en van, rajta a terítő; a teríték egy hajszállal a terítő fölött áll, hogy ne tűnjön át rajta. */
+const TABLE_TOP = 0.7635;
+
 export const PLACEMENTS = {
   fireplace: { x: 0.3, y: 0, z: 6.8 },
   table: { x: 2.6, y: 0, z: 5.0 },
@@ -157,10 +160,10 @@ export const PLACEMENTS = {
   dresser: { x: 4.715, y: 0, z: 3.57 },
   armchair: { x: 0.77, y: 0, z: 8.2 },
   firewood: { x: 0.46, y: 0, z: 5.8 },
-  settingDani: { x: 2.6, y: 0.76, z: 4.74 },
-  settingThird: { x: 2.6, y: 0.76, z: 5.26 },
-  settingAntal: { x: 1.95, y: 0.76, z: 5.0 },
-  pot: { x: 3.15, y: 0.76, z: 5.0 },
+  settingDani: { x: 2.6, y: TABLE_TOP, z: 4.74 },
+  settingThird: { x: 2.6, y: TABLE_TOP, z: 5.26 },
+  settingAntal: { x: 1.95, y: TABLE_TOP, z: 5.0 },
+  pot: { x: 3.15, y: TABLE_TOP, z: 5.0 },
   wallClock: { x: 3.6, y: 1.5, z: 3.135 },
   cabinetEast: { x: 8.3, y: 0, z: 0.5 },
   cabinetWest: { x: 5.7, y: 0, z: 0.5 },
@@ -290,7 +293,7 @@ export const ZONES = {
 /** Az 1994-es karácsony tárgyai. Az üres teríték ugyanott van, ahol ma a harmadik. */
 export const PAST_1994 = {
   tree: { x: 3.7, z: 3.62, radius: 0.5, height: 2.1, trunk: 0.25, tiers: 4, lights: 34 },
-  settings: { north: { x: 2.6, y: 0.76, z: 4.74 }, west: { x: 1.95, y: 0.76, z: 5.0 }, east: { x: 3.25, y: 0.76, z: 5.0 } },
+  settings: { north: { x: 2.6, y: TABLE_TOP, z: 4.74 }, west: { x: 1.95, y: TABLE_TOP, z: 5.0 }, east: { x: 3.25, y: TABLE_TOP, z: 5.0 } },
   /** Az üres hely széke félre van húzva, különben eltakarná a tányért a képen. */
   chairs: { empty: { x: 2.1, y: 0, z: 5.85 }, west: { x: 1.4, y: 0, z: 5.0 }, east: { x: 3.8, y: 0, z: 5.0 } },
   food: { radius: 0.07, height: 0.035, lift: 0.01 },
@@ -360,6 +363,10 @@ export const TREES: readonly { x: number; z: number; kind: 'bare' | 'spruce'; sc
   { x: 14, z: -12, kind: 'bare', scale: 1.1 }, { x: 1, z: -14, kind: 'bare', scale: 1 }, { x: -17.5, z: 41.5, kind: 'bare', scale: 1.05 },
   { x: -1, z: 41.4, kind: 'spruce', scale: 0.9 }, { x: 19.3, z: 41.5, kind: 'bare', scale: 1.1 }, { x: 33.5, z: 42, kind: 'spruce', scale: 1.1 },
   { x: -35, z: 42, kind: 'spruce', scale: 1 }, { x: -51, z: 41, kind: 'bare', scale: 1.1 }, { x: 52, z: 42, kind: 'bare', scale: 1 },
+  // Gyümölcsfák és fiatal fenyők az udvarban.
+  { x: 1, z: 15.8, kind: 'bare', scale: 0.62 }, { x: -1.6, z: 20.6, kind: 'bare', scale: 0.7 }, { x: -6.2, z: 22.8, kind: 'bare', scale: 0.8 },
+  { x: 10.6, z: 21.8, kind: 'bare', scale: 0.72 }, { x: 17.2, z: 24.2, kind: 'bare', scale: 0.85 },
+  { x: 16.8, z: -4.6, kind: 'spruce', scale: 0.9 }, { x: -7.2, z: 11.4, kind: 'spruce', scale: 0.55 }, { x: 15.4, z: 12.8, kind: 'spruce', scale: 0.42 },
 ];
 export const TREE = {
   bare: { height: 7.5, radius: 0.19, variants: 3, /** Oldalágak száma szintenként. */ children: [9, 7, 5, 3], segments: [9, 6, 4, 2, 1], sides: [10, 7, 4, 3, 3] },
@@ -454,6 +461,23 @@ export const SNOWFALL = { count: 26000, box: 22, speed: 1.25, wind: 0.85, drift:
 /** Talpméret: hossz és szélesség. Az érkezőé 43-as, Danié 41-es. */
 export const FOOTPRINTS = { arrival: [0.3, 0.115], player: [0.262, 0.1], lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6] } as const;
 
+/** Hó a kerítésen: sapka a léceken és az oszlopokon, csík a tartókon, hófúvás a tövében. */
+export const FENCE_SNOW = {
+  cap: 0.08, over: 0.014, rail: 0.05, post: 0.09, postSize: 0.13, postEvery: 2.6,
+  drift: { height: 0.17, width: 0.6, step: 0.5, cells: 8 },
+} as const;
+/** Az udvar tárgyai. A melléképület a nyugati kerítésnek támaszkodik, a helye a hátsó bal sarka; a többié a közepük. A magasság a hótól számít. */
+export const YARD_OBJECTS = {
+  shed: { x: -8.95, z: 4.6, width: 4.1, depth: 2.6, back: 2.75, front: 2.05, room: 2.2, over: 0.35, snow: 0.2 },
+  bench: { x: 2.4, z: 14.6, yaw: 90, length: 1.7, depth: 0.55, height: 0.95 },
+  well: { x: 12.6, z: 17.6, yaw: -20, radius: 0.55, wall: 0.13, height: 0.85, post: 2.05, size: 1.5 },
+  block: { x: -4.1, z: 8.8, size: 0.6, height: 0.5 },
+  feeder: { x: 9.6, z: 13.4, yaw: 25, size: 0.2, height: 1.9 },
+  /** Nyílt pont az udvaron: a tárgyak hava ennek a fényét kapja. */
+  openSnow: [-3, 13],
+  /** Az álló lapokat a hold meredekebben éri, mint a havat. A `dark` a holdtól elforduló lap, a `covered` a fásszín belsejének szorzója. */
+  moonBoost: 7, moonShade: { dark: 0.4, covered: 0.55 },
+} as const;
 export const PICKET = { width: 0.11, gap: 0.045, thickness: 0.025, rail: 0.07, railHeights: [0.3, 1.0] } as const;
 export const ROOF = { overhang: 0.55, rise: 2.6, thickness: 0.22, snow: 0.14, chimney: { width: 0.7, height: 1.3, cap: 0.05, capHeight: 0.14, snow: 0.05, wall: 0.16 } } as const;
 export const FRAME = { width: 0.09, depth: 0.03, mullion: 0.045 } as const;

@@ -1,9 +1,11 @@
-import { BoxGeometry, type BufferGeometry, Float32BufferAttribute, Group, Mesh, type MeshStandardMaterial, type Texture } from 'three';
+import { type BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, type MeshStandardMaterial, type Texture } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GROUND, LIGHTMAP, PICKET, STEP, YARD } from '../config';
-import { boxesGeometry, metricUv } from './boxes';
+import { GROUND, LIGHTMAP, PICKET, STEP, YARD, YARD_OBJECTS } from '../config';
+import { boxesGeometry } from './boxes';
 import { type Box, yardLayout } from './layout';
+import { litByStreet, snowOnTop } from './streetLight';
 import type { Surfaces } from './surfaces';
+import { fencePosts, fenceSnow, mound, openSnow, shadeByMoon, YARD_BUCKETS, yardObjects } from './yardObjects';
 
 /** A talaj pontjának helye a kinti fénytérképen. Azon túl a széle ismétlődik. */
 export function groundUv(x: number, z: number): [number, number] {
@@ -27,18 +29,7 @@ export function pickets(b: Box): Box[] {
   return out;
 }
 
-/** Lekerekített hókupac a doboz helyén. */
-function mound(b: Box): BufferGeometry {
-  const g = new BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, 14, 1, 14), p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) {
-    const u = (2 * p.getX(i)) / (b.x1 - b.x0), v = (2 * p.getZ(i)) / (b.z1 - b.z0), h = Math.sqrt(Math.max(0, (1 - u ** 4) * (1 - v ** 4)));
-    p.setY(i, (b.y1 - b.y0) * (h * (0.85 + 0.15 * Math.sin(u * 4 + v * 3)) - 0.5));
-  }
-  g.computeVertexNormals();
-  return metricUv(g.translate((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2));
-}
-
-/** Az udvar: hó és kerítés kapunyílással. */
+/** Az udvar: hó, kerítés kapunyílással, melléképület, pad, kút. */
 export function createYard(surfaces: Surfaces): { object: Group; setLightmap(map: Texture): void } {
   const layout = yardLayout();
   const object = new Group();
@@ -59,21 +50,40 @@ export function createYard(surfaces: Surfaces): { object: Group; setLightmap(map
   const lit = new Set<MeshStandardMaterial>();
   const snow = surfaces.outdoor('snow'), { step: s } = layout, { slab, nosing, snow: rest, sample } = STEP;
   add(boxesGeometry(layout.ground), snow, (x, z) => [x, z]);
-  add(boxesGeometry([{ ...layout.plinth, y0: GROUND.level }]), surfaces.outdoor('plaster', GROUND.plinth.color), (x, z, nx, nz) => [x + nx * sample, z + nz * sample]).name = 'plinth';
+  // A felső, keskeny lap a ház alól vesz mintát, ezért fekete: sötét csík választja el a lábazatot a faltól.
+  const plinth = add(boxesGeometry([{ ...layout.plinth, y0: GROUND.level }]), surfaces.outdoor('plaster', GROUND.plinth.color), (x, z, nx, nz) => [x + nx * sample, z + nz * sample]);
+  plinth.name = 'plinth';
+  // Nélküle a nappali lámpája és a tűz a padló alatt kisütne a hóra.
+  plinth.castShadow = true;
+  // A felső lapja is árnyékol: az alja egy síkban van a hóval, ott a fény vékony csíkban átcsúszna.
+  plinth.material.shadowSide = DoubleSide;
   // A lépcső: kiugró kőlap, a két szélén megmaradt hó.
   const beside = (x: number): [number, number] => [x, s.z1 + sample];
   // A lépcső mögött a lábazat a takart hó helyett a lépcső előttiből vesz mintát.
   const riser = { ...s, x0: s.x0 - sample, x1: s.x1 + sample, y0: GROUND.level, y1: layout.plinth.y1, z1: layout.plinth.z1 + 0.003 };
   add(boxesGeometry([riser, { ...s, y1: s.y1 - slab }, { ...s, y0: s.y1 - slab, x0: s.x0 - nosing, x1: s.x1 + nosing, z1: s.z1 + nosing }]), surfaces.outdoor('plaster', STEP.color), beside).name = 'step';
   add(mergeGeometries([s.x0, s.x1 - rest.width].map((x) => mound({ ...s, x0: x, x1: x + rest.width, y0: s.y1, y1: s.y1 + rest.height }))), snow, beside).name = 'step-snow';
-  add(boxesGeometry(layout.fence.flatMap(pickets)), surfaces.outdoor('wood', 0x7d6e60));
+  const fenceWood = surfaces.outdoor('wood', 0x7d6e60);
+  fenceWood.vertexColors = true;
+  add(shadeByMoon(boxesGeometry(layout.fence.flatMap((f) => [...pickets(f), ...fencePosts(f)]))), fenceWood, openSnow).name = 'fence';
+  const { caps, drift } = fenceSnow(layout.fence, pickets);
+  add(caps, snow, openSnow).name = 'fence-snow';
+  add(drift, snow, (x, z) => [x, z]).name = 'drift';
+  const objects = yardObjects();
+  for (const id of YARD_BUCKETS) {
+    if (id === 'snow') { add(objects.merged(id), snow, openSnow).name = 'yard:snow'; continue; }
+    const material = litByStreet(surfaces.outdoor(id), 'street-top', snowOnTop(0.75, 0.95));
+    material.vertexColors = true;
+    material.name = `yard:${id}`;
+    add(shadeByMoon(objects.merged(id)), material, openSnow).name = `yard:${id}`;
+  }
 
   return {
     object,
     setLightmap(map) {
       for (const m of lit) {
         m.lightMap = map;
-        m.lightMapIntensity = LIGHTMAP.range * Math.PI * (m === snow ? 1 : STEP.boost);
+        m.lightMapIntensity = LIGHTMAP.range * Math.PI * (m === snow ? 1 : m.name === 'plaster' ? STEP.boost : YARD_OBJECTS.moonBoost);
         m.needsUpdate = true;
       }
     },
