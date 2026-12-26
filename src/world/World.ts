@@ -96,7 +96,7 @@ export class World {
       player.substep(time / n, input, yaw);
     }
     this.closeFrontBehind(player.position);
-    this.prints.update(player.position.x, player.position.z, player.distance);
+    this.prints.update(player.position.x, player.position.z, player.strides);
   }
 
   /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */

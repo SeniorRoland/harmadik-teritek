@@ -504,8 +504,8 @@ export class Game {
     // Vizsgálat közben a kamera áll, különben a tárgy elcsúszna előle.
     if (this.inspector.active) return;
     if (!this.started) { this.placeMenuCamera(); return; }
-    const { position, eyeY, distance, speed } = this.player;
-    this.camera.position.set(position.x, eyeY + (this.settings.headBob ? headBobOffset(distance, speed) : 0), position.z);
+    const { position, eyeY, strides, speed } = this.player;
+    this.camera.position.set(position.x, eyeY + (this.settings.headBob ? headBobOffset(strides, speed) : 0), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);

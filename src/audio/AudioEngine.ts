@@ -78,13 +78,14 @@ export class AudioEngine implements SoundOutput {
     void (on ? this.context?.resume() : this.context?.suspend());
   }
 
-  play(id: SoundId, { at, volume = 1, delay = 0 }: PlayOptions = {}): void {
+  play(id: SoundId, { at, volume = 1, rate = 1, delay = 0 }: PlayOptions = {}): void {
     const bank = this.banks.get(id);
     const voice = bank?.voices[bank.next];
     if (!bank || !voice) return;
     bank.next = (bank.next + 1) % bank.voices.length;
     if (voice.node.isPlaying) voice.node.stop();
     voice.node.gain.gain.value = level(id).volume * volume;
+    voice.node.setPlaybackRate(rate);
     this.launch(voice, at, delay);
   }
 

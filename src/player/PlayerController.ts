@@ -19,14 +19,19 @@ export class PlayerController {
   /** A láb helye. */
   readonly position = new Vector3();
   eyeY: number = PLAYER.eyeHeight;
-  /** A megtett út, a fejmozgáshoz. */
-  distance = 0;
+  /** A megtett út lépésekben: futva hosszabb egy lépés. A hang, a fejmozgás és a lábnyom ezt követi. */
+  strides = 0;
   private vx = 0;
   private vz = 0;
 
   constructor(private readonly colliders: readonly CapsuleCollider[]) {}
 
   get speed(): number { return Math.hypot(this.vx, this.vz); }
+
+  private get strideLength(): number {
+    const { walkSpeed, fastSpeed, strideLength, fastStrideLength } = PLAYER;
+    return MathUtils.lerp(strideLength, fastStrideLength, MathUtils.clamp((this.speed - walkSpeed) / (fastSpeed - walkSpeed), 0, 1));
+  }
 
   teleport(x: number, z: number): void {
     this.position.set(x, floorHeight(x, z), z);
@@ -51,7 +56,7 @@ export class PlayerController {
     // A falba ütköző sebességrész elvész, a fallal párhuzamos megmarad.
     this.vx = (p.x - before.x) / h;
     this.vz = (p.z - before.z) / h;
-    this.distance += Math.hypot(p.x - before.x, p.z - before.z);
+    this.strides += (this.speed * h) / this.strideLength;
 
     const eye = p.y + (input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight);
     this.eyeY = MathUtils.damp(this.eyeY, eye, 1 / PLAYER.eyeSmoothTime, h);

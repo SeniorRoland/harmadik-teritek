@@ -8,7 +8,7 @@ import { OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import type { SoundGroup, SoundId } from './soundbank';
 
-export interface PlayOptions { at?: Vector3Like; volume?: number; /** Másodperc, a hangkártya óráján pontosan ütemezve. */ delay?: number }
+export interface PlayOptions { at?: Vector3Like; volume?: number; /** Lejátszási sebesség, ezzel a hangmagasság is. */ rate?: number; /** Másodperc, a hangkártya óráján pontosan ütemezve. */ delay?: number }
 
 /** Amit a hangrendező a hangmotortól vár. */
 export interface SoundOutput {
@@ -135,8 +135,8 @@ export class SoundDirector {
     const crouched = eyeY - position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
     const volume = crouched ? AUDIO.crouchStepVolume : speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? AUDIO.fastStepVolume : 1;
     const tile = (AUDIO.tileRooms as readonly string[]).includes(room);
-    this.out.play(room === OUTSIDE ? 'steps_snow' : tile ? 'steps_tile' : 'steps_wood', { volume });
+    this.out.play(room === OUTSIDE ? 'steps_snow' : tile ? 'steps_tile' : 'steps_wood', { volume, rate: 1 + (Math.random() * 2 - 1) * AUDIO.stepRateSpread });
   }
 
-  private stepCount(): number { return Math.floor(this.player.distance / PLAYER.strideLength); }
+  private stepCount(): number { return Math.floor(this.player.strides); }
 }

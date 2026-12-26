@@ -96,12 +96,29 @@ function scene(x: number, z: number) {
 
 describe('hangrendező', () => {
   it.each([['havon', 15, 14, 'steps_snow'], ['fapadlón', 6, 8, 'steps_wood'], ['csempén', 7, 3.5, 'steps_tile']] as const)(
-    '%s a felületnek megfelelő lépéshang szól, 0,7 m-enként', (_n, x, z, id) => {
+    '%s a felületnek megfelelő lépéshang szól, lépésenként', (_n, x, z, id) => {
       const s = scene(x, z);
       s.wait(1.5, WALK);
       expect(new Set(s.out.names())).toEqual(new Set([id]));
-      expect(Math.abs(s.out.played.length - s.player.distance / 0.7)).toBeLessThanOrEqual(1);
+      expect(Math.abs(s.out.played.length - s.player.strides)).toBeLessThanOrEqual(1);
     });
+  it.each([['séta', false, 1.9, 2.4], ['futás', true, 2.4, 2.9]] as const)(
+    'természetes ütem: %s közben a lépések száma másodpercenként', (_n, fast, min, max) => {
+      const s = scene(6, 18);
+      s.wait(0.5, { ...WALK, fast });
+      const before = s.player.strides;
+      s.wait(1.2, { ...WALK, fast });
+      const rate = (s.player.strides - before) / 1.2;
+      expect(rate).toBeGreaterThan(min);
+      expect(rate).toBeLessThan(max);
+    });
+  it('a lépések hangmagassága kissé változik, így nem gépies', () => {
+    const s = scene(6, 8);
+    s.wait(2, WALK);
+    const rates = s.out.played.map(([, o]) => o.rate!);
+    expect(new Set(rates).size).toBeGreaterThan(1);
+    for (const r of rates) expect(Math.abs(r - 1)).toBeLessThanOrEqual(AUDIO.stepRateSpread);
+  });
   it('állva nincs lépéshang', () => {
     const s = scene(6, 8);
     s.wait(1);

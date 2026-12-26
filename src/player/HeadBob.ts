@@ -1,7 +1,7 @@
 import { PLAYER } from '../config';
 
-/** A kamera függőleges kitérése a megtett út és a sebesség alapján, méterben. */
-export function headBobOffset(distance: number, speed: number): number {
+/** A kamera függőleges kitérése a megtett lépések és a sebesség alapján, méterben. */
+export function headBobOffset(strides: number, speed: number): number {
   const strength = Math.min(1, speed / PLAYER.walkSpeed);
-  return PLAYER.headBob * strength * Math.sin((distance / PLAYER.strideLength) * Math.PI * 2);
+  return PLAYER.headBob * strength * Math.sin(strides * Math.PI * 2);
 }

@@ -13,7 +13,7 @@ export const SOUNDS = {
   steps_snow: { files: variants('steps_snow', 6), group: 'sfx', loop: false, spatial: false },
   steps_wood: { files: variants('steps_wood', 6), group: 'sfx', loop: false, spatial: false },
   steps_tile: { files: variants('steps_tile', 6), group: 'sfx', loop: false, spatial: false },
-  door_open: { files: one('door_open'), group: 'sfx', loop: false, spatial: true },
+  door_open: { files: variants('door_open', 3), group: 'sfx', loop: false, spatial: true },
   door_close: { files: one('door_close'), group: 'sfx', loop: false, spatial: true },
   door_locked: { files: one('door_locked'), group: 'sfx', loop: false, spatial: true },
   light_switch: { files: one('light_switch'), group: 'sfx', loop: false, spatial: true },

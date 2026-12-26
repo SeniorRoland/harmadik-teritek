@@ -5,7 +5,9 @@ export const PLAYER = {
   walkSpeed: 1.9, fastSpeed: 2.9,
   acceleration: 10, deceleration: 12,
   capsuleRadius: 0.28, capsuleHeight: 1.78,
-  stepHeight: 0.25, headBob: 0.015, strideLength: 0.7,
+  stepHeight: 0.25, headBob: 0.015,
+  /** Egy lépés hossza sétánál és futásnál. Együtt adják a természetes ütemet: 2,2 és 2,6 lépés másodpercenként. */
+  strideLength: 0.85, fastStrideLength: 1.1,
   /** A szemmagasság (guggolás, lépcső) ennyi idő alatt simul be. */
   eyeSmoothTime: 0.08,
   /** A falu széle, a járdán: 0 fok = észak (-Z), −90 = kelet. */
@@ -584,6 +586,8 @@ export const AUDIO = {
   tileRooms: ['kitchen', 'pantry'],
   windFade: 1.2, groupFade: 0.2,
   crouchStepVolume: 0.45, fastStepVolume: 1.4,
+  /** A lépéshangok magassága legfeljebb ennyivel tér el, hogy ne legyenek egyformák. */
+  stepRateSpread: 0.06,
   /** Az intro telefonzöreje és a rádió recsegése, számított zaj. */
   staticVolume: 0.05,
   /** Az illesztés zúgása ennyi idő alatt követi a közeledést. */

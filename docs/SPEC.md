@@ -283,6 +283,7 @@ A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani rövid, belső 
 | Szemmagasság | 1,70 m (guggolva 1,05 m) |
 | Séta | 1,9 m/s |
 | Gyors séta | 2,9 m/s |
+| Lépéshossz | séta 0,85 m, gyors séta 1,1 m (2,2 és 2,6 lépés másodpercenként); ezt követi a lépéshang, a fejmozgás és Dani lábnyoma |
 | Gyorsulás / lassulás | 10 / 12 m/s² |
 | Kapszula | sugár 0,28 m, magasság 1,78 m |
 | Lépcsőzés | legfeljebb 0,25 m |
@@ -509,7 +510,7 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 | `radio_loop` | Recsegő karácsonyi dallam | térbeli |
 | `clock_loop` | Falióra | térbeli |
 | `steps_snow`, `steps_wood`, `steps_tile` | Lépések, egyenként 6 változat | játékos |
-| `door_open`, `door_close`, `door_locked` | Ajtók | térbeli |
+| `door_open` (3 változat), `door_close`, `door_locked` | Ajtók: kilincs és nyikorgás, csapódás, zárt ajtó | térbeli |
 | `light_switch` | Villanykapcsoló kattanása | térbeli |
 | `rumble` | Mély döndülés, 30–60 Hz | térbeli |
 | `glass_rattle` | Megcsördülő poharak | térbeli |

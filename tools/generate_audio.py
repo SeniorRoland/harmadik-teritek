@@ -1,10 +1,13 @@
 """Ideiglenes hangok előállítása (saját szintézis, külső felvétel nélkül).
-Futtatás: python tools/generate_audio.py   Kell hozzá: numpy, scipy, ffmpeg.
-Felülírja a public/audio azonos nevű fájljait!"""
-import subprocess, sys
+Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, scipy, ffmpeg.
+A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
+  blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
+Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
+import shutil, subprocess, sys, zlib
 from pathlib import Path
 import numpy as np
-from scipy.signal import butter, sosfilt, fftconvolve
+try: from scipy.signal import butter, sosfilt, fftconvolve
+except ImportError: butter = sosfilt = fftconvolve = None
 
 SR = 44100
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'audio'
@@ -27,6 +30,11 @@ def slow(sec, rate, lo, hi):
     pts = rng.uniform(lo, hi, int(sec * rate) + 3)
     return np.interp(t(sec) * rate, np.arange(len(pts)), pts)
 def save(name, x, peak=0.8):
+    if not shutil.which('ffmpeg'):
+        import aud  # a Blender saját hangkönyvtára
+        y = (norm(x, peak) * .999).astype(np.float32).reshape(-1, 1).copy()
+        aud.Sound.buffer(y, SR).write(str(OUT / f'{name}.ogg'), SR, 1, aud.FORMAT_S16, aud.CONTAINER_OGG, aud.CODEC_VORBIS, 112000)
+        return
     pcm = (np.clip(norm(x, peak), -1, 1) * 32767).astype('<i2').tobytes()
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-',
                     '-map_metadata', '-1', '-fflags', '+bitexact', '-c:a', 'libvorbis', '-q:a', '4',
@@ -72,19 +80,92 @@ def glasses():
         x[i:i + n] += (np.sin(2 * np.pi * f * t(.6)) + .4 * np.sin(2 * np.pi * f * 2.7 * t(.6))) * np.exp(-14 * t(.6)) * rng.uniform(.2, 1)
     return room(x, .5, 6000, .3)
 
-def step(kind):
-    if kind == 'snow':
-        n = .34; x = filt(noise(n), 'band', [500, 4500]) * np.interp(t(n), [0, .05, .16, .22, n], [0, .8, .35, .7, 0])
-        return x * (rng.uniform(0, 1, len(x)) > .55)
-    n = .28; lo, hi, d = (70, 420, 28) if kind == 'wood' else (150, 1900, 48)
-    x = filt(noise(n), 'band', [lo, hi]) * np.exp(-d * t(n))
-    x += .25 * filt(noise(n), 'high', 2500) * np.exp(-90 * t(n))
-    return room(x, .25, 2500, .35)
+def snow_step():
+    n = .34; x = filt(noise(n), 'band', [500, 4500]) * np.interp(t(n), [0, .05, .16, .22, n], [0, .8, .35, .7, 0])
+    return x * (rng.uniform(0, 1, len(x)) > .55)
 
-def creak(sec, f0, f1):
-    f = np.linspace(f0, f1, int(sec * SR)) * slow(sec, 9, .9, 1.1); ph = np.cumsum(f) / SR
-    grain = np.maximum(0, np.sin(2 * np.pi * ph)) ** 12
-    return filt(grain * slow(sec, 7, .1, 1), 'band', [300, 3200]) * np.sin(np.linspace(0, np.pi, len(ph)))
+# --- Fizikai modell: egy ütés vagy súrlódás rezgésbe hozza a padlót, illetve az ajtólapot. Csak numpy kell hozzá. ---
+
+def conv(x, ir):
+    n = len(x) + len(ir) - 1; size = 1 << int(np.ceil(np.log2(n)))
+    return np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)[:n]
+def band(x, lo, hi):
+    """Lágy szélű sávszűrő."""
+    f = np.fft.rfftfreq(len(x), 1 / SR) + 1e-6
+    return np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (lo / f) ** 4) / np.sqrt(1 + (f / hi) ** 4), len(x))
+def modes(sec, table, spread=.06):
+    """Lecsengő rezgések összege: (frekvencia, erősség, lecsengés mp-ben)."""
+    x = np.zeros(int(sec * SR))
+    for f, a, d in table:
+        x += a * rng.uniform(.7, 1.2) * np.sin(2 * np.pi * f * (1 + rng.uniform(-spread, spread)) * t(sec)) * np.exp(-t(sec) / d)
+    return x
+def board(sec, table, count=70):
+    """Fa vagy kő: sok, sűrűn fekvő rezgés a táblázat burkolója szerint. A néhány magányos rezgés kongana."""
+    f, a, d = np.array(table).T; lf = np.log(f)
+    at = np.linspace(lf[0], lf[-1], count) + rng.uniform(-.5, .5, count) * (lf[-1] - lf[0]) / count
+    return modes(sec, [(np.exp(k), np.interp(k, lf, a) * rng.choice((-1, 1)) * rng.uniform(.3, 1), np.interp(k, lf, d)) for k in at], 0)
+def push(x, at, seconds, strength):
+    """Érintkezés: harang alakú erőlökés. Minél hosszabb, annál tompább az ütés."""
+    i, n = int(at * SR), max(3, int(seconds * SR)); pulse = np.hanning(n)
+    x[i:i + n] += strength * pulse / pulse.sum()
+def small_room(x, sec=.32, wet=.1, cutoff=2600):
+    ir = band(noise(sec), 120, cutoff) * np.exp(-6.9 * t(sec) / sec); ir /= np.sqrt((ir ** 2).sum())
+    y = wet * conv(x, np.concatenate([np.zeros(int(.007 * SR)), ir])); y[:len(x)] += x
+    return y
+def fade_out(x, sec=.05):
+    n = int(sec * SR); x[-n:] *= np.linspace(1, 0, n) ** 2
+    return x
+
+WOOD_FLOOR = [(92, .22, .04), (148, .38, .034), (235, .6, .03), (370, .6, .022), (560, .5, .016), (880, .4, .011), (1400, .28, .007), (2200, .15, .004)]
+TILE_FLOOR = [(125, .3, .024), (230, .4, .018), (460, .5, .013), (900, .55, .009), (1700, .5, .006), (2700, .35, .004), (3900, .2, .003)]
+
+def step(kind):
+    """Cipős lépés: a sarok koppan, utána a talp puhábban legördül, közben a gumi súrlódik."""
+    wood = kind == 'wood'; sec = .42; force = np.zeros(int(sec * SR))
+    roll = rng.uniform(.075, .105)
+    push(force, .004, .0022 if wood else .0013, 1)
+    push(force, .004 + roll, .0045 if wood else .003, rng.uniform(.4, .6))
+    push(force, .004 + roll + rng.uniform(.018, .03), .007, rng.uniform(.12, .25))
+    body = conv(force, board(.3, WOOD_FLOOR if wood else TILE_FLOOR))[:len(force)]
+    env = np.interp(t(sec), [0, .004, .02, roll, roll + .02, roll + .09, sec], [0, 1, .25, .3, .7, 0, 0])
+    sole = band(noise(sec), 500, 2200 if wood else 3800) * env
+    return fade_out(small_room(norm(body, 1) + (.035 if wood else .07) * norm(sole, 1), wet=.1 if wood else .16))
+
+DOOR_PANEL = [(165, .5, .03), (290, .8, .028), (455, 1, .024), (690, .9, .02), (980, .8, .016), (1420, .55, .012), (2050, .35, .008), (2900, .18, .005)]
+
+def creak(sec, strength=1):
+    """Száraz zsanér: megtapad, majd megcsúszik. A csúszások sűrűsége adja a nyikorgás magasságát."""
+    n = int(sec * SR); force = np.zeros(n + SR // 10); at = 0.
+    knots = np.linspace(0, 1, 6); height = np.array([28, 95, 170, 150, 100, 34]) * rng.uniform(.8, 1.25, 6)
+    grip = np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, 9), [.35, 1, .8, rng.uniform(.05, .3), .9, 1, rng.uniform(.1, .4), .6, .1])
+    while at < sec:
+        u = at / sec; rate = np.interp(u, knots, height)
+        # Lassan külön kattanások hallatszanak, gyorsan összefolynak.
+        push(force, at, .0007, np.interp(u, np.linspace(0, 1, 60), grip) * rng.uniform(.6, 1) / np.sqrt(rate / 60))
+        at += (1 + rng.normal(0, .07 if rate > 70 else .28)) / rate
+    y = band(conv(force, board(.15, DOOR_PANEL)), 180, 3200)
+    return strength * norm(y, 1)
+
+def latch(late=.055):
+    """A kilincs nyelve: két apró, tompa fémkattanás."""
+    metal = [(1150, .5, .008), (1980, 1, .007), (3150, .6, .005), (4700, .3, .003)]; force = np.zeros(int(.16 * SR))
+    push(force, .002, .0005, .6); push(force, .002 + late, .0005, 1)
+    return norm(conv(force, modes(.05, metal)), 1)
+
+def mix(sec, *parts):
+    x = np.zeros(int(sec * SR))
+    for at, y in parts:
+        i = int(at * SR); y = y[:len(x) - i]; x[i:i + len(y)] += y
+    return x
+
+def door_open():
+    return fade_out(small_room(mix(1.15, (0, .35 * latch()), (.1, creak(.85))), .45, .14))
+
+def door_close():
+    """Az ajtólap a tokba ér: tompa döndülés, rögtön utána a kilincs nyelve."""
+    panel = [(72, .5, .065), (110, .7, .055), (170, .7, .045), (270, .6, .03), (430, .45, .02), (760, .35, .012), (1250, .2, .007)]
+    force = np.zeros(int(.3 * SR)); push(force, .001, .003, 1); push(force, .032, .005, .3)
+    return fade_out(small_room(mix(.45, (0, norm(conv(force, board(.4, panel)), 1)), (.012, .16 * latch(.03))), .5, .16))
 
 def thud(d=22): return filt(noise(.5), 'low', 260) * np.exp(-d * t(.5))
 
@@ -117,17 +198,24 @@ def radio():
 SOUNDS = {
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),
     'clock_loop': (clock, .35), 'radio_loop': (radio, .6), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),
-    'door_open': (lambda: creak(1.3, 60, 130), .5), 'breath': (breath, .3),
-    'door_close': (lambda: np.concatenate([creak(.5, 110, 70) * .3, thud()]), .8),
+    'breath': (breath, .3),
+    'door_close': (door_close, .8),
     'door_locked': (lambda: np.concatenate([thud(60)[:7000], thud(60)[:7000]]), .6),
     'light_switch': (click, .5),
     'align_hum': (lambda: loop(sum(np.sin(2 * np.pi * f * t(9)) for f in (110, 110.5, 165)) * slow(9, 1, .7, 1)), .3),
 }
 for i in range(1, 4): SOUNDS[f'knock_pipe_{i}'] = (lambda i=i: knock(i), .9)
-for k in ('snow', 'wood', 'tile'):
-    for i in range(1, 7): SOUNDS[f'steps_{k}_{i}'] = (lambda k=k: step(k), .5)
+for i in range(1, 7):
+    SOUNDS[f'steps_snow_{i}'] = (snow_step, .5)
+    SOUNDS[f'steps_wood_{i}'] = (lambda: step('wood'), .5)
+    SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
+for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (make, peak) in SOUNDS.items(): save(name, make(), peak)
-    print(f'{len(SOUNDS)} hang kész: {OUT}', file=sys.stderr)
+    wanted = tuple(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:])
+    chosen = [n for n in SOUNDS if not wanted or n.startswith(wanted)]
+    for name in chosen:
+        rng = np.random.default_rng(zlib.crc32(name.encode()))  # hangonként kötött véletlen: külön is ugyanaz lesz
+        make, peak = SOUNDS[name]; save(name, make(), peak)
+    print(f'{len(chosen)} hang kész: {OUT}', file=sys.stderr)

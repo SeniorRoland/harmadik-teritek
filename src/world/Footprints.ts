@@ -65,12 +65,12 @@ export class PlayerPrints {
 
   get count(): number { return Math.min(this.total, YARD.maxPlayerPrints); }
 
-  /** `distance`: az összes megtett út méterben. */
-  update(x: number, z: number, distance: number): void {
-    const steps = Math.floor(distance / PLAYER.strideLength + 1e-6);
+  /** `strides`: az összes megtett út lépésekben. */
+  update(x: number, z: number, strides: number): void {
+    const steps = Math.floor(strides + 1e-6);
     const dx = x - this.x, dz = z - this.z, length = Math.hypot(dx, dz);
     // Ha nagyot ugrott, áthelyezték: nincs irány, nincs nyom.
-    const moved = length > 1e-5 && length < PLAYER.strideLength * 1.5;
+    const moved = length > 1e-5 && length < PLAYER.fastStrideLength * 1.5;
     if (steps !== this.steps && moved && roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level) {
       const side = steps % 2 === 0 ? 1 : -1;
       this.mesh.set(this.total++ % YARD.maxPlayerPrints, {

@@ -62,7 +62,7 @@ describe('lábnyomok', () => {
   it('Dani nyoma kisebb, csak havon marad, és 400 után a legrégebbi tűnik el', () => {
     expect(FOOTPRINTS.player[0]).toBeLessThan(FOOTPRINTS.arrival[0]);
     const prints = new PlayerPrints();
-    const walk = (x: number, z: number, d: number) => prints.update(x, z, d);
+    const walk = (x: number, z: number, d: number) => prints.update(x, z, d / 0.7);
     walk(6, 20, 0);
     for (let i = 1; i <= 10; i++) walk(6, 20 - i * 0.35, i * 0.35);
     expect(prints.count).toBe(5);
