@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, type MeshStandardMaterial, type Side } from 'three';
-import { AUDIO, HOUSE, LIGHTMAP, ROOMS } from '../config';
-import { type Box, houseLayout } from './layout';
+import { AUDIO, BATH_TILES, HOUSE, LIGHTMAP, ROOMS } from '../config';
+import { type Box, houseLayout, roomInterior } from './layout';
 import { packCharts } from './lightmapUv';
 import type { Surfaces } from './surfaces';
 
@@ -22,6 +22,43 @@ function faces(b: Box): Face[] {
 const visible = (f: Face): boolean => f.size[0] > 0.001 && f.size[1] > 0.001
   && !(f.normal[1] === 1 && f.corners[0]![1] >= HOUSE.ceiling) && !(f.normal[1] === -1 && f.corners[0]![1] <= 0);
 
+const AXES = ['x', 'y', 'z'] as const, EPS = 1e-4;
+/** A lapból kivágja a dobozba eső részt: `inside` a kivágott darab, `rest` a maradék. */
+function cut(f: Face, by: Box): { inside: Face[]; rest: Face[] } {
+  const at = AXES.map((_, i) => f.corners.map((c) => c[i]!));
+  let b: Box = { x0: Math.min(...at[0]!), x1: Math.max(...at[0]!), y0: Math.min(...at[1]!), y1: Math.max(...at[1]!), z0: Math.min(...at[2]!), z1: Math.max(...at[2]!) };
+  const flat = AXES.findIndex((_, i) => f.normal[i] !== 0);
+  const as = (part: Box): Face => faces(part).find((g) => g.normal.every((n, i) => n === f.normal[i]))!;
+  for (const [i, a] of AXES.entries()) {
+    const lo = Math.max(b[`${a}0`], by[`${a}0`]), hi = Math.min(b[`${a}1`], by[`${a}1`]);
+    if (i === flat ? hi < lo - EPS : hi < lo + EPS) return { inside: [], rest: [f] };
+  }
+  const rest: Face[] = [];
+  for (const [i, a] of AXES.entries()) {
+    if (i === flat) continue;
+    const a0 = `${a}0` as const, a1 = `${a}1` as const;
+    if (b[a0] < by[a0] - EPS) { rest.push(as({ ...b, [a1]: by[a0] })); b = { ...b, [a0]: by[a0] }; }
+    if (b[a1] > by[a1] + EPS) { rest.push(as({ ...b, [a0]: by[a1] })); b = { ...b, [a1]: by[a1] }; }
+  }
+  return { inside: [as(b)], rest };
+}
+
+/** A falak lapjai két anyagra osztva: a fürdőben csempe, máshol vakolat. A válaszfal mögötti sáv kimarad, mert sosem látszik. */
+function splitWalls(all: readonly Face[], partition: Box): { plaster: Face[]; tiled: Face[] } {
+  const room = roomInterior(BATH_TILES.room), zone = { ...room, y1: BATH_TILES.height };
+  const middle = [(room.x0 + room.x1) / 2, 0, (room.z0 + room.z1) / 2];
+  const plaster: Face[] = [], tiled: Face[] = [];
+  for (const f of all) {
+    const inward = f.normal[1] === 0 && f.normal.reduce((sum, n, i) => sum + n * (middle[i]! - f.corners[0]![i]!), 0) > 0;
+    const { inside, rest } = inward ? cut(f, zone) : { inside: [], rest: [f] };
+    plaster.push(...rest);
+    tiled.push(...inside.flatMap((g) => cut(g, partition).rest));
+  }
+  // A válaszfalnak a keleti falhoz érő vége nem látszik.
+  tiled.push(...faces(partition).filter((f) => f.normal[0] !== 1 && f.normal[1] !== -1));
+  return { plaster, tiled };
+}
+
 function floorBoxes(tiled: boolean): Box[] {
   const { floor } = houseLayout();
   return ROOMS.filter((r) => (AUDIO.tileRooms as readonly string[]).includes(r.id) === tiled).map((r) => ({
@@ -34,11 +71,13 @@ function floorBoxes(tiled: boolean): Box[] {
 /** Falak, padló és mennyezet egy közös fénytérképpel (`uv1`), méterben mért textúrával (`uv`). */
 export function createShell(surfaces: Surfaces): { meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]; texelsPerMetre: number } {
   const layout = houseLayout();
+  const walls = splitWalls([...layout.walls, layout.ceiling].flatMap(faces).filter(visible), layout.partition);
   const parts: { name: string; material: MeshStandardMaterial; faces: Face[]; shadowSide?: Side }[] = [
     // A falak mindkét oldala árnyékol, különben a sarkokban átszivárog a tűz fénye.
-    { name: 'walls', material: surfaces.variant('plaster'), faces: [...layout.walls, layout.ceiling].flatMap(faces).filter(visible), shadowSide: DoubleSide },
+    { name: 'walls', material: surfaces.variant('plaster'), faces: walls.plaster, shadowSide: DoubleSide },
+    { name: 'wallTiles', material: surfaces.variant('walltile'), faces: walls.tiled, shadowSide: DoubleSide },
     { name: 'floor', material: surfaces.variant('floor'), faces: floorBoxes(false).flatMap(faces).filter((f) => f.normal[1] === 1) },
-    { name: 'tiles', material: surfaces.variant('tile'), faces: floorBoxes(true).flatMap(faces).filter((f) => f.normal[1] === 1) },
+    { name: 'tiles', material: surfaces.variant('tile'), faces: floorBoxes(true).flatMap(faces).filter((f) => f.normal[1] === 1).flatMap((f) => cut(f, layout.partition).rest) },
   ];
   const { scale, charts } = packCharts(parts.flatMap((p) => p.faces.map((f) => f.size)), LIGHTMAP.size, LIGHTMAP.padding);
   let next = 0;

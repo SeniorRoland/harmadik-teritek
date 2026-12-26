@@ -1,9 +1,14 @@
-import { DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
+import { BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 
-export interface HouseLayout { walls: Box[]; floor: Box; ceiling: Box; glass: Box[] }
+export interface HouseLayout {
+  walls: Box[];
+  /** A fürdő félmagas, csempézett fala. */
+  partition: Box;
+  floor: Box; ceiling: Box; glass: Box[];
+}
 export interface YardLayout {
   ground: Box[]; fence: Box[];
   /** Lábazat a ház alatt, és a lépcső. */
@@ -85,6 +90,7 @@ export function houseLayout(): HouseLayout {
   const g = STRUCTURE.glassThickness / 2;
   return {
     walls: carveCellarNiche(wallLines().flatMap(wallBoxes)),
+    partition: BATH_TILES.partition,
     floor: slab(-STRUCTURE.slab, 0),
     ceiling: slab(HOUSE.ceiling, HOUSE.ceiling + STRUCTURE.slab),
     glass: WINDOWS.map((w) => box('x', w.x - w.width / 2, w.x + w.width / 2, w.z - g, w.z + g, w.sill, w.sill + w.height)),
@@ -157,6 +163,15 @@ export function floorHeight(x: number, z: number): number {
   if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
   const b = STEP_BOX;
   return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.y1 : GROUND.level;
+}
+
+/** A helyiség falak közötti tere, a mennyezetig. */
+export function roomInterior(id: string): Box {
+  const r = ROOMS.find((q) => q.id === id)!, half = (v: number, end: number) => (v === 0 || v === end ? HOUSE.outerWall : HOUSE.innerWall) / 2;
+  return {
+    x0: r.x0 + half(r.x0, HOUSE.width), x1: r.x1 - half(r.x1, HOUSE.width), y0: 0, y1: HOUSE.ceiling,
+    z0: r.z0 + half(r.z0, HOUSE.depth), z1: r.z1 - half(r.z1, HOUSE.depth),
+  };
 }
 
 /** Bent van-e a pont, és legalább `margin` mélyen a bejárattól. */

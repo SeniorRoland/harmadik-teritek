@@ -65,7 +65,7 @@ describe('berendezés', () => {
   });
   it('minden szobában van berendezés, kevés rajzolási hívással', () => {
     const decor = world.object.getObjectByName('decor')!;
-    for (const room of ['living', 'hall', 'kitchen', 'pantry', 'bedroom']) {
+    for (const room of ['living', 'hall', 'kitchen', 'pantry', 'bedroom', 'bath']) {
       const group = decor.getObjectByName(`decor:${room}`)!;
       expect(group.children.length, room).toBeGreaterThan(0);
       expect(group.children.length, room).toBeLessThanOrEqual(7);
@@ -76,7 +76,7 @@ describe('berendezés', () => {
   });
   it('minden a szobáján belül marad, nem lóg ki a falból', () => {
     const p = new Vector3(), wall = (v: number, end: number) => (v === 0 || v === end ? HOUSE.outerWall : HOUSE.innerWall) / 2 - 0.001;
-    for (const room of ['living', 'hall', 'kitchen', 'pantry', 'bedroom']) world.object.getObjectByName(`decor:${room}`)!.traverse((o) => {
+    for (const room of ['living', 'hall', 'kitchen', 'pantry', 'bedroom', 'bath']) world.object.getObjectByName(`decor:${room}`)!.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       const r = ROOMS.find((q) => q.id === room)!, x0 = r.x0 + wall(r.x0, HOUSE.width), x1 = r.x1 - wall(r.x1, HOUSE.width), z0 = r.z0 + wall(r.z0, HOUSE.depth), z1 = r.z1 - wall(r.z1, HOUSE.depth);
       const a = o.geometry.getAttribute('position');

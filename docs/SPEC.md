@@ -180,7 +180,9 @@ A ház lábazaton áll: a padló a 0, a hó felszíne −0,34 m. A bejárathoz e
 | Szekrény, éjjeliszekrény | 8,9; 0; 4,36 és 10,46; 0; 4,28 | háló, északi fal |
 | Komód, fotel | 11,7; 0; 7,35 és 7,62; 0; 8,2 | háló |
 | Mosdó, tükör, fali lámpa | 11,6; 0; 2,0 | fürdő, keleti fal, egymás fölött |
-| WC, zuhanyzó | 11,45; 0; 0,8 és 11,35; 0; 3,49 | fürdő |
+| WC, zuhanyzó | 11,5; 0; 0,8 és 11,35; 0; 3,49 | fürdő |
+| Mosógép, WC-papír-tartó, törölközőtartó | 10,4; 0; 0,65, 10,98; 0,74; 0,27 és 11,76; 1,3; 2,63 | fürdő: északi fal, a WC mellett, a mosdó mellett |
+| Csempés válaszfal | x 10,9–11,8; z 2,94–3,04; magasság 1,95 m | a mosdó és a zuhanyzó között |
 | **Koppanás hangforrása** | 4,0; −1,8; 1,5 | padló alatt, a kamránál |
 
 ### Berendezés
@@ -193,7 +195,7 @@ A helyek és méretek a `src/config.ts` `DECOR` részében vannak.
 | Előszoba | Fényképek, rongyszőnyeg, növény |
 | Konyha | Két tányéros falipolc, hímzett falvédő, kis asztal, paprikafüzér, kenyér, kanna |
 | Kamra | Rúdon kolbász, sonka, szalonna; a polcon liszt, cukor, konzerv, tészta, befőtt; ládák |
-| Fürdő | Zuhanytálca, zuhanyoszlop, mosdó, vak tükör, WC. A tükör fölötti lámpát az ajtó melletti kapcsoló kapcsolja |
+| Fürdő | Világos, rusztikus falicsempe 2,1 m-ig, zöld zárósorral, fölötte vakolat. Zuhanytálca, zuhanyoszlop, félmagas csempés fal, mosdó, vak tükör, WC, régi mosógép nyitott ajtóval, fölötte villanybojler. A nyitott ajtó mögött polc törölközőkkel, WC-papírral és tisztálkodószerekkel. Radiátor száradó törölközővel, szennyeskosár, szőnyeg, három növény. A tükör fölötti lámpát az ajtó melletti kapcsoló kapcsolja |
 | Háló | Karácsonyfa égősorral és régi díszekkel (mindig ég), könyvespolc, szarvasos fali szőnyeg, fekete-fehér fényképek, virágos pad |
 
 A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőtt arca nem lehet a falon, mert az Imréé is (8.2). A képek nem tartalmaznak szöveget.

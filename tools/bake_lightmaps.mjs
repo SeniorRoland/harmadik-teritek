@@ -25,7 +25,7 @@ const { roofParts } = await load('/src/world/Exterior.ts');
 
 const attribute = (g, name) => Array.from(g.getAttribute(name).array);
 /** Átlagos visszaverő szín, lineáris RGB: ettől lesz meleg a visszavert fény. */
-const ALBEDO = { walls: [0.5, 0.42, 0.3], floor: [0.09, 0.045, 0.02], tiles: [0.14, 0.075, 0.05] };
+const ALBEDO = { walls: [0.5, 0.42, 0.3], floor: [0.09, 0.045, 0.02], tiles: [0.14, 0.075, 0.05], wallTiles: [0.6, 0.54, 0.42] };
 const shell = createShell(new Surfaces()).meshes.map((m) => ({
   position: attribute(m.geometry, 'position'), uv: attribute(m.geometry, 'uv1'), index: Array.from(m.geometry.index.array),
   color: ALBEDO[m.name.split(':')[1]],

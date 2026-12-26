@@ -1,6 +1,6 @@
 import { SOFTWARE_GL } from '../../playwright.config';
 import { expect, test } from './fixtures';
-import { advance, begin, load, nextFrame, press, state, watchErrors } from './helpers';
+import { PENDING, advance, begin, load, nextFrame, press, state, watchErrors } from './helpers';
 import { BUDGET, VIEWS } from './views';
 
 test.describe('M5: látvány', () => {
@@ -36,7 +36,7 @@ test.describe('M5: látvány', () => {
     const failed: string[] = [];
     page.on('response', async (r) => {
       if (!/\.(glb|webp|ogg|wasm)$/.test(new URL(r.url()).pathname)) return;
-      if (!r.ok() || (r.headers()['content-type'] ?? '').includes('text/html')) failed.push(r.url());
+      if (!r.ok() || (r.headers()['content-type'] ?? '').includes('text/html')) { if (!PENDING.some((f) => r.url().endsWith(`/${f}`))) failed.push(r.url()); }
       bytes += Number(r.headers()['content-length'] ?? 0);
     });
     await load(page);

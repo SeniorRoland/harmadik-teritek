@@ -70,6 +70,15 @@ export const ROOMS: readonly Room[] = [
   { id: 'bath', name: 'Fürdő', x0: 9, x1: 12, z0: 0, z1: 4, accessible: true },
 ];
 
+/**
+ * A fürdő csempéje: 15 cm-es lapok, egész sorokkal. A falakon `height` magasságig ér, fölötte vakolat van.
+ * A `partition` a mosdó és a zuhanyzó közötti alacsony fal.
+ */
+export const BATH_TILES = {
+  room: 'bath', height: 2.1, trim: { height: 0.03, depth: 0.014, color: 0x4f6a5a },
+  partition: { x0: 10.9, x1: 11.8, y0: 0, y1: 1.95, z0: 2.94, z1: 3.04 },
+} as const;
+
 export interface DoorDef {
   id: string; x: number; z: number;
   /** A fal iránya, amelyben az ajtó van. */
@@ -180,6 +189,9 @@ export const PLACEMENTS = {
   toilet: { x: 11.495, y: 0, z: 0.8 },
   showerTray: { x: 11.35, y: 0, z: 3.49 },
   showerHead: { x: 11.495, y: 1.5, z: 3.49 },
+  washingMachine: { x: 10.4, y: 0, z: 0.65 },
+  toiletPaperHolder: { x: 10.98, y: 0.74, z: 0.268 },
+  towelRack: { x: 11.763, y: 1.3, z: 2.63 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
 } as const;
@@ -283,6 +295,9 @@ export const DECOR = {
     { room: 'bedroom', kind: 'fern', x: 9.76, y: 0.46, z: 8.6, size: 0.42, solid: false },
     { room: 'bedroom', kind: 'poinsettia', x: 10.12, y: 0.46, z: 8.62, size: 0.42, solid: false },
     { room: 'bedroom', kind: 'fern', x: 11.62, y: 0.9, z: 7.02, size: 0.34, solid: false },
+    { room: 'bath', kind: 'snake', x: 9.36, y: 0, z: 3.62, size: 0.85, solid: true },
+    { room: 'bath', kind: 'ivy', x: 9.23, y: 1.75, z: 0.52, size: 0.6, solid: false },
+    { room: 'bath', kind: 'fern', x: 11.42, y: 1.72, z: 0.6, size: 0.46, solid: false, hanging: true },
   ],
   /** Virágtartó pad a háló ablaka alatt. */
   bench: { room: 'bedroom', x: 9.55, z: 8.8, yaw: 180, w: 1.5, h: 0.46, d: 0.32 },
@@ -298,6 +313,20 @@ export const DECOR = {
   smokedRod: { room: 'pantry', x: 4, y: 2.24, z: 2.94, yaw: 180, w: 1.86, out: 0.24 },
   crates: { room: 'pantry', x: 3.88, z: 2.94, yaw: 180, w: 1.5, h: 0.36, d: 0.46 },
   paprika: { room: 'kitchen', x: 8.94, y: 1.95, z: 1.16, yaw: -90 },
+  /** A fürdő: polc a nyitott ajtó mögött, bojler a mosógép fölött, radiátor és szennyeskosár a déli falnál. */
+  bathShelf: { room: 'bath', x: 9.06, z: 0.75, yaw: 90, w: 0.9, h: 1.75, d: 0.32, shelves: 5, base: 0.12, board: 0.024,
+    /** WC-papír tekercsek: deszka, hely a polc mentén, magasság a deszka fölött, távolság a faltól. */
+    rolls: [
+      ...[[-0.055, 0.136], [0.055, 0.136], [0, 0.226]].map(([x, out]) => ({ board: 0, x: -0.2 + x!, y: 0.09, out: out! })),
+      ...[0, 1, 2, 3].map((i) => ({ board: 1, x: -0.33 + i * 0.112, y: 0.001, out: 0.15 })),
+      ...[0, 1, 2].map((i) => ({ board: 1, x: -0.274 + i * 0.112, y: 0.096, out: 0.15 })),
+    ],
+  },
+  boiler: { room: 'bath', x: 10.4, y: 1.3, z: 0.2, yaw: 0, radius: 0.21, h: 0.82, out: 0.24, pipe: 0.5 },
+  radiator: { room: 'bath', x: 10.02, z: 3.94, yaw: 180, w: 0.62, h: 0.62, d: 0.14, foot: 0.1 },
+  hamper: { room: 'bath', x: 10.66, z: 3.73, yaw: 20, r: 0.17, h: 0.44 },
+  brush: { x: 11.68, z: 1.22, yaw: 0 }, cup: { x: 11.71, y: 0.85, z: 2.2, yaw: -90 },
+  mat: { x: 10.95, z: 2.0, yaw: 90, w: 0.8, d: 0.5 },
   tree: { room: 'bedroom', x: 11.17, z: 8.2, corner: { x1: 11.785, z1: 8.785 }, radius: 0.56, height: 2.05, stand: 0.3, solid: 0.32, bulbs: 84, balls: 58, sweets: 26, straws: 16, glow: 0.013 },
 } as const;
 export type PlantKind = (typeof DECOR.plants)[number]['kind'];
@@ -399,7 +428,7 @@ export const FOG = {
 } as const;
 
 /** Hány méter fér egy felületi textúrára. */
-export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8 } as const;
+export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, walltile: 1.2, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8 } as const;
 
 /** Beégetett fény (tools/bake_lightmaps.py). A `range` a képen tárolható legnagyobb érték. */
 export const LIGHTMAP = {

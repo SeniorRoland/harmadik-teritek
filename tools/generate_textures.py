@@ -111,6 +111,30 @@ def tile():
     save('tile', color, smooth(0.01, 0.06, edge) * 0.5 + noise(24) * 0.05, 0.32 + 0.3 * dirt + 0.4 * grout, 5)
 
 
+def walltile():
+    """Világos, kézi készítésű falicsempe: egyenetlen szélek, mázrepedés, lepattant sarkok, foltos fuga."""
+    n = 8
+    u, v = X * n % 1, Y * n % 1
+    col, row = (X * n).astype(int), (Y * n).astype(int)
+    pick = lambda: rng.random((n, n))[row, col]
+    tone, warm, old, tilt_x, tilt_y = pick(), pick(), pick(), pick() - 0.5, pick() - 0.5
+    fine, dirt, cloud = noise(40, octaves=4), noise(4, octaves=6), noise(14, octaves=4)
+    edge = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v)) + (noise(36, octaves=3) - 0.5) * 0.022
+    grout = 1 - smooth(0.011, 0.024, edge)
+    chip = smooth(0.82, 0.86, noise(22, octaves=4) + 0.22 * (1 - smooth(0.0, 0.10, edge)) - 0.12 * (old < 0.6)) * (edge < 0.16) * (1 - grout)
+    craze = (1 - smooth(0.0, 0.012, np.abs(noise(26, octaves=2) - 0.5))) * smooth(0.62, 0.7, old)
+    color = mix((0.76, 0.715, 0.61), (0.88, 0.85, 0.765), np.clip(tone * 0.75 + cloud * 0.35, 0, 1))
+    color = mix(color, (0.74, 0.755, 0.66), (warm > 0.86) * 0.55)
+    color = mix(color, (0.80, 0.68, 0.50), (warm < 0.12) * 0.5)
+    color = mix(color, color * 0.86, 1 - smooth(0.03, 0.12, edge))
+    color = mix(color, (0.45, 0.37, 0.27), craze * 0.45)
+    color = mix(color, (0.60, 0.40, 0.27), chip * 0.9)
+    color = mix(color, color * 0.72, smooth(0.6, 0.95, dirt) * 0.6)
+    color = mix(color, mix((0.66, 0.61, 0.52), (0.46, 0.40, 0.31), smooth(0.35, 0.8, dirt)), grout)
+    height = smooth(0.015, 0.075, edge) * 0.55 + (u * tilt_x + v * tilt_y) * 0.35 * (1 - grout) + cloud * 0.10 - chip * 0.22
+    save('walltile', color, height, 0.20 + 0.16 * dirt + 0.08 * fine + 0.55 * np.maximum(grout, chip), 5)
+
+
 def snow():
     drift, fine = noise(3, octaves=5), noise(96, octaves=3, gain=0.8)
     color = mix((0.66, 0.71, 0.80), (0.86, 0.89, 0.94), np.clip(drift * 0.7 + fine * 0.35, 0, 1))
@@ -279,6 +303,6 @@ def footprint():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, snow, wood, footprint, brick, rug, frost, bark, needles)}
+    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, brick, rug, frost, bark, needles)}
     for name in sys.argv[1:] or every:
         every[name]()

@@ -1,7 +1,8 @@
-// A fürdő modelljeinek igazítása tömörítés előtt: felesleges részek, formátum, irány. Az optimize-assets.mjs hívja.
+// A modellek igazítása tömörítés előtt: felesleges részek, formátum, irány. Az optimize-assets.mjs hívja.
 import { getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { metalRough, prune, unweld } from '@gltf-transform/functions';
+import { metalRough, prune, simplifyPrimitive, unweld, weld } from '@gltf-transform/functions';
+import { MeshoptSimplifier } from 'meshoptimizer';
 
 const nodesNamed = (doc, pattern) => doc.getRoot().listNodes().filter((n) => n.getMesh() && pattern.test(`${n.getName()} ${n.getMesh().getName()}`));
 function drop(doc, pattern) {
@@ -33,6 +34,23 @@ const STEPS = {
   'shower_tray.glb': (doc) => drop(doc, /^\S+ Object_57$/),
   /** Az üveget a játék adja; a régi anyagformátumot a Three.js nem ismeri. */
   'bathroom_mirror.glb': async (doc) => { drop(doc, /^Mirror/); await doc.transform(metalRough()); },
+  /** A hátsó kábel a falba lógna. Az ajtó a modellben nyitva áll, így is marad; csak az üvege miatt áttetsző. */
+  'washing_machine.glb': (doc) => {
+    const part = (name) => doc.getRoot().listNodes().find((n) => n.getName() === name);
+    for (const n of part('cable_low').listChildren()) n.dispose();
+    const door = part('door_low');
+    const own = new Set(door.listChildren().map((n) => n.getMesh())), glass = doc.getRoot().listMaterials()[0], solid = glass.clone().setName('body').setAlphaMode('OPAQUE');
+    glass.setName('door');
+    for (const m of doc.getRoot().listMeshes()) if (!own.has(m)) for (const p of m.listPrimitives()) p.setMaterial(solid);
+  },
+  /** A törölköző majdnem egymillió háromszög: csak azt egyszerűsítjük, a rúd marad. */
+  'towel_rack.glb': async (doc) => {
+    await MeshoptSimplifier.ready;
+    await doc.transform(weld());
+    for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+      if (p.getMaterial().getName() === 'Material.002') simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: 0.02, error: 0.01 });
+    }
+  },
   /** Fekvő modell, falra fordítva. A két fénycső külön `bulb` rész, hogy csak az világítson. */
   'wall_lamp.glb': async (doc) => {
     await doc.transform(unweld());

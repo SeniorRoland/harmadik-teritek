@@ -21,6 +21,7 @@ const SIMPLIFY = {
   'firewood.glb': [0.05, 0.01], 'glass_cup.glb': [0.06, 0.01], 'pot.glb': [0.12, 0.01],
   'window.glb': [0.3, 0.002], 'interior_door.glb': [0.2, 0.001], 'light_switch.glb': [0.15, 0.01],
   'shower_head.glb': [0.3, 0.002], 'washbasin.glb': [0.45, 0.002],
+  'toilet_paper_holder.glb': [0.5, 0.003],
 };
 /** A lapot, a tokot és a kilincset a játék név szerint választja szét, ezért nem szabad összevonni őket. */
 const SEPARATE = new Set(['interior_door.glb', 'front_door.glb', 'light_switch.glb', 'wall_lamp.glb']);

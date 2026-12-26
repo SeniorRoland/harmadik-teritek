@@ -32,6 +32,12 @@ export const MODELS = {
   showerTray: { file: 'models/shower_tray.glb', size: [0.9, 0.15, 0.9], count: 1 },
   showerHead: { file: 'models/shower_head.glb', size: [0.32, 1.2, 0.61], count: 1, front: -90 },
   bathroomMirror: { file: 'models/bathroom_mirror.glb', size: [0.55, 0.645, 0.022], count: 1 },
+  /** A mélysége a nyitott ajtóval együtt értendő. */
+  washingMachine: { file: 'models/washing_machine.glb', size: [0.625, 0.85, 0.876], count: 1, front: 90 },
+  toiletPaperHolder: { file: 'models/toilet_paper_holder.glb', size: [0.15, 0.183, 0.136], count: 1, front: -90 },
+  /** A fürdő polcán: kettős sorban és a kosárban. */
+  toiletPaperRoll: { file: 'models/toilet_paper_roll.glb', size: [0.105, 0.094, 0.105], count: 10 },
+  towelRack: { file: 'models/towel_rack.glb', size: [0.5, 0.4, 0.073], count: 1, front: -90 },
   /** A helyét a `world/Lamps.ts` adja. */
   wallLamp: { file: 'models/wall_lamp.glb', size: [0.5, 0.104, 0.051], count: 1 },
   /** Ajtók és ablak: a helyüket és a lap–tok szétválasztást a `world/openings.ts` végzi. */

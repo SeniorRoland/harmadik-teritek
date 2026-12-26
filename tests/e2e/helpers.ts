@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { FAMILY_PHOTO_ALIGN, PROLOGUE } from '../../src/config';
 import { familyPhotoPose } from '../../src/interact/PhotoAlign';
 import { expect, type Page } from './fixtures';
@@ -9,13 +10,17 @@ export interface State {
 }
 export const state = (page: Page) => page.evaluate(() => (window as any).__game.state() as State);
 
+/** Az ASSETS.md „Még hiányzó modellek” táblázata: ezek helyén szürke doboz áll, a figyelmeztetésük várt. */
+export const PENDING = readFileSync('ASSETS.md', 'utf8').split('\n').filter((l) => l.split('|').length === 6).flatMap((l) => /^\| `([\w-]+\.glb)`/.exec(l)?.[1] ?? []);
+const onlyPending = (text: string) => /^Hiányzó fájlok/.test(text) && text.split(': ')[1]!.split(', ').every((f) => PENDING.includes(f.replace('models/', '')));
+
 export function watchErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => {
     // A megjelenítő jelzése nem hiba. Az X3595 az n8ao árnyékszűrőjéé a Windows fordítójától; mellette más figyelmeztetés már hiba.
     const onlyAo = /warning X3595/.test(m.text()) && [...m.text().matchAll(/(?:warning|error) X\d+/g)].every(([w]) => w === 'warning X3595');
-    const expected = onlyAo || ['GL Driver Message', 'KHR_parallel_shader_compile'].some((t) => m.text().includes(t));
+    const expected = onlyAo || onlyPending(m.text()) || ['GL Driver Message', 'KHR_parallel_shader_compile'].some((t) => m.text().includes(t));
     if (['error', 'warning'].includes(m.type()) && !expected) errors.push(m.text());
   });
   return errors;

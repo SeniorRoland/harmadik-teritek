@@ -1,4 +1,5 @@
-import { GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
+import { DECOR, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
+import { bathShelfBoards } from './decor/layout';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
@@ -49,6 +50,12 @@ const around = (all: readonly Box[]): Box => ({
   z0: Math.min(...all.map((b) => b.z0)), z1: Math.max(...all.map((b) => b.z1)),
 });
 
+/** WC-papír a fürdő polcán. A polc háta a nyugati falon van, a hossza a Z mentén fut. */
+function shelfRolls(): PropBox[] {
+  const { x, z, rolls, board } = DECOR.bathShelf, boards = bathShelfBoards();
+  return rolls.map((r, i) => ({ model: 'toiletPaperRoll', box: standing({ x: x + r.out, y: boards[r.board]! + board + r.y, z: z - r.x }, MODELS.toiletPaperRoll.size), solid: false, yaw: [0, 90, 180, -90][i % 4]! }));
+}
+
 /** Az összes modell helyettesítő doboza. A falra szerelt és az asztalon álló tárgyaknak nem lehet nekimenni. */
 export function propBoxes(): PropBox[] {
   const P = PLACEMENTS;
@@ -73,6 +80,7 @@ export function propBoxes(): PropBox[] {
     hung('coatRack', P.coatRack, -90),
     prop('washbasin', P.washbasin, -90), prop('toilet', P.toilet, -90), prop('showerTray', P.showerTray, -90),
     hung('showerHead', P.showerHead, -90), hung('bathroomMirror', P.bathroomMirror, -90),
+    prop('washingMachine', P.washingMachine), hung('toiletPaperHolder', P.toiletPaperHolder), hung('towelRack', P.towelRack, -90), ...shelfRolls(),
   ];
 }
 /** A modell befoglaló mérete a megadott irányból. A ferdén álló tárgyé a szemből vett méret. */

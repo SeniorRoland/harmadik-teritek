@@ -5,7 +5,7 @@ import { World } from '../../../src/world/World';
 
 const DT = 1 / 60;
 const RUN = { forward: 1, right: 0, fast: true, crouch: false };
-const walls = houseLayout().walls.filter((w) => w.y0 < PLAYER.capsuleHeight);
+const walls = [...houseLayout().walls, houseLayout().partition].filter((w) => w.y0 < PLAYER.capsuleHeight);
 
 /** Ismételhető álvéletlen: hiba esetén ugyanaz a futás jön elő. */
 const random = (seed: number) => () => {

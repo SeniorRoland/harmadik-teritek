@@ -1,7 +1,9 @@
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
-import { BATH_MIRROR, LIGHTMAP, LIGHTS, ROOMS } from '../../src/config';
+import { BATH_MIRROR, BATH_TILES, DECOR, LIGHTMAP, LIGHTS, ROOMS } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
+import { bathShelfBoards, decorSolids } from '../../src/world/decor/layout';
+import { type Box, houseLayout, roomInterior } from '../../src/world/layout';
 import { propBoxes } from '../../src/world/propLayout';
 import { World } from '../../src/world/World';
 
@@ -39,6 +41,50 @@ describe('fürdőszoba', () => {
     for (let i = 0; i < 120; i++) world.update(1 / 60, player, { forward: 1, right: 0, fast: true, crouch: false }, -Math.PI / 2);
     expect(player.position.x).toBeLessThan(tray.x0);
     expect(player.position.y).toBeCloseTo(0);
+  });
+  it('a falakon csempe van, fölötte vakolat, más szobában nincs csempe', () => {
+    const world = new World(), at = (name: string) => (world.object.getObjectByName(name) as Mesh).geometry.getAttribute('position');
+    const tiles = at('shell:wallTiles'), r = roomInterior('bath'), e = 1e-4;
+    let top = 0;
+    for (let i = 0; i < tiles.count; i++) {
+      const [x, y, z] = [tiles.getX(i), tiles.getY(i), tiles.getZ(i)];
+      expect(x >= r.x0 - e && x <= r.x1 + e && z >= r.z0 - e && z <= r.z1 + e && y <= BATH_TILES.height + e).toBe(true);
+      top = Math.max(top, y);
+    }
+    expect(top).toBeCloseTo(BATH_TILES.height);
+    // A csempézett magasságban nem maradt vakolat a fürdő keleti falán.
+    const plaster = at('shell:walls');
+    for (let i = 0; i < plaster.count; i += 4) {
+      const c = [0, 1, 2, 3].map((k) => [plaster.getX(i + k), plaster.getY(i + k), plaster.getZ(i + k)] as const);
+      const flat = c.every(([x]) => Math.abs(x - r.x1) < e), z = c.map((p) => p[2]), y = c.map((p) => p[1]);
+      if (flat && Math.min(...z) < r.z1 - e && Math.max(...z) > r.z0 + e) expect(Math.min(...y)).toBeGreaterThanOrEqual(BATH_TILES.height - e);
+    }
+  });
+  it('félmagas fal áll a mosdó és a zuhanyzó között, átmenni nem lehet rajta', () => {
+    const p = houseLayout().partition, basin = box('washbasin'), tray = box('showerTray');
+    expect(p.z0).toBeGreaterThan(basin.z1);
+    expect(p.z1).toBeLessThanOrEqual(tray.z0 + 1e-6);
+    expect(p.y1).toBeLessThan(2.2);
+    const world = new World(), player = new PlayerController(world.colliders);
+    player.teleport(11.1, 2.55);
+    for (let i = 0; i < 120; i++) world.update(1 / 60, player, { forward: 1, right: 0, fast: true, crouch: false }, Math.PI);
+    expect(player.position.z).toBeLessThan(p.z0);
+  });
+  it('a berendezés tárgyai nem lógnak egymásba, a tartók a WC és a mosdó mellett vannak', () => {
+    const hit = (a: Box, b: Box) => a.x0 < b.x1 - 1e-6 && b.x0 < a.x1 - 1e-6 && a.y0 < b.y1 && b.y0 < a.y1 && a.z0 < b.z1 - 1e-6 && b.z0 < a.z1 - 1e-6;
+    const all = [...propBoxes().filter((p) => p.model !== 'toiletPaperRoll' && p.box.x0 > bath.x0 && p.box.z1 < bath.z1).map((p) => ({ id: p.model as string, box: p.box })),
+      ...decorSolids().filter((d) => d.box.x0 > bath.x0 && d.box.z1 < bath.z1), { id: 'válaszfal', box: houseLayout().partition as Box }];
+    expect(all.length).toBeGreaterThan(12);
+    for (const [i, a] of all.entries()) for (const b of all.slice(i + 1)) if (!(a.id === 'showerTray' && b.id === 'showerHead')) expect(hit(a.box, b.box), `${a.id} – ${b.id}`).toBe(false);
+    expect(Math.abs(box('toiletPaperHolder').x1 - box('toilet').x0)).toBeLessThan(0.4);
+    expect(box('towelRack').z0 - box('washbasin').z1).toBeLessThan(0.2);
+  });
+  it('a WC-papír tekercsek a polcon belül, a deszkák között vannak', () => {
+    const shelf = decorSolids().find((d) => d.id === 'bathShelf')!.box, boards = bathShelfBoards();
+    for (const { box: b } of propBoxes().filter((p) => p.model === 'toiletPaperRoll')) {
+      expect(b.x0 > shelf.x0 && b.x1 < shelf.x1 && b.z0 > shelf.z0 && b.z1 < shelf.z1).toBe(true);
+      for (const y of boards) expect(b.y1 < y || b.y0 >= y + DECOR.bathShelf.board).toBe(true);
+    }
   });
   it('a lámpája kapcsolható, a betöltött modell is világít, és saját fénytérképrétege van', () => {
     const world = new World();

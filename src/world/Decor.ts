@@ -1,13 +1,14 @@
 import { DoubleSide, Group, Mesh, MeshStandardMaterial, type Texture } from 'three';
-import { DECOR as D, LIGHTS } from '../config';
+import { DECOR as D, HOUSE, LIGHTS } from '../config';
 import { createChristmasTree } from './decor/ChristmasTree';
+import { bathBits, bathShelf, boiler, plantCords, radiator } from './decor/bath';
 import { Kit, type KitKind } from './decor/Kit';
 import { bedroomTops, bench, bookcase, crates, hanging, kitchenTable, kitchenTops, mantel, pantryGoods, paprika, picture, plateRack, runner, smokedMeat } from './decor/pieces';
 import { plant } from './decor/plants';
 import { RoomMaterials } from './RoomMaterials';
 import type { Surfaces } from './surfaces';
 
-const ROOMS = ['living', 'hall', 'kitchen', 'pantry', 'bedroom'] as const;
+const ROOMS = ['living', 'hall', 'kitchen', 'pantry', 'bedroom', 'bath'] as const;
 type RoomId = (typeof ROOMS)[number];
 
 /** Berendezés saját geometriából: képek, könyvespolcok, növények, szőttesek, konyhai és kamrai holmik, karácsonyfa. */
@@ -68,5 +69,8 @@ function furnish(k: Kit, room: RoomId): void {
   else if (room === 'hall') runner(k);
   else if (room === 'kitchen') { kitchenTable(k); kitchenTops(k); paprika(k); }
   else if (room === 'pantry') { pantryGoods(k); smokedMeat(k); crates(k); }
-  else { bench(k); bedroomTops(k); }
+  else if (room === 'bath') {
+    bathShelf(k); boiler(k); radiator(k); bathBits(k);
+    for (const p of here(D.plants)) if ('hanging' in p) plantCords(k, p, HOUSE.ceiling);
+  } else { bench(k); bedroomTops(k); }
 }
