@@ -3,7 +3,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CHARACTER, CHARACTER_TRIAL as T, SPEAKERS } from '../config';
 import { MODELS } from '../core/assetManifest';
 import type { Game } from '../core/Game';
+import { GREETING } from '../story/chapter2/scenes';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
+import type { Line } from '../story/chapter2/types';
 import { Character } from '../world/characters/Character';
 import { OUTSIDE, roomAt } from '../world/rooms';
 
@@ -86,10 +88,7 @@ export class CharacterTrial {
         return this.next('stare');
       case 'stare':
         if (time < T.stare) return;
-        this.say('man', 'marci.face');
-        this.say('dani', 'marci.dani1');
-        this.say('man', 'marci.name');
-        this.say('marci', 'marci.tea');
+        this.say(GREETING.slice(0, -4));
         return this.next('greet');
       case 'greet':
         if (time < 1 || !idle) return;
@@ -100,8 +99,7 @@ export class CharacterTrial {
       case 'enter':
         if (who.walk.path.length) return;
         this.door('front', false);
-        this.say('dani', 'marci.dani2');
-        this.say('marci', 'marci.search');
+        this.say(GREETING.slice(-4));
         return this.next('talk');
       case 'talk':
         if (time > 1 && idle) this.next('wait');
@@ -122,10 +120,12 @@ export class CharacterTrial {
 
   private next(phase: Phase): void { this.phase = phase; this.time = 0; }
 
-  private say(who: 'dani' | 'man' | 'marci', id: string): void {
-    const text = TEXTS2[id]!;
-    if (who === 'dani') this.game.subtitles.sayText(text);
-    else this.game.subtitles.sayLine({ who: 'marci', name: TEXTS2[`speaker.${who}`]!, text });
+  private say(lines: readonly Line[]): void {
+    for (const { who, textId } of lines) {
+      const text = TEXTS2[textId]!;
+      if (who === 'dani') this.game.subtitles.sayText(text);
+      else this.game.subtitles.sayLine({ who: 'marci', name: TEXTS2[`speaker.${who}`]!, text });
+    }
   }
 
   private door(id: string, open: boolean): void {

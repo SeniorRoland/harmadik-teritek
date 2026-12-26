@@ -1,6 +1,8 @@
-import type { ClueId } from '../../src/story/types';
+import { CLUE_IDS, type ClueId } from '../../src/story/types';
+import { CLUE2_IDS } from '../../src/story/chapter2/types';
 import { CLUE_POSES, lookAt } from '../cluePoses';
-import { PROLOGUE } from '../../src/config';
+import { PROLOGUE, STORY } from '../../src/config';
+import { readingTime } from '../../src/ui/SubtitleQueue';
 import { TEXTS } from '../../src/story/chapter1/texts.hu';
 import { floorHeight } from '../../src/world/layout';
 import { expect, type Page, test } from './fixtures';
@@ -40,6 +42,9 @@ async function collect(page: Page, id: Exclude<ClueId, 'yardSnow'>): Promise<voi
   expect((await state(page)).clues).toContain(id);
 }
 
+/** A döndülés megvárja, hogy Dani végigmondja az asztalnál a mondatait. */
+const AFTER_TABLE = STORY.rumbleDelay + readingTime(TEXTS['clue.table.say']!);
+
 test.describe('M2: történet', () => {
   test('új játék: a prológus az elakadt autótól a falu utcájáig vezet', async ({ page }) => {
     const errors = watchErrors(page);
@@ -59,7 +64,7 @@ test.describe('M2: történet', () => {
       if (phase === 'title') await expect(page.locator('.blackout h2')).toHaveText('A harmadik teríték');
       if (['drive', 'sms', 'title'].includes(phase)) await shot(page, phase);
     });
-    expect(await page.evaluate(() => (window as any).__said)).toEqual(['when', 'who', 'where', 'why', 'surprise', 'tryAgain', 'giveUp', 'invited', 'onFoot'].map((id) => TEXTS[`prologue.${id}`]));
+    expect(await page.evaluate(() => (window as any).__said)).toEqual(['when', 'who', 'where', 'why', 'surprise', 'tryAgain', 'giveUp', 'invited', 'onFoot'].flatMap((id) => TEXTS[`prologue.${id}`]!.split('\n')));
     await expect(page.locator('.blackout')).toHaveCSS('opacity', '0');
     const s = await state(page);
     expect([s.beat, s.prologue, s.x, s.z]).toEqual(['approach', 'off', -26, 28.6]);
@@ -82,13 +87,13 @@ test.describe('M2: történet', () => {
     await page.setViewportSize({ width: 480, height: 270 });
     const errors = await begin(page, PLAIN);
     await collect(page, 'footprints');
-    await expect(subtitle(page)).toHaveText('Valaki jött. De nem ment el.');
+    await expect(subtitle(page)).toHaveText(TEXTS['clue.footprints.say']!.split('\n')[0]!);
     await page.evaluate(() => { const g = (window as any).__game; g.teleport(6, -2, 0); g.advance(0.05); });
     expect((await state(page)).clues).toEqual(['footprints', 'yardSnow']);
     for (const id of ['coat', 'thirdPlate', 'chair', 'cellarHook', 'backDoor', 'table'] as const) await collect(page, id);
     expect((await state(page)).beat).toBe('explore');
 
-    await advance(page, 9);
+    await advance(page, AFTER_TABLE);
     expect((await state(page)).beat).toBe('rumble');
     await advance(page, 7);
     await page.reload();
@@ -155,9 +160,9 @@ test.describe('M2: történet', () => {
     });
     await page.keyboard.press('Tab');
     const items = page.locator('.notebook li');
-    await expect(items.first()).toHaveText('Felöltözve ment el. De merre?');
+    await expect(items.first()).toHaveText(TEXTS['clue.coat.note']!);
     await expect(items).toHaveCount(9 + 3 + 1);
-    await expect(page.locator('.notebook .hint')).toHaveText('Az asztal meg van terítve.');
+    await expect(page.locator('.notebook .hint')).toHaveText(TEXTS['hint.table']!);
     await shot(page, 'naplo');
     const fits = await page.locator('.notebook ul').evaluateAll((all) => all.every((u) => u.scrollHeight <= u.clientHeight));
     expect(fits).toBe(true);
@@ -166,8 +171,42 @@ test.describe('M2: történet', () => {
     expect((await state(page)).beat).toBe('explore');
     await page.keyboard.press('Tab');
     await expect(page.locator('.notebook')).toBeHidden();
-    await advance(page, 9);
+    await advance(page, AFTER_TABLE);
     expect((await state(page)).beat).toBe('rumble');
+    expect(errors).toEqual([]);
+  });
+
+  test('ami nem fér ki a naplóban, az a következő oldalon van; A, D és a görgő lapoz', async ({ page }) => {
+    const errors = await begin(page, PLAIN);
+    await page.evaluate((all) => {
+      const g = (window as any).__game;
+      g.skipTo('marci');
+      for (const c of all) g.findClue(c);
+    }, [...CLUE_IDS, ...CLUE2_IDS]);
+    await expect.poll(async () => { await advance(page, 0.5); return (await state(page) as any).opening; }, { timeout: 40_000 }).toBe(false);
+    for (let i = 0; i < 120 && (await state(page) as any).frozen !== false; i++) { await page.keyboard.press('KeyE'); await advance(page, 0.5); }
+    const open = async () => { await expect.poll(async () => { await advance(page, 0.5); await page.keyboard.press('Tab'); return page.locator('.notebook').isVisible(); }, { timeout: 20_000 }).toBe(true); };
+    await open();
+    const pager = page.locator('.notebook .pager'), left = page.locator('.notebook ul').first().locator('li');
+    const seen = async () => (await left.evaluateAll((all) => all.map((li, i) => ((li as HTMLElement).offsetHeight ? i : -1)))).filter((i) => i >= 0);
+    // A legfrissebb nyomnál nyílik ki.
+    const count = await left.count(), final = await seen();
+    expect(final.at(-1)).toBe(count - 1);
+    await expect(pager).toContainText('2 / 2');
+    await page.waitForTimeout(300);
+    await shot(page, 'naplo-2');
+    await page.keyboard.press('KeyA');
+    const first = await seen();
+    expect([...first, ...final]).toEqual([...Array(count).keys()]);
+    await expect(pager).toContainText('1 / 2');
+    await page.waitForTimeout(300);
+    await shot(page, 'naplo-1');
+    await page.mouse.wheel(0, 120);
+    await expect(pager).toContainText('2 / 2');
+    await page.keyboard.press('KeyD');
+    await expect(pager).toContainText('2 / 2');
+    const fits = await page.locator('.notebook ul').evaluateAll((all) => all.every((u) => u.scrollHeight <= u.clientHeight));
+    expect(fits).toBe(true);
     expect(errors).toEqual([]);
   });
 

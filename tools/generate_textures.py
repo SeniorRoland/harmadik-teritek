@@ -300,9 +300,40 @@ def footprint():
     print('footprint')
 
 
+def footprint_dani():
+    """Dani városi téli cipője: karcsúbb, a talp és a sarok külön mélyed be, elöl nyílhegyes, hátul kockás minta."""
+    n = 256
+    y, x = np.mgrid[0:n, 0:n] / n
+    u, v = (x - 0.5) * 1.6, (y - 0.5) * 1.25
+    wobble = noise(16, octaves=3)[::4, ::4] * 0.03 - 0.015
+    # Két külön folt: elöl a talp, hátul a sarok, köztük a boltív alig ér a hóhoz.
+    front = 0.40 * (1 - np.sqrt((u / 0.41) ** 2 + ((v + 0.19) / 0.31) ** 2))
+    heel = 0.30 * (1 - ((np.abs(u) / 0.30) ** 3 + (np.abs(v - 0.345) / 0.155) ** 3) ** (1 / 3))
+    waist = np.minimum(0.17 - np.abs(u), 0.22 - np.abs(v - 0.14))
+    d = np.maximum(front, heel)
+    deep = smooth(-0.01, 0.05, d + wobble)
+    faint = 0.35 * smooth(0, 0.08, waist + wobble)
+    inside = np.maximum(deep, faint)
+    rim = np.exp(-((d + 0.035) / 0.035) ** 2) * (1 - faint)
+    chevrons = smooth(-0.1, 0.5, np.sin((v + 0.55 * np.abs(u)) * 2 * np.pi * 9)) * (v < 0.14)
+    blocks = smooth(-0.1, 0.4, np.minimum(np.sin(u * 2 * np.pi * 5 + np.pi / 2), np.sin(v * 2 * np.pi * 9))) * (v >= 0.14)
+    tread = (chevrons + blocks) * smooth(0.03, 0.07, d)
+    height = -inside + 0.35 * rim + 0.4 * tread
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5
+    normal = np.dstack([-dx, dy, np.ones_like(dx)])
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    shade = np.clip(0.80 - 0.42 * inside + 0.26 * tread + 0.12 * rim, 0, 1)
+    alpha = np.clip(inside + rim * 0.6, 0, 1) * smooth(0, 0.06, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
+    color = np.dstack([shade * 0.86, shade * 0.92, shade, alpha])
+    for kind, data in (('color', color), ('normal', normal * 0.5 + 0.5)):
+        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_dani_{kind}.webp', quality=92, method=6)
+    print('footprint_dani')
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, brick, rug, frost, bark, needles)}
+    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_dani, brick, rug, frost, bark, needles)}
     for name in sys.argv[1:] or every:
         every[name]()

@@ -111,7 +111,7 @@ test.describe('M3: hang és koppanás', () => {
     await page.waitForTimeout(1200);
     const wind = await listen(page, 1200);
     await page.evaluate(() => (window as any).__game.findClue('coat'));
-    await expect(page.locator('.subtitle')).toHaveText(TEXTS['clue.coat.say']!);
+    await expect(page.locator('.subtitle')).toHaveText(TEXTS['clue.coat.say']!.split('\n')[0]!);
     const speech = await listen(page, 2500);
     console.log(`szél: ${wind.left.toFixed(4)}, mormogás: ${speech.left.toFixed(4)} / ${speech.right.toFixed(4)}`);
     expect(speech.left).toBeGreaterThan(wind.left * 2);

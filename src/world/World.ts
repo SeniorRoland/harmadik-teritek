@@ -1,5 +1,5 @@
 import { Group, type Object3D, type Texture, Vector3 } from 'three';
-import { CHARACTER, DOOR, FOOTPRINTS, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
+import { CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
@@ -8,7 +8,7 @@ import { Decor } from './Decor';
 import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
 import { Fire } from './Fire';
-import { createArrivalPrints, createPrintMaterial, WalkPrints } from './Footprints';
+import { createArrivalPrints, createPrintMaterials, WalkPrints } from './Footprints';
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
@@ -39,7 +39,7 @@ export class World {
   readonly fire = new Fire();
   readonly lamps = new Lamps();
   readonly snowfall = new Snowfall();
-  readonly printMaterial = createPrintMaterial();
+  readonly printMaterials = createPrintMaterials();
   /** Igaz, ha megmozdult valami, ami árnyékot vet. A kirajzolás állítja vissza. */
   shadowsDirty = true;
   /** Csak egy szereplő mozdult: elég ezt az egy árnyékot újrarajzolni. A kirajzolás törli. */
@@ -57,9 +57,9 @@ export class World {
   private readonly furniture = new RoomMaterials();
   private readonly cabinets = createFurniture(this.surfaces, this.furniture);
   private readonly steam = new Steam();
-  private readonly prints = new WalkPrints(this.printMaterial);
+  private readonly prints = new WalkPrints('dani', this.printMaterials.dani);
   /** Marci bácsi nyomai: ugyanaz a csizma, mint a délutáni nyomoké. */
-  readonly bootPrints = new WalkPrints(this.printMaterial, FOOTPRINTS.arrival, 'bootPrints');
+  readonly bootPrints = new WalkPrints('marci', this.printMaterials.marci);
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
@@ -80,7 +80,7 @@ export class World {
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      createArrivalPrints(this.printMaterial), this.prints.mesh.object, this.bootPrints.mesh.object,
+      createArrivalPrints(this.printMaterials.marci), this.prints.mesh.object, this.bootPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
@@ -190,7 +190,7 @@ export class World {
     };
     if (room !== OUTSIDE) return;
     for (const m of this.surfaces.outside) use(m, m.lightMap ? PROBES.surfaceIntensity : 1);
-    use(this.printMaterial, 1);
+    for (const m of Object.values(this.printMaterials)) use(m, 1);
   }
 
   /** Az 1994-es jelenet be- és kikapcsolása. Csak a látvány változik, az ütközés nem. */

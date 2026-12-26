@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { MUMBLE as M, SPEAKERS, SUBTITLE } from '../../src/config';
 import { isSpoken, mumble, syllables } from '../../src/audio/mumble';
 import { TEXTS } from '../../src/story/chapter1/texts.hu';
+import { partsOf } from '../../src/ui/SubtitleQueue';
 
 const dani = SPEAKERS.dani;
+/** Ennél hosszabb feliratot nem lehet egy pillantással átfogni. */
+const LONGEST = 125;
 const rms = (x: Float32Array, from = 0, to = x.length) => { let s = 0; for (let i = from; i < to; i++) s += x[i]! ** 2; return Math.sqrt(s / (to - from)); };
 /** Hangmagasság (Hz) az adott időpont körül, a jel önmagával vett hasonlóságából. */
 const pitchAt = (x: Float32Array, time: number) => {
@@ -41,9 +44,10 @@ describe('hangimitáció', () => {
     expect(isSpoken('')).toBe(false);
     expect(mumble('…', dani)).toHaveLength(0);
   });
-  it('minden mondat belefér a felirata idejébe', () => {
+  it('minden mondat belefér a felirata idejébe, és egy felirat sem túl hosszú', () => {
     expect(spoken.length).toBeGreaterThan(20);
-    for (const [id, t] of spoken) expect(mumble(t, dani).length / M.rate, id).toBeLessThan(SUBTITLE.baseTime + t.length * SUBTITLE.perCharacter);
+    for (const [id, all] of spoken) for (const t of partsOf(all)) expect(t.length, id).toBeLessThanOrEqual(LONGEST);
+    for (const [id, all] of spoken) for (const t of partsOf(all)) expect(mumble(t, dani).length / M.rate, id).toBeLessThan(SUBTITLE.baseTime + t.length * SUBTITLE.perCharacter);
   });
   it('egyformán hangos, nem torz, és nem kattan a szélén', () => {
     for (const [id, t] of spoken) {

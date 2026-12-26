@@ -14,14 +14,15 @@ const OPEN: readonly { id: string; when: (has: (clue: string) => boolean) => boo
 const TOGETHER = ['m.when', 'm.boots'] as const;
 
 function said(asked: readonly string[]): Said[] {
-  const order = [...asked], [first, second] = TOGETHER;
-  if (order.includes(first) && order.includes(second)) {
+  const order = [...asked], [first, second] = TOGETHER, both = order.includes(first) && order.includes(second);
+  if (both) {
     order.splice(order.indexOf(second), 1);
     order.splice(order.indexOf(first) + 1, 0, second);
   }
   return order.flatMap((id) => {
-    const q = questionOf(id), reply = q?.answer.filter((l) => l.who !== 'dani').map((l) => l.textId);
-    return q && reply?.length ? [{ ask: q.textId, reply }] : [];
+    // A füzetbe a kérdés és az első válasz kerül: abban van a lényeg, a teljes beszélgetés nem férne ki.
+    const q = questionOf(id), reply = q?.answer.find((l) => l.who !== 'dani');
+    return q && reply ? [{ ask: q.textId, reply: [reply.textId], ...(both && id === second && { withPrevious: true as const }) }] : [];
   });
 }
 

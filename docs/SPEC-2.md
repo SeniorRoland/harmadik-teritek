@@ -43,6 +43,7 @@ Kb. 15 perc, 18:00-tól 19:45-ig, ugyanabban a házban és udvarban.
 | Ruha | Kopott munkáskabát, sapka, az állát takaró sál, csizma. Havazásban fokozatosan belepi a hó, bent elolvad | Drága télikabát, kesztyű, városi cipő |
 | Nála van | Termosz, régi karbidlámpa | Autókulcs, telefon |
 | Fény | Alulról, a saját lámpájától | Mindig fény előtt áll: a hókotró reflektora vagy a tűz |
+| Lábnyom | 30 cm, bordás csizmatalp; ugyanaz, mint a délutáni nyom | Saját, mindenkitől eltérő nyom: sima városi talp, külön sarokkal (M11) |
 | Viselkedés | Keveset néz Danira. Kerüli a pinceajtót | Sokat mosolyog, közben a szobát nézi |
 | Hang (`SPEAKERS`) | Mély, rekedt, lassú | Középmagas, sima, gyors |
 | Megszólítás | „fiam”, tegezi Danit | Magázza |
@@ -93,7 +94,7 @@ A hátsó ajtó ebben a fejezetben is reteszelve marad: „Azon most nem megyek 
 | --- | --- | --- | --- |
 | `call` | 18:00 | Az 1. fejezet vége vagy a 2. fejezet kezdése | Dani a nappaliban, a rádió néma. Telefonálnia kell (8.1) |
 | `alone` | 18:20 | A hívás vége | Szabad bejárás. A lábnyomok már mérhetők |
-| `doorbell` | 18:40 | `alone` után 60 mp, **és** a játékos a házban van | Csengő. 40 mp-enként ismétlődik, amíg ki nem nyitják az ajtót |
+| `doorbell` | 18:40 | `alone` után 20 mp-cel, ha a játékos a házban van, Marci bácsi elindul az utcán. Amikor az ajtóhoz ér, **és** a játékos a házban van | Csengő. 40 mp-enként ismétlődik, amíg ki nem nyitják az ajtót |
 | `marci` | 18:40 | A bejárati ajtó kinyitása | Marci bácsi megérkezik (8.2). Kérdezni lehet |
 | `search` | 18:50 | „Menjünk.” választása | Keresés az udvaron (8.3) |
 | `gabor` | 19:00 | `woodshed` **és** `well` megvan, utána 20 mp | A hókotró fénye. Marci bácsi távozik, Gábor bejön (8.4) |
@@ -103,7 +104,7 @@ A hátsó ajtó ebben a fejezetben is reteszelve marad: „Azon most nem megyek 
 
 **Szabályok**
 
-- Az 1. fejezet szabályai érvényesek: vizsgálódás, napló és párbeszéd közben nem indul jelenet, utána 3 mp türelmi idő van.
+- Az 1. fejezet szabályai érvényesek: vizsgálódás, napló és párbeszéd közben nem indul jelenet, utána 3 mp türelmi idő van. Amíg felirat látszik, és utána 1,5 mp-ig sem indul jelenet.
 - Ha a játékos a `doorbell` alatt nem nyit ajtót, 2 perc után Marci bácsi beszól: „Van itthon valaki?”
 - A `lamp` nem vár a mérésre. Aki nem mérte meg a nyomokat, az is végigjátszhatja a fejezetet, csak kevesebbet tud.
 - Ha a játékos az `aloneAgain` alatt 2 percig egyik helyen sincs, a nappali ablaka megreccsen, mint az 1. fejezetben, és odahívja.
@@ -117,9 +118,9 @@ A hátsó ajtó ebben a fejezetben is reteszelve marad: „Azon most nem megyek 
 | Id | Hol, mikor | Kötelező | Mit nyit meg |
 | --- | --- | --- | --- |
 | `phoneCall` | A hívás vége | igen | – |
-| `cup` | A bögre, miután Marci bácsi letette | – | „Szenes a keze.” kérdés |
-| `carbide` | Marci bácsi 1,5 m-es körében, 3 mp után | – | „Karbidszaga van.” kérdés |
-| `bootPrint` | Mindkét nyomsor megmérve | – | „Maga járt itt délután.” kérdés |
+| `cup` | A bögre, miután Marci bácsi letette | – | `m.coal` kérdés |
+| `carbide` | Marci bácsi 1,5 m-es körében, 3 mp után | – | `m.carbide` kérdés |
+| `bootPrint` | Mindkét nyomsor megmérve | – | `m.boots` kérdés |
 | `bejgli` | Üres süteményestál, a bejgli említése után | – | – |
 | `woodshed` | Üres szög a fáskamrában | igen | – |
 | `well` | A kút | igen | – |
@@ -143,7 +144,7 @@ A játékos saját nyoma is megmérhető: 26 centi. Ez csak visszajelzés, nem n
 - Alul legfeljebb **négy** választható mondat. Választás: 1–4 vagy görgő és E. A befejező mondat mindig az utolsó. Ha több kérdés is feltehető, előre a nyomokból nyíló új kérdések kerülnek, utánuk a többi a 7. fejezet sorrendjében; a feltett kérdés helyére a következő lép.
 - Egy kérdés egyszer tehető fel. A nyomhoz kötött kérdés a listában **alá van húzva**, amíg új.
 - A válasz felirat és mormogás. E-vel továbbléptethető.
-- Időkorlát nincs, rossz válasz nincs. Ami elhangzott, a naplóba kerül.
+- Időkorlát nincs, rossz válasz nincs. A naplóba a kérdés és az első válasz kerül.
 - Ha a játékos szünetet tart vagy kilép, a párbeszéd a legutóbbi kérdésnél folytatódik.
 - A párbeszédek tiszta adatként a `src/story/chapter2/dialogues.ts`-ben vannak, három import nélkül:
 
@@ -172,19 +173,24 @@ export interface Question {
 
 ## 7. Szövegek
 
-Véglegesek. A helyük a `src/story/chapter2/texts.hu.ts`.
+Véglegesek. A helyük a `src/story/chapter2/texts.hu.ts`. A `<br>` (a kódban sortörés) új feliratot kezd. A „magában” mondott sor dőlt betűs. Egy felirat legfeljebb 125 karakter.
 
 ### Hívás
 
 | Id | Ki | Szöveg |
 | --- | --- | --- |
-| `call.start` | Dani | Hívnom kell valakit. |
-| `call.op1` | Diszpécser | Segélyhívó. Miben segíthetek? |
-| `call.dani1` | Dani | Eltűnt a nagyapám. Nyolcvanéves. |
-| `call.op2` | Diszpécser | A hágót lezárták. Reggelig senki nem jut fel önökhöz. |
-| `call.dani2` | Dani | És addig? |
-| `call.op3` | Diszpécser | Maradjon a házban. Kérjen segítséget a szomszédoktól. |
-| `call.end` | Dani | Reggelig egyedül. |
+| `call.start` | Dani | Hívnom kell valakit. Mobilon nincs térerő, de az előszobában van vezetékes telefon. |
+| `call.1` | Diszpécser | Segélyhívó, jó estét. Miben segíthetek? |
+| `call.2` | Dani | Keresztes Dániel vagyok. Eltűnt a nagyapám, Keresztes Antal. Nyolcvanéves. |
+| `call.3` | Diszpécser | Mikor látta utoljára? |
+| `call.4` | Dani | Ma még egyáltalán nem láttam. Egy órája értem ide. Forró étel volt az asztalon, égett a tűz, de ő sehol. |
+| `call.5` | Diszpécser | Rögzítettem a bejelentést. De a hágót este lezárták, hófúvás és kidőlt fák miatt. |
+| `call.6` | Diszpécser | Reggelig se mentő, se rendőr nem jut fel önökhöz. |
+| `call.7` | Dani | Nyolcvanéves, és odakint fagy. Addig mit csináljak? |
+| `call.8` | Diszpécser | Maradjon a házban, és hagyja égve a villanyt. Kérjen segítséget a szomszédoktól. |
+| `call.9` | Diszpécser | Egyedül ne induljon el a hóban. Ha bármi változik, azonnal hívjon v… |
+| `call.cut` | Dani (magában) | Megszakadt. Reggelig egyedül vagyok. |
+| `call.silent` | Dani (magában) | A kopogásról nem szóltam neki. Mit mondtam volna? Hogy valaki van a padló alatt? |
 
 Dani a kopogást itt még nem említi. Ez fontos: a fejezetben senkitől nem tudhatja meg más.
 
@@ -192,36 +198,117 @@ Dani a kopogást itt még nem említi. Ez fontos: a fejezetben senkitől nem tud
 
 | Id | Ki | Szöveg |
 | --- | --- | --- |
-| `marci.bell` | Férfi | Van itthon valaki? |
-| `marci.face` | Férfi | …Jóságos ég. |
-| `marci.dani1` | Dani | Jó estét. Ki maga? |
-| `marci.name` | Férfi | Ne haragudj, fiam. Megijedtem. Marci vagyok, innen a szomszédból. |
-| `marci.tea` | Marci bácsi | Láttam, hogy ég a villany. Hoztam teát. Antal merre van? |
-| `marci.dani2` | Dani | Eltűnt. Pedig a hóban nincs nyom kifelé. |
-| `marci.search` | Marci bácsi | Akkor keressük meg. De előbb igyál valamit, hideg van. |
+| `marci.bell` | Férfi | Van itthon valaki? Antal, itthon vagy? |
+| `marci.hello.1` | Férfi | …Jóságos ég. |
+| `marci.hello.2` | Dani | Jó estét. Ki maga? És miért néz így rám? |
+| `marci.hello.3` | Férfi | Ne haragudj, fiam. Megijedtem. Antalra számítottam, nem egy fiatalemberre. |
+| `marci.hello.4` | Férfi | Marci vagyok, innen a szomszédból. Marci bácsinak hív itt mindenki. |
+| `marci.hello.5` | Dani | Dani vagyok, Antal unokája. Magára nem is emlékszem. |
+| `marci.hello.6` | Marci bácsi | Nem is emlékezhetsz. Csak két éve költöztem ide. |
+| `marci.hello.7` | Marci bácsi | Láttam, hogy ég a villany, hoztam egy kis forró teát. Antal merre van? |
+| `marci.hello.8` | Dani | Eltűnt. A vacsora ott volt az asztalon, de őt sehol nem találom. |
+| `marci.hello.9` | Dani | És a hóban csak befelé vezetnek nyomok. Kifelé egy sem. |
+| `marci.hello.10` | Marci bácsi | Nyolcvanévesen, ilyen hidegben… Akkor keressük meg együtt. |
+| `marci.hello.11` | Marci bácsi | De előbb igyál valamit, át vagy fázva. Leteszem a teát a konyhában. |
+| `marci.coat` | Marci bácsi | Így akarsz kijönni, fiam? Vedd fel a kabátod, megfagysz. |
 
 **[ÚJ]** Az ijedtség oka: Dani arca Imréé. A játékos a tükörjelenet után sejtheti. Dani nem ismeri Marci bácsit, mert az csak két éve költözött a szomszédba.
 
 ### Marci bácsi: kérdések
 
-| Id | Feltétel | Dani | Marci bácsi |
-| --- | --- | --- | --- |
-| `m.when` | – | Mikor látta utoljára? | Tegnap, a kapunál. Nem volt jókedvében. |
-| `m.job` | – | Régóta lakik itt? | Két éve. Éjjeliőr vagyok az aknánál. Nincs ott már mit őrizni. |
-| `m.photo` | – | Ismeri ezt az embert? | Nem. Régi kép. |
-| `m.cellar` | `cellarHook` (1. fejezet) | Eltűnt a pincekulcs. | Ne is menj le oda. Rossz a lépcső. |
-| `m.coal` | `cup` | Szenes a keze. | Begyújtottam otthon. |
-| `m.carbide` | `carbide` | Karbidszaga van. | A régi lámpámat hordom. Az nem fagy be, mint az elem. |
-| `m.boots` | `bootPrint` | Maga járt itt délután. | …Délután hoztam neki bejglit. |
-| `m.out` | `m.boots` után | És hogyan ment el? | Ahogy jöttem. Elfújta a szél a nyomomat. |
-| `m.go` | – | Menjünk. | Kezdjük a fáskamránál. |
+A kérdés azonosítója `id`, az első válaszé `id.answer`, a folytatás `id.2`, `id.3`…, Dani záró gondolata `id.after`.
 
-Dani megjegyzései, belső hangon:
+**`m.when`** · feltétel: –
 
-| Id | Mikor | Szöveg |
+| Id | Ki | Szöveg |
 | --- | --- | --- |
-| `m.photo.after` | `m.photo` után | Oda se nézett. |
-| `m.out.after` | `m.out` után | Az egyiket elfújta, a másikat nem? |
+| `m.when` | Dani | Mikor látta utoljára a nagyapámat? |
+| `m.when.answer` | Marci bácsi | Tegnap, a kapunál. Havat lapátolt, váltottunk pár szót. |
+| `m.when.2` | Marci bácsi | Nem volt jókedvében. Látszott rajta, hogy napok óta nem aludt. |
+| `m.when.3` | Dani | Nem mondta, mi bántja? |
+| `m.when.4` | Marci bácsi | Nem kérdeztem. Antal nem az a fajta, aki panaszkodik. |
+
+**`m.papa`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.papa` | Dani | Milyen volt mostanában? Három éve nem jártam nála. |
+| `m.papa.answer` | Marci bácsi | Magának való, mint mindig. De ősz óta megváltozott. Alig alszik. |
+| `m.papa.2` | Marci bácsi | Van, hogy hajnalig ül a sötétben, és hallgatózik. |
+| `m.papa.3` | Dani | Mire hallgatózik? |
+| `m.papa.4` | Marci bácsi | …Azt tőle kell majd megkérdezned, fiam. |
+| `m.papa.after` | Dani (magában) | Honnan tudja, mit csinál Papa a sötétben? |
+
+**`m.job`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.job` | Dani | Mivel foglalkozik itt a faluban? |
+| `m.job.answer` | Marci bácsi | Éjjeliőr vagyok a Borbála-aknánál. Régóta áll, nincs ott már mit őrizni. |
+| `m.job.2` | Dani | Akkor mit csinál ott éjszakánként? |
+| `m.job.3` | Marci bácsi | Járok egyet, meggyújtom a lámpát. Valakinek ott kell lennie. |
+| `m.job.4` | Marci bácsi | Az ünnepek után úgyis elárasztják az egészet. Akkor már rám se lesz szükség. |
+
+**`m.photo`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.photo` | Dani | Ezt a képet a padlón találtam. Ismeri a férfit a nagyapám mellett? |
+| `m.photo.answer` | Marci bácsi | Nem. Régi kép. Azóta sokan elmentek innen. |
+| `m.photo.2` | Dani | A hátuljára azt írták: „Ő a harmadik.” Ez se mond magának semmit? |
+| `m.photo.3` | Marci bácsi | …Mondom, hogy nem ismerem. Tedd el, még tönkremegy. |
+| `m.photo.after` | Dani (magában) | Oda se nézett. Mintha előre tudta volna, mi van rajta. |
+
+**`m.cellar`** · feltétel: `cellarHook` (1. fejezet)
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.cellar` | Dani | Eltűnt a pincekulcs a helyéről. Lehet, hogy a nagyapám lement? |
+| `m.cellar.answer` | Marci bácsi | Ne is menj le oda. Rossz a lépcső, kitöröd a nyakad. |
+| `m.cellar.2` | Marci bácsi | Különben is zárva van az az ajtó. Nem mehetett le. |
+| `m.cellar.after` | Dani (magában) | Nem mondtam neki, hogy zárva van. |
+
+**`m.coal`** · feltétel: `cup`
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.coal` | Dani | Csupa szén a keze. A bögrén is ott a nyoma. |
+| `m.coal.answer` | Marci bácsi | Begyújtottam otthon. Szénnel fűtök, attól nem marad tiszta az ember keze. |
+| `m.coal.2` | Dani | A kabátja ujja is fekete. |
+| `m.coal.3` | Marci bácsi | Öreg kabát, öreg ember. Nem nézegetem magam a tükörben, fiam. |
+
+**`m.carbide`** · feltétel: `carbide`
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.carbide` | Dani | Karbidszaga van. A lámpájától? |
+| `m.carbide.answer` | Marci bácsi | Jó az orrod. A régi lámpámat hordom, az karbiddal megy. Nem fagy be, mint az elem. |
+| `m.carbide.2` | Dani | Maga is bányász volt? |
+| `m.carbide.3` | Marci bácsi | …Valaha. Itt valaha mindenki az volt. |
+
+**`m.boots`** · feltétel: `bootPrint`
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.boots` | Dani | Megmértem a délutáni nyomokat. A maga csizmájáé. Járt ma itt. |
+| `m.boots.answer` | Marci bácsi | …Jól van. Délután hoztam neki bejglit. |
+| `m.boots.2` | Dani | Erről eddig miért nem szólt? |
+| `m.boots.3` | Marci bácsi | Nem akartam, hogy rosszra gondolj. Beadtam az ajtón, és mentem is tovább. |
+
+**`m.out`** · feltétel: `m.boots` után
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.out` | Dani | És hogyan ment el? Kifelé nem vezet nyom. |
+| `m.out.answer` | Marci bácsi | Ahogy jöttem, a kapun át. Fúj a szél, biztos betemette. |
+| `m.out.after` | Dani (magában) | A befelé vezetőket nem temette be, a kifelé vezetőket igen? |
+
+**`m.go`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `m.go` | Dani | Rendben, menjünk. Keressük meg. |
+| `m.go.answer` | Marci bácsi | Jól van. Kezdjük a fáskamránál, ott szokott matatni esténként. |
 
 A `m.when` és a `m.boots` válasza ellentmond egymásnak. Ha mindkettő elhangzott, a naplóban a kettő egymás mellé kerül, külön magyarázat nélkül.
 
@@ -231,25 +318,26 @@ A beszélgetés a `search` alatt is folytatható, amíg Marci bácsi ott van.
 
 | Id | Szöveg |
 | --- | --- |
-| `clue.phoneCall.note` | A hágó járhatatlan. Reggelig nem jön segítség. |
-| `clue.cup.say` | Fekete ujjnyomok. |
-| `clue.cup.note` | Szénpor Marci bácsi bögréjén. |
-| `clue.carbide.say` | Ez a szag… mint a régi bányászlámpák. |
-| `clue.carbide.note` | Marci bácsinak karbidszaga van. |
-| `measure.old` | Harminc centi. A sarka csorba. |
-| `measure.marci` | Ez is harminc. |
-| `measure.own` | Huszonhat. Ez az enyém. |
-| `clue.bootPrint.say` | Ugyanaz a csorba. |
-| `clue.bootPrint.note` | A délutáni nyom Marci bácsi csizmájáé. |
-| `clue.bejgli.say` | Bejgli nincs sehol. |
-| `clue.bejgli.note` | Marci bácsi szerint délután bejglit hozott. Nincs a konyhában. |
-| `clue.woodshed.say` | Itt lógott a bányászlámpája. |
-| `clue.woodshed.note` | Papa bányászlámpája eltűnt. Ahová ment, ott sötét van. |
-| `clue.well.say` | Érintetlen a hó rajta. Hála istennek. |
-| `clue.well.note` | A kúthoz senki nem nyúlt. |
-| `search.marci1` | Marci bácsi: Biztos kölcsönadta valakinek. |
-| `search.marci2` | Marci bácsi: Nézzük meg a kutat is. |
-| `search.marci3` | Marci bácsi: Karácsonykor mindig sokáig ég nála a villany. Minden évben. |
+| `clue.phoneCall.note` | A segélyhívó szerint a hágó járhatatlan, reggelig senki nem jut fel. A kopogásról nem beszéltem nekik. |
+| `clue.cup.say` | Fekete ujjnyomok a bögrén. Ez szénpor. |
+| `clue.cup.note` | Szénpor és fekete ujjnyomok Marci bácsi bögréjén. |
+| `clue.carbide.say` | Ez a szag… mint a régi bányászlámpáké. Papa mesélt róluk, karbiddal égtek. |
+| `clue.carbide.note` | Marci bácsinak karbidszaga van, mint a régi bányászlámpáknak. |
+| `measure.old` | Harminc centi. A sarkából hiányzik egy darab. |
+| `measure.marci` | Ez is harminc. És ennek is csorba a sarka. |
+| `measure.own` | Huszonhat centi. Ez az enyém. |
+| `clue.bootPrint.say` | Ugyanaz a hossz, ugyanaz a csorba. Ez ugyanaz a csizma.<br>Marci bácsi járt itt délután. Miért nem mondta? |
+| `clue.bootPrint.note` | A délutáni lábnyom Marci bácsi csizmájáé: harminc centi, csorba sarokkal. Ő járt itt, mielőtt megjöttem. |
+| `clue.bejgli.say` | Üres a tál, és egy morzsa sincs körülötte. Ide ma senki nem hozott bejglit. |
+| `clue.bejgli.note` | Marci bácsi szerint délután bejglit hozott. A konyhában nyoma sincs. Akkor miért jött? |
+| `clue.woodshed.say` | Itt lógott Papa bányászlámpája. Most csak az üres szög van itt.<br>Lámpát az visz magával, aki sötét helyre készül. |
+| `clue.woodshed.note` | Papa bányászlámpája eltűnt a fáskamrából. Ahová ment, ott sötét van. |
+| `clue.well.say` | Érintetlen a hó a kút tetején. Hála istennek, ide nem eshetett be. |
+| `clue.well.note` | A kút fedelén érintetlen a hó. Papa nem járt erre. |
+| `search.marci1` | Marci bácsi: Biztos kölcsönadta valakinek. Antal sosem tudott nemet mondani. |
+| `search.marci2` | Marci bácsi: Nézzük meg a kutat is. Jobb, ha biztosan tudjuk. |
+| `search.marci3` | Marci bácsi: Karácsonykor mindig sokáig ég nála a villany. Minden évben.<br>Mintha várna valakit, aki sosem jön meg. |
+| `search.dani` | Dani (magában): Minden évben? Hiszen csak két éve lakik itt. |
 
 **[ÚJ]** Az eltűnt bányászlámpa. Antal magával vitte, amikor lement Pállal.
 
@@ -257,39 +345,93 @@ A beszélgetés a `search` alatt is folytatható, amíg Marci bácsi ott van.
 
 | Id | Ki | Szöveg |
 | --- | --- | --- |
-| `bye.marci1` | Marci bácsi | Ez a polgármester. Nekem mennem kell, éjszakás vagyok. |
-| `bye.marci2` | Marci bácsi | Maradj a házban, fiam. Bármit hallasz, ne menj le. |
-| `clue.heard.say` | Dani | Nem is mondtam, hogy hallottam valamit. |
-| `clue.heard.note` | napló | Marci bácsi tud a hangokról. Én nem szóltam róluk. |
+| `bye.1` | Marci bácsi | Ez a polgármester hókotrója. Nekem mennem kell, éjszakás vagyok. |
+| `bye.2` | Dani | Most hagy itt? Még meg se találtuk. |
+| `bye.3` | Marci bácsi | Mindent megnéztünk, amit sötétben lehet. Maradj a házban, fiam, és zárd be az ajtót. |
+| `bye.4` | Marci bácsi | És bármit hallasz az éjjel, ne menj le. |
+| `clue.heard.say` | Dani (magában) | Bármit hallok? Egy szóval sem mondtam neki, hogy hallottam valamit. |
+| `clue.heard.note` | napló | Marci bácsi óva intett attól, amit hallani fogok. Én egy szóval sem említettem neki a kopogást. |
 
 ### Gábor
 
 | Id | Ki | Szöveg |
 | --- | --- | --- |
-| `gabor.hello` | Gábor | Jó estét! Rácz Gábor, a polgármester. Öné az autó a falu végén? |
-| `gabor.dani1` | Dani | Az enyém. Eltűnt a nagyapám. |
-| `gabor.in` | Gábor | Antal bácsi? Ilyen időben? Bemehetek? |
-| `gabor.help` | Gábor | Reggel hozok embereket. Addig itt senki nem tehet semmit. |
-| `gabor.ask1` | Gábor | Iratokat nem hagyott itt? Régi bányapapírokat? |
-| `gabor.dani2` | Dani | Nem láttam. |
-| `gabor.ask2` | Gábor | A dolgozószobában sem? |
-| `gabor.dani3` | Dani | Az zárva van. |
-| `gabor.ask3` | Gábor | Az a kép ott magánál… elvihetném? Az üzem archívumába kellene. |
-| `gabor.dani4` | Dani | Nem. Ez a nagyapámé. |
-| `gabor.smile` | Gábor | Persze. Természetesen. |
-| `gabor.bye` | Gábor | Zárja be az ajtót. És ne kutakodjon egyedül. Még baja esik. |
-| `clue.papers.say` | Dani | Papáról egyszer kérdezett. A papírjairól háromszor. |
-| `clue.papers.note` | napló | A polgármestert Papa iratai érdeklik. |
+| `gabor.hello.1` | Gábor | Jó estét! Rácz Gábor vagyok, a polgármester. |
+| `gabor.hello.2` | Gábor | Egy autó áll a falu végén, félig már belepte a hó. Az öné? |
+| `gabor.hello.3` | Dani | Az enyém, elakadtam vele. Keresztes Dániel vagyok. Eltűnt a nagyapám, Antal. |
+| `gabor.hello.4` | Gábor | Antal bácsi? Ilyen időben? Ez szörnyű. Bemehetek egy percre? |
+| `gabor.hello.5` | Dani | A segélyhívó szerint reggelig senki nem jut fel ide. De magának van hókotrója. |
+| `gabor.hello.6` | Gábor | A falu utcáival elbírok, a hágóval én sem. Reggel hozok embereket, és átfésüljük az erdőt. |
+| `gabor.hello.7` | Gábor | Addig itt senki nem tehet semmit. Higgye el, nekem is nehéz ezt mondani. |
 
-Kérdések a `gabor.help` és a `gabor.ask1` között:
+Ezután a kérdések következnek:
 
-| Id | Feltétel | Dani | Gábor |
-| --- | --- | --- | --- |
-| `g.now` | – | Most kellene keresni. | Sötétben csak még valakit elveszítünk. |
-| `g.marci` | – | Ismeri Marci bácsit? | Az éjjeliőrt? Hogyne. Még apám vette fel. |
-| `g.mine` | – | Mi lesz a bányával? | Huszonhetedikén elárasztjuk. Akkor végre nyugalom lesz. |
-| `g.knock` | – | Kopogást hallottam a padló alól. | Régi ház. Hűlnek a csövek. |
-| `g.end` | – | Köszönöm, hogy jött. | *(folytatódik: `gabor.ask1`)* |
+**`g.now`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.now` | Dani | Reggelre megfagyhat. Most kellene keresni. |
+| `g.now.answer` | Gábor | Megértem. De sötétben, ebben a hóban csak még valakit elveszítünk. |
+| `g.now.2` | Gábor | Antal bácsi jobban ismeri ezt a környéket, mint bárki. Biztosan behúzódott valahová. |
+
+**`g.papa`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.papa` | Dani | Jól ismeri a nagyapámat? |
+| `g.papa.answer` | Gábor | Az egész falu ismeri. Aknász volt a bányában, amikor még az apám vezette az üzemet. |
+| `g.papa.2` | Gábor | Derék ember, de az utóbbi időben furcsákat mondogatott. |
+| `g.papa.3` | Dani | Miket? |
+| `g.papa.4` | Gábor | Régi történeteket a bányáról. Ebben a korban már összekeveredik, mi történt meg, és mi nem. |
+
+**`g.marci`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.marci` | Dani | Az előbb ment el innen Marci bácsi, a szomszéd. Ismeri? |
+| `g.marci.answer` | Gábor | Az éjjeliőrt? Hogyne. Még apám vette fel az üzemhez. |
+| `g.marci.2` | Gábor | Csendes ember, senki nem tud róla sokat. Apám októberben meghalt, én meg megtartottam. |
+| `g.marci.after` | Dani (magában) | Elmentek egymás mellett a kapuban, és nem is köszöntek. |
+
+**`g.mine`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.mine` | Dani | Mi lesz a régi bányával? |
+| `g.mine.answer` | Gábor | Huszonhetedikén elárasztjuk. Beszakadások, gáz, elhagyott vágatok, csak a baj van vele. |
+| `g.mine.2` | Dani | Három nap múlva? Az ünnepek alatt? |
+| `g.mine.3` | Gábor | Minél előbb, annál jobb. Akkor végre nyugalom lesz. |
+
+**`g.knock`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.knock` | Dani | Kopogást hallottam a padló alól. Három ütést, egymás után. |
+| `g.knock.answer` | Gábor | Régi ház ez. Éjszaka mindenfélét hallani benne. |
+| `g.knock.2` | Dani | Ez nem olyan volt. Túl szabályos. |
+| `g.knock.3` | Gábor | Hűlnek a csövek. Ennyi az egész. |
+
+**`g.end`** · feltétel: –
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `g.end` | Dani | Köszönöm, hogy benézett. Reggel várom. |
+
+A `g.end` után:
+
+| Id | Ki | Szöveg |
+| --- | --- | --- |
+| `gabor.ask.1` | Gábor | Még valami. Antal bácsi nem hagyott itt iratokat? Régi bányapapírokat, térképeket? |
+| `gabor.ask.2` | Dani | Nem láttam ilyesmit. Miért fontos ez most? |
+| `gabor.ask.3` | Gábor | Csak a bánya lezárásához kellenének. Tudja, a hivatal. A dolgozószobában sincs semmi? |
+| `gabor.ask.4` | Dani | Az zárva van, és nincs hozzá kulcsom. |
+| `gabor.ask.5` | Gábor | Értem. És az a kép ott magánál… elvihetném? Az üzem archívumába kellene. |
+| `gabor.ask.6` | Dani | Nem. Ez a nagyapámé. Amíg elő nem kerül, nálam marad. |
+| `gabor.ask.7` | Gábor | Persze. Természetesen. |
+| `gabor.ask.8` | Gábor | Zárja be utánam az ajtót, és várja meg a reggelt. |
+| `gabor.ask.9` | Gábor | És ne kutakodjon egyedül. Egy ilyen régi házban könnyen baja esik az embernek. |
+| `clue.papers.say` | Dani (magában) | Papáról egyszer kérdezett. A papírjairól háromszor. |
+| `clue.papers.note` | napló | A polgármestert jobban érdeklik Papa iratai, mint az, hogy hol van. A fényképet is el akarta vinni. |
 
 **[ÚJ]** „Hűlnek a csövek”: ugyanezt mondta az apja 1986-ban Antalnak. A 4. fejezetben, a diszpécserszalagnál nyer értelmet.
 
@@ -297,7 +439,7 @@ Kérdések a `gabor.help` és a `gabor.ask1` között:
 
 | Id | Szöveg |
 | --- | --- |
-| `alone.again` | Megint csend van. |
+| `alone.again` | Megint csend van. Ketten is jártak itt, és most kevesebbet értek, mint előtte. |
 | `lamp.see` | Valaki áll a kertben. |
 | `lamp.out` | Nem kialudt. Eloltották. |
 | `title.chapter2` | 2. fejezet: Nyomok a hóban |
@@ -306,16 +448,17 @@ Kérdések a `gabor.help` és a `gabor.ask1` között:
 
 | Id | Szöveg |
 | --- | --- |
-| `hint.phoneCall` | Az előszobában van egy telefon. |
-| `hint.doorbell` | Csöngettek. |
-| `hint.bootPrint` | Azok a nyomok a kapunál… vajon mekkorák? |
-| `hint.woodshed` | A fáskamrát még nem néztem meg. |
-| `hint.well` | A kút a kert másik oldalán van. |
-| `question.whoCame` | Ki járt itt délután? |
-| `question.howLeft` | Hogyan ment el, ha nincs nyoma? |
-| `question.papers` | Mi van Papa irataiban? |
-| `backDoor.no` | Azon most nem megyek ki. |
+| `hint.phoneCall` | Az előszobában van egy vezetékes telefon. Onnan tudok segítséget hívni. |
+| `hint.doorbell` | Csöngettek. Meg kellene néznem, ki az. |
+| `hint.bootPrint` | Azok a nyomok a kapunál… a mérőlécemmel meg tudnám nézni, mekkorák. |
+| `hint.woodshed` | A fáskamrát még nem néztem meg, a ház mellett. |
+| `hint.well` | A kút a kert másik oldalán van. Azt is meg kell néznem. |
+| `question.whoCame` | Ki járt itt délután, mielőtt megjöttem? |
+| `question.howLeft` | Hogyan ment el, ha kifelé nem vezet nyom? |
+| `question.papers` | Mi lehet Papa irataiban, ami a polgármesternek ennyire kell? |
+| `backDoor.no` | Azon most nem megyek ki. Arra csak a sötét van. |
 | `action.call` | Telefonál |
+| `action.coat` | Felveszi a kabátot |
 | `action.talk` | Beszél |
 | `action.measure` | Megmér |
 | `speaker.man` | Férfi |
@@ -336,13 +479,15 @@ Az 1. fejezet fekete képéről nyílik fel a kép: Dani a nappaliban áll, a k�
 
 ### 8.2 Csengő
 
-1. Egyetlen, túl hangos csengőszó a csendben.
+0. Marci bácsi az utcáról, a kapun át gyalog jön, kb. 40 mp alatt. A nappali ablakából látszik a lámpája. Aki kint elé megy vagy nyitott ajtóval várja, azt csengetés nélkül szólítja meg.
+1. Csengőszó a csendben.
 2. Az ajtóban sötét alak, alulról a lámpája világítja. Nem köszön. **3 mp-ig csak nézi Danit**, a lámpát lassan feljebb emeli.
 3. „…Jóságos ég.” Utána elmosolyodik, és bemutatkozik.
 4. A konyhába megy, a kisasztalra teszi a termoszt és a bögrét. Az ajtónál áll meg, háttal a kamrának. Ha a játékos a kamrába megy, a tekintetével követi.
 
 ### 8.3 Keresés
 
+- **Kabát:** Dani kabátja a fogason lóg, E-vel veszi fel, és a fejezet végéig rajta marad. (Az 1. fejezetben végig rajta van, a fogas ott üres.) Marci bácsi érkezése előtt kabát nélkül is kimehet. Amíg Marci bácsi bent van, kabát nélkül a bejárat nem nyílik, nyitott ajtón sem lehet kimenni, és minden próbálkozásra rászól. A „Menjünk.” után magától is szól, és csak akkor indul, ha Dani felvette.
 - Marci bácsi elöl megy a lámpával: bejárat → fáskamra → kút. Mindkét helyen megvárja a játékost, és addig nem indul tovább, amíg az nem nézte meg a helyet.
 - Ha a játékos másfelé megy, nem szól utána. Ha visszanéz, a lámpa fénye mindig felé fordul.
 - Friss nyomokat hagy, ezek mérhetők.
@@ -400,6 +545,7 @@ Mind saját szintézis (`tools/generate_audio.py`). A rádió végig néma. A b�
 - **Szereplők:** `src/world/characters/`. Csontvázas modell, egy anyag, legfeljebb 25 000 háromszög és két 2K textúra szereplőnként. A helyiség lámpáinak fényét ugyanúgy kapják, mint a tárgyak. Egyszerre legfeljebb kettő látszik.
 - **Útvonal:** kézzel kijelölt pontok a `config.ts`-ben. Ajtón áthaladáskor az ajtó kinyílik. Ha a játékos az útjában áll, a szereplő megáll és vár.
 - **Teljesítmény:** a `SPEC.md` 9.4 kerete változatlan. A teljes letöltés a 2. fejezettel együtt is 90 MB alatt marad.
+- **Dani teste belső nézetben** (`src/player/PlayerBody.ts`): láb és törzs, pulóverben vagy kabátban, fej és kéz nélkül. A lépést a `gait.ts` a megtett út szerint számolja, ezért a talp nem csúszik, és a lábnyomra esik. Árnyékot nem vet. A prológusban, a családi fotónál és a záró jelenetben rejtve van.
 
 ### Beszerzendő modellek
 

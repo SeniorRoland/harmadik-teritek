@@ -62,6 +62,9 @@ export const isTea = (p: PropBox): boolean => TEA.includes(p.model);
 const tea = (prop: (model: ModelId, place: Place, yaw: number, solid: boolean) => PropBox): PropBox[] =>
   [prop('thermos', PLACEMENTS.thermos, 180, false), prop('mug', PLACEMENTS.mug, -90, false)];
 
+/** Dani kabátja: a 2. fejezetben lóg a fogason, amíg fel nem veszi. */
+export const isCoat = (p: PropBox): boolean => p.model === 'winterCoat';
+
 /** Az összes modell helyettesítő doboza. A falra szerelt és az asztalon álló tárgyaknak nem lehet nekimenni. */
 export function propBoxes(): PropBox[] {
   const P = PLACEMENTS;
@@ -83,7 +86,7 @@ export function propBoxes(): PropBox[] {
     prop('stove', P.stove, -90),
     prop('pantryShelf', P.pantryShelf, 90),
     prop('bed', P.bed), prop('dresser', P.bedroomDresser, -90), prop('armchair', P.bedroomArmchair, 140),
-    hung('coatRack', P.coatRack, -90),
+    hung('coatRack', P.coatRack, -90), hung('winterCoat', P.winterCoat, -90),
     prop('washbasin', P.washbasin, -90), prop('toilet', P.toilet, -90), prop('showerTray', P.showerTray, -90),
     hung('showerHead', P.showerHead, -90), hung('bathroomMirror', P.bathroomMirror, -90),
     prop('telephone', P.telephone, 90, false), ...tea(prop),
@@ -137,11 +140,11 @@ export const familyPhotoBox = (): Box => centered(PLACEMENTS.familyPhoto, turned
 export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(SMALL_PROPS.cellarHook));
 
 /** A 2. fejezet megnézhető tárgyai. */
-export type ThingId = 'phone' | 'cup' | 'bejgli';
+export type ThingId = 'phone' | 'cup' | 'bejgli' | 'coat';
 export function thingTargets(): { thing: ThingId; box: Box }[] {
   const of = (model: ModelId) => propBoxes().find((p) => p.model === model)!.box, r = DECOR.cakePlate.radius * 2;
   return [
-    { thing: 'phone' as const, box: of('telephone') }, { thing: 'cup' as const, box: around([of('mug')]) },
+    { thing: 'phone' as const, box: of('telephone') }, { thing: 'coat' as const, box: of('winterCoat') }, { thing: 'cup' as const, box: around([of('mug')]) },
     { thing: 'bejgli' as const, box: standing(PLACEMENTS.cakePlate, [r, 0.03, r]) },
   ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
 }

@@ -1,7 +1,7 @@
 import { LinearFilter, NoColorSpace, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { LIGHTMAP } from '../config';
+import { FOOTPRINTS, LIGHTMAP, type SoleId } from '../config';
 import { SURFACE_IDS } from '../world/surfaces';
 import type { World } from '../world/World';
 import { MODELS, OPENING_IDS } from './assetManifest';
@@ -11,6 +11,8 @@ export type LightmapName = keyof typeof LIGHTMAP.layers;
 export interface LoadedAssets extends Record<LightmapName, Map<string, Texture>> {
   /** Mellszobrok a záró jelenethez és a fényképhez. */
   faces: Partial<Record<'dani' | 'antal', Object3D>>;
+  /** Dani teste belső nézethez. */
+  body: Object3D | undefined;
 }
 
 /**
@@ -27,6 +29,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
   const texture = (file: string) => attempt(file, () => textures.loadAsync(url(file)));
   const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>() };
   const faces: LoadedAssets['faces'] = {};
+  let body: Object3D | undefined;
 
   const jobs: Promise<void>[] = world.props.placeholders().map(async (id) => {
     const { file } = MODELS[id];
@@ -38,6 +41,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
     if (model) world.attachOpening(id, model);
   })());
+  jobs.push((async () => { body = (await attempt(MODELS.daniBody.file, () => gltf.loadAsync(url(MODELS.daniBody.file))))?.scene; })());
   for (const [who, { file }] of [['dani', MODELS.daniBust], ['antal', MODELS.antalBust]] as const) jobs.push((async () => {
     const model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
     if (model) faces[who] = model;
@@ -66,14 +70,15 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const [color, normal, rough] = await Promise.all(['color', 'normal', 'rough'].map((k) => texture(`textures/${id}_${k}.webp`)));
     if (color && normal && rough) world.surfaces.apply(id, { color, normal, rough });
   })());
-  jobs.push((async () => {
-    const [color, normal] = await Promise.all([texture('textures/footprint_color.webp'), texture('textures/footprint_normal.webp')]);
+  for (const [id, { texture: name }] of Object.entries(FOOTPRINTS.soles)) jobs.push((async () => {
+    const [color, normal] = await Promise.all([texture(`textures/${name}_color.webp`), texture(`textures/${name}_normal.webp`)]);
     if (!color || !normal) return;
     color.colorSpace = SRGBColorSpace;
     normal.colorSpace = NoColorSpace;
     color.anisotropy = normal.anisotropy = 8;
-    world.printMaterial.setValues({ map: color, normalMap: normal, color: 0xffffff });
-    world.printMaterial.needsUpdate = true;
+    const material = world.printMaterials[id as SoleId];
+    material.setValues({ map: color, normalMap: normal, color: 0xffffff });
+    material.needsUpdate = true;
   })());
   for (const name of ['house', 'ground'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
     const map = await texture(`textures/lightmap_${name}_${layer}.webp`);
@@ -88,5 +93,5 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
   let done = 0;
   await Promise.all(jobs.map((j) => j.then(() => onProgress(++done / jobs.length))));
   if (missing.length) console.warn(`Hiányzó fájlok, helyettesítő látvánnyal: ${missing.join(', ')}`);
-  return { ...lightmaps, faces };
+  return { ...lightmaps, faces, body };
 }

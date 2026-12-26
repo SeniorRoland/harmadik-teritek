@@ -1,5 +1,5 @@
 import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import { FOOTPRINTS as F, GROUND, HOUSE, PLAYER, STEP, YARD } from '../config';
+import { FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
 import { floorHeight } from './layout';
 import { OUTSIDE, roomAt } from './rooms';
 
@@ -9,7 +9,7 @@ export interface Print { x: number; z: number; yaw: number; side: 1 | -1 }
 /** Az érkező nyomai a kaputól a bejáratig. Kifelé vezető nyom nincs. */
 export function arrivalPrints(): Print[] {
   const out: Print[] = [];
-  const last = HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth + F.arrival[0] / 2;
+  const last = HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth + F.soles.marci.size[0] / 2;
   let side: 1 | -1 = 1;
   for (let z: number = YARD.gate.z, i = 0; z > last; z -= YARD.footprintStride, i++) {
     out.push({ x: YARD.gate.x + side * F.spread, z, yaw: -side * 0.09 + Math.sin(i * 2.7) * 0.04, side });
@@ -38,19 +38,23 @@ class PrintMesh {
   }
 }
 
-export const createPrintMaterial = (): MeshStandardMaterial => new MeshStandardMaterial({
+const createPrintMaterial = (): MeshStandardMaterial => new MeshStandardMaterial({
   color: 0x8d99b0, roughness: 0.95, transparent: true, opacity: 0.9, depthWrite: false,
   polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'footprint',
 });
+/** Talpanként egy anyag: a mintájuk a textúrában van. */
+export type PrintMaterials = Readonly<Record<SoleId, MeshStandardMaterial>>;
+export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial(), dani: createPrintMaterial() });
 
+/** A délutáni látogató nyomai: Marci bácsi csizmája. */
 export function createArrivalPrints(material: MeshStandardMaterial): InstancedMesh {
-  const prints = arrivalPrints(), mesh = new PrintMesh(prints.length, F.arrival, material);
+  const prints = arrivalPrints(), mesh = new PrintMesh(prints.length, F.soles.marci.size, material);
   prints.forEach((p, i) => mesh.set(i, p));
   mesh.object.name = 'arrivalPrints';
   return mesh.object;
 }
 
-/** Dani és a szereplők nyomai: járás közben keletkeznek, csak a hóban. */
+/** Egy ember nyomai, a saját talpával: járás közben keletkeznek, csak a hóban. */
 export class WalkPrints {
   readonly mesh: PrintMesh;
   private total = 0;
@@ -58,9 +62,9 @@ export class WalkPrints {
   private x = 0;
   private z = 0;
 
-  constructor(material = createPrintMaterial(), size: readonly [number, number] = F.player, name = 'playerPrints') {
-    this.mesh = new PrintMesh(YARD.maxPlayerPrints, size, material);
-    this.mesh.object.name = name;
+  constructor(sole: SoleId, material = createPrintMaterial()) {
+    this.mesh = new PrintMesh(YARD.maxPlayerPrints, F.soles[sole].size, material);
+    this.mesh.object.name = `${sole}Prints`;
   }
 
   get count(): number { return Math.min(this.total, YARD.maxPlayerPrints); }

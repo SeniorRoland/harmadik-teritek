@@ -5,6 +5,7 @@ import { rayToFigure } from '../../src/interact/Interactor';
 import { Speech } from '../../src/sequences/Speech';
 import { DIALOGUES } from '../../src/story/chapter2/dialogues';
 import { TEXTS2 } from '../../src/story/chapter2/texts.hu';
+import { partsOf, readingTime, SubtitleQueue } from '../../src/ui/SubtitleQueue';
 import type { Choice } from '../../src/ui/Choices';
 import { createWalk, doorInWay } from '../../src/world/characters/walk';
 
@@ -28,6 +29,20 @@ describe('mondatok egymás után', () => {
     expect(said[1]).toBe(`${TEXTS2['speaker.man']}: ${TEXTS2['marci.bell']}`);
     out.busy = false;
     expect(speech.busy).toBe(false);
+  });
+});
+
+describe('több részes szöveg', () => {
+  it('részenként jelenik meg; az eldobás a mostanit végigvárja', () => {
+    const q = new SubtitleQueue(), parts = partsOf('Első mondat.\nMásodik mondat.');
+    parts.forEach((p) => q.push(p));
+    expect(q.current).toBe('Első mondat.');
+    q.update(readingTime('Első mondat.') + 0.01);
+    expect(q.current).toBe('Második mondat.');
+    q.push('Régi.'); q.drop(); q.push('Új.');
+    expect(q.current).toBe('Második mondat.');
+    q.skip();
+    expect(q.current).toBe('Új.');
   });
 });
 

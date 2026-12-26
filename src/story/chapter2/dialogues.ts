@@ -19,28 +19,43 @@ export type Dialogue = readonly Question[];
 /** Ennyi mondat közül lehet egyszerre választani. */
 export const MAX_OFFERED = 4;
 
-const ask = (id: string, who: SpeakerId, more: Partial<Question> = {}, ...after: Line[]): Question =>
-  ({ id, textId: id, answer: [{ who, textId: `${id}.answer` }, ...after], ...more });
+/**
+ * Dani kérdése (`id`), az első válasz (`id.answer`), utána a beszélgetés folytatása: `dani` és `who` sorai (`id.2`, `id.3`…) sorrendben,
+ * a végén Dani gondolata (`id.after`).
+ */
+const ask = (id: string, who: SpeakerId, rest: readonly ('dani' | 'reply' | 'thought')[] = [], more: Partial<Question> = {}): Question => {
+  let last: SpeakerId = who;
+  const lines = rest.map((kind, i): Line => {
+    if (kind === 'thought') return { who: 'dani', textId: `${id}.after`, pause: 0.6, thought: true };
+    const speaker = kind === 'dani' ? 'dani' : who, line = { who: speaker, textId: `${id}.${i + 2}` } as const;
+    const changed = speaker !== last;
+    last = speaker;
+    return changed ? { ...line, pause: 0.4 } : line;
+  });
+  return { id, textId: id, answer: [{ who, textId: `${id}.answer` }, ...lines], ...more };
+};
 
 /** SPEC-2 7. fejezet. A sorrend egyben a felkínálás sorrendje. */
 export const DIALOGUES = {
   marci: [
-    ask('m.when', 'marci'),
-    ask('m.job', 'marci'),
-    ask('m.photo', 'marci', { sets: 'showedMarciPhoto' }, { who: 'dani', textId: 'm.photo.after', pause: 0.6 }),
-    ask('m.cellar', 'marci', { needs: ['cellarHook'] }),
-    ask('m.coal', 'marci', { needs: ['cup'] }),
-    ask('m.carbide', 'marci', { needs: ['carbide'] }),
-    ask('m.boots', 'marci', { needs: ['bootPrint'], sets: 'confrontedMarci' }),
-    ask('m.out', 'marci', { after: ['m.boots'] }, { who: 'dani', textId: 'm.out.after', pause: 0.6 }),
-    ask('m.go', 'marci', { ends: true }),
+    ask('m.when', 'marci', ['reply', 'dani', 'reply']),
+    ask('m.papa', 'marci', ['reply', 'dani', 'reply', 'thought']),
+    ask('m.job', 'marci', ['dani', 'reply', 'reply']),
+    ask('m.photo', 'marci', ['dani', 'reply', 'thought'], { sets: 'showedMarciPhoto' }),
+    ask('m.cellar', 'marci', ['reply', 'thought'], { needs: ['cellarHook'] }),
+    ask('m.coal', 'marci', ['dani', 'reply'], { needs: ['cup'] }),
+    ask('m.carbide', 'marci', ['dani', 'reply'], { needs: ['carbide'] }),
+    ask('m.boots', 'marci', ['dani', 'reply'], { needs: ['bootPrint'], sets: 'confrontedMarci' }),
+    ask('m.out', 'marci', ['thought'], { after: ['m.boots'] }),
+    ask('m.go', 'marci', [], { ends: true }),
   ],
-  /** A `gabor.help` és a `gabor.ask1` között (M11). */
+  /** A `gabor.hello` és a `gabor.ask` sorai között (M11). */
   gabor: [
-    ask('g.now', 'gabor'),
-    ask('g.marci', 'gabor'),
-    ask('g.mine', 'gabor'),
-    ask('g.knock', 'gabor', { sets: 'toldGaborKnock' }),
+    ask('g.now', 'gabor', ['reply']),
+    ask('g.papa', 'gabor', ['reply', 'dani', 'reply']),
+    ask('g.marci', 'gabor', ['reply', 'thought']),
+    ask('g.mine', 'gabor', ['dani', 'reply']),
+    ask('g.knock', 'gabor', ['dani', 'reply'], { sets: 'toldGaborKnock' }),
     { id: 'g.end', textId: 'g.end', answer: [], ends: true },
   ],
 } as const satisfies Record<string, Dialogue>;

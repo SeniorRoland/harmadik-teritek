@@ -40,7 +40,7 @@ export const reduceStory: StoryReducer = (state, event) => {
         ...withFlag(state, 'uiBlocking', event.on),
         cooldown: event.on ? state.cooldown : STORY.cooldownAfterUi,
       });
-    case 'tick': return tick(state, event.dt);
+    case 'tick': return tick(state, event.dt, event.talking);
     // A későbbi fejezetek eseményei itt nem számítanak.
     default: return keep(state);
   }
@@ -69,9 +69,9 @@ function finishedSequence(state: StoryState, id: string): StoryResult {
   }
 }
 
-function tick(prev: StoryState, dt: number): StoryResult {
+function tick(prev: StoryState, dt: number, talking?: boolean): StoryResult {
   if (prev.beat === 'end') return keep(prev);
-  const state = elapsed(prev, dt);
+  const state = elapsed(prev, dt, talking);
   if (state.flags['uiBlocking']) return keep(state);
 
   if (state.beat === 'aftermath') return callToWindow(prev.beatSeconds, state, dt);

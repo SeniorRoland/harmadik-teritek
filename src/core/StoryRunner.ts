@@ -47,10 +47,10 @@ export class StoryRunner {
   }
 
   /** Szünetben és nyitott napló mellett ne hívd. */
-  update(dt: number): void {
+  update(dt: number, talking = false): void {
     const done = this.sequencer.update(dt, this.out);
     if (done !== undefined) this.send({ type: 'sequence:done', id: done });
-    this.send({ type: 'tick', dt });
+    this.send({ type: 'tick', dt, talking });
   }
 
   private apply(result: { state: AnyStory; commands: (StoryCommand | Story2Command)[] }): void {
@@ -66,6 +66,7 @@ export class StoryRunner {
       case 'hintNotebook': break; // a napló az állapotból számolja, így betöltés után is látszik
       case 'setRadio': this.out.setRadio(command.on); break;
       case 'windowCall': this.out.effect('iceCrack'); break;
+      case 'approach': this.out.effect('approach'); break;
       case 'ring': this.out.effect('doorbell'); break;
       case 'callIn': this.out.effect('callIn'); break;
       case 'hintSound': this.out.hintSound(command.clue); break;

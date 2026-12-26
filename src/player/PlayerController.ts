@@ -21,21 +21,20 @@ export class PlayerController {
   eyeY: number = PLAYER.eyeHeight;
   /** A megtett út lépésekben: futva hosszabb egy lépés. A hang, a fejmozgás és a lábnyom ezt követi. */
   strides = 0;
-  private vx = 0;
-  private vz = 0;
+  readonly velocity = { x: 0, z: 0 };
 
   constructor(private readonly colliders: readonly CapsuleCollider[]) {}
 
-  get speed(): number { return Math.hypot(this.vx, this.vz); }
+  get speed(): number { return Math.hypot(this.velocity.x, this.velocity.z); }
 
-  private get strideLength(): number {
+  get strideLength(): number {
     const { walkSpeed, fastSpeed, strideLength, fastStrideLength } = PLAYER;
     return MathUtils.lerp(strideLength, fastStrideLength, MathUtils.clamp((this.speed - walkSpeed) / (fastSpeed - walkSpeed), 0, 1));
   }
 
   teleport(x: number, z: number): void {
     this.position.set(x, floorHeight(x, z), z);
-    this.vx = this.vz = 0;
+    this.velocity.x = this.velocity.z = 0;
     this.eyeY = this.position.y + PLAYER.eyeHeight;
   }
 
@@ -49,13 +48,13 @@ export class PlayerController {
     this.accelerate(h, input, yaw);
     const p = this.position;
     before.copy(p);
-    p.x += this.vx * h;
-    p.z += this.vz * h;
+    p.x += this.velocity.x * h;
+    p.z += this.velocity.z * h;
     if (!resolveAll(this.colliders, p)) p.copy(before);
     this.snapToGround();
     // A falba ütköző sebességrész elvész, a fallal párhuzamos megmarad.
-    this.vx = (p.x - before.x) / h;
-    this.vz = (p.z - before.z) / h;
+    this.velocity.x = (p.x - before.x) / h;
+    this.velocity.z = (p.z - before.z) / h;
     this.strides += (this.speed * h) / this.strideLength;
 
     const eye = p.y + (input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight);
@@ -71,12 +70,12 @@ export class PlayerController {
       tx = (-sin * input.forward + cos * input.right) * speed;
       tz = (-cos * input.forward - sin * input.right) * speed;
     }
-    const dx = tx - this.vx, dz = tz - this.vz;
+    const dx = tx - this.velocity.x, dz = tz - this.velocity.z;
     const gap = Math.hypot(dx, dz);
     const change = (length > 0 ? PLAYER.acceleration : PLAYER.deceleration) * h;
-    if (gap <= change) { this.vx = tx; this.vz = tz; } else {
-      this.vx += (dx / gap) * change;
-      this.vz += (dz / gap) * change;
+    if (gap <= change) { this.velocity.x = tx; this.velocity.z = tz; } else {
+      this.velocity.x += (dx / gap) * change;
+      this.velocity.z += (dz / gap) * change;
     }
   }
 

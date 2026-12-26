@@ -9,7 +9,7 @@ import type { Box } from './layout';
 import { createPast1994 } from './Past1994';
 import { RoomMaterials } from './RoomMaterials';
 import { roomAt } from './rooms';
-import { cellarHookBox, familyPhotoBox, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
+import { cellarHookBox, familyPhotoBox, isCoat, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
 
 interface Slot { parent: Group; boxes: PropBox[]; placeholder: Mesh }
 /** Átlátszó vagy túl apró tárgyak: az árnyékuk csak zavarna. */
@@ -26,6 +26,8 @@ export class Props {
   readonly past1994 = createPast1994();
   /** Marci bácsi termosza és bögréje: amíg le nem teszi, nincs ott. */
   readonly tea = new Group();
+  /** Dani kabátja a fogason. */
+  readonly coat = new Group();
   /** A keretes kép előlapja. A textúráját a `FamilyPhoto` adja. */
   readonly pictureFace = new MeshStandardMaterial({ color: 0x8d8070, roughness: 0.6 });
   /** Kézbe vehető tárgyak: vizsgálat közben eltűnnek a helyükről. */
@@ -38,13 +40,14 @@ export class Props {
 
   constructor() {
     this.object.name = 'props';
-    this.object.add(this.present, this.past1994, this.tea, this.small);
-    this.tea.visible = false;
+    this.object.add(this.present, this.past1994, this.tea, this.coat, this.small);
+    this.tea.visible = this.coat.visible = false;
     this.past1994.traverse((o) => { if (o instanceof Mesh) this.materials.track('living', o.material as Material); });
     const props = propBoxes();
-    this.reserve(props.filter((p) => !isTodayOnly(p) && !isTea(p) && !isSmall(p)), this.object);
+    this.reserve(props.filter((p) => !isTodayOnly(p) && !isTea(p) && !isCoat(p) && !isSmall(p)), this.object);
     this.reserve(props.filter(isSmall), this.small);
     this.reserve(props.filter(isTea), this.tea);
+    this.reserve(props.filter(isCoat), this.coat);
     this.reserve(props.filter(isTodayOnly), this.present);
     this.reserve(past1994Boxes().pieces, this.past1994);
 

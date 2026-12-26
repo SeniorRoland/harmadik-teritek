@@ -3,7 +3,7 @@ import { OPEN_QUESTIONS, REQUIRED_CLUES } from './chapter1/clues';
 import type { StoryState } from './types';
 
 /** Egy elhangzott kérdés és a rá kapott válasz. */
-export interface Said { ask: string; reply: string[] }
+export interface Said { ask: string; reply: string[]; /** Az előzővel együtt olvasandó, nem kerülhet külön oldalra. */ withPrevious?: true }
 
 /** A nyomozónapló tartalma, szövegazonosítókkal. */
 export interface ClueLog {

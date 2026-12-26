@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { PROLOGUE as P, SUBTITLE } from '../../src/config';
+import { PROLOGUE as P } from '../../src/config';
 import { Prologue, type PrologueEffect, type PrologueInput } from '../../src/sequences/Prologue';
 import { TEXTS } from '../../src/story/chapter1/texts.hu';
+import { readingTime } from '../../src/ui/SubtitleQueue';
 import { roadCenter } from '../../src/world/road';
 
 const EAST = -Math.PI / 2, WEST = Math.PI / 2;
@@ -9,7 +10,7 @@ const EAST = -Math.PI / 2, WEST = Math.PI / 2;
 function setup() {
   const said: string[] = [], effects: PrologueEffect[] = [];
   const p = new Prologue({ say: (id) => said.push(id), effect: (e) => effects.push(e) });
-  const at: PrologueInput = { x: P.stop.x, z: P.stop.z + P.exit.side, yaw: EAST, throttle: 0 };
+  const at: PrologueInput = { x: P.stop.x, z: P.stop.z + P.exit.side, yaw: EAST, throttle: 0, talking: false };
   const run = (seconds: number, throttle = 0) => { for (let i = 0; i < Math.round(seconds * 20); i++) p.update(0.05, { ...at, throttle }); };
   p.start();
   const drive = () => run(P.drive.cruise + P.drive.brake + 0.1);
@@ -19,15 +20,15 @@ function setup() {
 }
 
 describe('prológus', () => {
-  it('fekete képről indul, kb. 30 mp vezetés után a falu határában áll meg', () => {
+  it('fekete képről indul, kb. 45 mp vezetés után a falu határában áll meg', () => {
     const s = setup();
     expect(s.p.darkness).toBe(1);
     s.run(4);
     expect([s.p.phase, s.p.darkness]).toEqual(['drive', 0]);
     expect(s.p.car.speed).toBeCloseTo(P.drive.speed);
-    s.run(24);
+    s.run(P.drive.cruise + P.drive.brake - 5);
     expect(s.p.phase).toBe('drive');
-    s.run(3);
+    s.run(1.2);
     expect([s.p.phase, s.p.car.speed]).toEqual(['stuck', 0]);
     expect(s.p.car.x).toBeCloseTo(P.stop.x);
     expect(s.p.car.z).toBeCloseTo(P.stop.z);
@@ -38,14 +39,14 @@ describe('prológus', () => {
     expect(s.said).toEqual(['prologue.when', 'prologue.who', 'prologue.where', 'prologue.why', 'prologue.surprise']);
     // Egyik mondat sem torlódik a következőre, és az elakadásig mind elolvasható.
     lines.forEach(([id, at], i) => {
-      const end = at + SUBTITLE.baseTime + TEXTS[`prologue.${id}`]!.length * SUBTITLE.perCharacter;
+      const end = at + readingTime(TEXTS[`prologue.${id}`]!);
       expect(end, id).toBeLessThanOrEqual(lines[i + 1]?.[1] ?? P.drive.cruise + P.drive.brake);
     });
   });
   it('az autó végig az úton halad, ugrás nélkül', () => {
     const s = setup();
     let { x } = s.p.car;
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < (P.drive.cruise + P.drive.brake) * 20; i++) {
       s.run(0.05);
       expect(s.p.car.x - x).toBeGreaterThanOrEqual(0);
       expect(s.p.car.x - x).toBeLessThan(P.drive.speed * 0.05 + 0.01);
@@ -108,7 +109,9 @@ describe('prológus', () => {
     expect(s.p.phase, 'az első pillanatban még nem csukható be').toBe('sms');
     s.run(P.readAtLeast); s.p.act(); s.run(1);
     expect([s.p.phase, s.p.phone, s.p.frozen, s.said.slice(-2)]).toEqual(['walk', 0, false, ['prologue.invited', 'prologue.onFoot']]);
-    s.at.x = P.stop.x + P.leaveAt + 0.1; s.run(P.cut / 2);
+    s.at.x = P.stop.x + P.leaveAt + 0.1; s.at.talking = true; s.run(2);
+    expect(s.p.phase, 'amíg Dani beszél, nem vált a kép').toBe('walk');
+    s.at.talking = false; s.run(P.cut / 2);
     expect(s.p.darkness).toBeGreaterThan(0.3);
     s.run(P.cut);
     expect([s.p.phase, s.p.darkness, s.p.title, s.p.frozen]).toEqual(['title', 1, true, true]);

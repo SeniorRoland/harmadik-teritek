@@ -2,6 +2,8 @@
 
 Használat: blender -b --factory-startup -P tools/convert_characters.py -- marci [--preview <mappa>]
 Utána: npm run assets -- --webp marci
+Dani teste belső nézethez: -- dani_body (a dani_bust mappa fájljaiból, fej és mozgás nélkül; a lábát a játék mozgatja),
+és a kabátja: magán a testen, meg külön a fogasra (winter_coat).
 A kész modell origója a talpak között van, az arca +Z felé néz (glTF). Az öltözék saját készítés.
 """
 import glob
@@ -15,6 +17,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 ROOT = 'assets-src/models'
 # A mozgás neve a játékban: (fájl, hány képkockánként tartjuk meg). A forrás 30 képkocka/mp.
@@ -638,6 +641,248 @@ def convert(name, shots):
     print(f'{name}: {sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)} háromszög')
 
 
+def weave():
+    """Vastag, sötét szövet: halvány sávolykötés, foltos kopással."""
+    size = 512
+    y, x = np.mgrid[0:size, 0:size]
+    height = 0.5 + 0.5 * np.sin((x + y) * 2 * np.pi / 16) * np.sin((x - y) * 2 * np.pi / 64)
+    height += 0.35 * np.random.default_rng(4).random((size, size))
+    # Az ismétlődés miatt a folt is körbeér.
+    spots = sum(np.sin(2 * np.pi * (x * a + y * b) / size + c) for a, b, c in ((1, 2, 0.4), (3, -1, 1.9), (2, 3, 4.1), (-4, 3, 2.7))) / 4
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 0.7
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 0.7
+    n = np.dstack([-dx, -dy, np.ones_like(dx)])
+    n = n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
+    shade = (0.8 + 0.16 * height + 0.07 * spots)[..., None]
+    out = []
+    for name, rgb in (('coat_color', shade * np.array(COAT['color'])), ('coat_normal', n)):
+        image = bpy.data.images.new(name, size, size)
+        image.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1), np.ones((size, size))]).astype(np.float32).ravel())
+        image.update()
+        image.pack()
+        out.append(image)
+    return out
+
+
+# Dani télikabátja, méterben. A `cut` alatt a szoknyarész már nem a pulóver hálóját követi.
+COAT = {'color': (0.24, 0.27, 0.30), 'puff': 0.022, 'cut': 1.03, 'hem': 0.66, 'rows': 6, 'flare': 0.045, 'buttons': (1.41, 1.30, 1.18, 1.06, 0.94), 'tile': 0.22}
+
+
+def strip(mesh, faces):
+    drop = {f.index for f in faces}
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in drop], context='FACES')
+    bm.to_mesh(mesh.data)
+    bm.free()
+
+
+def winter_coat(rig, body, name, sleeves):
+    """A pulóver hálójából: kifelé tolva, combközépig meghosszabbítva, elöl gombolással. A `sleeves` hosszú ujjat ad."""
+    coat = bpy.data.objects.new(name, body.data.copy())
+    bpy.context.scene.collection.objects.link(coat)
+    for g in body.vertex_groups:
+        coat.vertex_groups.new(name=g.name)
+    coat.parent = rig
+    coat.data.name = name
+    names = {g.index: g.name for g in coat.vertex_groups}
+    index = {g.name: g.index for g in coat.vertex_groups}
+    skin = {i for i, n in names.items() if any(k in n for k in ('Hand', 'Finger'))}
+    arm = {i for i, n in names.items() if any(k in n for k in ('Hand', 'Finger', 'Forearm'))}
+    bm = bmesh.new()
+    bm.from_mesh(coat.data)
+    weights = bm.verts.layers.deform.active
+    cut = {v for v in bm.verts if sum(w for g, w in v[weights].items() if g in (skin if sleeves else arm)) > 0.5}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if all(v in cut for v in f.verts)], context='FACES')
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+    if sleeves:
+        # Egyenes mandzsetta a csukló előtt.
+        for side, sign in (('L', 1), ('R', -1)):
+            bones = rig.data.bones
+            elbow, wrist = bones[f'Bip01 {side} Forearm'].head_local, bones[f'Bip01 {side} Hand'].head_local
+            along = (wrist - elbow).normalized()
+            part = [f for f in bm.faces if f.calc_center_median().x * sign > elbow.x * sign * 0.95]
+            bmesh.ops.bisect_plane(bm, geom=list({v for f in part for v in f.verts} | {e for f in part for e in f.edges}) + part, plane_co=wrist - along * 0.035, plane_no=along, clear_outer=True)
+    # A leengedett karnál sem ér a derékig a vágás: csak a törzs közelében vágunk.
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, COAT['cut']), plane_no=(0, 0, 1), clear_inner=True)
+    bm.normal_update()
+    push = {v: v.normal.copy() for v in bm.verts}
+    for v, n in push.items():
+        v.co += n * COAT['puff']
+        if abs(v.co.z - COAT['cut']) < COAT['puff']:
+            v.co.z = COAT['cut']
+    rim = [e for e in bm.edges if e.is_boundary and all(abs(v.co.z - COAT['cut']) < 1e-4 for v in e.verts)]
+    # Csak a legnagyobb kör kell: a zsebek belső lapjai is adhatnak élt.
+    loops, left = [], set(rim)
+    while left:
+        loop, stack = set(), [left.pop()]
+        while stack:
+            e = stack.pop()
+            loop.add(e)
+            for v in e.verts:
+                for o in v.link_edges:
+                    if o in left:
+                        left.remove(o)
+                        stack.append(o)
+        loops.append(loop)
+    ring = list(max(loops, key=lambda l: sum(e.calc_length() for e in l)))
+    middle = sum((v.co.y for e in ring for v in e.verts)) / (2 * len(ring))
+    for row in range(1, COAT['rows'] + 1):
+        t = row / COAT['rows']
+        new = bmesh.ops.extrude_edge_only(bm, edges=ring)['geom']
+        ring = [g for g in new if isinstance(g, bmesh.types.BMEdge)]
+        for v in (g for g in new if isinstance(g, bmesh.types.BMVert)):
+            v.co.z = COAT['cut'] + (COAT['hem'] - COAT['cut']) * t
+            out = Vector((v.co.x, v.co.y - middle, 0))
+            v.co += out.normalized() * (COAT['flare'] / COAT['rows']) * (1.6 - t)
+            side = min(1, max(0, 0.5 + v.co.x / 0.2))
+            leg = 0.6 * min(1, max(0, (0.95 - v.co.z) / 0.25))
+            w = v[weights]
+            w.clear()
+            w[index['Bip01 Pelvis']] = 1 - leg
+            w[index['Bip01 L Thigh']] = leg * side
+            w[index['Bip01 R Thigh']] = leg * (1 - side)
+    # Felhajtás alul, hogy a szegélynek vastagsága legyen.
+    new = bmesh.ops.extrude_edge_only(bm, edges=ring)['geom']
+    for v in (g for g in new if isinstance(g, bmesh.types.BMVert)):
+        out = Vector((v.co.x, v.co.y - middle, 0)).normalized()
+        v.co += -out * 0.014 + Vector((0, 0, 0.03))
+    # Gombolás: keskeny, kiemelkedő sáv a kabát elején, rajta gombok.
+    tree = BVHTree.FromBMesh(bm)
+    near = KDTree(len(bm.verts))
+    bm.verts.ensure_lookup_table()
+    for i, v in enumerate(bm.verts):
+        near.insert(v.co, i)
+    near.balance()
+    kept = [dict(v[weights].items()) for v in bm.verts]
+
+    def front(x, z):
+        hit = tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0]
+        return hit.y if hit else 0
+
+    def add(co):
+        v = bm.verts.new(co)
+        for g, w in kept[near.find(co)[1]].items():
+            v[weights][g] = w
+        return v
+    steps, half = 16, 0.034
+    rows = []
+    for i in range(steps + 1):
+        z = 1.445 + (COAT['hem'] + 0.004 - 1.445) * i / steps
+        y = min(front(x, z) for x in (-half, 0, half))
+        rows.append([add(Vector((x, y + d, z))) for x, d in ((-half, 0.012), (-half + 0.003, -0.007), (half - 0.003, -0.007), (half, 0.012))])
+    for a, b in zip(rows, rows[1:]):
+        for i in range(3):
+            bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
+    dark = []
+    for z in COAT['buttons']:
+        y = min(front(x, z) for x in (-half, 0, half)) - 0.007
+        rim_ = [add(Vector((0.012 * math.cos(a), y - 0.004, z + 0.012 * math.sin(a)))) for a in (i * math.tau / 10 for i in range(10))]
+        base = [add(Vector((v.co.x * 1.15, y + 0.002, z + (v.co.z - z) * 1.15))) for v in rim_]
+        dark.append(bm.faces.new(rim_))
+        dark += [bm.faces.new((base[i], base[(i + 1) % 10], rim_[(i + 1) % 10], rim_[i])) for i in range(10)]
+    bmesh.ops.recalc_face_normals(bm, faces=dark)
+    uv = bm.loops.layers.uv.active
+    bm.normal_update()
+    for f in bm.faces:
+        f.smooth = True
+        f.material_index = 0
+        flat = abs(f.normal.y) >= abs(f.normal.x)
+        for l in f.loops:
+            c = l.vert.co
+            l[uv].uv = ((c.x if flat else c.y) / COAT['tile'], c.z / COAT['tile'])
+    for f in dark:
+        f.material_index = 1
+    bm.to_mesh(coat.data)
+    bm.free()
+    color, normal = weave()
+    coat.data.materials.clear()
+    cloth = paint('coat', 0.95, image=color, normal=normal)
+    # A nyakán és a szegélyén a belseje is látszik.
+    cloth.use_backface_culling = False
+    coat.data.materials.append(cloth)
+    coat.data.materials.append(paint('coat_button', 0.5, color=(0.02, 0.018, 0.016)))
+    coat.modifiers.new('Armature', 'ARMATURE').object = rig
+    return coat
+
+
+def hanging_coat(rig, coat):
+    """Ugyanaz a kabát a fogason: leengedett ujjal, ellapulva, csontok nélkül."""
+    for side, sign in (('L', 1), ('R', -1)):
+        for bone, target in ((f'Bip01 {side} UpperArm', Vector((sign * 0.16, -0.02, -1))), (f'Bip01 {side} Forearm', Vector((sign * 0.03, -0.12, -1)))):
+            pb = rig.pose.bones[bone]
+            bpy.context.view_layer.update()
+            child = next(c for c in pb.children if any(k in c.name for k in ('Forearm', 'Hand')))
+            now = (child.head - pb.head).normalized()
+            turn = now.rotation_difference(target.normalized()).to_matrix().to_4x4()
+            pb.matrix = Matrix.Translation(pb.head) @ turn @ Matrix.Translation(-pb.head) @ pb.matrix
+    bpy.context.view_layer.update()
+    data = bpy.data.meshes.new_from_object(coat.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    top = max(v.co.z for v in data.vertices)
+    for v in data.vertices:
+        c = v.co
+        down = (top - c.z) / (top - COAT['hem'])
+        # Lefelé egyre több hosszanti ránc.
+        fold = 0.012 * down * math.sin(c.x * 42 + 1.3) + 0.006 * down * math.sin(c.x * 95)
+        c.y = c.y * 0.5 + fold
+        # A vállai leesnek a kampó két oldalán.
+        c.z -= 0.55 * max(0, abs(c.x) - 0.06) * (1 - down) ** 2
+        c.x *= 0.86
+    o = bpy.data.objects.new('winter_coat', data)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+def export(name, objects, target):
+    out = f'{ROOT}/{name}'
+    os.makedirs(out, exist_ok=True)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objects:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=f'{out}/{target}.gltf', export_format='GLTF_SEPARATE', export_image_format='AUTO', export_animations=False, use_selection=True)
+    print(name, {o.name: (sum(len(p.vertices) - 2 for p in o.data.polygons), [round(v, 3) for v in o.dimensions]) for o in objects if o.type == 'MESH'})
+
+
+def first_person(name, source):
+    """A játékos saját teste: a feje nem kell, mert a szeme helyén a kamera van. A keze sincs benne."""
+    folder = f'{ROOT}/{source}'
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=glob.glob(f'{folder}/*.fbx')[0])
+    mesh = next(o for o in bpy.data.objects if o.type == 'MESH')
+    rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
+    upright(rig, mesh)
+    for a in list(bpy.data.actions):
+        bpy.data.actions.remove(a)
+    body = next(i for i, m in enumerate(mesh.data.materials) if m.name.endswith('_body'))
+    # A fogason lógó kabát hosszú ujjához a teljes kar kell.
+    whole = mesh.copy()
+    whole.data = mesh.data.copy()
+    bpy.context.scene.collection.objects.link(whole)
+    strip(whole, [f for f in whole.data.polygons if f.material_index != body])
+    # A keze egyelőre nem látszik: az alkar és a kézfej is kimarad.
+    hands = {g.index for g in mesh.vertex_groups if any(k in g.name for k in ('Forearm', 'Hand', 'Finger'))}
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    weights = bm.verts.layers.deform.active
+    hand = {v for v in bm.verts if sum(w for g, w in v[weights].items() if g in hands) > 0.5}
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != body or all(v in hand for v in f.verts)], context='FACES')
+    for f in bm.faces:
+        f.material_index = 0
+    bm.to_mesh(mesh.data)
+    bm.free()
+    cloth = paint('body', 0.9, image=picture(folder, '*_body_color'), normal=picture(folder, '*_body_normal'))
+    mesh.data.materials.clear()
+    mesh.data.materials.append(cloth)
+    mesh.name = 'body'
+    worn_coat = winter_coat(rig, mesh, 'coat', False)
+    export(name, [rig, mesh, worn_coat], 'character')
+    hung = hanging_coat(rig, winter_coat(rig, whole, 'long', True))
+    export('winter_coat', [hung], 'winter_coat')
+
+
 args = sys.argv[sys.argv.index('--') + 1:]
 target = args[args.index('--preview') + 1] if '--preview' in args else None
-convert(args[0], target)
+if args[0] == 'dani_body':
+    first_person(args[0], 'dani_bust')
+else:
+    convert(args[0], target)

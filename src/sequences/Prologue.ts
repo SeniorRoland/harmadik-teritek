@@ -7,8 +7,8 @@ export type ProloguePhase =
 export type PrologueEffect = 'stall' | 'getOut' | 'takeTriangle' | 'putTriangle' | 'beep' | 'arrive';
 
 export interface PrologueOutput { say(textId: string): void; effect(id: PrologueEffect): void }
-/** A játékos helye és nézésiránya, meg a gáz: előre 1, hátra −1. */
-export interface PrologueInput { x: number; z: number; yaw: number; throttle: number }
+/** A játékos helye és nézésiránya, meg a gáz: előre 1, hátra −1. `talking`: felirat látszik. */
+export interface PrologueInput { x: number; z: number; yaw: number; throttle: number; talking: boolean }
 
 /** Az autó állapota. `yaw`: elfordulás a +X iránytól; `spin`: a kipörgő kerék, 0..1; `rev`: fordulatszám, 0..1. */
 export interface CarPose { x: number; z: number; yaw: number; roll: number; pitch: number; lift: number; speed: number; steer: number; spin: number; rev: number; travelled: number }
@@ -112,7 +112,8 @@ export class Prologue {
       case 'placed': if (this.time >= P.beepAfter) { this.go('beep'); this.out.effect('beep'); } break;
       case 'beep': if (this.time >= P.phoneAfter) this.go('sms'); break;
       case 'sms': if (this.time >= P.readAtMost) this.act(); break;
-      case 'walk': if (input.x > P.stop.x + P.leaveAt) this.go('out'); break;
+      // Dani végigmondja a gondolatait, a cím csak utána jön.
+      case 'walk': if (input.x > P.stop.x + P.leaveAt && !input.talking) this.go('out'); break;
       case 'out': if (this.time >= P.cut) { if (this.skipped) this.arrive(); else this.go('title'); } break;
       case 'title': if (this.time >= P.title) this.arrive(); break;
       case 'arrived': if (this.time >= P.open) this.stop(); break;

@@ -60,8 +60,8 @@ describe('lábnyomok', () => {
     });
   });
   it('Dani nyoma kisebb, csak havon marad, és 400 után a legrégebbi tűnik el', () => {
-    expect(FOOTPRINTS.player[0]).toBeLessThan(FOOTPRINTS.arrival[0]);
-    const prints = new WalkPrints();
+    expect(FOOTPRINTS.soles.dani.size[0]).toBeLessThan(FOOTPRINTS.soles.marci.size[0]);
+    const prints = new WalkPrints('dani');
     const walk = (x: number, z: number, d: number) => prints.update(x, z, d / 0.7);
     walk(6, 20, 0);
     for (let i = 1; i <= 10; i++) walk(6, 20 - i * 0.35, i * 0.35);
@@ -71,8 +71,16 @@ describe('lábnyomok', () => {
     for (let i = 1; i <= 1000; i++) walk(i % 2 ? 10 : 10.5, 15, 7 + i * 0.7);
     expect(prints.count).toBe(YARD.maxPlayerPrints);
   });
+  it('mindenkinek saját talpa van: a mintája és a mérete is más', () => {
+    const soles = Object.values(FOOTPRINTS.soles);
+    expect(new Set(soles.map((s) => s.texture)).size).toBe(soles.length);
+    expect(new Set(soles.map((s) => s.size[0])).size).toBe(soles.length);
+    const files = Object.keys(import.meta.glob('../../public/textures/footprint*.webp'));
+    for (const { texture } of soles) for (const kind of ['color', 'normal']) expect(files).toContain(`../../public/textures/${texture}_${kind}.webp`);
+  });
   it('Marci bácsi nyoma a kaputól az ajtóig tart, bent nincs', () => {
-    const boots = new WalkPrints(undefined, FOOTPRINTS.arrival), length = CHAPTER2.fromGate[0].z - CHAPTER2.door.z;
+    const boots = new WalkPrints('marci'), path = CHAPTER2.fromGate;
+    const length = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i]!.x, p.z - path[i]!.z), 0);
     boots.trail(CHAPTER2.fromGate, CHARACTER.stride);
     const arrived = boots.count;
     expect(arrived).toBeGreaterThan((length - 1.5) / CHARACTER.stride);

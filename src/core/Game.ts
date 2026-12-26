@@ -7,6 +7,7 @@ import { type Extras, Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
 import { createInspectMaterials } from '../interact/photoTextures';
 import { verticalFov } from '../player/fov';
+import { PlayerBody } from '../player/PlayerBody';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
 import { FamilyPhoto } from '../render/FamilyPhoto';
@@ -70,7 +71,7 @@ export class Game {
   readonly player = new PlayerController(this.world.colliders);
   readonly audio = new AudioEngine(this.camera, this.world);
   readonly story = new StoryRunner({
-    say: (id) => this.subtitles.say(id),
+    say: (id) => { if (id.startsWith('clue.')) this.subtitles.sayClue(id); else this.subtitles.say(id); },
     save: (state) => this.save(state),
     effect: (id) => this.effect(id),
     setRadio: (on) => this.director.setRadio(on),
@@ -110,6 +111,7 @@ export class Game {
   private readonly lighting = new Lighting(this.scene);
   private readonly village = new Village(this.world.surfaces);
   private readonly dust = new Dust();
+  readonly body = new PlayerBody();
   readonly prologue = new PrologueStage(this.world, this.camera, {
     say: (id) => this.subtitles.say(id),
     effect: (id) => {
@@ -149,7 +151,7 @@ export class Game {
   private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.scene.add(this.world.object, this.village.object, this.prologue.object, this.dust.object, this.audio.object, this.camera, this.reflection.glass);
+    this.scene.add(this.world.object, this.village.object, this.prologue.object, this.dust.object, this.audio.object, this.camera, this.body.object, this.reflection.glass);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
@@ -193,7 +195,7 @@ export class Game {
 
   private async load(): Promise<void> {
     const { renderer } = this.pipeline;
-    const { house, ground, faces } = await loadAssets(this.world, (done) => this.menu.setProgress(done * 0.95));
+    const { house, ground, faces, body } = await loadAssets(this.world, (done) => this.menu.setProgress(done * 0.95));
     if (house.has(BASE_LAYER)) {
       this.lighting.useBaked();
       const walls = new LightmapMixer(house, LIGHTMAP.fill);
@@ -220,6 +222,8 @@ export class Game {
     if (faces.dani && faces.antal && !this.plain) this.developPhoto(faces.dani, faces.antal);
     if (faces.dani) this.reflection.attach(faces.dani);
     this.applyLamps();
+    if (body) this.body.attach(body);
+    this.body.update(0, this.player, this.camera.position, 0, 0, this.world.probes, this.world.shownLamps());
     await renderer.compileAsync(this.scene, this.camera);
     if (!this.plain) this.reflection.warm(renderer, this.camera);
     this.capturePhoto();
@@ -300,6 +304,7 @@ export class Game {
         this.probe?.update(delta);
       }
       this.placeCamera();
+      this.moveBody(this.paused ? 0 : delta);
       this.world.animate(delta, this.camera.position, innerHeight * this.pipeline.renderer.getPixelRatio(), this.reflecting, this.closing?.flare);
       this.prologue.animate(delta);
       this.village.update(delta, isInsideHouse(this.camera.position.x, this.camera.position.z, 0));
@@ -331,15 +336,17 @@ export class Game {
   update(delta: number): void {
     if (this.notebook.isOpen) return;
     const dt = Math.min(delta, PHYSICS.maxFrameDelta);
+    this.syncCoat();
     if (this.opening && !this.open(dt)) return;
     this.updatePrologue(dt);
     this.readMove();
     this.world.update(dt, this.player, this.move, this.yaw);
+    this.stage.holdInside(this.player.position);
     this.zones.update(this.player.position.x, this.player.position.z);
     this.director.update();
     this.audio.update(dt, this.player.position.x, this.player.position.z);
     this.dust.update(dt);
-    if (this.trial) this.trial.update(dt); else this.story.update(dt);
+    if (this.trial) this.trial.update(dt); else this.story.update(dt, this.subtitles.busy);
     this.stage.update(dt);
     this.subtitles.update(dt);
     if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
@@ -366,7 +373,7 @@ export class Game {
     const { state } = this.story;
     if (isSecond(beat)) {
       const from = isChapter2(state) ? state : initialChapter2();
-      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: false } });
+      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: false, coat: from.flags['coat'] === true || !['call', 'alone', 'doorbell', 'marci'].includes(beat) } });
     } else this.story.start({ ...(isChapter2(state) ? initialStory() : state), beat, beatSeconds: 0, armedSeconds: 0 });
     this.syncPrologue();
   }
@@ -398,7 +405,7 @@ export class Game {
     const { prologue, player, input } = this;
     if (!prologue.active) return;
     const { reading } = prologue;
-    prologue.update(dt, player.position, this.yaw, input.axis('KeyS', 'KeyW'), this.settings.reduceFlicker);
+    prologue.update(dt, player.position, this.yaw, input.axis('KeyS', 'KeyW'), this.subtitles.busy, this.settings.reduceFlicker);
     if (prologue.onSite) this.director.drive(prologue.seated ? prologue.car : undefined);
     if (prologue.reading !== reading) this.hud.setVisible(!prologue.reading);
   }
@@ -456,6 +463,7 @@ export class Game {
 
   private effect(id: SequenceEffect): void {
     if (id === LOAD_MARCI_AT) void this.stage.load();
+    if (id === 'approach') this.stage.approach();
     if (id === 'doorbell') this.stage.ring();
     if (id === 'callIn') this.stage.callIn();
     this.director.effect(id);
@@ -598,7 +606,7 @@ export class Game {
       return;
     }
     if (this.notebook.isOpen) {
-      if (code === 'Tab' || code === 'KeyE') this.closeNotebook();
+      if (code === 'Tab' || code === 'KeyE') this.closeNotebook(); else this.notebook.press(code);
     } else if (this.inspector.active) {
       if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
     } else if (this.align.active) {
@@ -615,6 +623,7 @@ export class Game {
     else if (lamp) {
       this.switchLamp(lamp);
     } else if (door) {
+      if (this.stage.refuses(door)) return;
       if (!door.toggle()) {
         this.director.locked(door);
         if (second && door.id === 'back' && !this.subtitles.busy) this.subtitles.say('backDoor.no');
@@ -677,6 +686,15 @@ export class Game {
     }
   }
 
+  /** Az 1. fejezetben végig rajta van a kabát, a 2.-ban a fogason lóg, amíg fel nem veszi. */
+  private syncCoat(): void {
+    const { state } = this.story, worn = !isChapter2(state) || state.flags['coat'] === true, { coat } = this.world.props;
+    this.body.wearCoat(worn);
+    if (coat.visible !== worn) return;
+    coat.visible = !worn;
+    this.world.shadowsDirty = true;
+  }
+
   private readMove(): void {
     const { input, move } = this;
     const free = !this.inspector.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen;
@@ -697,7 +715,7 @@ export class Game {
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = this.target?.person ? 'action.talk' : this.target?.thing === 'phone' ? 'action.call' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
+    const word = this.target?.person ? 'action.talk' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
     this.hud.setTarget(this.target !== undefined, this.target && (TEXTS[word] ?? TEXTS2[word]));
   }
 
@@ -733,6 +751,13 @@ export class Game {
     this.familyPhoto.update(this.align, this.camera);
     if (closing) this.inspector.hold(this.camera, closing.photoUp, closing.photoBeside);
     else if (this.opening?.photo) this.inspector.hold(this.camera, 1 - THREE.MathUtils.smoothstep(this.opening.time, CHAPTER2.open.photoDown, CHAPTER2.open.photoDown + CHAPTER2.open.photoTime), 0);
+  }
+
+  /** Dani teste csak akkor látszik, amikor a kamera a szemében van. */
+  private moveBody(delta: number): void {
+    const { body, player, world } = this;
+    body.object.visible = this.started && !this.prologue.seated && !this.closing && !this.ended && !this.align.active && this.align.blend === 0;
+    if (body.object.visible) body.update(Math.min(delta, PHYSICS.maxFrameDelta), player, this.camera.position, this.yaw, this.pitch, world.probes, world.shownLamps());
   }
 
   /** A főmenü mögött a ház látszik az udvarról. */

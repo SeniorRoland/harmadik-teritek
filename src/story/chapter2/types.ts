@@ -19,10 +19,18 @@ export type Story2Event = CommonEvent
   | { type: 'phone:used' }
   /** A játékos nyitotta ki. */
   | { type: 'door:opened'; id: string }
+  /** Marci bácsi az ajtóhoz ért. */
+  | { type: 'visitor:atDoor' }
+  /** Kint összetalálkoztak, vagy nyitott ajtónál érkezett: nem csenget. */
+  | { type: 'visitor:met' }
+  /** Dani felvette a kabátját. */
+  | { type: 'coat:taken' }
   /** A válasz végén. */
   | { type: 'question:answered'; id: string };
 
 export type Story2Command = Exclude<StoryCommand, { type: 'hintSound' | 'hintNotebook' | 'windowCall' }>
+  /** Marci bácsi elindul a ház felé. */
+  | { type: 'approach' }
   /** Csengetnek. */
   | { type: 'ring' }
   /** A férfi az ajtón túlról beszól. */
@@ -32,7 +40,7 @@ export interface Story2Result { state: Story2State; commands: Story2Command[] }
 
 /** Ki beszél. A `man`: Marci bácsi, amíg be nem mutatkozik. */
 export type SpeakerId = 'dani' | 'man' | 'marci' | 'gabor' | 'operator';
-/** Egy mondat. A `pause` a mondat előtti csend, másodpercben. */
-export interface Line { who: SpeakerId; textId: string; pause?: number }
+/** Egy mondat. A `pause` a mondat előtti csend, másodpercben; `thought`: Dani magában mondja. */
+export interface Line { who: SpeakerId; textId: string; pause?: number; thought?: true }
 
 export const isChapter2 = (s: object): s is Story2State => 'chapter' in s && s.chapter === 2;

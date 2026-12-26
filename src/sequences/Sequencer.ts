@@ -7,7 +7,7 @@ export type SequenceEffect =
   /** Az ablak hívása: a történet kéri, nem idővonal. */
   | 'iceCrack'
   /** 2. fejezet: csengetnek, illetve a férfi beszól az ajtón túlról. */
-  | 'doorbell' | 'callIn'
+  | 'approach' | 'doorbell' | 'callIn'
   | 'reflectionStart' | 'fireFlare' | 'lastKnock' | 'cutToBlack';
 
 interface Cue { at: number; textId?: string; effect?: SequenceEffect }

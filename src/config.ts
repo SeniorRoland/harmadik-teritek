@@ -14,6 +14,22 @@ export const PLAYER = {
   start: { x: -26, z: 28.6, yawDeg: -90 },
 } as const;
 
+/** Dani teste belső nézetben. Méter, radián, másodperc. */
+export const BODY = {
+  /** A szem helye a modellben, és ennyivel kerül lenézve előrébb. */
+  eye: { y: 1.686, z: 0.17 }, lookAhead: 0.1, lookLean: 0.1, crouchLean: 0.62,
+  /** A talp a test közepe mögött; a boka helye a talp elejéhez képest. */
+  back: 0.06, ankle: { height: 0.102, toBall: 0.13, ball: 0.06 },
+  /** Ekkora sebességtől lép a megtett út szerint. A talp ennyi lépéssel a test előtt ér le, és ennyivel mögötte emelkedik el; gyorsan menve rövidebb a támasz. */
+  movingSpeed: 0.25, before: { walk: 0.42, fast: 0.32 }, after: { walk: 0.62, fast: 0.48 }, lift: 0.09, toeOff: 0.65, heelStrike: 0.22, backRoll: 0.35,
+  hipTurn: 0.75, hipRate: 9, backwardFrom: 1.75, torsoTurn: 0.45,
+  /** Állva ekkora eltérésnél lép a test alá. */
+  stepWhen: { distance: 0.12, turn: 0.6 }, stepTime: 0.32, settleRate: 12, lost: 1.1,
+  /** A csípő süllyedése: mindig egy kicsi, hosszú lépésnél annyi, hogy a talp leérjen. */
+  bend: 0.012, maxSink: 0.14, sinkRate: 22,
+  /** A felkar lefelé és hátra: a pulóver ujja a képen kívül marad. */
+  arm: { down: 0.6, back: 0.8 },
+} as const;
 export const CAMERA = {
   horizontalFovDeg: 90, minHorizontalFovDeg: 75, maxHorizontalFovDeg: 105,
   /** Radián képpontonként, 100%-os egérérzékenységnél. */
@@ -197,6 +213,8 @@ export const PLACEMENTS = {
   toiletPaperHolder: { x: 10.98, y: 0.74, z: 0.268 },
   towelRack: { x: 11.763, y: 1.3, z: 2.63 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
+  /** A kabát közepe: a csuklyája takarja a fogast. */
+  winterCoat: { x: 6.81, y: 1.28, z: 5.2 },
   /** Telefon az előszoba polcán; termosz és bögre a konyhai kisasztalon, Marci bácsi teszi le. */
   telephone: { x: 5.2, y: 0.9, z: 7.6 },
   thermos: { x: 7.27, y: 0.754, z: 3.62 }, mug: { x: 7.62, y: 0.754, z: 3.545 },
@@ -527,7 +545,15 @@ export const SMOKE = { width: 2.6, height: 5.5, lean: 2.2, lift: 0.02, opacity: 
 export const SNOWFALL = { count: 26000, box: 22, speed: 1.25, wind: 0.85, drift: 0.4, size: 0.032, opacity: 0.95 } as const;
 
 /** Talpméret: hossz és szélesség. Az érkezőé 43-as, Danié 41-es. */
-export const FOOTPRINTS = { arrival: [0.3, 0.115], player: [0.262, 0.1], lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6] } as const;
+export const FOOTPRINTS = {
+  /**
+   * Mindenkinek saját talpa van: a mérete (hossz, szélesség) és a mintája (`public/textures/<minta>_{color,normal}.webp`) is eltér.
+   * Csak a délutáni látogató nyoma egyezik Marci bácsiéval, mert az is az övé.
+   */
+  soles: { marci: { size: [0.3, 0.115], texture: 'footprint' }, dani: { size: [0.262, 0.1], texture: 'footprint_dani' } },
+  lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6],
+} as const;
+export type SoleId = keyof typeof FOOTPRINTS.soles;
 
 /** Hó a kerítésen: sapka a léceken és az oszlopokon, csík a tartókon, hófúvás a tövében. */
 export const FENCE_SNOW = {
@@ -558,6 +584,8 @@ export const STORY = {
   knockMinClues: 7, knockMinAfterRumble: 40, knockFallbackIdle: 300,
   /** Vizsgálódás után ennyit várunk, mielőtt jelenet indulhat. */
   cooldownAfterUi: 3,
+  /** Ennyi csend kell az utolsó felirat után. */
+  cooldownAfterTalk: 1.5,
   hintSay: 90, hintSound: 180, hintNotebook: 300,
 } as const;
 
@@ -567,12 +595,14 @@ export const CHAPTER2 = {
   start: { x: 2.95, z: 8.0, yawDeg: 187 }, open: { hold: 0.8, fade: 2.6, photoDown: 2.4, photoTime: 1.3 }, callLine: 5.5,
   /** A hívás: ennyi ideig tárcsáz. */
   dial: 5.2,
-  aloneFor: 60, ringEvery: 40, callInAfter: 120,
+  /** A hívás után ennyivel indul el Marci bácsi az utcán; nagyjából 40 mp alatt ér az ajtóhoz. Kint ilyen közelről szólítja meg a játékost. */
+  approachAt: 20, meet: 2.8,
+  ringEvery: 40, callInAfter: 120,
   hintSay: 90, hintNotebook: 180,
   /** Marci bácsi: az ajtóban, a konyhaasztalnál, a kamra ajtaja mellett, és a keresés elején az udvaron. */
   door: { x: 6, z: 9.62 }, stare: 3,
-  /** Így jött be a kaputól, kissé a délutáni nyomok mellett: a hóban ez az út látszik. */
-  fromGate: [{ x: 6.4, z: 29 }, { x: 6.45, z: 26 }, { x: 7.0, z: 20 }, { x: 6.75, z: 13.5 }, { x: 6, z: 9.62 }],
+  /** Innen jön: a szomszéd felől az utcán, be a kapun, kissé a délutáni nyomok mellett. */
+  fromGate: [{ x: 20, z: 28.7 }, { x: 7.2, z: 28.7 }, { x: 6.35, z: 27.6 }, { x: 6.45, z: 26 }, { x: 7.0, z: 20 }, { x: 6.75, z: 13.5 }, { x: 6, z: 9.62 }],
   toTable: [{ x: 6, z: 8.3 }, { x: 6.05, z: 4.6 }, { x: 6.15, z: 3.1 }, { x: 7.45, z: 2.95 }], table: { x: 7.45, y: 0.75, z: 3.7 }, pour: { cup: 1.5, done: 2.6 },
   toPost: [{ x: 6.4, z: 2.75 }, { x: 5.55, z: 2.6 }],
   toYard: [{ x: 6.15, z: 3.1 }, { x: 6.05, z: 4.6 }, { x: 6, z: 8.3 }, { x: 6, z: 9.62 }, { x: 5.2, z: 12.2 }],
@@ -580,6 +610,8 @@ export const CHAPTER2 = {
   doorReach: 1.5, doorAside: 0.6, doorOpen: 0.75,
   /** Becsukja maga mögött a bejáratot, ha ennyire bent van. */
   shutBehind: 7.6,
+  /** Marci bácsi mellett Dani kabát nélkül eddig mehet a bejáratnál; ennyi idő után szól rá újra. */
+  coat: { line: 8.7, again: 5 },
   /** Beszélni ilyen közelről lehet vele; a karbid szaga ennyi idő után tűnik fel. */
   talkRange: 2.6, figure: { radius: 0.34, height: 1.85 }, smell: { distance: 1.5, time: 3 },
   stepRate: 0.88,
@@ -591,23 +623,26 @@ export const NEAR_ONLY = { models: ['telephone', 'towelRack', 'toiletPaperHolder
 /** Párbeszéd: ennyi gondolkodás a kérdés után, és ennyi görgetés léptet egyet. */
 export const CONVERSATION = { think: 0.45, wheelStep: 40 } as const;
 
+/** A napló lapozása: ennyi görgetés egy lap, ennyi ideig (mp) és ennyi képpontról úszik be az új oldal. */
+export const NOTEBOOK = { wheelStep: 40, turnTime: 0.18, slide: 18 } as const;
+
 /** A prológus: idők másodpercben, helyek méterben. Külön helyszín a falutól messze nyugatra, az út +X felé tart. */
 export const PROLOGUE = {
   /** Mikor hangzanak el vezetés közben a bemutató mondatok. */
-  intro: { when: 2.6, who: 6.8, where: 13, why: 17.8, surprise: 24.6 },
+  intro: { when: 2.2, who: 6.3, where: 13.5, why: 20.9, surprise: 34.6 },
   /** Itt akad el az autó közepe. */
   stop: { x: -300, z: 0 },
-  drive: { speed: 8, cruise: 26, brake: 4.5 },
+  drive: { speed: 6.4, cruise: 37, brake: 4.5 },
   /** A kép az elején ennyi idő alatt nyílik fel. */
   fadeIn: { from: 0.6, to: 3.2 }, cut: 0.7, open: 1.4,
   /** Ennyi ideig áll a játék címe a fekete képen, amikor Dani elindul gyalog. */
   title: 4.2,
   /** Egy próbálkozás legrövidebb és leghosszabb ideje, és a szünet két próba között. `idle`: ennyi várakozás után Dani magától próbálja. */
   tries: { count: 3, min: 1, max: 2.4, pause: 0.7, idle: 12, rock: 0.16 },
-  quitPause: 2.2, readAtMost: 25, beepAfter: 2.2, phoneAfter: 1.4, phoneRaise: 0.6, readAtLeast: 1.5,
+  quitPause: 2.2, readAtMost: 40, beepAfter: 2.2, phoneAfter: 1.4, phoneRaise: 0.6, readAtLeast: 1.5,
   /** Hol nyúlhat a csomagtartóba, milyen messze az autó mögött teheti le a jelzőt, és hol vált a kép. */
   trunk: { back: 2.05, reach: 1.7 }, triangle: { min: 3.4, max: 13, ahead: 0.8 }, earlyAt: 7, leaveAt: 11,
-  exit: { side: -1.65, forward: 0.1 }, area: { west: 14, east: 16, side: 3.3 },
+  exit: { side: -1.65, forward: 0.1 }, area: { west: 14, east: 22, side: 3.3 },
   /** Az út kanyarjai; a megállás előtti szakasz egyenes. */
   road: { half: 2.6, ruts: 0.78, ridge: 3.15, straight: 22, ease: 60, bends: [[7, 24], [1.2, 11]] },
   site: { x0: -612, x1: -212, half: 34, segment: 25, treesFrom: 5, clearing: 3.4, trees: 27 },
@@ -809,6 +844,6 @@ export const AUDIO = {
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
-    carbide_hiss: { volume: 0.5, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 },
+    carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 },
   },
 } as const;

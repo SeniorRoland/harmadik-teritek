@@ -17,7 +17,9 @@ export function initialChapter2(from?: StoryState): Story2State {
 
 /** Kezdéskor és betöltés után egyszer kell végrehajtani. A félbehagyott jelenet elölről indul. */
 export function resumeChapter2(saved: Story2State): Story2Result {
-  const state: Story2State = { ...withFlag(withoutPresence(saved), 'calling', false), asked: [...saved.asked] };
+  const state: Story2State = { ...withoutPresence(saved), asked: [...saved.asked] };
+  // Aki útközben mentett, annál Marci bácsi újra elindul.
+  state.flags = { ...state.flags, calling: false, approaching: false, atDoor: false };
   const commands: Story2Command[] = [{ type: 'setRadio', on: false }];
   if (state.beat === 'call' && state.beatSeconds === 0) commands.push({ type: 'save' });
   if (state.beat === 'doorbell') { state.beatSeconds = 0; commands.push({ type: 'ring' }); }
@@ -37,9 +39,14 @@ export function reduceChapter2(state: Story2State, event: Story2Event): Story2Re
     case 'door:opened':
       if (state.beat !== 'doorbell' || event.id !== 'front') return keep(state);
       return go(state, 'marci', { type: 'playSequence', id: 'arrival' });
+    case 'visitor:atDoor': return state.beat === 'alone' ? keep(withFlag(state, 'atDoor', true)) : keep(state);
+    case 'visitor:met':
+      if (state.beat !== 'alone') return keep(state);
+      return go(state, 'marci', { type: 'playSequence', id: 'arrival' });
+    case 'coat:taken': return state.flags['coat'] ? keep(state) : { state: withFlag(state, 'coat', true), commands: [{ type: 'save' }] };
     case 'sequence:done': return finished(state, event.id);
     case 'question:answered': return answered(state, event.id);
-    case 'tick': return tick(state, event.dt);
+    case 'tick': return tick(state, event.dt, event.talking);
   }
 }
 
@@ -64,9 +71,9 @@ function answered(state: Story2State, id: string): Story2Result {
   return id === 'm.go' && next.beat === 'marci' ? go(next, 'search') : { state: next, commands: [{ type: 'save' }] };
 }
 
-function tick(prev: Story2State, dt: number): Story2Result {
+function tick(prev: Story2State, dt: number, talking?: boolean): Story2Result {
   if (prev.beat === 'end') return keep(prev);
-  const state = passed(prev, dt), commands: Story2Command[] = [];
+  const state = passed(prev, dt, talking), commands: Story2Command[] = [];
   const crossed = (limit: number) => prev.beatSeconds < limit && state.beatSeconds >= limit;
   if (state.beat === 'call' && !state.flags['calling'] && crossed(C.callLine)) commands.push({ type: 'say', textId: 'call.start' });
   if (state.beat === 'doorbell') {
@@ -78,7 +85,11 @@ function tick(prev: Story2State, dt: number): Story2Result {
   const before = state.idleSeconds, hint = hintOf(state);
   state.idleSeconds += dt;
   if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
-  if (state.beat === 'alone' && state.beatSeconds >= C.aloneFor && state.cooldown === 0 && !state.flags['outdoors']) return go(state, 'doorbell', { type: 'ring' });
+  if (state.beat === 'alone' && state.cooldown === 0 && !state.flags['outdoors']) {
+    // Csak akkor indul el, amikor a játékos a házban van: így nem a szeme előtt bukkan fel.
+    if (!state.flags['approaching'] && state.beatSeconds >= C.approachAt) return { state: withFlag(state, 'approaching', true), commands: [...commands, { type: 'approach' }] };
+    if (state.flags['atDoor']) return go(state, 'doorbell', { type: 'ring' });
+  }
   return { state, commands };
 }
 

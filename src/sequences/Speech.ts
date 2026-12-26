@@ -3,7 +3,7 @@ import type { Line } from '../story/chapter2/types';
 
 export interface SpeechOutput {
   readonly busy: boolean;
-  sayText(text: string): void;
+  sayText(text: string, thought?: boolean): void;
   sayLine(line: { who: string; name: string; text: string }): void;
   skip(): void;
 }
@@ -28,8 +28,8 @@ export class Speech {
 
   update(dt: number): void {
     if (this.out.busy || this.lines.length === 0 || (this.wait -= dt) > 0) return;
-    const { who, textId } = this.lines.shift()!, text = TEXTS2[textId]!;
-    if (who === 'dani') this.out.sayText(text);
+    const { who, textId, thought } = this.lines.shift()!, text = TEXTS2[textId]!;
+    if (who === 'dani') this.out.sayText(text, thought);
     // A bemutatkozás előtt is Marci bácsi szája mozog, csak a neve nem ismert.
     else this.out.sayLine({ who: who === 'man' ? 'marci' : who, name: TEXTS2[`speaker.${who}`]!, text });
     this.wait = this.lines[0]?.pause ?? 0;

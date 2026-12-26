@@ -245,20 +245,20 @@ A fürdő tükre ugyanezért **vak**: foltos, és csak egy elmosódott, arctalan
 
 ## 6. Nyomok és szövegek
 
-A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani rövid, belső mondatokban beszél.
+A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani belső mondatokban beszél: kimondja, mit lát, és mire következtet belőle. A `<br>` (a kódban sortörés) új feliratot kezd, egy felirat legfeljebb 125 karakter. Új nyomnál a korábbi nyom még ki nem írt felirata elmarad. Amíg felirat látszik, és utána 1,5 mp-ig nem indul jelenet.
 
 | Id | Hol | Kötelező | Dani mondata | Naplóbejegyzés |
 | --- | --- | --- | --- | --- |
-| `footprints` | Kerti út | nem | „Valaki jött. De nem ment el.” | Egyetlen, frissen érkező lábnyomsor. Kifelé egy sem vezet. |
-| `table` | Asztal | **igen** | „Még gőzölög. Most tették le a merőkanalat.” | A halászlé forró. Legfeljebb fél órája tálalták. |
-| `thirdPlate` | Harmadik tányér | nem | „Hárman? Csak engem várt.” | Három teríték. A harmadikból már ettek. |
-| `chair` | Felborult szék | nem | „Papa széke.” | Nagyapa széke feldőlve. Semmi más nem tört el. |
-| `photo` | Padló | **igen** | „Papa… és ez ki?” | Fénykép: nagyapa fiatalon, mellette egy ismeretlen férfi. |
-| `coat` | Fogas | nem | „Elvitte a kabátját. És a csizmáját is.” | Felöltözve ment el. De merre? |
-| `backDoor` | Hátsó ajtó | **igen** | „Belülről van bereteszelve.” | A hátsó ajtó belülről zárva. |
-| `cellarHook` | Kamra | nem | „A pincekulcs mindig itt lógott.” | A pinceajtó zárva, a kulcs eltűnt. |
-| `familyPhoto` | Nappali fala | **igen** | „Ezt sosem vettem észre.” | 1994 karácsonya: akkor is volt egy üres teríték az asztalon. |
-| `yardSnow` | A ház mögött | nem | „Itt senki nem járt.” | A ház körül érintetlen a hó. Aki bement, nem jött ki. |
+| `footprints` | Kerti út | nem | „Friss nyomok, a kaputól egyenesen az ajtóig. Valaki nemrég érkezett.<br>De visszafelé egy sem vezet. Aki bement, annak még bent kell lennie.” | Egyetlen friss lábnyomsor vezet a kaputól a házig. Kifelé egy sem. Aki jött, nem ment el, legalábbis nem erre. |
+| `table` | Asztal | **igen** | „A halászlé még gőzölög. Most tették le a merőkanalat.<br>Papa megterített, kitálalt, aztán felállt az asztaltól. De hová ment?” | A halászlé még forró volt, amikor megjöttem. Legfeljebb fél órája tálalták ki. |
+| `thirdPlate` | Harmadik tányér | nem | „Három teríték. Papa egyedül él, és legfeljebb engem várhatott.<br>A harmadik tányérból már ettek. Valaki itt ült, mielőtt megjöttem.” | Három teríték volt az asztalon, és a harmadikból már ettek. Papának vendége volt, mielőtt megjöttem. |
+| `chair` | Felborult szék | nem | „Ez Papa széke, mindig ezen ült.<br>Feldőlve hagyta? Ő, aki a morzsát is felszedte az abroszról?” | Papa széke feldőlve feküdt, de semmi más nem tört el. Hirtelen ugrott fel, vagy dulakodtak? |
+| `photo` | Padló | **igen** | „Ez Papa, fiatalon, bányászruhában. De ki ez mellette?<br>Sosem mesélt róla.” | Fénykép a szék mellől: Papa fiatalon, mellette egy ismeretlen férfi. A hátulján: „1986. XII. 24. Ő a harmadik.” |
+| `coat` | Fogas | nem | „Üres a fogas. Elvitte a kabátját, és a csizmája sincs itt.<br>Volt ideje felöltözni. Tehát tudta, hogy elmegy.” | Papa kabátja és csizmája nincs a helyén. Felöltözve ment el, de nem tudom, merre. |
+| `backDoor` | Hátsó ajtó | **igen** | „Belülről van bereteszelve. Ha itt ment volna ki, a retesz most nyitva lenne.” | A hátsó ajtó belülről volt bereteszelve. Azon az ajtón nem ment ki senki. |
+| `cellarHook` | Kamra | nem | „A pincekulcs gyerekkorom óta ezen a szögön lógott.<br>Most nincs itt, a pinceajtó pedig zárva.” | A pinceajtó zárva, a kulcs eltűnt a szögről. Valaki elvitte, vagy Papánál van. |
+| `familyPhoto` | Nappali fala | **igen** | „Ezerszer láttam ezt a képet, de ezt sosem vettem észre.<br>Hárman voltak a családban, az asztalon mégis négy teríték van. A negyedikhez senki nem ült le.” | Az 1994-es karácsonyi képen is van egy üres teríték. Papa már akkor is várt valakit, aki nem jött el. |
+| `yardSnow` | A ház mögött | nem | „Itt senki nem járt. A ház mögött végig érintetlen a hó.<br>Akkor Papa sem elöl, sem hátul nem mehetett ki. De bent sincs.” | A ház körül érintetlen a hó. Aki bement, nem jött ki, és mégsincs bent. |
 
 **A fénykép**
 
@@ -268,16 +268,16 @@ A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani rövid, belső 
 
 **Antal üzenete (SMS a prológusban)**
 
-> „Dani, én vagyok az. Papa. Gyere fel idén karácsonykor, jó? Valamit oda kell adnom. Régen oda kellett volna. Halászlé lesz. … Vigyázz az úton.”
+> „Dani, én vagyok az. Papa. Gyere fel idén karácsonykor, jó? Tudom, hogy rég beszéltünk, és ebben én is hibás vagyok. Valamit oda kell adnom. Régen oda kellett volna, csak nem volt hozzá bátorságom. Halászlé lesz. … Vigyázz az úton.”
 
 **Segítő mondatok**
 
 | Hiányzó nyom | Mondat |
 | --- | --- |
-| `table` | „Az asztal meg van terítve.” |
-| `photo` | „Valami van a szék mellett a földön.” |
-| `backDoor` | „Hátul is ki lehet menni. A konyhán át.” |
-| `familyPhoto` | „Az a régi kép a falon… mintha innen készült volna.” |
+| `table` | „Az asztal meg van terítve. Meg kellene néznem közelebbről.” |
+| `photo` | „Valami van a földön, a feldőlt szék mellett.” |
+| `backDoor` | „Hátul is van egy ajtó, a konyhán át. Lehet, hogy arra ment ki.” |
+| `familyPhoto` | „Az a régi kép a nappali falán… mintha pont innen, ebből a szobából készült volna.” |
 
 ---
 
@@ -361,10 +361,12 @@ export declare function alignScore(cam: { x: number; z: number; yaw: number; pit
 
 Kockás füzet, kézírásos betűtípussal. Bal oldalon a nyomok a megtalálás sorrendjében, jobb oldalon a nyitott kérdések:
 
-- „Hová tűnt Papa, ha senki nem ment ki?” (`backDoor` vagy `yardSnow` után)
-- „Kinek szólt a harmadik tányér?” (`thirdPlate` vagy `familyPhoto` után)
-- „Ki a férfi a képen?” (`photo` után)
-- „Ki kopogott?” (`knock` után)
+- „Hová tűnt Papa, ha egyik ajtón sem ment ki senki?” (`backDoor` vagy `yardSnow` után)
+- „Kinek terített Papa harmadiknak, és ki evett belőle?” (`thirdPlate` vagy `familyPhoto` után)
+- „Ki a férfi a képen, és mit jelent, hogy ő a harmadik?” (`photo` után)
+- „Ki kopogott a padló alól?” (`knock` után)
+
+Ami nem fér ki, a következő oldalpárra kerül. Alul látszik az oldalszám és a két gomb: A és D, a nyilak vagy a görgő lapoz. A legfrissebb nyomnál nyílik ki, elakadásnál a segítő mondatnál.
 
 A napló megnyitása megállítja az időt.
 
@@ -378,12 +380,12 @@ Külön helyszín, a végén képváltás visz az utcára. Az `intro` lépés al
 
 | Szakasz | Mi történik | Irányítás |
 | --- | --- | --- |
-| Út, kb. 30 mp | Havas erdei út belső nézetből, az utastérből. Hóesés, ablaktörlő, csak a fényszóró világít. A kormány melletti telefonon 16:55 és „Nincs térerő” | Az autó magától megy, körülnézni lehet. Feliratok mutatják be Danit, az időpontot és az úticélt |
+| Út, kb. 40 mp | Havas erdei út belső nézetből, az utastérből. Hóesés, ablaktörlő, csak a fényszóró világít. A kormány melletti telefonon 16:55 és „Nincs térerő” | Az autó magától megy, körülnézni lehet. Feliratok mutatják be Danit, az időpontot és az úticélt |
 | Elakadás | A falu első lámpái előtt az autó hófúvásba fut | W és S: próbálkozás, a kerék kipörög, az autó billeg. Három próba után Dani feladja |
 | Kiszállás | Rövid sötétítés, Dani az autó mellett áll. A vészvillogó villog | E: „Kiszáll”, utána szabad mozgás |
 | Elakadásjelző | A csomagtartóból előveszi, az autó mögött leteszi | E: „Elővesz”, „Letesz” |
 | SMS | Csippanás, egy vonalnyi térerő. Dani előveszi a telefont, a kijelzőn Antal üzenete olvasható; a térerő eltűnik | E: elteszi |
-| Gyalog | A falu felé indulva elsötétül a kép, megjelenik a játék címe, és az utcán folytatódik a játék | szabad mozgás |
+| Gyalog | A falu felé indulva, Dani gondolatai után elsötétül a kép, megjelenik a játék címe, és az utcán folytatódik a játék | szabad mozgás |
 
 - Aki már végigjátszotta, az autóban E-vel átugorhatja („Átugrás”).
 - A bemutató mondatok (`prologue.*`): dátum és időpont; Dani neve és foglalkozása; az úticél; karácsonykor nem szokott jönni; most sem szólt. Az SMS ezért véletlen egybeesés, ezt Dani ki is mondja.
@@ -413,9 +415,9 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 
 ### 8.2 Az arc az ablakban
 
-**Felvezetés.** Dani a saját tükörképét idegennek nézi. A koppanás után a jég megreccsen a nappali ablakán (a hang térbeli, 25 mp-enként ismétlődik), és az üvegben egy sötét férfialak látszik, mintha kint állna. Aki a nappaliból nézi: „Valaki áll az ablaknál.” Az alak közelről pontosan Dani tükörképe.
+**Felvezetés.** Dani a saját tükörképét idegennek nézi. A koppanás után a jég megreccsen a nappali ablakán (a hang térbeli, 25 mp-enként ismétlődik), és az üvegben egy sötét férfialak látszik, mintha kint állna. Aki a nappaliból nézi: „Valaki áll az ablaknál. Kintről néz befelé.” Az alak közelről pontosan Dani tükörképe.
 
-1. Az ablakhoz lépve Dani magától előveszi a fényképet, hogy összevesse az alakkal: „Ő az. A képről.” Az irányítás 1 mp alatt finoman átkerül a jelenethez.
+1. Az ablakhoz lépve Dani magától előveszi a fényképet, hogy összevesse az alakkal: „Ő az. A férfi a képről.” Az irányítás 1 mp alatt finoman átkerül a jelenethez.
 2. A kamera az ablaküveg elé áll: (2,95; 1,62; 8,2), dél felé. Középen (x = 2,5) az ablak osztóléce takarná az arcot. Közben a jégvirág elhalványul.
 3. Az üvegen a szoba és a tűz tükörképe, kint fekete éjszaka és hó.
 4. A tűz fellobban. Az alakból Dani arca lesz: kirajzolódik az üvegen.
@@ -507,7 +509,8 @@ declare module 'n8ao' {
 ### 9.3 Hó, lábnyom, gőz
 
 - **Lábnyomok:** előre elhelyezett, normáltérképes lenyomatok a kaputól a bejáratig, bal–jobb váltással, 0,70 m lépéshosszal, 43-as mérettel. Csak befelé mutatnak.
-- **Dani nyomai:** járás közben keletkeznek, `InstancedMesh`, legfeljebb 400 darab. Láthatóan kisebbek (41-es).
+- **Dani nyomai:** járás közben keletkeznek, `InstancedMesh`, legfeljebb 400 darab. Láthatóan kisebbek (41-es), és más a mintájuk: külön talp és sarok, nyílhegyes bordákkal.
+- **Mindenkinek saját talpa van** (`FOOTPRINTS.soles`): más méret, más minta. Csak a délutáni látogató nyoma egyezik Marci bácsiéval.
 - **Hóesés:** erős, szeles; kb. 26 000 részecske a kamera körüli 22 m-es dobozban, a házban nem látszik. Az utcai lámpák fénye megvilágítja.
 - **Levegő:** kint hideg köd, bent lassan kavargó, a tűz felé derengő füst. A kettőt a ház doboza választja el (`src/render/atmosphere.ts`). Az étkezőlámpa alatt halvány fénykúp látszik.
 - **Tűz:** térbeli láng elszenesedett, izzó hasábok fölött, parázzsal és szikrákkal. Csökkentett villódzásnál mind lassú.

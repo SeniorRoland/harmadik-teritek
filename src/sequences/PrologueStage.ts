@@ -23,7 +23,7 @@ export class PrologueStage {
   private readonly carModel: Car;
   private readonly phone = new Group();
   private readonly screen: { context: CanvasRenderingContext2D; texture: CanvasTexture } | undefined;
-  private readonly input: PrologueInput = { x: 0, z: 0, yaw: 0, throttle: 0 };
+  private readonly input: PrologueInput = { x: 0, z: 0, yaw: 0, throttle: 0, talking: false };
   private readonly inverse = new Matrix4();
   private readonly turn = new Quaternion();
   private bars = -1;
@@ -114,9 +114,9 @@ export class PrologueStage {
 
   limitYaw(yaw: number): number { return MathUtils.clamp(yaw, FORWARD - LOOK, FORWARD + LOOK); }
 
-  update(dt: number, at: Vector3Like, yaw: number, throttle: number, steady: boolean): void {
+  update(dt: number, at: Vector3Like, yaw: number, throttle: number, talking: boolean, steady: boolean): void {
     const { input, flow, carModel } = this;
-    input.x = at.x; input.z = at.z; input.yaw = yaw; input.throttle = throttle;
+    input.x = at.x; input.z = at.z; input.yaw = yaw; input.throttle = throttle; input.talking = talking;
     flow.update(dt, input);
     if (!this.onSite) return;
     carModel.update(dt, flow.car, flow.seated, steady);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialStory, reduceStory, resumeStory } from '../../src/story/StoryMachine';
-import { WINDOW_CALL as C } from '../../src/config';
+import { STORY, WINDOW_CALL as C } from '../../src/config';
 import type { ClueId, StoryCommand, StoryEvent, StoryState } from '../../src/story/types';
 
 function runner(start: StoryState = initialStory()) {
@@ -34,6 +34,13 @@ describe('döndülés', () => {
     r.send({ type: 'ui:blocking', on: false }).wait(2.5);
     expect(r.state.beat).toBe('explore');
     expect(r.wait(1).state.beat).toBe('rumble');
+  });
+  it('amíg felirat látszik, nem indul, és utána is vár egy lélegzetnyit', () => {
+    const r = inHouse().find('table', 'chair', 'coat', 'thirdPlate');
+    for (let i = 0; i < 200; i++) r.send({ type: 'tick', dt: 0.1, talking: true });
+    expect(r.state.beat).toBe('explore');
+    expect(r.wait(STORY.cooldownAfterTalk - 0.3).state.beat).toBe('explore');
+    expect(r.wait(0.6).state.beat).toBe('rumble');
   });
 });
 

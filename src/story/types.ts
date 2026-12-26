@@ -33,8 +33,8 @@ export type CommonEvent =
   | { type: 'sequence:done'; id: string }
   /** Tárgyvizsgálat vagy fotóillesztés nyílt meg, illetve zárult be. */
   | { type: 'ui:blocking'; on: boolean }
-  /** Szünetben és nyitott napló mellett ne küldd. */
-  | { type: 'tick'; dt: number };
+  /** Szünetben és nyitott napló mellett ne küldd. `talking`: felirat látszik, addig nem indul új jelenet. */
+  | { type: 'tick'; dt: number; talking?: boolean };
 export type StoryEvent = CommonEvent | { type: 'clue:found'; id: ClueId };
 
 export type StoryCommand =

@@ -17,7 +17,7 @@ import type { World } from '../world/World';
 import { Speech } from './Speech';
 
 /** Marci bácsi útja a fejezetben. */
-type Phase = 'away' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toYard' | 'yard';
+type Phase = 'away' | 'toDoor' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toYard' | 'yard';
 type CallPhase = 'none' | 'dial' | 'talk' | 'cut';
 
 export interface Chapter2Host {
@@ -52,6 +52,13 @@ export class Chapter2Stage {
   private time = 0;
   private steps = 0;
   private near = 0;
+  /** Ami az ajtóig még hátravolt, amikor a játékos kint elé ment. */
+  private rest: readonly Point[] = [];
+  /** Marci bácsi mikor szólt utoljára a kabát miatt, és a játékos hol állt az előző képkockában. */
+  private sinceWarning = Infinity;
+  private lastZ = Infinity;
+  /** Indulás előtt már szólt a kabát miatt. */
+  private told = false;
   private loading: Promise<Figure> | undefined;
   private readonly front: Door;
   private readonly table = new Vector3(C.table.x, C.table.y, C.table.z);
@@ -89,8 +96,11 @@ export class Chapter2Stage {
     this.conversation.close();
     this.call = 'none';
     this.time = this.near = 0;
+    this.rest = [];
+    this.sinceWarning = this.lastZ = Infinity;
+    this.told = false;
     const { beat, flags } = story;
-    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? 'yard' : 'away';
+    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? (flags['coat'] ? 'yard' : 'post') : 'away';
     this.host.world.props.tea.visible = this.phase === 'post' || this.phase === 'yard';
     if (this.phase === 'stare' && !this.front.isOpen) this.front.setOpen();
     this.arrange();
@@ -104,6 +114,7 @@ export class Chapter2Stage {
     const { things } = this, s = this.state();
     things.clear();
     if (!s) return things;
+    if (!s.flags['coat']) things.add('coat');
     if (s.beat === 'call' && this.call === 'none') things.add('phone');
     if (this.host.world.props.tea.visible && !s.clues.includes('cup')) things.add('cup');
     if (s.asked.includes('m.boots') && !s.clues.includes('bejgli')) things.add('bejgli');
@@ -124,13 +135,51 @@ export class Chapter2Stage {
 
   use(thing: ThingId): void {
     if (thing === 'phone') this.host.send({ type: 'phone:used' });
+    else if (thing === 'coat') this.host.send({ type: 'coat:taken' });
     else this.host.send({ type: 'clue:found', id: thing });
+  }
+
+  /** Marci bácsi bent van, Danin pedig nincs kabát: nem engedi ki. */
+  private get keepsIn(): boolean {
+    return !this.state()?.flags['coat'] && (this.phase === 'toTable' || this.phase === 'pour' || this.phase === 'toPost' || this.phase === 'post');
+  }
+
+  /** Igaz, ha a játékos ezt az ajtót most nem nyithatja ki. */
+  refuses(door: Door): boolean {
+    if (door !== this.front || door.isOpen || !this.state() || !this.keepsIn || this.host.eye.z > C.coat.line) return false;
+    this.warn();
+    return true;
+  }
+
+  /** Nyitva maradt ajtón sem mehet ki. A játékos mozgása után hívd. */
+  holdInside(position: Vector3): void {
+    if (this.state() && this.keepsIn && this.lastZ <= C.coat.line && position.z > C.coat.line) {
+      position.z = C.coat.line;
+      this.warn();
+    }
+    this.lastZ = position.z;
+  }
+
+  /** Hamis, ha most nem szólalhat meg. */
+  private warn(): boolean {
+    if (this.sinceWarning < C.coat.again || this.speech.busy || this.conversation.active) return false;
+    this.sinceWarning = 0;
+    this.speech.play([{ who: 'marci', textId: 'marci.coat' }]);
+    return true;
   }
 
   press(code: string): void {
     if (this.conversation.active) this.conversation.press(code);
     // A tárcsázás és a bontott vonal hangja nem léptethető át, csak a mondatok.
     else if (this.host.subtitles.busy && (code === 'KeyE' || code === 'Mouse0')) this.speech.skip();
+  }
+
+  /** Elindul az utcán a ház felé. */
+  approach(): void {
+    if (!this.who) return;
+    this.phase = 'toDoor';
+    this.arrange();
+    this.walk('toDoor', C.fromGate.slice(1));
   }
 
   ring(): void {
@@ -157,9 +206,11 @@ export class Chapter2Stage {
     this.speech.update(dt);
     this.conversation.update();
     this.time += dt;
+    this.sinceWarning += dt;
     const sequence = this.host.sequence();
     if (sequence === 'call') this.playCall();
-    if (sequence === 'arrival' && (this.phase === 'door' || this.phase === 'away')) { this.phase = 'stare'; this.time = 0; this.arrange(); }
+    if (sequence === 'arrival' && this.phase === 'door') this.next('stare');
+    if (sequence === 'arrival' && this.phase === 'away') { this.next('stare'); this.arrange(); }
     if (this.who && this.phase !== 'away') this.playMarci(this.who, dt);
   }
 
@@ -200,6 +251,12 @@ export class Chapter2Stage {
     const { host, time } = this, { world, audio } = host;
     const arrived = who.walk.path.length === 0;
     switch (this.phase) {
+      case 'toDoor':
+        if (this.meets(who)) break;
+        if (!arrived) break;
+        this.next('door');
+        host.send({ type: this.front.isOpen ? 'visitor:met' : 'visitor:atDoor' });
+        break;
       case 'stare':
         who.lampRaise = 1;
         if (time < C.stare) break;
@@ -209,7 +266,7 @@ export class Chapter2Stage {
       case 'greet':
         if (time > C.stare) who.lampRaise = 0;
         if (this.speech.busy) break;
-        this.walk('toTable', C.toTable);
+        this.walk('toTable', [...this.rest, ...C.toTable]);
         break;
       case 'toTable':
         // Belépve villanyt gyújt, ha sötét van: különben nem látszana, mit tesz le.
@@ -230,10 +287,17 @@ export class Chapter2Stage {
         host.finish('arrival');
         break;
       case 'post':
-        if (this.state()?.beat === 'search' && !this.conversation.active) this.walk('toYard', C.toYard);
+        if (this.state()?.beat !== 'search' || this.conversation.active) break;
+        // Kabát nélkül nem indul el vele: egyszer magától szól, és megvárja.
+        if (!this.keepsIn) this.walk('toYard', C.toYard);
+        else if (!this.told) this.told = this.warn();
         break;
       case 'toYard': if (arrived) this.next('yard'); break;
-      case 'door': case 'yard': case 'away': break;
+      case 'door':
+        // Aki csengetés előtt nyit ajtót, annak sem csenget.
+        if (!this.meets(who) && this.front.isOpen && this.state()?.beat === 'alone') host.send({ type: 'visitor:met' });
+        break;
+      case 'yard': case 'away': break;
     }
     if (this.phase === 'post' || this.phase === 'yard') this.smell(who, dt);
 
@@ -250,6 +314,17 @@ export class Chapter2Stage {
       audio.play(roomAt(who.walk.x, who.walk.z) === OUTSIDE ? 'npc_snow' : 'npc_wood', { at: who.object.position, rate: C.stepRate });
     }
     audio.moveLoop('carbide_hiss', who.lamp.object.getWorldPosition(this.flame));
+  }
+
+  /** Aki kint elé megy, azt csengetés nélkül, ott helyben szólítja meg. */
+  private meets(who: Figure): boolean {
+    const { eye } = this.host, { walk } = who;
+    if (this.state()?.beat !== 'alone' || roomAt(eye.x, eye.z) !== OUTSIDE || Math.hypot(walk.x - eye.x, walk.z - eye.z) > C.meet) return false;
+    this.rest = [...walk.path];
+    who.go();
+    this.next('stare');
+    this.host.send({ type: 'visitor:met' });
+    return true;
   }
 
   /** Kinyitja az útjába eső ajtót; amíg nincs nyitva, annak a helyét adja vissza. */
@@ -296,10 +371,10 @@ export class Chapter2Stage {
     who.lampRaise = 0;
     world.bootPrints.clear();
     if (!on) { who.object.position.y = PARKED; return; }
-    world.bootPrints.trail(C.fromGate, CHARACTER.stride);
+    if (phase !== 'toDoor') world.bootPrints.trail(C.fromGate, CHARACTER.stride);
     if (phase === 'yard') world.bootPrints.trail(C.toYard, CHARACTER.stride);
-    const at = phase === 'post' ? last(C.toPost) : phase === 'yard' ? last(C.toYard) : C.door;
-    who.place(at.x, at.z, phase === 'post' ? Math.PI / 2 : Math.PI);
+    const at = phase === 'toDoor' ? C.fromGate[0] : phase === 'post' ? last(C.toPost) : phase === 'yard' ? last(C.toYard) : C.door;
+    who.place(at.x, at.z, phase === 'post' ? Math.PI / 2 : phase === 'toDoor' ? -Math.PI / 2 : Math.PI);
     this.steps = Math.floor(who.strides);
   }
 }

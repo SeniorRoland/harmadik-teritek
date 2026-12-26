@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { TEXTS } from '../../src/story/chapter1/texts.hu';
 import { REFLECTION_TIMELINE as T, WINDOW_CALL as C } from '../../src/config';
 import { advance, advanceTo, begin, nextFrame, state } from './helpers';
 
@@ -10,7 +11,7 @@ test.describe('M6: záró jelenet', () => {
     expect((await state(page)).beat).toBe('aftermath');
     // Reccsen a jég, és Dani a nappaliból meglátja az alakot.
     await page.evaluate((s) => (window as any).__game.advance(s), C.delay + C.line - 0.9);
-    await expect(page.getByText('Valaki áll az ablaknál.')).toBeVisible();
+    await expect(page.getByText(TEXTS['window.figure']!)).toBeVisible();
     await page.evaluate((s) => (window as any).__game.advance(s), C.figureFade);
     await nextFrame(page);
     await page.screenshot({ path: 'test-results/m6-0-alak.png' });
@@ -31,7 +32,7 @@ test.describe('M6: záró jelenet', () => {
     await nextFrame(page);
     await page.screenshot({ path: 'test-results/m6-1-szoba.png' });
 
-    expect(await advanceTo(page, T.him + 1.1)).toBe('Ő az. A képről.');
+    expect(await advanceTo(page, T.him + 1.1)).toBe(TEXTS['window.him']);
     await advanceTo(page, T.flare + 2);
     await nextFrame(page);
     await page.screenshot({ path: 'test-results/m6-2-arc.png' });

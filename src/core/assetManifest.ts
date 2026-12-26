@@ -50,10 +50,14 @@ export const MODELS = {
   lamp: { file: 'models/lamp.glb', size: [LAMP_MODEL.width, HOUSE.ceiling - LIGHTS.lamp.y + LAMP_MODEL.bulbCenter * LAMP_MODEL.width, LAMP_MODEL.width], count: 5 },
   /** Mellszobrok a záró jelenethez és a fényképhez. Az origójuk a két szem között van (`tools/convert_avatars.py`). */
   daniBust: { file: 'models/dani_bust.glb', size: [0.58, 0.84, 0.32], count: 1 },
+  /** Dani teste belső nézethez, fej és kéz nélkül. A mérete a széttárt felkarokkal együtt értendő. */
+  daniBody: { file: 'models/dani_body.glb', size: [1.63, 1.52, 0.4], count: 1 },
   /** Marci bácsi, mozgásokkal (`tools/convert_characters.py`). Az origója a talpak között van. */
   marci: { file: 'models/marci.glb', size: [0.6, 1.8, 0.36], count: 1 },
   /** Tárcsás telefon az előszobában, az 1. fejezettől. Kagylózsinórral együtt. */
   telephone: { file: 'models/telephone.glb', size: [0.41, 0.133, 0.265], count: 1 },
+  /** Dani kabátja az előszobai fogason a 2. fejezetben, amíg fel nem veszi. */
+  winterCoat: { file: 'models/winter_coat.glb', size: [0.54, 0.95, 0.24], count: 1 },
   /** Marci bácsi teszi le a konyhában. A bögre füle +X felé áll. */
   thermos: { file: 'models/thermos.glb', size: [0.129, 0.32, 0.159], count: 1 },
   mug: { file: 'models/mug.glb', size: [0.115, 0.087, 0.094], count: 1 },

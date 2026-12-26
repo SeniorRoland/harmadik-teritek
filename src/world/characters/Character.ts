@@ -1,13 +1,13 @@
 import {
-  AnimationMixer, type AnimationAction, type AnimationClip, Bone, CanvasTexture, Group, LoopOnce, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  type Object3D, PlaneGeometry, Quaternion, SkinnedMesh, Sphere, type Texture, Vector3,
+  AnimationMixer, type AnimationAction, type AnimationClip, Bone, Group, LoopOnce, MathUtils, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial,
+  type Object3D, type PlaneGeometry, Quaternion, SkinnedMesh, Sphere, Vector3,
 } from 'three';
-import { CHARACTER as C, LIGHTS, PROBES, SNOW_ON_CLOTHES } from '../../config';
+import { CHARACTER as C, SNOW_ON_CLOTHES } from '../../config';
 import { mouthAt, syllables, type Syllable } from '../../audio/mumble';
-import { type BulbSlot, copyBulb, createBulbSlot, litByBulbAt } from '../bulbs';
 import { floorHeight } from '../layout';
 import { OUTSIDE, roomAt } from '../rooms';
 import { CarbideLamp } from './CarbideLamp';
+import { createSoftShadow, type Probes, RoomLight } from './roomLight';
 import { markSnowPlaces, snowAfter, snowy } from './snow';
 import { createWalk, type Gaze, gazeAt, type Point, stepWalk, turnBetween, type Walk } from './walk';
 
@@ -45,7 +45,7 @@ export class Character {
   /** A felvett mozgás szerinti állás. A keverő csak a változást írja ki, ezért a ráadott fordulatokat minden képkockában vissza kell venni. */
   private readonly posed: [Bone, Quaternion][] = [];
   private readonly materials: MeshStandardMaterial[] = [];
-  private readonly bulb: BulbSlot = createBulbSlot();
+  private readonly light: RoomLight;
   private readonly snowAmount = { value: 0 };
   private readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** Merre néz a fej a saját rendszerében. */
@@ -53,7 +53,6 @@ export class Character {
   private hold = 0;
   private readonly gaze: Gaze = { yaw: 0, pitch: 0 };
   private readonly wanted: Gaze = { yaw: 0, pitch: 0 };
-  private bulbLevel = 0;
   private raised = 0;
   private speech: { list: Syllable[]; time: number; end: number } | undefined;
   private mouth = 0;
@@ -88,7 +87,7 @@ export class Character {
     }
     for (const [name, bone] of known) if (/^R_Finger[1-4]/.test(name)) this.fingers.push(bone);
     this.materials.push(this.lamp.metal);
-    for (const m of this.materials) litByBulbAt(m, this.bulb);
+    this.light = new RoomLight(this.materials);
 
     // Alapállásban az arc +Z felé néz.
     model.updateMatrixWorld(true);
@@ -103,8 +102,7 @@ export class Character {
     this.mixer.update(0);
     for (const bone of [this.bones.collar, this.bones.arm, this.bones.forearm, this.bones.hand, ...this.fingers]) this.rest.push([bone, bone.quaternion.clone()]);
     for (const bone of new Set([...Object.values(this.bones), ...this.fingers])) this.posed.push([bone, bone.quaternion.clone()]);
-    this.shadow = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: softSpot(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    this.shadow.scale.set(C.shadow.size, 1, C.shadow.size);
+    this.shadow = createSoftShadow();
     this.object.add(this.shadow, this.lamp.object);
   }
 
@@ -129,7 +127,7 @@ export class Character {
     if (last) this.gesture = this.gesture === 'talk' ? 'talkCalm' : 'talk';
   }
 
-  update(dt: number, player: Point, probes: ReadonlyMap<string, { on: Texture; off: Texture }>, lit: ReadonlySet<string>): void {
+  update(dt: number, player: Point, probes: Probes, lit: ReadonlySet<string>): void {
     const { walk } = this, { x, z } = walk;
     stepWalk(walk, dt, player, this.lookAt);
     const moved = Math.hypot(walk.x - x, walk.z - z);
@@ -142,11 +140,11 @@ export class Character {
     this.animate(dt);
     this.object.updateMatrixWorld(true);
     this.pose(dt);
-    this.light(dt, probes, lit);
+    this.light.update(dt, walk.x, walk.z, probes, lit);
   }
 
   /** Méréshez: a legnagyobb rándulás milliméterben, 60 képkocka/mp mellett. */
-  shake(seconds: number, player: Point, probes: ReadonlyMap<string, { on: Texture; off: Texture }>, lit: ReadonlySet<string>): number {
+  shake(seconds: number, player: Point, probes: Probes, lit: ReadonlySet<string>): number {
     const parts = [this.bones.head, this.bones.hand, this.bones.footL, this.bones.footR];
     const past = parts.map(() => [new Vector3(), new Vector3()] as const);
     let worst = 0;
@@ -248,22 +246,6 @@ export class Character {
     bone.updateWorldMatrix(false, true);
   }
 
-  /** Annak a helyiségnek a fényét kapja, amelyikben áll. A küszöb előtt még az előszoba izzója világítja. */
-  private light(dt: number, probes: ReadonlyMap<string, { on: Texture; off: Texture }>, lit: ReadonlySet<string>): void {
-    const room = roomAt(this.walk.x, this.walk.z), at = probes.get(room);
-    if (at) {
-      const map = lit.has(room) ? at.on : at.off, intensity = room === OUTSIDE ? C.outsideLight : room === LIGHTS.lamp.room ? PROBES.propIntensity : PROBES.ceilingLampIntensity;
-      for (const m of this.materials) {
-        m.envMapIntensity = m.envMap ? MathUtils.damp(m.envMapIntensity, intensity, C.lightRate, dt) : intensity;
-        if (m.envMap === map) continue;
-        if (!m.envMap) m.needsUpdate = true;
-        m.envMap = map;
-      }
-    }
-    this.bulbLevel = MathUtils.damp(this.bulbLevel, room === OUTSIDE ? C.doorstepLight : 1, C.lightRate, dt);
-    copyBulb(this.bulb, room === OUTSIDE ? 'hall' : room, this.bulbLevel);
-  }
-
   dispose(): void {
     this.mixer.stopAllAction();
     this.object.traverse((o) => { if (o instanceof SkinnedMesh) { o.geometry.dispose(); o.skeleton.dispose(); } });
@@ -273,15 +255,4 @@ export class Character {
     this.shadow.material.dispose();
     this.lamp.dispose();
   }
-}
-
-/** Puha sötét folt a láb alá: a mennyezeti izzóknak nincs valódi árnyéka. */
-function softSpot(): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d')!, g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (const [stop, alpha] of [[0, 1], [0.35, 0.72], [0.7, 0.2], [1, 0]] as const) g.addColorStop(stop, `rgba(0,0,0,${alpha * C.shadow.strength})`);
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 128);
-  return new CanvasTexture(canvas);
 }

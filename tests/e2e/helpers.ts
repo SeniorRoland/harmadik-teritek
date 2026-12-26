@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { FAMILY_PHOTO_ALIGN, PROLOGUE } from '../../src/config';
+import { TEXTS } from '../../src/story/chapter1/texts.hu';
+import { readingTime } from '../../src/ui/SubtitleQueue';
 import { familyPhotoPose } from '../../src/interact/PhotoAlign';
 import { expect, type Page } from './fixtures';
 
@@ -74,6 +76,8 @@ export async function playPrologue(page: Page, look: (phase: string) => Promise<
   await page.keyboard.press('KeyE'); await advance(page, 0.5);
   await phase('walk');
   await go(stop.x + leaveAt - 0.5, -1.8, east);
+  // A cím megvárja, hogy Dani végigmondja a gondolatait.
+  await advance(page, readingTime(TEXTS['prologue.invited']!) + readingTime(TEXTS['prologue.onFoot']!));
   await page.keyboard.down('KeyW'); await advance(page, 1.5); await page.keyboard.up('KeyW');
   await phase('title');
   await advance(page, title + 2);

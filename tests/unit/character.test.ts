@@ -60,7 +60,7 @@ describe('a szereplő tekintete', () => {
 });
 
 describe('a szereplő szája', () => {
-  const list = syllables(TEXTS2['marci.name']!, SPEAKERS.marci.pace), last = list.at(-1)!;
+  const list = syllables(TEXTS2['marci.hello.3']!, SPEAKERS.marci.pace), last = list.at(-1)!;
   it('szótagonként nyílik, a szünetben és a végén csukva van', () => {
     for (const s of list) expect(mouthAt(list, s.start + s.length / 2)).toBeGreaterThan(0.1);
     expect(mouthAt(list, last.start + last.length + 0.01)).toBe(0);

@@ -1,3 +1,4 @@
+import { STORY } from '../config';
 import type { StoryBase } from './types';
 
 /** Zónák, amelyekről tudni kell, hogy a játékos bennük van-e. */
@@ -18,6 +19,6 @@ export function zoneChanged<S extends Any>(state: S, zone: string, inside: boole
   return flag ? withFlag(state, flag, inside) : state;
 }
 
-/** Eltelt idő; a türelmi idő visszafelé számol. */
-export const passed = <S extends Any>(s: S, dt: number): S =>
-  ({ ...s, playSeconds: s.playSeconds + dt, beatSeconds: s.beatSeconds + dt, cooldown: Math.max(0, s.cooldown - dt) });
+/** Eltelt idő; a türelmi idő visszafelé számol, de amíg Dani beszél, nem fogy el. */
+export const passed = <S extends Any>(s: S, dt: number, talking = false): S =>
+  ({ ...s, playSeconds: s.playSeconds + dt, beatSeconds: s.beatSeconds + dt, cooldown: Math.max(talking ? STORY.cooldownAfterTalk : 0, s.cooldown - dt) });

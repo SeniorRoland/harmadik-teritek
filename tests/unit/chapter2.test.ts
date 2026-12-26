@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { partsOf } from '../../src/ui/SubtitleQueue';
 import { CHAPTER2 as C, MUMBLE, SPEAKERS, SUBTITLE } from '../../src/config';
 import { mumble, isSpoken } from '../../src/audio/mumble';
 import { parseSave } from '../../src/core/Save';
@@ -26,7 +27,7 @@ function runner(from: Story2State = initialChapter2()) {
 }
 const home = () => runner().send({ type: 'zone:enter', zone: 'house' });
 const alone = () => home().send({ type: 'phone:used' }).send({ type: 'sequence:done', id: 'call' });
-const doorbell = () => alone().wait(C.aloneFor + 0.2);
+const doorbell = () => alone().wait(C.approachAt + 0.2).send({ type: 'visitor:atDoor' }).wait(0.2);
 const arrived = () => doorbell().send({ type: 'door:opened', id: 'front' }).send({ type: 'sequence:done', id: 'arrival' });
 
 describe('2. fejezet: hívás', () => {
@@ -58,20 +59,34 @@ describe('2. fejezet: hívás', () => {
 });
 
 describe('2. fejezet: csengő', () => {
-  it('egy perc után szól', () => {
-    const r = alone().wait(C.aloneFor - 1);
+  it('Marci bácsi elindul, és akkor csenget, amikor az ajtóhoz ér', () => {
+    const r = alone().wait(C.approachAt - 1);
+    expect(r.count('approach')).toBe(0);
+    r.wait(60);
+    expect(r.count('approach')).toBe(1);
     expect(r.state.beat).toBe('alone');
-    r.wait(2);
+    r.send({ type: 'visitor:atDoor' }).wait(0.2);
     expect(r.state.beat).toBe('doorbell');
     expect(r.count('ring')).toBe(1);
   });
   it('nem indul, amíg a játékos az udvaron van', () => {
     const r = alone().send({ type: 'zone:leave', zone: 'house' }).wait(200);
+    expect(r.count('approach')).toBe(0);
+    r.send({ type: 'zone:enter', zone: 'house' }).wait(0.2);
+    expect(r.count('approach')).toBe(1);
+    r.send({ type: 'zone:leave', zone: 'house' }).send({ type: 'visitor:atDoor' }).wait(50);
     expect(r.state.beat).toBe('alone');
     expect(r.send({ type: 'zone:enter', zone: 'house' }).wait(0.2).state.beat).toBe('doorbell');
   });
+  it('aki kint találkozik vele, annál csengetés nélkül kezdődik a jelenet', () => {
+    const r = alone().wait(C.approachAt + 5).send({ type: 'visitor:met' });
+    expect(r.state.beat).toBe('marci');
+    expect(r.count('ring')).toBe(0);
+    expect(r.log).toContainEqual({ type: 'playSequence', id: 'arrival' });
+  });
+  it('útközben mentve betöltés után újra elindul', () => expect(runner(alone().wait(C.approachAt + 5).state).send({ type: 'zone:enter', zone: 'house' }).wait(0.2).count('approach')).toBe(1));
   it('vizsgálódás közben nem indul, utána három másodpercet vár', () => {
-    const r = alone().send({ type: 'ui:blocking', on: true }).wait(100);
+    const r = alone().wait(C.approachAt + 1).send({ type: 'visitor:atDoor' }).send({ type: 'ui:blocking', on: true }).wait(100);
     expect(r.state.beat).toBe('alone');
     r.send({ type: 'ui:blocking', on: false }).wait(2.5);
     expect(r.state.beat).toBe('alone');
@@ -151,19 +166,19 @@ describe('párbeszéd', () => {
   const marci = DIALOGUES.marci, all = [...CLUE_IDS, ...CLUE2_IDS];
   const ids = (clues: readonly string[], asked: readonly string[] = []) => offered(marci, clues, asked).map((q) => q.id);
   it('legfeljebb négy mondat látszik, a befejező az utolsó', () => {
-    expect(ids([])).toEqual(['m.when', 'm.job', 'm.photo', 'm.go']);
+    expect(ids([])).toEqual(['m.when', 'm.papa', 'm.job', 'm.go']);
     expect(ids(all)).toHaveLength(4);
     expect(ids(all).at(-1)).toBe('m.go');
   });
   it('a nyomból nyíló kérdés a nyom nélkül nem látszik, vele előre kerül', () => {
-    expect(ids(['cup'])).toEqual(['m.coal', 'm.when', 'm.job', 'm.go']);
-    expect(ids(['cup'], ['m.coal'])).toEqual(['m.when', 'm.job', 'm.photo', 'm.go']);
+    expect(ids(['cup'])).toEqual(['m.coal', 'm.when', 'm.papa', 'm.go']);
+    expect(ids(['cup'], ['m.coal'])).toEqual(['m.when', 'm.papa', 'm.job', 'm.go']);
   });
   it('a feltett kérdés nem jön vissza, a folytatása csak utána látszik', () => {
-    expect(ids(['bootPrint'], ['m.when', 'm.job'])).toEqual(['m.boots', 'm.photo', 'm.go']);
-    expect(ids(['bootPrint'], ['m.when', 'm.job', 'm.boots'])).toEqual(['m.photo', 'm.out', 'm.go']);
+    expect(ids(['bootPrint'], ['m.when', 'm.papa', 'm.job'])).toEqual(['m.boots', 'm.photo', 'm.go']);
+    expect(ids(['bootPrint'], ['m.when', 'm.papa', 'm.job', 'm.boots'])).toEqual(['m.photo', 'm.out', 'm.go']);
   });
-  it('a befejező mondat után a többi még feltehető', () => expect(ids([], ['m.go', 'm.when'])).toEqual(['m.job', 'm.photo']));
+  it('a befejező mondat után a többi még feltehető', () => expect(ids([], ['m.go', 'm.when', 'm.papa'])).toEqual(['m.job', 'm.photo']));
   it('minden kérdéssorrend a befejező mondathoz vezet, ismétlés nélkül', () => {
     for (const d of Object.values(DIALOGUES)) for (const clues of [[], all]) {
       let longest = 0;
@@ -207,9 +222,25 @@ describe('2. fejezet: szövegek', () => {
       if (isSpoken(text)) expect(mumble(text, voice[who]).length / MUMBLE.rate, textId).toBeLessThan(SUBTITLE.baseTime + (name + text).length * SUBTITLE.perCharacter);
     }
   });
+  it('a beszélgetések minden mondata elhangzik, és egyik sem hosszabb 125 karakternél', () => {
+    const used = new Set(lines.map((l) => l.textId));
+    expect(Object.keys(TEXTS2).filter((id) => /^(m|g)\.|^call\.\d|^marci\.hello/.test(id) && !used.has(id))).toEqual([]);
+    for (const [id, text] of Object.entries(TEXTS2)) for (const part of partsOf(text)) expect(part.length, id).toBeLessThanOrEqual(125);
+  });
   it('Dani senkinek nem említi a kopogást Marci bácsi előtt', () => {
     for (const l of [...CALL, ...GREETING, ...DIALOGUES.marci.flatMap((q) => [{ textId: q.textId }, ...q.answer])]) expect(TEXTS2[l.textId]).not.toMatch(/kopog|hallott/i);
   });
+});
+
+describe('2. fejezet: kabát', () => {
+  it('egyszer veszi fel, ment, és betöltés után is rajta van', () => {
+    const r = arrived(), saves = r.count('save');
+    r.send({ type: 'coat:taken' }).send({ type: 'coat:taken' });
+    expect(r.state.flags['coat']).toBe(true);
+    expect(r.count('save')).toBe(saves + 1);
+    expect(runner(r.state).state.flags['coat']).toBe(true);
+  });
+  it('a fejezet elején nincs rajta', () => expect(home().state.flags['coat']).toBeFalsy());
 });
 
 describe('történetfuttató a 2. fejezetben', () => {
@@ -222,8 +253,10 @@ describe('történetfuttató a 2. fejezetben', () => {
     story.send({ type: 'phone:used' });
     expect(story.sequence).toBe('call');
     story.finish('call');
-    wait(C.aloneFor + 1);
-    expect(effects).toEqual(['doorbell']);
+    wait(C.approachAt + 1);
+    story.send({ type: 'visitor:atDoor' });
+    wait(1);
+    expect(effects).toEqual(['approach', 'doorbell']);
     story.send({ type: 'door:opened', id: 'front' });
     expect(story.sequence).toBe('arrival');
     story.finish('arrival');
