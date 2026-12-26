@@ -88,3 +88,14 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .overlay .credits small { display: block; opacity: 0.65; }
 /* A beállítás, a készítők és a kérdés alatt olvasható háttér kell. */
 .overlay:not(:has(> section:first-child:not([hidden]))) { background: rgb(5 7 11 / 0.88); }
+.choices {
+  position: fixed; z-index: 2; left: 50%; bottom: 8vh; translate: -50% 0; margin: 0; padding: 0.7em 1.4em 0.7em 2.6em; width: max-content; max-width: min(44rem, 86vw);
+  display: grid; gap: 0.35em; background: rgb(0 0 0 / 0.55); color: rgb(242 234 217 / 0.6); border-radius: 0.2em; pointer-events: none;
+  font: calc(1.35rem * var(--subtitle-scale, 1))/1.35 Georgia, 'Times New Roman', serif;
+}
+.choices[hidden] { display: none; }
+.choices li.selected { color: #f2ead9; }
+.choices li.selected::marker { color: #d59a56; }
+.choices li.fresh span { text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+.notebook .said { font-size: 0.92em; opacity: 0.85; }
+.notebook .said + .said { margin-top: -0.15em; }

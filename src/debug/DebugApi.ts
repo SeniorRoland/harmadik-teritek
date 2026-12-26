@@ -2,7 +2,9 @@ import type { Game } from '../core/Game';
 import type { CharacterTrial } from './CharacterTrial';
 import type { AlignPhase } from '../interact/PhotoAlign';
 import { QUALITY, type QualityLevel } from '../render/quality';
-import type { BeatId, ClueId } from '../story/types';
+import type { AnyClueId, Beat2Id } from '../story/chapter2/types';
+import { isChapter2 } from '../story/chapter2/types';
+import type { BeatId } from '../story/types';
 
 export interface DebugApi {
   state(): {
@@ -12,22 +14,22 @@ export interface DebugApi {
     doors: Record<string, number>;
     /** Az égő lámpák helyiségei. */
     lamps: string[];
-    beat: BeatId; clues: ClueId[]; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
+    beat: BeatId | Beat2Id; clues: AnyClueId[]; chapter: 1 | 2; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
   };
   /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
   /** A szereplő legnagyobb rándulása ennyi idő alatt, mm. */
   shake(seconds: number): number;
-  /** A próbajelenet szereplője. */
+  /** Marci bácsi, ha jelen van. */
   figure(): { x: number; y: number; z: number; yaw: number; speed: number; eyeY: number; phase: string; speaking: boolean } | undefined;
   audio(): { running: boolean; ready: boolean; left: number; right: number };
   look(yaw: number, pitch: number): void;
   teleport(x: number, z: number, yaw: number): void;
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
-  findClue(id: ClueId): void;
-  skipTo(beat: BeatId): void;
+  findClue(id: AnyClueId): void;
+  skipTo(beat: BeatId | Beat2Id): void;
   /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
   advance(seconds: number): void;
   /** PNG-be menti az 1994-es jelenetről készült családi képet. */
@@ -99,17 +101,22 @@ export function installDebug(game: Game): void {
       x: game.player.position.x, z: game.player.position.z, eyeY: game.player.eyeY,
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
       lamps: game.world.litLamps(),
-      beat: game.story.state.beat, clues: [...game.story.state.clues],
+      beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter2(game.story.state) ? 2 : 1,
+      asked: isChapter2(game.story.state) ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, bootPrints: game.world.bootPrints.count,
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score,
     }),
     shake: (seconds) => (game.trial as CharacterTrial | undefined)?.shake(seconds) ?? 0,
-    figure: () => (game.trial as CharacterTrial | undefined)?.state(),
+    figure: () => {
+      const trial = (game.trial as CharacterTrial | undefined)?.state(), { who, phase } = game.stage;
+      if (trial || !who || phase === 'away') return trial;
+      return { x: who.walk.x, y: who.object.position.y, z: who.walk.z, yaw: who.walk.yaw, speed: who.walk.speed, eyeY: who.eye.y, phase, speaking: who.speaking, snow: who.snow };
+    },
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
     teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
     lamp(room) { game.world.toggleLamp(room); },
-    findClue(id) { game.story.send({ type: 'clue:found', id }); },
+    findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
     async renderFamilyPhoto() {

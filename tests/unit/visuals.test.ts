@@ -1,9 +1,9 @@
 import { Box3, Mesh, type MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
-import { FIRE, FOOTPRINTS, HOUSE, LIGHTMAP, QUALITY_PROBE, YARD } from '../../src/config';
+import { CHAPTER2, CHARACTER, FIRE, FOOTPRINTS, HOUSE, LIGHTMAP, QUALITY_PROBE, YARD } from '../../src/config';
 import { pickQuality, QualityProbe } from '../../src/render/quality';
 import { Fire, flicker } from '../../src/world/Fire';
-import { arrivalPrints, PlayerPrints } from '../../src/world/Footprints';
+import { arrivalPrints, WalkPrints } from '../../src/world/Footprints';
 import { packCharts } from '../../src/world/lightmapUv';
 import { createShell } from '../../src/world/Shell';
 import { Surfaces } from '../../src/world/surfaces';
@@ -61,7 +61,7 @@ describe('lábnyomok', () => {
   });
   it('Dani nyoma kisebb, csak havon marad, és 400 után a legrégebbi tűnik el', () => {
     expect(FOOTPRINTS.player[0]).toBeLessThan(FOOTPRINTS.arrival[0]);
-    const prints = new PlayerPrints();
+    const prints = new WalkPrints();
     const walk = (x: number, z: number, d: number) => prints.update(x, z, d / 0.7);
     walk(6, 20, 0);
     for (let i = 1; i <= 10; i++) walk(6, 20 - i * 0.35, i * 0.35);
@@ -70,6 +70,19 @@ describe('lábnyomok', () => {
     expect(prints.count).toBe(5);
     for (let i = 1; i <= 1000; i++) walk(i % 2 ? 10 : 10.5, 15, 7 + i * 0.7);
     expect(prints.count).toBe(YARD.maxPlayerPrints);
+  });
+  it('Marci bácsi nyoma a kaputól az ajtóig tart, bent nincs', () => {
+    const boots = new WalkPrints(undefined, FOOTPRINTS.arrival), length = CHAPTER2.fromGate[0].z - CHAPTER2.door.z;
+    boots.trail(CHAPTER2.fromGate, CHARACTER.stride);
+    const arrived = boots.count;
+    expect(arrived).toBeGreaterThan((length - 1.5) / CHARACTER.stride);
+    expect(arrived).toBeLessThan((length + 1.5) / CHARACTER.stride);
+    boots.trail(CHAPTER2.toPost, CHARACTER.stride);
+    expect(boots.count).toBe(arrived);
+    boots.trail(CHAPTER2.toYard, CHARACTER.stride);
+    expect(boots.count).toBeGreaterThan(arrived);
+    boots.clear();
+    expect(boots.count).toBe(0);
   });
 });
 

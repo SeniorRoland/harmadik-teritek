@@ -94,7 +94,7 @@ test.describe('M7: menü és beállítások', () => {
     expect(errors).toEqual([]);
   });
 
-  test('végigjátszás az introtól a főmenüig', async ({ page }) => {
+  test('végigjátszás az introtól a 2. fejezetig', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = watchErrors(page);
     await load(page);
@@ -120,10 +120,11 @@ test.describe('M7: menü és beállítások', () => {
     await expect(page.getByRole('heading', { name: '1. fejezet: A harmadik teríték' })).toBeVisible();
     await page.evaluate(() => (window as any).__game.advance(2));
 
-    // A cím után a főmenü fogad, és nincs mit folytatni.
-    await expect(page.getByText('Fejhallgató ajánlott.')).toBeVisible({ timeout: 40_000 });
-    await expect(button(page, 'Új játék')).toBeEnabled({ timeout: 40_000 });
-    await expect(button(page, 'Folytatás')).toBeHidden();
+    // A cím után a 2. fejezet nyílik, és a menüből is innen folytatható.
+    await expect.poll(beat).toBe('call');
+    await load(page);
+    await expect(button(page, 'Folytatás')).toBeVisible({ timeout: 40_000 });
+    await expect(button(page, '2. fejezet')).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

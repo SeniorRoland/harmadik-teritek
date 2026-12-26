@@ -26,6 +26,7 @@ export function decorSolids(): { id: string; box: Box }[] {
   return [
     ...D.bookcases.map((b) => ({ id: `bookcase:${b.room}`, box: againstWall(b) })),
     { id: 'bench', box: againstWall(D.bench) }, { id: 'kitchenTable', box: againstWall(D.table) }, { id: 'crates', box: againstWall(D.crates) },
+    { id: 'phoneShelf', box: againstWall(D.phoneShelf, D.phoneShelf.y) },
     { id: 'bathShelf', box: againstWall(D.bathShelf) }, { id: 'radiator', box: againstWall(D.radiator) }, { id: 'hamper', box: around(D.hamper.x, D.hamper.z, D.hamper.r, D.hamper.h) },
     ...D.plants.filter((p) => p.solid).map((p) => ({ id: `plant:${p.room}`, box: around(p.x, p.z, 0.16, 0.6) })),
     { id: 'tree', box: around(D.tree.x, D.tree.z, D.tree.solid, D.tree.height) },

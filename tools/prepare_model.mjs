@@ -3,6 +3,7 @@ import { getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { metalRough, prune, simplifyPrimitive, unweld, weld } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
+import sharp from 'sharp'; // a @gltf-transform/cli hozza magával
 
 const nodesNamed = (doc, pattern) => doc.getRoot().listNodes().filter((n) => n.getMesh() && pattern.test(`${n.getName()} ${n.getMesh().getName()}`));
 function drop(doc, pattern) {
@@ -23,7 +24,37 @@ function pieces(position) {
   return [...out.values()];
 }
 
+/** Az alapszín képére rajzol. Az `svg` a kép méretét kapja, és a rárajzolandó elemeket adja vissza. */
+async function paint(doc, svg) {
+  const map = doc.getRoot().listMaterials()[0].getBaseColorTexture(), image = sharp(map.getImage()), { width, height } = await image.metadata();
+  const over = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${svg(width)}</svg>`);
+  map.setImage(await image.composite([{ input: over }]).png().toBuffer()).setMimeType('image/png');
+}
+
 const STEPS = {
+  /** A tárcsa közepéről a szovjet címer, hátulról a falba szúró vezeték lekerül. */
+  'telephone.glb': async (doc) => {
+    await paint(doc, (w) => `<circle cx="${w * 0.6235}" cy="${w * 0.777}" r="${w * 0.038}" fill="#f8f2d3"/>`);
+    await doc.transform(unweld());
+    let removed = 0;
+    for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+      const position = p.getAttribute('POSITION'), all = pieces(position);
+      const wire = all.filter((t) => Math.max(...t.map((i) => position.getElement(i, [])[1])) > 20);
+      if (!wire.length) continue;
+      removed += wire.length;
+      const drop = new Set(wire.flat()), keep = Array.from({ length: position.getCount() }, (_, i) => i).filter((i) => !drop.has(i));
+      p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(keep)).setBuffer(doc.getRoot().listBuffers()[0]));
+    }
+    if (!removed) throw new Error('Nincs meg a hátsó vezeték.');
+    await doc.transform(weld());
+  },
+  /** Szénporos ujjnyomok a bögre oldalán: négy ujj egymás alatt és a hüvelykujj. A kép vízszintes iránya a bögre magassága. */
+  'mug.glb': (doc) => paint(doc, (w) => {
+    const prints = [[0.385, 0.43, 1], [0.42, 0.445, 0.95], [0.456, 0.44, 0.9], [0.49, 0.425, 0.7], [0.41, 0.585, 1.1]];
+    return `<defs><filter id="r" x="-50%" y="-50%" width="200%" height="200%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="${w * 0.012}"/><feGaussianBlur stdDeviation="${w * 0.0012}"/></filter>
+      <pattern id="p" width="${w * 0.0022}" height="${w * 0.0022}" patternUnits="userSpaceOnUse" patternTransform="rotate(70)"><rect width="100%" height="100%" fill="#0d0b0a" fill-opacity="0.62"/><rect width="55%" height="100%" fill="#0d0b0a"/></pattern></defs>
+      <g filter="url(#r)">${prints.map(([x, y, s]) => `<ellipse cx="${x * w}" cy="${y * w}" rx="${0.0135 * w * s}" ry="${0.021 * w * s}" fill="url(#p)" fill-opacity="0.9"/><ellipse cx="${x * w}" cy="${(y + 0.022) * w}" rx="${0.009 * w}" ry="${0.03 * w}" fill="#17120e" fill-opacity="0.3"/>`).join('')}</g>`;
+  }),
   /** A folyó víz és az animációja nem kell. */
   'washbasin.glb': (doc) => {
     drop(doc, /water/i);

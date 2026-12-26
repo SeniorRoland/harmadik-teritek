@@ -1,47 +1,70 @@
+import { questionOf } from '../story/chapter2/dialogues';
+import { BEAT2_IDS, CLUE2_IDS, type Story2State } from '../story/chapter2/types';
 import { BEAT_IDS, CLUE_IDS, type StoryState } from '../story/types';
 
 export const SAVE_KEY = 'harmadik-teritek:save:v1';
+/** A legtávolabbi fejezet, ameddig a játékos eljutott: onnan a főmenüből is indulhat. */
+export const REACHED_KEY = 'harmadik-teritek:reached';
 
-export interface SaveV1 {
-  version: 1;
-  chapter: 1;
-  story: StoryState;
+interface SavedWorld {
   player: { x: number; y: number; z: number; yaw: number; pitch: number };
   openDoors: string[];
   /** Az égő lámpák helyiségei. A régi mentésekben nincs. */
   lamps?: string[];
   savedAt: string;
 }
+export interface SaveV1 extends SavedWorld { version: 1; chapter: 1; story: StoryState }
+/** A 2. fejezettől: a történet a fejezet számát és a feltett kérdéseket is őrzi. */
+export interface SaveV2 extends SavedWorld { version: 2; chapter: 2; story: Story2State }
+export type Save = SaveV1 | SaveV2;
+
+/** Mentésverziónként a fejezet lépései és nyomai. */
+const KNOWN = {
+  1: { beats: BEAT_IDS, clues: CLUE_IDS },
+  2: { beats: BEAT2_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS] },
+} as const satisfies Record<number, { beats: readonly string[]; clues: readonly string[] }>;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
 /** Sérült vagy ismeretlen mentésnél null: ilyenkor új játék indul. */
-export function parseSave(raw: string | null): SaveV1 | null {
+export function parseSave(raw: string | null): Save | null {
   if (!raw) return null;
   try {
     const d: unknown = JSON.parse(raw);
-    if (!isObj(d) || d['version'] !== 1 || d['chapter'] !== 1 || typeof d['savedAt'] !== 'string') return null;
+    if (!isObj(d) || (d['version'] !== 1 && d['version'] !== 2) || d['chapter'] !== d['version'] || typeof d['savedAt'] !== 'string') return null;
+    const known: { beats: readonly unknown[]; clues: readonly unknown[] } = KNOWN[d['version']];
     const s = d['story'], p = d['player'], doors = d['openDoors'];
     if (!isObj(s) || !isObj(p) || !Array.isArray(doors) || !doors.every((x) => typeof x === 'string')) return null;
     const lamps = d['lamps'];
     if (lamps !== undefined && !(Array.isArray(lamps) && lamps.every((x) => typeof x === 'string'))) return null;
-    if (!(BEAT_IDS as readonly unknown[]).includes(s['beat'])) return null;
+    if (!known.beats.includes(s['beat'])) return null;
     const clues = s['clues'];
-    if (!Array.isArray(clues) || !clues.every((c) => (CLUE_IDS as readonly unknown[]).includes(c))) return null;
+    if (!Array.isArray(clues) || !clues.every((c) => known.clues.includes(c))) return null;
     if (!isObj(s['flags']) || !Object.values(s['flags']).every((f) => typeof f === 'boolean')) return null;
     if (!['playSeconds', 'beatSeconds', 'idleSeconds', 'armedSeconds', 'cooldown'].every((k) => isNum(s[k]))) return null;
     if (!['x', 'y', 'z', 'yaw', 'pitch'].every((k) => isNum(p[k]))) return null;
-    return d as unknown as SaveV1;
+    if (d['version'] === 2) {
+      const asked = s['asked'];
+      if (s['chapter'] !== 2 || !Array.isArray(asked) || !asked.every((q) => typeof q === 'string' && questionOf(q) !== undefined)) return null;
+    }
+    return d as unknown as Save;
   } catch {
     return null;
   }
 }
 
-export function loadSave(): SaveV1 | null {
+export function loadSave(): Save | null {
   try { return parseSave(localStorage.getItem(SAVE_KEY)); } catch { return null; }
 }
 
-export function writeSave(save: SaveV1): boolean {
+export function writeSave(save: Save): boolean {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); return true; } catch { return false; }
+}
+
+export function reachedChapter(): number {
+  try { return Number(localStorage.getItem(REACHED_KEY)) || 1; } catch { return 1; }
+}
+export function markReached(chapter: number): void {
+  try { if (chapter > reachedChapter()) localStorage.setItem(REACHED_KEY, String(chapter)); } catch { /* nincs tárhely: a menüben nem jelenik meg */ }
 }

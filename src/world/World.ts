@@ -1,5 +1,5 @@
 import { Group, type Object3D, type Texture, Vector3 } from 'three';
-import { CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES } from '../config';
+import { CHARACTER, DOOR, FOOTPRINTS, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
@@ -8,7 +8,7 @@ import { Decor } from './Decor';
 import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
 import { Fire } from './Fire';
-import { createArrivalPrints, createPrintMaterial, PlayerPrints } from './Footprints';
+import { createArrivalPrints, createPrintMaterial, WalkPrints } from './Footprints';
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
@@ -57,7 +57,9 @@ export class World {
   private readonly furniture = new RoomMaterials();
   private readonly cabinets = createFurniture(this.surfaces, this.furniture);
   private readonly steam = new Steam();
-  private readonly prints = new PlayerPrints(this.printMaterial);
+  private readonly prints = new WalkPrints(this.printMaterial);
+  /** Marci bácsi nyomai: ugyanaz a csizma, mint a délutáni nyomoké. */
+  readonly bootPrints = new WalkPrints(this.printMaterial, FOOTPRINTS.arrival, 'bootPrints');
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
@@ -78,7 +80,7 @@ export class World {
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      createArrivalPrints(this.printMaterial), this.prints.mesh.object,
+      createArrivalPrints(this.printMaterial), this.prints.mesh.object, this.bootPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
@@ -104,6 +106,7 @@ export class World {
       for (const f of this.figures) this.keepAway(player.position, f.walk);
     }
     this.closeFrontBehind(player.position);
+    if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
     this.prints.update(player.position.x, player.position.z, player.strides);
   }
 

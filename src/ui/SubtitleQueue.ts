@@ -18,6 +18,9 @@ export class SubtitleQueue {
     this.left = this.timeOf(this.current);
   }
 
+  /** A mostani felirat azonnal eltűnik. */
+  skip(): void { this.left = 0; this.update(0); }
+
   clear(): void { this.queue.length = 0; }
 
   private timeOf(text: string): number { return SUBTITLE.baseTime + text.length * SUBTITLE.perCharacter; }

@@ -10,7 +10,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (44 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
+| `public/audio/*.ogg` (49 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
 | `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
@@ -55,6 +55,29 @@ Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm ru
 
 Utána: `blender -b --factory-startup -P tools/convert_characters.py -- marci`, majd `npm run assets -- --webp marci`. A karbidlámpa nem fájl, a `src/world/characters/CarbideLamp.ts` építi fel.
 
+**Rácz Gábor (Microsoft Rocketbox, MIT), 2. fejezet.** Ugyanúgy, mint Marci bácsi, egy mappába: `assets-src/models/gabor/`.
+
+| Mi ez | Fájl | MB |
+| --- | --- | --- |
+| Alak | [Business_Male_07.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Professions/Business_Male_07/Export/Business_Male_07.fbx) | 0,5 |
+| Textúra | [m018_head_color.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Professions/Business_Male_07/Textures/m018_head_color.tga) | 12,6 |
+| Textúra | [m018_head_normal.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Professions/Business_Male_07/Textures/m018_head_normal.tga) | 12,6 |
+| Textúra | [m018_body_color.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Professions/Business_Male_07/Textures/m018_body_color.tga) | 12,6 |
+| Textúra | [m018_body_normal.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Professions/Business_Male_07/Textures/m018_body_normal.tga) | 12,6 |
+| Állás | [m_idle_neutral_02.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_02.max.fbx) | 2,9 |
+| Állás, körülnéz | [m_idle_look_around_02.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_idle_look_around_02.max.fbx) | 1,6 |
+| Beszéd | [m_gestic_talk_neutral_02.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_02.max.fbx) | 7,2 |
+| Beszéd, nyugodt | [m_gestic_talk_relaxed_02.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_relaxed_02.max.fbx) | 4,8 |
+| Séta | [m_walk_neutral_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx) | 1,0 |
+
+A télikabátot és a kesztyűt a `tools/convert_characters.py` teszi rá.
+
+**Tárgyak a 2. fejezethez (Sketchfab, CC Attribution).** Letöltéskor a **glTF** formátumot válaszd, és a ZIP tartalmát csomagold ki a megadott mappába. A letöltéshez be kell jelentkezni.
+
+| Mappa | Mi ez | Forrás | Szerző | Megjegyzés |
+| --- | --- | --- | --- | --- |
+| `assets-src/models/snow_plow/` | Tolólapos kisteherautó | https://sketchfab.com/3d-models/1992-kumatsu-pickup-with-snowplow-cbc0270ba3454167aeb8f9d460942f5e | Andrew Duong | Az esetleges felirat lekerül róla; a forgó sárga fény saját készítés |
+
 | Kész fájl neve | Mi ez | Javasolt forrás | Szerző | Licenc | Letöltve | Módosítás |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
@@ -92,6 +115,9 @@ Utána: `blender -b --factory-startup -P tools/convert_characters.py -- marci`, 
 | `toilet_paper_holder.glb` | WC-papír-tartó | https://sketchfab.com/3d-models/toilet-paper-holder-12mb-a725f835410b418ab6be823f29caf2a6 | Mehdi Shahsavan | CC Attribution | 2026.12.26 | Egyszerűsített háló, tömörített textúra |
 | `toilet_paper_roll.glb` | WC-papír tekercs (10×) | https://sketchfab.com/3d-models/cc0-toilet-paper-roll-6d5284b842434413a17133f7bf259669 | plaggy | CC Attribution | 2026.12.26 | Tömörített textúra |
 | `towel_rack.glb` | Törölközőtartó | https://sketchfab.com/3d-models/towel-rack-443cbd8613974aee94095d95d58650ef | Helindu | CC Attribution | 2026.12.26 | Egyszerűsített háló, 935 ezerről kb. 20 ezer háromszögre, tömörített textúra |
+| `telephone.glb` | Tárcsás telefon | https://sketchfab.com/3d-models/phone-vef-ta-68-c848036e1d5f455797476659dfd12b06 | RomanSTRN | CC Attribution | 2026.12.26 | A tárcsa közepéről a címer és hátulról a vezeték eltávolítva, egyszerűsített háló, tömörített textúra |
+| `thermos.glb` | Termosz (2. fejezet) | https://sketchfab.com/3d-models/thermos-58913c76400144b7a72beb38502dc410 | Konstsntin | CC Attribution | 2026.12.26 | Tömörített textúra |
+| `mug.glb` | Zománcos bögre (2. fejezet) | https://sketchfab.com/3d-models/soviet-enamel-mug-15418a900807467495ea46f574effd20 | Rusty-exe | CC Attribution | 2026.12.26 | Szénporos ujjnyomok az oldalán, méretre igazítva, tömörített textúra |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.
 

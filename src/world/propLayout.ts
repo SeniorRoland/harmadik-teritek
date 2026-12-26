@@ -56,6 +56,12 @@ function shelfRolls(): PropBox[] {
   return rolls.map((r, i) => ({ model: 'toiletPaperRoll', box: standing({ x: x + r.out, y: boards[r.board]! + board + r.y, z: z - r.x }, MODELS.toiletPaperRoll.size), solid: false, yaw: [0, 90, 180, -90][i % 4]! }));
 }
 
+/** Amit Marci bácsi hoz a 2. fejezetben. Addig nem látszik. */
+const TEA: readonly ModelId[] = ['thermos', 'mug'];
+export const isTea = (p: PropBox): boolean => TEA.includes(p.model);
+const tea = (prop: (model: ModelId, place: Place, yaw: number, solid: boolean) => PropBox): PropBox[] =>
+  [prop('thermos', PLACEMENTS.thermos, 180, false), prop('mug', PLACEMENTS.mug, -90, false)];
+
 /** Az összes modell helyettesítő doboza. A falra szerelt és az asztalon álló tárgyaknak nem lehet nekimenni. */
 export function propBoxes(): PropBox[] {
   const P = PLACEMENTS;
@@ -80,6 +86,7 @@ export function propBoxes(): PropBox[] {
     hung('coatRack', P.coatRack, -90),
     prop('washbasin', P.washbasin, -90), prop('toilet', P.toilet, -90), prop('showerTray', P.showerTray, -90),
     hung('showerHead', P.showerHead, -90), hung('bathroomMirror', P.bathroomMirror, -90),
+    prop('telephone', P.telephone, 90, false), ...tea(prop),
     prop('washingMachine', P.washingMachine), hung('toiletPaperHolder', P.toiletPaperHolder), hung('towelRack', P.towelRack, -90), ...shelfRolls(),
   ];
 }
@@ -129,6 +136,16 @@ export const photoBox = (): Box => {
 export const familyPhotoBox = (): Box => centered(PLACEMENTS.familyPhoto, turned(SMALL_PROPS.familyPhoto));
 export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(SMALL_PROPS.cellarHook));
 
+/** A 2. fejezet megnézhető tárgyai. */
+export type ThingId = 'phone' | 'cup' | 'bejgli';
+export function thingTargets(): { thing: ThingId; box: Box }[] {
+  const of = (model: ModelId) => propBoxes().find((p) => p.model === model)!.box, r = DECOR.cakePlate.radius * 2;
+  return [
+    { thing: 'phone' as const, box: of('telephone') }, { thing: 'cup' as const, box: around([of('mug')]) },
+    { thing: 'bejgli' as const, box: standing(PLACEMENTS.cakePlate, [r, 0.03, r]) },
+  ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
+}
+
 /** Láthatatlan célfelületek: a tárgynál kicsit nagyobbak, és minden irányban legalább 12 cm-esek. */
 export function clueTargets(): { clue: ClueId; box: Box }[] {
   const props = propBoxes();
@@ -151,12 +168,14 @@ export function clueTargets(): { clue: ClueId; box: Box }[] {
     { clue: 'familyPhoto', box: familyPhotoBox() },
     { clue: 'cellarHook', box: cellarHookBox() },
   ];
-  return targets.map(({ clue, box: b }) => {
-    const grow = (a0: number, a1: number): [number, number] => {
-      const half = Math.max(a1 - a0 + INTERACT.targetMargin * 2, INTERACT.minTargetSize) / 2, mid = (a0 + a1) / 2;
-      return [mid - half, mid + half];
-    };
-    const [x0, x1] = grow(b.x0, b.x1), [y0, y1] = grow(b.y0, b.y1), [z0, z1] = grow(b.z0, b.z1);
-    return { clue, box: { x0, x1, y0, y1, z0, z1 } };
-  });
+  return targets.map(({ clue, box }) => ({ clue, box: targetBox(box) }));
+}
+
+function targetBox(b: Box): Box {
+  const grow = (a0: number, a1: number): [number, number] => {
+    const half = Math.max(a1 - a0 + INTERACT.targetMargin * 2, INTERACT.minTargetSize) / 2, mid = (a0 + a1) / 2;
+    return [mid - half, mid + half];
+  };
+  const [x0, x1] = grow(b.x0, b.x1), [y0, y1] = grow(b.y0, b.y1), [z0, z1] = grow(b.z0, b.z1);
+  return { x0, x1, y0, y1, z0, z1 };
 }

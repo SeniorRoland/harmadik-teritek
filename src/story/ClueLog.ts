@@ -2,6 +2,9 @@ import { STORY } from '../config';
 import { OPEN_QUESTIONS, REQUIRED_CLUES } from './chapter1/clues';
 import type { StoryState } from './types';
 
+/** Egy elhangzott kérdés és a rá kapott válasz. */
+export interface Said { ask: string; reply: string[] }
+
 /** A nyomozónapló tartalma, szövegazonosítókkal. */
 export interface ClueLog {
   /** A megtalálás sorrendjében. */
@@ -9,6 +12,8 @@ export interface ClueLog {
   questions: string[];
   /** Hosszú elakadásnál aláhúzva jelenik meg. */
   hint: string | undefined;
+  /** Beszélgetések, a 2. fejezettől. */
+  said?: Said[];
 }
 
 export function clueLog(state: StoryState): ClueLog {

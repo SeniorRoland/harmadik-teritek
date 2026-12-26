@@ -1,9 +1,7 @@
 import { STORY, WINDOW_CALL } from '../config';
 import { REQUIRED_CLUES } from './chapter1/clues';
+import { passed as elapsed, withFlag, withoutPresence, zoneChanged } from './common';
 import type { BeatId, ClueId, StoryCommand, StoryReducer, StoryResult, StoryState } from './types';
-
-/** Zónák, amelyekről tudni kell, hogy a játékos bennük van-e. */
-const ZONE_FLAGS: Readonly<Record<string, string>> = { living: 'inLiving', livingWindow: 'atWindow' };
 
 export function initialStory(): StoryState {
   return {
@@ -17,10 +15,7 @@ export function initialStory(): StoryState {
  * A félbehagyott jelenetet elölről indítja, a befejezettet nem ismétli.
  */
 export function resumeStory(saved: StoryState): StoryResult {
-  const state: StoryState = {
-    ...saved, clues: [...saved.clues],
-    flags: { ...saved.flags, uiBlocking: false, outdoors: false, atWindow: false, inLiving: false, figureSeen: false },
-  };
+  const state = withFlag(withoutPresence(saved), 'figureSeen', false);
   const commands: StoryCommand[] = [
     { type: 'setRadio', on: !['aftermath', 'reflection', 'end'].includes(state.beat) },
   ];
@@ -34,10 +29,11 @@ export function resumeStory(saved: StoryState): StoryResult {
 export const reduceStory: StoryReducer = (state, event) => {
   switch (event.type) {
     case 'clue:found': return foundClue(state, event.id);
-    case 'zone:enter': return enteredZone(state, event.zone);
-    case 'zone:leave':
-      if (event.zone === 'house') return keep(withFlag(state, 'outdoors', true));
-      return event.zone in ZONE_FLAGS ? keep(withFlag(state, ZONE_FLAGS[event.zone]!, false)) : keep(state);
+    case 'zone:enter': {
+      const inside = zoneChanged(state, event.zone, true);
+      return event.zone === 'house' && state.beat === 'approach' ? go(inside, 'explore') : keep(inside);
+    }
+    case 'zone:leave': return keep(zoneChanged(state, event.zone, false));
     case 'sequence:done': return finishedSequence(state, event.id);
     case 'ui:blocking':
       return keep({
@@ -45,6 +41,8 @@ export const reduceStory: StoryReducer = (state, event) => {
         cooldown: event.on ? state.cooldown : STORY.cooldownAfterUi,
       });
     case 'tick': return tick(state, event.dt);
+    // A későbbi fejezetek eseményei itt nem számítanak.
+    default: return keep(state);
   }
 };
 
@@ -54,13 +52,6 @@ function foundClue(state: StoryState, id: ClueId): StoryResult {
     state: { ...state, clues: [...state.clues, id], idleSeconds: 0 },
     commands: [{ type: 'say', textId: `clue.${id}.say` }, { type: 'save' }],
   };
-}
-
-function enteredZone(state: StoryState, zone: string): StoryResult {
-  if (zone === 'house' && state.beat === 'approach') return go(withFlag(state, 'outdoors', false), 'explore');
-  if (zone === 'house') return keep(withFlag(state, 'outdoors', false));
-  if (zone in ZONE_FLAGS) return keep(withFlag(state, ZONE_FLAGS[zone]!, true));
-  return keep(state);
 }
 
 function finishedSequence(state: StoryState, id: string): StoryResult {
@@ -80,12 +71,7 @@ function finishedSequence(state: StoryState, id: string): StoryResult {
 
 function tick(prev: StoryState, dt: number): StoryResult {
   if (prev.beat === 'end') return keep(prev);
-  const state: StoryState = {
-    ...prev,
-    playSeconds: prev.playSeconds + dt,
-    beatSeconds: prev.beatSeconds + dt,
-    cooldown: Math.max(0, prev.cooldown - dt),
-  };
+  const state = elapsed(prev, dt);
   if (state.flags['uiBlocking']) return keep(state);
 
   if (state.beat === 'aftermath') return callToWindow(prev.beatSeconds, state, dt);
@@ -162,10 +148,6 @@ function go(state: StoryState, beat: BeatId): StoryResult {
   if (sequence) commands.push({ type: 'playSequence', id: sequence });
   commands.push({ type: 'save' });
   return { state: { ...state, beat, beatSeconds: 0, armedSeconds: 0 }, commands };
-}
-
-function withFlag(state: StoryState, flag: string, on: boolean): StoryState {
-  return { ...state, flags: { ...state.flags, [flag]: on } };
 }
 
 function keep(state: StoryState): StoryResult {

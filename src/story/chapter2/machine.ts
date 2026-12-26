@@ -1,0 +1,87 @@
+import { CHAPTER2 as C, STORY } from '../../config';
+import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
+import { CLUE_IDS, type StoryState } from '../types';
+import { hintOf } from './clues';
+import { questionOf } from './dialogues';
+import type { Beat2Id, Story2Command, Story2Event, Story2Result, Story2State } from './types';
+
+const keep = (state: Story2State): Story2Result => ({ state, commands: [] });
+
+/** Az 1. fejezet végéről a megtalált nyomokkal, a menüből kezdve mindegyikkel. */
+export function initialChapter2(from?: StoryState): Story2State {
+  return {
+    chapter: 2, beat: 'call', clues: [...(from?.clues ?? CLUE_IDS)], flags: { knocked: true }, asked: [],
+    playSeconds: from?.playSeconds ?? 0, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0, cooldown: 0,
+  };
+}
+
+/** Kezdéskor és betöltés után egyszer kell végrehajtani. A félbehagyott jelenet elölről indul. */
+export function resumeChapter2(saved: Story2State): Story2Result {
+  const state: Story2State = { ...withFlag(withoutPresence(saved), 'calling', false), asked: [...saved.asked] };
+  const commands: Story2Command[] = [{ type: 'setRadio', on: false }];
+  if (state.beat === 'call' && state.beatSeconds === 0) commands.push({ type: 'save' });
+  if (state.beat === 'doorbell') { state.beatSeconds = 0; commands.push({ type: 'ring' }); }
+  if (state.beat === 'marci' && !state.flags['arrived']) commands.push({ type: 'playSequence', id: 'arrival' });
+  return { state, commands };
+}
+
+export function reduceChapter2(state: Story2State, event: Story2Event): Story2Result {
+  switch (event.type) {
+    case 'clue:found': return foundClue(state, event.id);
+    case 'zone:enter': return keep(zoneChanged(state, event.zone, true));
+    case 'zone:leave': return keep(zoneChanged(state, event.zone, false));
+    case 'ui:blocking': return keep({ ...withFlag(state, 'uiBlocking', event.on), cooldown: event.on ? state.cooldown : STORY.cooldownAfterUi });
+    case 'phone:used':
+      if (state.beat !== 'call' || state.flags['calling']) return keep(state);
+      return { state: withFlag(state, 'calling', true), commands: [{ type: 'playSequence', id: 'call' }] };
+    case 'door:opened':
+      if (state.beat !== 'doorbell' || event.id !== 'front') return keep(state);
+      return go(state, 'marci', { type: 'playSequence', id: 'arrival' });
+    case 'sequence:done': return finished(state, event.id);
+    case 'question:answered': return answered(state, event.id);
+    case 'tick': return tick(state, event.dt);
+  }
+}
+
+function foundClue(state: Story2State, id: Story2State['clues'][number]): Story2Result {
+  if (state.beat === 'end' || state.clues.includes(id)) return keep(state);
+  return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0 }, commands: [{ type: 'say', textId: `clue.${id}.say` }, { type: 'save' }] };
+}
+
+function finished(state: Story2State, id: string): Story2Result {
+  if (id === 'call' && state.beat === 'call') {
+    // A nyomot a hívás utolsó mondata mondja ki, külön nem szól.
+    return go({ ...withFlag(state, 'calling', false), clues: [...state.clues.filter((c) => c !== 'phoneCall'), 'phoneCall'] }, 'alone');
+  }
+  if (id === 'arrival' && state.beat === 'marci') return { state: withFlag(state, 'arrived', true), commands: [{ type: 'save' }] };
+  return keep(state);
+}
+
+function answered(state: Story2State, id: string): Story2Result {
+  const q = questionOf(id);
+  if (!q || state.asked.includes(id)) return keep(state);
+  const next = { ...(q.sets ? withFlag(state, q.sets, true) : state), asked: [...state.asked, id], idleSeconds: 0 };
+  return id === 'm.go' && next.beat === 'marci' ? go(next, 'search') : { state: next, commands: [{ type: 'save' }] };
+}
+
+function tick(prev: Story2State, dt: number): Story2Result {
+  if (prev.beat === 'end') return keep(prev);
+  const state = passed(prev, dt), commands: Story2Command[] = [];
+  const crossed = (limit: number) => prev.beatSeconds < limit && state.beatSeconds >= limit;
+  if (state.beat === 'call' && !state.flags['calling'] && crossed(C.callLine)) commands.push({ type: 'say', textId: 'call.start' });
+  if (state.beat === 'doorbell') {
+    if (Math.floor(state.beatSeconds / C.ringEvery) > Math.floor(prev.beatSeconds / C.ringEvery)) commands.push({ type: 'ring' });
+    if (crossed(C.callInAfter)) commands.push({ type: 'callIn' });
+  }
+  if (state.flags['uiBlocking'] || state.flags['calling']) return { state, commands };
+
+  const before = state.idleSeconds, hint = hintOf(state);
+  state.idleSeconds += dt;
+  if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
+  if (state.beat === 'alone' && state.beatSeconds >= C.aloneFor && state.cooldown === 0 && !state.flags['outdoors']) return go(state, 'doorbell', { type: 'ring' });
+  return { state, commands };
+}
+
+function go(state: Story2State, beat: Beat2Id, ...commands: Story2Command[]): Story2Result {
+  return { state: { ...state, beat, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0 }, commands: [...commands, { type: 'save' }] };
+}

@@ -50,20 +50,34 @@ export function createArrivalPrints(material: MeshStandardMaterial): InstancedMe
   return mesh.object;
 }
 
-/** Dani nyomai: járás közben keletkeznek, csak a hóban. */
-export class PlayerPrints {
+/** Dani és a szereplők nyomai: járás közben keletkeznek, csak a hóban. */
+export class WalkPrints {
   readonly mesh: PrintMesh;
   private total = 0;
   private steps = 0;
   private x = 0;
   private z = 0;
 
-  constructor(material = createPrintMaterial()) {
-    this.mesh = new PrintMesh(YARD.maxPlayerPrints, F.player, material);
-    this.mesh.object.name = 'playerPrints';
+  constructor(material = createPrintMaterial(), size: readonly [number, number] = F.player, name = 'playerPrints') {
+    this.mesh = new PrintMesh(YARD.maxPlayerPrints, size, material);
+    this.mesh.object.name = name;
   }
 
   get count(): number { return Math.min(this.total, YARD.maxPlayerPrints); }
+
+  clear(): void { this.total = this.mesh.object.count = 0; }
+
+  /** Egy korábban megtett út nyomai, a pontokon végig. */
+  trail(path: readonly { x: number; z: number }[], stride: number): void {
+    let strides = 0;
+    path.forEach((to, i) => {
+      const from = path[i - 1];
+      if (!from) { this.update(to.x, to.z, 0); return; }
+      const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / (stride / 4));
+      const step = Math.hypot(to.x - from.x, to.z - from.z) / n / stride;
+      for (let k = 1; k <= n; k++) this.update(from.x + ((to.x - from.x) * k) / n, from.z + ((to.z - from.z) * k) / n, strides += step);
+    });
+  }
 
   /** `strides`: az összes megtett út lépésekben. */
   update(x: number, z: number, strides: number): void {

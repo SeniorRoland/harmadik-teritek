@@ -31,6 +31,12 @@ export const SOUNDS = {
   wheel_spin: { files: one('wheel_spin'), group: 'sfx', loop: true, spatial: false },
   car_door: { files: one('car_door'), group: 'sfx', loop: false, spatial: false },
   sms_beep: { files: one('sms_beep'), group: 'sfx', loop: false, spatial: false },
+  /** A 2. fejezet hangjai. */
+  doorbell: { files: one('doorbell'), group: 'sfx', loop: false, spatial: true, caption: 'caption.doorbell' },
+  phone_line: { files: one('phone_line'), group: 'sfx', loop: false, spatial: false },
+  phone_cut: { files: one('phone_cut'), group: 'sfx', loop: false, spatial: false },
+  carbide_hiss: { files: one('carbide_hiss'), group: 'sfx', loop: true, spatial: true },
+  cup_down: { files: one('cup_down'), group: 'sfx', loop: false, spatial: true },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

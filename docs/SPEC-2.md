@@ -40,7 +40,7 @@ Kb. 15 perc, 18:00-tól 19:45-ig, ugyanabban a házban és udvarban.
 | | Marci bácsi | Rácz Gábor |
 | --- | --- | --- |
 | Kor, alkat | 62, szikár, kissé hajlott | 55, jól táplált, egyenes tartás |
-| Ruha | Kopott munkáskabát, sapka, az állát takaró sál, csizma | Drága télikabát, kesztyű, városi cipő |
+| Ruha | Kopott munkáskabát, sapka, az állát takaró sál, csizma. Havazásban fokozatosan belepi a hó, bent elolvad | Drága télikabát, kesztyű, városi cipő |
 | Nála van | Termosz, régi karbidlámpa | Autókulcs, telefon |
 | Fény | Alulról, a saját lámpájától | Mindig fény előtt áll: a hókotró reflektora vagy a tűz |
 | Viselkedés | Keveset néz Danira. Kerüli a pinceajtót | Sokat mosolyog, közben a szobát nézi |
@@ -380,7 +380,7 @@ Szinkronhang nincs. Új `SPEAKERS` bejegyzések: `marci`, `gabor`, `operator` (t
 
 | Id | Hang | Típus |
 | --- | --- | --- |
-| `doorbell` | Régi, berregő csengő | térbeli |
+| `doorbell` | Halk, kétszólamú ajtócsengő (ding-dong) | térbeli |
 | `phone_line` | Tárcsahang, bontott vonal | térbeli |
 | `carbide_hiss` | Karbidlámpa halk sziszegése | térbeli |
 | `plow_loop` | Hókotró járó motorja | térbeli |

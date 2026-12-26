@@ -1,5 +1,5 @@
 import { BoxGeometry, CylinderGeometry, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
-import { FOOD } from '../config';
+import { DECOR, FOOD, NEAR_ONLY } from '../config';
 import { MODELS, type ModelId } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import { boxesGeometry } from './boxes';
@@ -9,12 +9,13 @@ import type { Box } from './layout';
 import { createPast1994 } from './Past1994';
 import { RoomMaterials } from './RoomMaterials';
 import { roomAt } from './rooms';
-import { cellarHookBox, familyPhotoBox, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
+import { cellarHookBox, familyPhotoBox, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
 
 interface Slot { parent: Group; boxes: PropBox[]; placeholder: Mesh }
 /** Átlátszó vagy túl apró tárgyak: az árnyékuk csak zavarna. */
 const SHADOWLESS: readonly ModelId[] = ['glassCup', 'cutlery'];
 
+const isSmall = (p: PropBox): boolean => (NEAR_ONLY.models as readonly ModelId[]).includes(p.model);
 const roomOf = (b: Box): string => roomAt((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2);
 
 /** A ház tárgyai. Amíg egy modell nincs betöltve, azonos méretű szürke doboz áll a helyén. */
@@ -23,6 +24,8 @@ export class Props {
   /** Ami 1994-ben nem volt így: székek, terítékek, lábas, a padlón lévő fénykép. */
   readonly present = new Group();
   readonly past1994 = createPast1994();
+  /** Marci bácsi termosza és bögréje: amíg le nem teszi, nincs ott. */
+  readonly tea = new Group();
   /** A keretes kép előlapja. A textúráját a `FamilyPhoto` adja. */
   readonly pictureFace = new MeshStandardMaterial({ color: 0x8d8070, roughness: 0.6 });
   /** Kézbe vehető tárgyak: vizsgálat közben eltűnnek a helyükről. */
@@ -30,13 +33,18 @@ export class Props {
   /** Helyiségenként a benne lévő tárgyak anyagai, a tükröződésükhöz. */
   private readonly materials = new RoomMaterials();
   private readonly slots = new Map<ModelId, Slot[]>();
+  /** Apró beltéri tárgyak: az utcáról nem látszanak, ezért ott nem is rajzolódnak ki. */
+  private readonly small = new Group();
 
   constructor() {
     this.object.name = 'props';
-    this.object.add(this.present, this.past1994);
+    this.object.add(this.present, this.past1994, this.tea, this.small);
+    this.tea.visible = false;
     this.past1994.traverse((o) => { if (o instanceof Mesh) this.materials.track('living', o.material as Material); });
     const props = propBoxes();
-    this.reserve(props.filter((p) => !isTodayOnly(p)), this.object);
+    this.reserve(props.filter((p) => !isTodayOnly(p) && !isTea(p) && !isSmall(p)), this.object);
+    this.reserve(props.filter(isSmall), this.small);
+    this.reserve(props.filter(isTea), this.tea);
     this.reserve(props.filter(isTodayOnly), this.present);
     this.reserve(past1994Boxes().pieces, this.past1994);
 
@@ -48,12 +56,23 @@ export class Props {
       return mesh;
     };
     add([cellarHookBox()], 0x6b655c, 0.5, this.object);
+    // Csengőgomb a bejárat mellett, kívül: réz lap, fehér gomb.
+    const bell = DECOR.bell, plate = (w: number, h: number, d: number): Box => ({ x0: bell.x - w, x1: bell.x + w, y0: bell.y - h, y1: bell.y + h, z0: bell.z, z1: bell.z + d });
+    add([plate(0.026, 0.04, 0.008)], 0x8a6a34, 0.45, this.object);
+    add([plate(0.011, 0.011, 0.015)], 0xd9d2c0, 0.5, this.object);
     const mirror = createBlindMirror();
     this.materials.track('bath', mirror.material);
     this.object.add(mirror);
     add(tableclothBoxes(), 0xb9b0a0, 0.95, this.object);
     this.addMeals(props);
     this.takeable = { photo: add([photoBox()], 0xd8d2c4, 0.7, this.present), familyPhoto: this.addPicture() };
+  }
+
+  /** Igaz, ha az apróságok most tűntek el vagy jelentek meg. */
+  showSmall(on: boolean): boolean {
+    if (this.small.visible === on) return false;
+    this.small.visible = on;
+    return true;
   }
 
   setPast(on: boolean): void {

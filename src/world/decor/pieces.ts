@@ -1,4 +1,4 @@
-import { type ArtId, DECOR as D } from '../../config';
+import { type ArtId, DECOR as D, PLACEMENTS as P } from '../../config';
 import { type Kit, shade, type Spot } from './Kit';
 import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, PlaneGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 
@@ -281,7 +281,7 @@ export function crates(k: Kit): void {
   k.add('matte', new TorusGeometry(0.074, 0.007, 6, 16).rotateX(Math.PI / 2).translate(0.56, 0.335, 0.23), 0x5a4426);
 }
 
-/** Kis fali asztal: kockás terítő, dió- és almástál, bejgli. */
+/** Kis fali asztal: kockás terítő, dió- és almástál, üres süteményestál. */
 export function kitchenTable(k: Kit): void {
   const { w, h, d } = D.table, x = w / 2;
   k.at(D.table);
@@ -294,15 +294,22 @@ export function kitchenTable(k: Kit): void {
   const y = h + 0.004;
   bowl(k, -0.17, y, 0.24, 0.12, 0x4f6f8a);
   for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i < 6 ? 0.062 : 0.025; k.ball('gloss', -0.17 + Math.cos(a) * r, y + (i < 6 ? 0.065 : 0.105), 0.24 + Math.sin(a) * r, 0.034, i % 3 ? 0x9c2a1c : 0xb08a2a, 0.9); }
-  // Felszelt mákos és diós bejgli deszkán.
-  k.wood({ x0: 0.03, x1: 0.33, y0: y, y1: y + 0.014, z0: 0.14, z1: 0.34 }, 0xb08a5c);
-  for (const [z, filling] of [[0.19, 0x1c1a1e], [0.285, 0x6a4a2a]] as const) {
-    k.add('gloss', new CylinderGeometry(0.033, 0.033, 0.17, 16).rotateZ(Math.PI / 2).scale(1, 0.8, 1).translate(0.14, y + 0.04, z), 0x9a5a22);
-    for (let i = 0; i < 3; i++) {
-      const at = 0.245 + i * 0.026;
-      k.add('matte', new CylinderGeometry(0.033, 0.033, 0.012, 16).rotateZ(Math.PI / 2 + 0.25).scale(1, 0.8, 1).translate(at, y + 0.038, z), 0xc89a58);
-      for (const [r, c] of [[0.026, filling], [0.018, 0xc89a58], [0.012, filling]] as const) k.add('matte', new CylinderGeometry(r, r, 0.0126 + (0.03 - r) * 0.05, 14).rotateZ(Math.PI / 2 + 0.25).scale(1, 0.8, 1).translate(at, y + 0.038, z), c);
-    }
+  // Üres süteményestál, morzsákkal: a bejgli hiánya itt nézhető meg.
+  const { radius: r } = D.cakePlate, { x: px, z: pz } = P.cakePlate, cx = D.table.x - px, cz = D.table.z - pz;
+  k.lathe('gloss', cx, y, cz, [[0, 0.004], [r * 0.55, 0.004], [r * 0.6, 0], [r * 0.66, 0.004], [r * 0.95, 0.016], [r, 0.019], [r * 0.985, 0.021], [r * 0.66, 0.009], [0, 0.0075]], 0xd6d0c0, 36);
+  k.add('gloss', new TorusGeometry(r * 0.93, 0.0016, 4, 40).rotateX(Math.PI / 2).translate(cx, y + 0.0172, cz), 0x2f4f8a);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * 0.5 * Math.sqrt((i + 1) / 9); k.ball('matte', cx + Math.cos(a) * q, y + 0.0085, cz + Math.sin(a) * q, 0.0016 + (i % 3) * 0.0007, i % 2 ? 0xa9793f : 0x5a3a1e, 0.6); }
+}
+/** Kis fali polc a telefonnak, két konzollal. */
+export function phoneShelf(k: Kit): void {
+  const { w, h, d, lip } = D.phoneShelf, x = w / 2;
+  k.at(D.phoneShelf);
+  k.wood({ x0: -x, x1: x, y0: 0, y1: h, z0: 0, z1: d }, OAK);
+  k.wood({ x0: -x, x1: x, y0: -lip, y1: 0, z0: 0, z1: 0.02 }, shade(OAK, 0.85));
+  for (const e of [-1, 1]) {
+    k.wood({ x0: e * (x - 0.06) - 0.011, x1: e * (x - 0.06) + 0.011, y0: -0.16, y1: 0, z0: 0, z1: 0.022 }, shade(OAK, 0.85));
+    k.wood({ x0: e * (x - 0.06) - 0.011, x1: e * (x - 0.06) + 0.011, y0: -0.022, y1: 0, z0: 0.022, z1: d - 0.05 }, shade(OAK, 0.85));
+    k.add('matte', new BoxGeometry(0.018, 0.018, 0.22).rotateX(Math.PI / 4).translate(e * (x - 0.06), -0.082, 0.09), shade(OAK, 0.8));
   }
 }
 const bowl = (k: Kit, x: number, y: number, z: number, r: number, color: number) =>

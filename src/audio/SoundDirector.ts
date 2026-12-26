@@ -120,7 +120,7 @@ export class SoundDirector {
       case 'iceCrack': out.play('ice_crack', { at: WINDOW }); break;
       case 'lastKnock': out.play('knock_pipe', { at: knockSource, volume: REFLECTION.knockGain }); break;
       case 'cutToBlack': out.setGroup('ambient', 0, REFLECTION.silenceTime); break;
-      case 'reflectionStart': case 'fireFlare': case 'dust': break;
+      case 'reflectionStart': case 'fireFlare': case 'dust': case 'doorbell': case 'callIn': break;
     }
   }
 

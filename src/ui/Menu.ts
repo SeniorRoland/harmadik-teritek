@@ -4,14 +4,17 @@ import { SETTINGS } from '../config';
 import { displayExponent, type Settings, SLIDERS, type SliderKey, type SubtitleSize, SWITCHES } from '../core/Settings';
 import type { QualityLevel } from '../render/quality';
 import { TEXTS } from '../story/chapter1/texts.hu';
+import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { type ModelCredit, parseCredits } from './credits';
 
-export type StartMode = 'new' | 'continue';
+export type StartMode = 'new' | 'continue' | 'chapter2';
 type Page = 'main' | 'settings' | 'credits' | 'brightness' | 'confirm';
 
 export interface MenuHost {
   /** Van folytatható mentés. */
   hasSave: boolean;
+  /** A legtávolabbi fejezet, ameddig a játékos eljutott. */
+  reached: number;
   settings: Settings;
   quality(): QualityLevel;
   setQuality(level: QualityLevel): void;
@@ -19,7 +22,7 @@ export interface MenuHost {
   changed(): void;
 }
 
-const text = (id: string) => TEXTS[id] ?? '';
+const text = (id: string) => TEXTS[id] ?? TEXTS2[id] ?? '';
 const QUALITIES: readonly QualityLevel[] = ['low', 'medium', 'high'];
 const SIZES = Object.keys(SETTINGS.subtitleScale) as SubtitleSize[];
 
@@ -38,21 +41,25 @@ export class Menu {
   private readonly note = el('p');
   private readonly bar = el('progress');
   private readonly resume = this.button('menu.continue', () => this.start('continue'));
-  private readonly fresh = this.button('menu.new', () => this.newGame());
+  private readonly fresh = this.button('menu.new', () => this.newGame('new'));
+  private readonly second = this.button('menu.chapter2', () => this.newGame('chapter2'));
   private readonly quit = this.button('menu.quit', () => this.onQuit());
   private readonly headphones = el('p', { className: 'small', textContent: text('menu.headphones') });
   private readonly pages: Record<Page, HTMLElement>;
   private readonly refreshers: (() => void)[] = [];
   private page: Page = 'main';
   private started = false;
+  /** Amit a rákérdezés után indítunk. */
+  private wanted: StartMode = 'new';
 
   constructor(private readonly host: MenuHost) {
     this.resume.hidden = !host.hasSave;
+    this.second.hidden = host.reached < 2;
     this.quit.hidden = true;
-    this.resume.disabled = this.fresh.disabled = true;
+    this.resume.disabled = this.fresh.disabled = this.second.disabled = true;
     this.pages = {
       main: el('section', {},
-        el('h1', { textContent: text('title.game') }), this.resume, this.fresh,
+        el('h1', { textContent: text('title.game') }), this.resume, this.fresh, this.second,
         this.button('menu.settings', () => this.open('settings')), this.button('menu.credits', () => this.open('credits')), this.quit,
         this.bar, this.headphones, this.note),
       settings: this.settingsPage(),
@@ -71,7 +78,7 @@ export class Menu {
   setProgress(done: number): void {
     this.bar.value = done;
     this.bar.hidden = done >= 1;
-    this.resume.disabled = this.fresh.disabled = done < 1;
+    this.resume.disabled = this.fresh.disabled = this.second.disabled = done < 1;
   }
 
   setVisible(on: boolean): void {
@@ -88,14 +95,14 @@ export class Menu {
     this.pages[page].scrollTop = 0;
   }
 
-  private newGame(): void { if (this.host.hasSave) this.open('confirm'); else this.calibrate(); }
-  private calibrate(): void { if (this.host.settings.calibrated) this.start('new'); else this.open('brightness'); }
+  private newGame(mode: StartMode): void { this.wanted = mode; if (this.host.hasSave) this.open('confirm'); else this.calibrate(); }
+  private calibrate(): void { if (this.host.settings.calibrated) this.start(this.wanted); else this.open('brightness'); }
 
   private start(mode: StartMode): void {
     this.note.textContent = '';
     if (!this.started) {
       this.started = true;
-      this.fresh.hidden = this.headphones.hidden = true;
+      this.fresh.hidden = this.second.hidden = this.headphones.hidden = true;
       this.resume.hidden = this.quit.hidden = false;
       this.root.classList.remove('title');
     }
@@ -161,7 +168,7 @@ export class Menu {
     slider.addEventListener('input', () => { for (const refresh of this.refreshers) refresh(); });
     return el('section', { className: 'form calibrate' },
       el('div', { className: 'marks' }, ...marks), el('p', { textContent: text('settings.calibrate') }), slider,
-      this.button('menu.next', () => { settings.calibrated = true; this.host.changed(); this.start('new'); }));
+      this.button('menu.next', () => { settings.calibrated = true; this.host.changed(); this.start(this.wanted); }));
   }
 
   private creditsPage(): HTMLElement {

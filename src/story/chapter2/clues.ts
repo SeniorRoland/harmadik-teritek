@@ -1,0 +1,43 @@
+import { CHAPTER2 } from '../../config';
+import { OPEN_QUESTIONS } from '../chapter1/clues';
+import type { ClueLog, Said } from '../ClueLog';
+import { CLUE_IDS, type ClueId } from '../types';
+import { questionOf } from './dialogues';
+import type { Story2State } from './types';
+
+const OPEN: readonly { id: string; when: (has: (clue: string) => boolean) => boolean }[] = [
+  { id: 'question.whoCame', when: (has) => has('footprints') && !has('bootPrint') },
+  { id: 'question.howLeft', when: (has) => has('bootPrint') },
+  { id: 'question.papers', when: (has) => has('papers') },
+];
+/** Amit elhallgat a napló: a két ellentmondó válasz egyszerűen egymás mellé kerül. */
+const TOGETHER = ['m.when', 'm.boots'] as const;
+
+function said(asked: readonly string[]): Said[] {
+  const order = [...asked], [first, second] = TOGETHER;
+  if (order.includes(first) && order.includes(second)) {
+    order.splice(order.indexOf(second), 1);
+    order.splice(order.indexOf(first) + 1, 0, second);
+  }
+  return order.flatMap((id) => {
+    const q = questionOf(id), reply = q?.answer.filter((l) => l.who !== 'dani').map((l) => l.textId);
+    return q && reply?.length ? [{ ask: q.textId, reply }] : [];
+  });
+}
+
+/** A lépés teendője, ha a játékos elakadt. */
+export function hintOf(s: Story2State): string | undefined {
+  if (s.beat === 'call') return 'hint.phoneCall';
+  return s.beat === 'doorbell' ? 'hint.doorbell' : undefined;
+}
+
+export function clueLog2(state: Story2State): ClueLog {
+  const has = (clue: string) => (state.clues as readonly string[]).includes(clue);
+  const old = state.clues.filter((c): c is ClueId => (CLUE_IDS as readonly string[]).includes(c));
+  return {
+    notes: state.clues.map((c) => `clue.${c}.note`),
+    questions: [...OPEN_QUESTIONS.filter((q) => q.when(old, state.flags['knocked'] === true)), ...OPEN.filter((q) => q.when(has))].map((q) => q.id),
+    hint: state.idleSeconds >= CHAPTER2.hintNotebook ? hintOf(state) : undefined,
+    said: said(state.asked),
+  };
+}

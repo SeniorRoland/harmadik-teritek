@@ -52,6 +52,11 @@ export const MODELS = {
   daniBust: { file: 'models/dani_bust.glb', size: [0.58, 0.84, 0.32], count: 1 },
   /** Marci bácsi, mozgásokkal (`tools/convert_characters.py`). Az origója a talpak között van. */
   marci: { file: 'models/marci.glb', size: [0.6, 1.8, 0.36], count: 1 },
+  /** Tárcsás telefon az előszobában, az 1. fejezettől. Kagylózsinórral együtt. */
+  telephone: { file: 'models/telephone.glb', size: [0.41, 0.133, 0.265], count: 1 },
+  /** Marci bácsi teszi le a konyhában. A bögre füle +X felé áll. */
+  thermos: { file: 'models/thermos.glb', size: [0.129, 0.32, 0.159], count: 1 },
+  mug: { file: 'models/mug.glb', size: [0.115, 0.087, 0.094], count: 1 },
   antalBust: { file: 'models/antal_bust.glb', size: [0.6, 0.84, 0.32], count: 1 },
 } as const satisfies Record<string, ModelAsset>;
 

@@ -9,10 +9,11 @@ export const BEAT_IDS = [
 ] as const;
 export type BeatId = (typeof BEAT_IDS)[number];
 
-export interface StoryState {
-  beat: BeatId;
+/** Minden fejezet állapotának közös része. */
+export interface StoryBase<B extends string, C extends string> {
+  beat: B;
   /** A megtalálás sorrendjében. */
-  clues: ClueId[];
+  clues: C[];
   flags: Record<string, boolean>;
   playSeconds: number;
   /** Az aktuális lépésben eltelt idő. */
@@ -24,9 +25,9 @@ export interface StoryState {
   /** Vizsgálódás utáni türelmi idő, visszafelé számol. */
   cooldown: number;
 }
+export type StoryState = StoryBase<BeatId, ClueId>;
 
-export type StoryEvent =
-  | { type: 'clue:found'; id: ClueId }
+export type CommonEvent =
   | { type: 'zone:enter'; zone: string }
   | { type: 'zone:leave'; zone: string }
   | { type: 'sequence:done'; id: string }
@@ -34,6 +35,7 @@ export type StoryEvent =
   | { type: 'ui:blocking'; on: boolean }
   /** Szünetben és nyitott napló mellett ne küldd. */
   | { type: 'tick'; dt: number };
+export type StoryEvent = CommonEvent | { type: 'clue:found'; id: ClueId };
 
 export type StoryCommand =
   | { type: 'say'; textId: string }

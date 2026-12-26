@@ -18,7 +18,7 @@ const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -38,7 +38,7 @@ export class AudioEngine implements SoundOutput {
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0]]);
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0]]);
   private wait = 0;
   private speech: { source: AudioBufferSourceNode; gain: GainNode; place?: { at: Vector3Like; panner: PannerNode; filter: BiquadFilterNode } } | undefined;
 
@@ -114,6 +114,12 @@ export class AudioEngine implements SoundOutput {
       gain.connect(filter).connect(panner).connect(group);
       this.speech.place = { at, panner, filter };
       this.placeSpeech();
+    } else if (speaker.band) {
+      const low = context.createBiquadFilter(), high = context.createBiquadFilter();
+      low.type = 'highpass'; low.frequency.value = speaker.band[0];
+      high.type = 'lowpass'; high.frequency.value = speaker.band[1];
+      gain.gain.value = MUMBLE.volume * MUMBLE.bandGain;
+      gain.connect(low).connect(high).connect(group);
     } else gain.connect(group);
     source.onended = () => { gain.disconnect(); };
     source.start();
@@ -145,6 +151,11 @@ export class AudioEngine implements SoundOutput {
       this.fade(v.node.gain.gain, value * level(id).volume, seconds);
       if (rate !== undefined) v.node.setPlaybackRate(rate);
     }
+  }
+
+  /** Mozgó, folyamatosan szóló hang helye. */
+  moveLoop(id: SoundId, at: Vector3Like): void {
+    for (const { spatial } of this.banks.get(id)?.voices ?? []) spatial?.position.copy(at);
   }
 
   flutterRadio(seconds: number): void {

@@ -3,7 +3,7 @@ import { REFLECTION_TIMELINE as T, WINDOW_CALL as C } from '../../src/config';
 import { advance, advanceTo, begin, nextFrame, state } from './helpers';
 
 test.describe('M6: záró jelenet', () => {
-  test('az ablaknál elindul, végigmegy a címig, utána a főmenü fogad', async ({ page }) => {
+  test('az ablaknál elindul, végigmegy a címig, utána a 2. fejezet következik', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await begin(page);
     await page.evaluate(() => { const g = (window as any).__game; g.findClue('photo'); g.skipTo('aftermath'); g.teleport(3.4, 5.9, 2.8); g.advance(1); });
@@ -46,9 +46,9 @@ test.describe('M6: záró jelenet', () => {
     await expect(title).toBeVisible();
     await page.screenshot({ path: 'test-results/m6-4-cim.png' });
 
-    await expect(page.getByText('Fejhallgató ajánlott.')).toBeVisible({ timeout: 40_000 });
+    await advance(page, 1);
+    await expect.poll(async () => (await state(page)).beat).toBe('call');
     await expect(title).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
     expect(errors).toEqual([]);
   });
 });

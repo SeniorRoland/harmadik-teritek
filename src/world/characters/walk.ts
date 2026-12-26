@@ -1,4 +1,4 @@
-import { CHARACTER as C } from '../../config';
+import { CHAPTER2, CHARACTER as C } from '../../config';
 
 export interface Point { x: number; z: number }
 /** Egy álló vagy járó alak helye. A `yaw` 0 értéke +Z felé néz. */
@@ -41,6 +41,19 @@ export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void 
   w.x += ((next.x - w.x) / (distance || 1)) * step;
   w.z += ((next.z - w.z) / (distance || 1)) * step;
   if (distance - step < C.arrive) w.path.shift();
+}
+
+/** Átmegy-e hamarosan ezen az ajtón: közel van, előtte, és az útja a túloldalán folytatódik. */
+export function doorInWay(w: Walk, door: Point): boolean {
+  let from: Point = w;
+  for (const to of w.path) {
+    const length = Math.hypot(to.x - from.x, to.z - from.z) || 1, dx = (to.x - from.x) / length, dz = (to.z - from.z) / length;
+    const along = (door.x - from.x) * dx + (door.z - from.z) * dz, aside = Math.abs((door.x - from.x) * dz - (door.z - from.z) * dx);
+    if (along > 0 && along < length && aside < CHAPTER2.doorAside) return Math.hypot(door.x - w.x, door.z - w.z) < CHAPTER2.doorReach;
+    if (Math.hypot(to.x - w.x, to.z - w.z) > CHAPTER2.doorReach) return false;
+    from = to;
+  }
+  return false;
 }
 
 export interface Gaze { yaw: number; pitch: number }

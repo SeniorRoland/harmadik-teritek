@@ -13,13 +13,13 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Végigjátszható az egész 1. fejezet, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
+Végigjátszható az egész 1. fejezet, utána a 2. fejezet eleje (a keresésig), és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
-Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi.
+Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló, F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést.
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet készül (`docs/SPEC-2.md`); a következő mérföldkő az M10.
 
 ## Állapot
 
@@ -32,10 +32,11 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | M4 Fotóillesztés | **kész** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
 | M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), berendezett szobák, karácsonyfa, lábazat és lépcső, havas udvar melléképülettel, paddal és kúttal, felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, lábnyomok, tető; falusi utca házakkal, fákkal és közvilágítással, köd, erős hóesés, füstös levegő a házban, minőségválasztás az első indításkor |
 | M6 Záró jelenet | **kész** | Felvezetés: reccsen a jég, és egy sötét alak látszik az ablakban. Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
-| M7 Csiszolás | **kész** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
+| M7 Csiszolás | **kész** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, az M9 óta a cím után a 2. fejezet jön. A súgójelzések az M2 óta működnek |
 | Fürdőszoba | **kész** | Rusztikus falicsempe, zuhanyzó félmagas fallal, mosdó, vak tükör, WC, kapcsolható fali lámpa, polc kellékekkel, mosógép, bojler, radiátor, növények |
 | Prológus | **kész** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
 | M8 – Szereplőpróba (2. fejezet) | **kész** | Specifikáció: `docs/SPEC-2.md`. Marci bácsi az ajtóban áll, néz, beszél és besétál. Kipróbálható a fejlesztői szerveren: `http://localhost:5173/?proba=marci`. Az 1. fejezetet és a mentést nem érinti |
+| M9 – Fejezetváz és párbeszéd (2. fejezet) | **kész** | Az 1. fejezet címe után a 2. következik, a menüből külön is indítható. Telefon az előszobában, a hívás, csengő, Marci bácsi érkezése a teával, kérdések és válaszok, három új nyom, a beszélgetések a naplóban, mentés. A `search` lépésig játszható: Marci bácsi kimegy az udvarra, a keresés az M10-ben jön. A hóban lábnyomot hagy, a ruháján kint hó gyűlik, bent elolvad |
 
 ## Parancsok
 

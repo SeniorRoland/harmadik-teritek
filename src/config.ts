@@ -197,6 +197,10 @@ export const PLACEMENTS = {
   toiletPaperHolder: { x: 10.98, y: 0.74, z: 0.268 },
   towelRack: { x: 11.763, y: 1.3, z: 2.63 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
+  /** Telefon az előszoba polcán; termosz és bögre a konyhai kisasztalon, Marci bácsi teszi le. */
+  telephone: { x: 5.2, y: 0.9, z: 7.6 },
+  thermos: { x: 7.27, y: 0.754, z: 3.62 }, mug: { x: 7.62, y: 0.754, z: 3.545 },
+  cakePlate: { x: 7.47, y: 0.754, z: 3.72 },
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
 } as const;
 
@@ -314,6 +318,12 @@ export const DECOR = {
   dresserTop: { room: 'bedroom', x: 11.8, y: 0.9, z: 7.35, yaw: -90 },
   nightstandTop: { room: 'bedroom', x: 10.46, y: 0.6, z: 4.09, yaw: 0 },
   counter: { room: 'kitchen', x: 5.7, y: 0.9, z: 0.2, yaw: 0 }, stoveTop: { room: 'kitchen', x: 8.94, y: 0.9, z: 3.2, yaw: -90 },
+  /** A telefon fali polca. */
+  phoneShelf: { room: 'hall', x: 5.06, y: 0.87, z: 7.6, yaw: 90, w: 0.52, h: 0.03, d: 0.29, lip: 0.05 },
+  /** Üres süteményestál a konyhai kisasztalon. */
+  cakePlate: { radius: 0.13 },
+  /** Csengőgomb a bejárat mellett, kívül. */
+  bell: { x: 6.74, y: 1.28, z: 9.2, yaw: 0 },
   runner: { room: 'hall', x: 6, z: 6.4, w: 0.8, d: 2.6 },
   /** A kamrapolc deszkáinak teteje a modellből mérve. */
   pantryShelf: { room: 'pantry', x: 3.07, z: 1.6, yaw: 90, w: 1.06, d: 0.3, boards: [0.35, 0.6, 0.86, 1.12, 1.37, 1.63, 1.9] },
@@ -551,6 +561,36 @@ export const STORY = {
   hintSay: 90, hintSound: 180, hintNotebook: 300,
 } as const;
 
+/** A 2. fejezet ideje (másodperc) és helyei (docs/SPEC-2.md 4. és 8. fejezet). */
+export const CHAPTER2 = {
+  /** Dani a nappali ablakánál áll, ahogy az 1. fejezet véget ért. A kép ennyi idő alatt nyílik fel, közben elteszi a fényképet. */
+  start: { x: 2.95, z: 8.0, yawDeg: 187 }, open: { hold: 0.8, fade: 2.6, photoDown: 2.4, photoTime: 1.3 }, callLine: 5.5,
+  /** A hívás: ennyi ideig tárcsáz. */
+  dial: 5.2,
+  aloneFor: 60, ringEvery: 40, callInAfter: 120,
+  hintSay: 90, hintNotebook: 180,
+  /** Marci bácsi: az ajtóban, a konyhaasztalnál, a kamra ajtaja mellett, és a keresés elején az udvaron. */
+  door: { x: 6, z: 9.62 }, stare: 3,
+  /** Így jött be a kaputól, kissé a délutáni nyomok mellett: a hóban ez az út látszik. */
+  fromGate: [{ x: 6.4, z: 29 }, { x: 6.45, z: 26 }, { x: 7.0, z: 20 }, { x: 6.75, z: 13.5 }, { x: 6, z: 9.62 }],
+  toTable: [{ x: 6, z: 8.3 }, { x: 6.05, z: 4.6 }, { x: 6.15, z: 3.1 }, { x: 7.45, z: 2.95 }], table: { x: 7.45, y: 0.75, z: 3.7 }, pour: { cup: 1.5, done: 2.6 },
+  toPost: [{ x: 6.4, z: 2.75 }, { x: 5.55, z: 2.6 }],
+  toYard: [{ x: 6.15, z: 3.1 }, { x: 6.05, z: 4.6 }, { x: 6, z: 8.3 }, { x: 6, z: 9.62 }, { x: 5.2, z: 12.2 }],
+  /** Ajtót nyit maga előtt ilyen közelről, és addig áll, amíg az ennyire ki nem nyílt. */
+  doorReach: 1.5, doorAside: 0.6, doorOpen: 0.75,
+  /** Becsukja maga mögött a bejáratot, ha ennyire bent van. */
+  shutBehind: 7.6,
+  /** Beszélni ilyen közelről lehet vele; a karbid szaga ennyi idő után tűnik fel. */
+  talkRange: 2.6, figure: { radius: 0.34, height: 1.85 }, smell: { distance: 1.5, time: 3 },
+  stepRate: 0.88,
+} as const;
+
+/** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
+export const NEAR_ONLY = { models: ['telephone', 'towelRack', 'toiletPaperHolder', 'toiletPaperRoll'], x: 4.5, z: 4.5, distance: 8.5 } as const;
+
+/** Párbeszéd: ennyi gondolkodás a kérdés után, és ennyi görgetés léptet egyet. */
+export const CONVERSATION = { think: 0.45, wheelStep: 40 } as const;
+
 /** A prológus: idők másodpercben, helyek méterben. Külön helyszín a falutól messze nyugatra, az út +X felé tart. */
 export const PROLOGUE = {
   /** Mikor hangzanak el vezetés közben a bemutató mondatok. */
@@ -602,18 +642,32 @@ export const MUMBLE = {
   waver: 0.07, jitter: 0.0016, question: 0.38,
   second: 0.5, poles: 3, loudness: 0.16, rumbleCut: 0.012,
   /** Lejátszáskor. Megszakításkor ennyi idő alatt hal el. */
-  volume: 0.55, release: 0.06,
+  volume: 1, release: 0.06,
   /** Szereplőnél, akinek a hangja a szájától szól. */
-  refDistance: 1.6, spatialGain: 1.5,
+  refDistance: 1.6, spatialGain: 1.5, /** A telefon sávszűrője ennyit vesz el a hangerőből. */ bandGain: 1.6,
 } as const;
 /** A szereplők hangja (`mumble.ts`). */
 export const SPEAKERS = {
   dani: { pitch: 112, fall: 0.16, tract: 1, cutoff: 620, breath: 0.22, pace: 1 },
   /** Mély, rekedt, lassú. */
   marci: { pitch: 88, fall: 0.2, tract: 0.9, cutoff: 560, breath: 0.42, pace: 1.12 },
+  /** Középmagas, sima, gyors. */
+  gabor: { pitch: 128, fall: 0.12, tract: 0.97, cutoff: 700, breath: 0.12, pace: 0.88 },
+  /** Vékony telefonhang: a `band` a vonal sávja (Hz). */
+  operator: { pitch: 186, fall: 0.1, tract: 1.14, cutoff: 1500, breath: 0.2, pace: 0.92, band: [420, 2600] },
 } as const;
 
 /** Élő szereplők (`world/characters`). Méter, másodperc, radián. */
+/** Hó a szereplő ruháján: kint ennyi mp alatt lepi be, bent ennyi alatt olvad el; `arrived`: amennyi már rajta van, ha kintről érkezik. */
+export const SNOW_ON_CLOTHES = {
+  gatherTime: 75, meltTime: 45, arrived: 0.6, color: [0.74, 0.78, 0.84],
+  /** A foltok és a szemcsék sűrűsége (1/m), a felület dőlése, ahonnan megmarad, üresen és teljesen belepve, és a szélük. */
+  patch: 38, grain: 160, from: 1.25, to: 0.45, ragged: 0.8, edge: 0.22, flakes: 110, flakeShare: 0.14,
+  /** A csizmaszár peremén, ebben a magasságban nem ül meg. */
+  bareShin: [0.2, 0.55],
+  materials: ['wool', 'body', 'leather'],
+} as const;
+
 export const CHARACTER = {
   /** A séta sebessége, és amennyivel a felvett mozgás halad. */
   speed: 0.82, clipSpeed: 0.82, acceleration: 1.6, stride: 0.6, arrive: 0.04, stepRate: 9,
@@ -754,5 +808,7 @@ export const AUDIO = {
     knock_pipe: { volume: 0.72, refDistance: 7 }, knock_boom: { volume: 0.36, refDistance: 7 }, ice_crack: { volume: 0.9, refDistance: 3 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
+    doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
+    carbide_hiss: { volume: 0.5, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 },
   },
 } as const;

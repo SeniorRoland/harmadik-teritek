@@ -6,6 +6,8 @@ export type SequenceEffect =
   | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn'
   /** Az ablak hívása: a történet kéri, nem idővonal. */
   | 'iceCrack'
+  /** 2. fejezet: csengetnek, illetve a férfi beszól az ajtón túlról. */
+  | 'doorbell' | 'callIn'
   | 'reflectionStart' | 'fireFlare' | 'lastKnock' | 'cutToBlack';
 
 interface Cue { at: number; textId?: string; effect?: SequenceEffect }
@@ -16,6 +18,8 @@ const T = KNOCK_TIMELINE;
 const TIMELINES: Readonly<Record<string, Timeline>> = {
   /** A `Prologue` viszi végig: addig tart, amíg a játékos elindul gyalog. */
   intro: { duration: Infinity, cues: [] },
+  /** A 2. fejezet jelenetei: a `Chapter2Stage` viszi végig őket. */
+  call: { duration: Infinity, cues: [] }, arrival: { duration: Infinity, cues: [] },
   rumble: {
     duration: RUMBLE.duration,
     cues: [{ at: 0, effect: 'rumble' }, { at: RUMBLE.glassRattle, effect: 'glassRattle' }],

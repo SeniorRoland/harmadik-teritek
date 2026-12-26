@@ -2,12 +2,13 @@ import {
   AnimationMixer, type AnimationAction, type AnimationClip, Bone, CanvasTexture, Group, LoopOnce, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   type Object3D, PlaneGeometry, Quaternion, SkinnedMesh, Sphere, type Texture, Vector3,
 } from 'three';
-import { CHARACTER as C, LIGHTS, PROBES } from '../../config';
+import { CHARACTER as C, LIGHTS, PROBES, SNOW_ON_CLOTHES } from '../../config';
 import { mouthAt, syllables, type Syllable } from '../../audio/mumble';
 import { type BulbSlot, copyBulb, createBulbSlot, litByBulbAt } from '../bulbs';
 import { floorHeight } from '../layout';
 import { OUTSIDE, roomAt } from '../rooms';
 import { CarbideLamp } from './CarbideLamp';
+import { markSnowPlaces, snowAfter, snowy } from './snow';
 import { createWalk, type Gaze, gazeAt, type Point, stepWalk, turnBetween, type Walk } from './walk';
 
 export const CLIPS = ['idle', 'look', 'talk', 'talkCalm', 'walk'] as const;
@@ -45,6 +46,7 @@ export class Character {
   private readonly posed: [Bone, Quaternion][] = [];
   private readonly materials: MeshStandardMaterial[] = [];
   private readonly bulb: BulbSlot = createBulbSlot();
+  private readonly snowAmount = { value: 0 };
   private readonly shadow: Mesh<PlaneGeometry, MeshBasicMaterial>;
   /** Merre néz a fej a saját rendszerében. */
   private readonly forward = new Vector3();
@@ -64,6 +66,7 @@ export class Character {
   constructor(model: Object3D, clips: readonly AnimationClip[]) {
     this.object.name = 'character';
     this.object.add(model);
+    model.updateMatrixWorld(true);
     const known = new Map<string, Bone>();
     model.traverse((o) => {
       if (o instanceof Bone) known.set(o.name.replace(/^Bip01_/, ''), o);
@@ -72,7 +75,11 @@ export class Character {
       o.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.3);
       const m = o.material as MeshStandardMaterial;
       if (m.name === 'lashes') { m.transparent = true; m.depthWrite = false; o.castShadow = false; }
-      if (!this.materials.includes(m)) this.materials.push(m);
+      const snows = (SNOW_ON_CLOTHES.materials as readonly string[]).includes(m.name);
+      if (snows) markSnowPlaces(o);
+      if (this.materials.includes(m)) return;
+      this.materials.push(m);
+      if (snows) snowy(m, this.snowAmount);
     });
     for (const [id, name] of Object.entries(BONES) as [BoneId, string][]) {
       const bone = known.get(name);
@@ -103,7 +110,12 @@ export class Character {
 
   get speaking(): boolean { return this.speech !== undefined; }
 
+  /** Mennyire havas a ruhája, 0..1. */
+  get snow(): number { return this.snowAmount.value; }
+
+  /** Kintre havasan érkezik, bentre szárazon. */
   place(x: number, z: number, yaw: number): void {
+    this.snowAmount.value = roomAt(x, z) === OUTSIDE ? SNOW_ON_CLOTHES.arrived : 0;
     Object.assign(this.walk, createWalk(x, z, yaw));
     this.height = floorHeight(x, z);
   }
@@ -122,6 +134,7 @@ export class Character {
     stepWalk(walk, dt, player, this.lookAt);
     const moved = Math.hypot(walk.x - x, walk.z - z);
     this.strides += moved / C.stride;
+    this.snowAmount.value = snowAfter(this.snowAmount.value, roomAt(walk.x, walk.z) === OUTSIDE, dt);
     // A lépcsőn nem ugrik, hanem lép.
     this.height = MathUtils.damp(this.height, floorHeight(walk.x, walk.z), C.stepRate, dt);
     this.object.position.set(walk.x, this.height, walk.z);

@@ -3,7 +3,7 @@ import { DECOR as D, HOUSE, LIGHTS } from '../config';
 import { createChristmasTree } from './decor/ChristmasTree';
 import { bathBits, bathShelf, boiler, plantCords, radiator } from './decor/bath';
 import { Kit, type KitKind } from './decor/Kit';
-import { bedroomTops, bench, bookcase, crates, hanging, kitchenTable, kitchenTops, mantel, pantryGoods, paprika, picture, plateRack, runner, smokedMeat } from './decor/pieces';
+import { bedroomTops, bench, bookcase, crates, hanging, kitchenTable, kitchenTops, mantel, pantryGoods, paprika, phoneShelf, picture, plateRack, runner, smokedMeat } from './decor/pieces';
 import { plant } from './decor/plants';
 import { RoomMaterials } from './RoomMaterials';
 import type { Surfaces } from './surfaces';
@@ -66,7 +66,7 @@ function furnish(k: Kit, room: RoomId): void {
   for (const p of here(D.plants)) plant(k, p);
   here(D.plateRacks).forEach((p, i) => plateRack(k, p, i > 0));
   if (room === 'living') mantel(k);
-  else if (room === 'hall') runner(k);
+  else if (room === 'hall') { runner(k); phoneShelf(k); }
   else if (room === 'kitchen') { kitchenTable(k); kitchenTops(k); paprika(k); }
   else if (room === 'pantry') { pantryGoods(k); smokedMeat(k); crates(k); }
   else if (room === 'bath') {

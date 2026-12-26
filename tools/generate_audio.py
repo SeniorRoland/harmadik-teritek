@@ -3,7 +3,8 @@ Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, 
 A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
-a koppanás-jeleneté: knock_ ice_crack, és a rádió zenéje: radio_loop
+a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
+a 2. fejezeté: doorbell phone_ carbide_ cup_
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -310,7 +311,60 @@ def ice_crack():
     y = norm(conv(force, ice)[:len(force)], 1) + .22 * norm(conv(force, pane)[:len(force)], 1)
     return fade_out(small_room(y, .5, .2, 4500)[:len(force)], .2)
 
+# --- A 2. fejezet hangjai (docs/SPEC-2.md 9. fejezet). ---
+
+def doorbell():
+    """Kétszólamú ajtócsengő („ding-dong”): a kalapács két hangolt fémlapot üt meg egymás után."""
+    s = 3.4; y = np.zeros(int(s * SR))
+    for at, f, level in ((.02, 659.3, 1), (.68, 523.3, .95)):
+        hit = np.zeros(len(y)); push(hit, at, .0022, 1)
+        # A lapok felhangjai gyorsan elhalnak, az alaphang zeng tovább; a két közeli frekvencia lágyan lebeg.
+        bar = modes(2.6, [(f, 1, .75), (f * 1.0022, .35, .7), (f * 2.76, .2, .16), (f * 5.4, .06, .05)], 0)
+        case = board(.08, [(230, .6, .018), (520, 1, .012), (1100, .5, .006)])
+        y += level * norm(conv(hit, bar)[:len(y)], 1) + .1 * norm(conv(hit, case)[:len(y)], 1)
+    return fade_out(small_room(band(y, 150, 6000), .5, .14, 3600)[:len(y)], .5)
+
+def telephone(x): return np.tanh(2 * band(x, 380, 2700))
+def phone_line():
+    """Kagyló felemelése, tárcsahang, három számjegy tárcsázása (1-1-2), kicsengés."""
+    s = 5.2; k = t(s); y = np.zeros(len(k)); force = np.zeros(len(k))
+    y += .32 * np.sin(2 * np.pi * 425 * k) * ((k > .35) & (k < 1.25))
+    at = 1.35
+    for digit in (1, 1, 2):
+        push(force, at, .004, .35)
+        for i in range(digit): push(force, at + .22 + i * .1, .0012, .9)
+        at += .42 + .12 * digit
+    push(force, .02, .004, 1); push(force, .06, .003, .5)
+    clicks = norm(conv(force, board(.05, [(620, .8, .008), (1300, 1, .005), (2300, .7, .003)]))[:len(k)], .8)
+    y += .3 * np.sin(2 * np.pi * 425 * k) * ((k > 3.25) & (k < 4.35))
+    push(force, 4.9, .002, .7)
+    return fade_out(telephone(y + clicks + .012 * noise(s)[:len(k)]), .05)
+
+def phone_cut():
+    """A túloldalon leteszik: kattanás, aztán foglalt jelzés."""
+    s = 5.2; k = t(s); force = np.zeros(len(k)); push(force, .02, .002, 1)
+    click_ = norm(conv(force, board(.05, [(700, .8, .008), (1500, 1, .004)]))[:len(k)], .9)
+    gate = np.convolve(((k > .45) & (((k - .45) % .6) < .3)).astype(float), np.ones(90) / 90, 'same')
+    return fade_out(telephone(click_ + .3 * np.sin(2 * np.pi * 425 * k) * gate + .01 * noise(s)[:len(k)]), .6)
+
+def carbide_hiss():
+    """A gázláng halk, egyenletes sziszegése, apró pattogással."""
+    s = 7.5; k = t(s); y = band(noise(s), 3200, 9000) * slow(s, 3, .75, 1) + .5 * band(noise(s), 900, 2200) * slow(s, 5, .3, 1)
+    force = np.zeros(len(k))
+    for _ in range(16): push(force, rng.uniform(.1, s - .2), .0005, rng.exponential(.5))
+    return loop(norm(y, .7) + .25 * norm(band(force, 900, 15000), 1))
+
+def cup_down():
+    """Termosz, majd zománcos bögre az asztalon."""
+    s = 1.9; force = np.zeros(int(s * SR)); push(force, .01, .003, 1); push(force, .055, .003, .3)
+    thud_ = norm(conv(force, board(.3, [(95, .8, .06), (170, 1, .05), (310, .7, .03), (640, .4, .015)]))[:len(force)], 1)
+    tin = np.zeros(int(s * SR)); push(tin, .95, .0008, 1); push(tin, 1.0, .0008, .35); push(tin, 1.035, .0008, .15)
+    ring = norm(conv(tin, modes(.5, [(1240, .8, .07), (2130, 1, .05), (3480, .6, .035), (5200, .3, .02)], .01))[:len(tin)], 1)
+    wood = norm(conv(tin, board(.2, [(180, 1, .035), (420, .6, .02)]))[:len(tin)], 1)
+    return fade_out(small_room(.8 * thud_ + .42 * ring + .5 * wood, .3, .08)[:len(force)], .2)
+
 SOUNDS = {
+    'doorbell': (doorbell, .7), 'phone_line': (phone_line, .5), 'phone_cut': (phone_cut, .5), 'carbide_hiss': (carbide_hiss, .4), 'cup_down': (cup_down, .6),
     'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),
     'clock_loop': (clock, .35), 'radio_loop': (radio, .4), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),

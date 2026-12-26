@@ -20,9 +20,13 @@ test('szereplőpróba: Marci bácsi az ajtóban áll, beszél, besétál, majd h
   expect(start.z).toBeGreaterThan(9);
   // Állva nem remeg, és a mozgás ismétlődésekor sem ugrik.
   expect(await page.evaluate(() => (window as any).__game.shake(40))).toBeLessThan(3);
-  await until(page, 'greet');
-  await expect(page.getByText('Férfi: …Jóságos ég.')).toBeVisible();
-  expect((await figure(page))!.speaking).toBe(true);
+  // Egy lépésben olvassuk ki: a rövid mondat a két lekérdezés között véget érhetne.
+  const spoken = await page.evaluate(() => {
+    const g = (window as any).__game;
+    for (let i = 0; i < 400 && !g.figure().speaking; i++) g.advance(0.1);
+    return { phase: g.figure().phase, speaking: g.figure().speaking, text: document.querySelector('.subtitle')?.textContent };
+  });
+  expect(spoken).toEqual({ phase: 'greet', speaking: true, text: 'Férfi: …Jóságos ég.' });
   await until(page, 'enter');
   // A játékos az útban áll: megvárja, nem megy át rajta.
   await page.evaluate(() => (window as any).__game.teleport(6, 7.2, Math.PI));
