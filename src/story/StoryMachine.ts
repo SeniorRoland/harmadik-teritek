@@ -19,7 +19,7 @@ export function initialStory(): StoryState {
 export function resumeStory(saved: StoryState): StoryResult {
   const state: StoryState = {
     ...saved, clues: [...saved.clues],
-    flags: { ...saved.flags, uiBlocking: false, atWindow: false, inLiving: false, figureSeen: false },
+    flags: { ...saved.flags, uiBlocking: false, outdoors: false, atWindow: false, inLiving: false, figureSeen: false },
   };
   const commands: StoryCommand[] = [
     { type: 'setRadio', on: !['aftermath', 'reflection', 'end'].includes(state.beat) },
@@ -36,6 +36,7 @@ export const reduceStory: StoryReducer = (state, event) => {
     case 'clue:found': return foundClue(state, event.id);
     case 'zone:enter': return enteredZone(state, event.zone);
     case 'zone:leave':
+      if (event.zone === 'house') return keep(withFlag(state, 'outdoors', true));
       return event.zone in ZONE_FLAGS ? keep(withFlag(state, ZONE_FLAGS[event.zone]!, false)) : keep(state);
     case 'sequence:done': return finishedSequence(state, event.id);
     case 'ui:blocking':
@@ -56,7 +57,8 @@ function foundClue(state: StoryState, id: ClueId): StoryResult {
 }
 
 function enteredZone(state: StoryState, zone: string): StoryResult {
-  if (zone === 'house' && state.beat === 'approach') return go(state, 'explore');
+  if (zone === 'house' && state.beat === 'approach') return go(withFlag(state, 'outdoors', false), 'explore');
+  if (zone === 'house') return keep(withFlag(state, 'outdoors', false));
   if (zone in ZONE_FLAGS) return keep(withFlag(state, ZONE_FLAGS[zone]!, true));
   return keep(state);
 }
@@ -93,7 +95,7 @@ function tick(prev: StoryState, dt: number): StoryResult {
 
   if (state.beat === 'explore' && canRumble(state)) {
     state.armedSeconds = prev.armedSeconds + dt;
-    if (state.armedSeconds >= STORY.rumbleDelay && state.cooldown === 0) return go(state, 'rumble');
+    if (state.armedSeconds >= STORY.rumbleDelay && state.cooldown === 0 && !state.flags['outdoors']) return go(state, 'rumble');
   }
   if (state.beat === 'rumble' && canKnock(state)) return go(state, 'knock');
 
@@ -105,6 +107,8 @@ function canRumble(s: StoryState): boolean {
 }
 
 function canKnock(s: StoryState): boolean {
+  // Az udvarról nem hallatszana: megvárja, amíg a játékos bemegy.
+  if (s.flags['outdoors']) return false;
   if (!s.flags['rumbleDone'] || s.cooldown > 0 || s.beatSeconds < STORY.knockMinAfterRumble) return false;
   if (missingRequired(s) !== undefined) return false;
   return s.clues.length >= STORY.knockMinClues || s.idleSeconds >= STORY.knockFallbackIdle;

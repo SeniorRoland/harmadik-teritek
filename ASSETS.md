@@ -10,7 +10,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (44 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs | Saját készítés. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
+| `public/audio/*.ogg` (44 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
 | `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |

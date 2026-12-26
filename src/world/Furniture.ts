@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { type BufferGeometry, Float32BufferAttribute, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, SphereGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BAKE_BED, FURNITURE, MATTRESS_MODELS, RUG, SURFACES } from '../config';
 import { boxesGeometry } from './boxes';
@@ -36,18 +36,38 @@ export function bakeOccluders(): Box[] {
   return [...props, ...furnitureBoxes().map(({ box }) => ({ ...box, y0: 0.06 })), ...decorOccluders()];
 }
 
-/** Ajtólap kerettel és süllyesztett betéttel, a `z` síkon, dél felé nézve. */
-function panelDoor(x0: number, x1: number, y0: number, y1: number, z: number, rail: number): Box[] {
+type Look = Exclude<keyof typeof FURNITURE.atlas, 'size'>;
+/** `front`: a dél felé néző lap, `top`: a felső lap, `side`: a többi. `flip`: függőlegesen tükrözve, hogy az egymásra rakott darabok varrata ne látsszon. */
+interface Piece { box: Box; front: Look; side?: Look; top?: Look; flip?: boolean }
+
+/** A komód textúrájának részei a dobozok lapjain. A `boxesGeometry` lapsorrendje: ±X, ±Y, ±Z, laponként négy csúcs. */
+export function atlasUv(pieces: readonly Piece[]): Float32BufferAttribute {
+  const { atlas } = FURNITURE, uv: number[] = [];
+  for (const { box: b, front, side = 'body', top = side, flip = false } of pieces) {
+    const w = b.x1 - b.x0, h = b.y1 - b.y0, d = b.z1 - b.z0;
+    for (const [look, fw, fh] of [[side, d, h], [side, d, h], [top, w, d], [side, w, d], [front, w, h], [side, w, h]] as const) {
+      const [x0, x1, y0, y1] = atlas[look], turned = fw > fh !== x1 - x0 > y1 - y0;
+      for (const [r, up] of [[0, 1], [1, 1], [0, 0], [1, 0]] as const) {
+        const v = flip ? 1 - up : up, s = turned ? v : r, t = turned ? r : v;
+        uv.push((x0 + s * (x1 - x0)) / atlas.size, (y1 - t * (y1 - y0)) / atlas.size);
+      }
+    }
+  }
+  return new Float32BufferAttribute(uv, 2);
+}
+
+/** Ajtólap kerettel és két süllyesztett betéttel, a `z` síkon, dél felé nézve. */
+function panelDoor(x0: number, x1: number, y0: number, y1: number, z: number, rail: number): Piece[] {
   const front = { z0: z, z1: z + 0.022 }, mid = y0 + (y1 - y0) * 0.42;
   return [
-    { x0, x1: x0 + rail, y0, y1, ...front }, { x0: x1 - rail, x1, y0, y1, ...front },
-    ...[y0, mid - rail / 2, y1 - rail].map((y) => ({ x0: x0 + rail, x1: x1 - rail, y0: y, y1: y + rail, ...front })),
-    { x0: x0 + rail, x1: x1 - rail, y0: y0 + rail, y1: y1 - rail, z0: z, z1: z + 0.008 },
+    ...[{ x0, x1: x0 + rail, y0, y1, ...front }, { x0: x1 - rail, x1, y0, y1, ...front },
+      ...[y0, mid - rail / 2, y1 - rail].map((y) => ({ x0: x0 + rail, x1: x1 - rail, y0: y, y1: y + rail, ...front }))].map((box): Piece => ({ box, front: 'rail' })),
+    ...[[y0 + rail, mid - rail / 2], [mid + rail / 2, y1 - rail]].map(([a, b]): Piece => ({ box: { x0: x0 + rail, x1: x1 - rail, y0: a!, y1: b!, z0: z, z1: z + 0.008 }, front: 'panel' })),
   ];
 }
 
-/** Festett ruhásszekrény, éjjeliszekrény és szőnyeg a hálóba. */
-export function createFurniture(surfaces: Surfaces, materials: RoomMaterials): Group {
+/** Festett ruhásszekrény, éjjeliszekrény és szőnyeg a hálóba. A `paint` a két szekrényre a komód modelljének anyagát teszi. */
+export function createFurniture(surfaces: Surfaces, materials: RoomMaterials): { object: Group; paint(dresser: Object3D): void } {
   const object = new Group();
   object.name = 'furniture';
   const w = boxOf(W), n = boxOf(N), face = 0.025;
@@ -55,14 +75,15 @@ export function createFurniture(surfaces: Surfaces, materials: RoomMaterials): G
   const doors = { y0: 0.12, y1: w.y1 - 0.1, z: w.z1 - face };
   const wood = surfaces.variant('wood', FURNITURE.tint);
   const shelf = n.y1 - 0.2;
-  const boxes: Box[] = [
-    { ...inner, y0: 0.08, y1: w.y1 - 0.06, z0: w.z0, z1: w.z1 - face },
-    { ...w, y0: w.y1 - 0.06 }, { ...w, y1: 0.1, z1: w.z1 - 0.01 },
+  const from = 0.08, third = (w.y1 - 0.06 - from) / 3;
+  const pieces: Piece[] = [
+    ...[0, 1, 2].map((i): Piece => ({ box: { ...inner, y0: from + i * third, y1: from + (i + 1) * third, z0: w.z0, z1: w.z1 - face }, front: 'body', flip: i === 1 })),
+    { box: { ...w, y0: w.y1 - 0.06 }, front: 'rail', side: 'rail', top: 'wood' }, { box: { ...w, y1: 0.1, z1: w.z1 - 0.01 }, front: 'rail', side: 'rail' },
     ...panelDoor(inner.x0 + 0.02, mid - gap, doors.y0, doors.y1, doors.z, 0.075),
     ...panelDoor(mid + gap, inner.x1 - 0.02, doors.y0, doors.y1, doors.z, 0.075),
-    { ...n, y0: n.y1 - 0.025 }, { x0: n.x0 + 0.02, x1: n.x1 - 0.02, y0: 0.1, y1: n.y1 - 0.025, z0: n.z0, z1: n.z1 - face },
-    ...[n.x0 + 0.02, n.x1 - 0.06].flatMap((x) => [n.z0, n.z1 - face - 0.04].map((z) => ({ x0: x, x1: x + 0.04, y0: 0, y1: 0.1, z0: z, z1: z + 0.04 }))),
-    { x0: n.x0 + 0.04, x1: n.x1 - 0.04, y0: shelf + 0.01, y1: n.y1 - 0.045, z0: n.z1 - face, z1: n.z1 - 0.008 },
+    { box: { ...n, y0: n.y1 - 0.025 }, front: 'rail', side: 'rail', top: 'wood' }, { box: { x0: n.x0 + 0.02, x1: n.x1 - 0.02, y0: 0.1, y1: n.y1 - 0.025, z0: n.z0, z1: n.z1 - face }, front: 'body' },
+    ...[n.x0 + 0.02, n.x1 - 0.06].flatMap((x) => [n.z0, n.z1 - face - 0.04].map((z): Piece => ({ box: { x0: x, x1: x + 0.04, y0: 0, y1: 0.1, z0: z, z1: z + 0.04 }, front: 'rail', side: 'rail' }))),
+    { box: { x0: n.x0 + 0.04, x1: n.x1 - 0.04, y0: shelf + 0.01, y1: n.y1 - 0.045, z0: n.z1 - face, z1: n.z1 - 0.008 }, front: 'drawer' },
     ...panelDoor(n.x0 + 0.04, n.x1 - 0.04, 0.12, shelf - 0.01, n.z1 - face, 0.045),
   ];
   const nx = (n.x0 + n.x1) / 2;
@@ -77,8 +98,20 @@ export function createFurniture(surfaces: Surfaces, materials: RoomMaterials): G
   for (let i = 0; i < p.count; i++) uv.setXY(i, ((p.getX(i) - RUG.x) / rw + 0.5) * SURFACES.rug, ((p.getZ(i) - RUG.z) / rd + 0.5) * SURFACES.rug);
 
   const add = (mesh: Mesh) => { mesh.castShadow = mesh.receiveShadow = true; object.add(mesh); };
-  add(new Mesh(boxesGeometry(boxes), wood));
+  const cabinets = new Mesh<BufferGeometry, Material>(boxesGeometry(pieces.map((p) => p.box)), wood);
+  cabinets.name = 'cabinets';
+  add(cabinets);
   add(new Mesh(mergeGeometries(knobs.map(([x, y, z]) => new SphereGeometry(knobRadius, 12, 8).translate(x, y, z))), brass));
   add(new Mesh(rug, rugMaterial));
-  return object;
+  return {
+    object,
+    paint(dresser) {
+      let source: Material | undefined;
+      dresser.traverse((o) => { if (o instanceof Mesh) source ??= o.material as Material; });
+      if (!source) return;
+      cabinets.geometry.setAttribute('uv', atlasUv(pieces));
+      cabinets.material = materials.copy('bedroom', source);
+      wood.dispose();
+    },
+  };
 }

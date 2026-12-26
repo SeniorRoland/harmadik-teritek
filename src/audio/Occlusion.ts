@@ -1,4 +1,4 @@
-import { AUDIO, DOORS } from '../config';
+import { AUDIO, DOORS, HOUSE } from '../config';
 import { roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 
@@ -24,6 +24,10 @@ function openPath(world: World, from: string, to: string): boolean {
   }
   return reached.has(to);
 }
+
+const indoors = (x: number, z: number): boolean => x > 0 && x < HOUSE.width && z > 0 && z < HOUSE.depth;
+/** Az udvarról a házban lévő hangforrás nem hallható. A külső ajtók és az ablakok a falban vannak, azok igen. */
+export const silentOutside = (x: number, z: number, sourceX: number, sourceZ: number): boolean => !indoors(x, z) && indoors(sourceX, sourceZ);
 
 /**
  * Az aluláteresztő szűrő határfrekvenciája. Csak alaprajzban számol: a padló alatti

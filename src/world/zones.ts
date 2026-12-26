@@ -18,18 +18,21 @@ const NAMES = Object.keys(TESTS) as Zone[];
 /** Belépéskor és kilépéskor egyszer szól. */
 export class ZoneTracker {
   private readonly inside = new Set<Zone>();
+  /** Az első vizsgálat minden zónáról szól, arról is, amelyikben nincs benne a játékos. */
+  private fresh = true;
 
   constructor(private readonly onChange: (zone: Zone, inside: boolean) => void) {}
 
   update(x: number, z: number): void {
     for (const zone of NAMES) {
       const now = TESTS[zone](x, z);
-      if (now === this.inside.has(zone)) continue;
+      if (now === this.inside.has(zone) && !this.fresh) continue;
       if (now) this.inside.add(zone); else this.inside.delete(zone);
       this.onChange(zone, now);
     }
+    this.fresh = false;
   }
 
   /** Betöltés után: a zónák újra jelentkeznek. */
-  reset(): void { this.inside.clear(); }
+  reset(): void { this.inside.clear(); this.fresh = true; }
 }

@@ -3,7 +3,7 @@ Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, 
 A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
-és a koppanás-jeleneté: knock_ ice_crack
+a koppanás-jeleneté: knock_ ice_crack, és a rádió zenéje: radio_loop
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -174,20 +174,77 @@ def clock():
     return x
 
 def radio():
-    """Csendes éj (F. X. Gruber, 1818, közkincs), saját szintetizált feldolgozás."""
-    G, A, E, D2, B, C2, F2, E2 = 67, 69, 64, 74, 71, 72, 77, 76; G2, F, D, C = 79, 65, 62, 60
-    phrase = [(G, 1.5), (A, .5), (G, 1), (E, 3)]
-    song = phrase * 2 + [(D2, 2), (D2, 1), (B, 3), (C2, 2), (C2, 1), (G, 3)]
-    song += ([(A, 2), (A, 1), (C2, 1.5), (B, .5), (A, 1)] + phrase) * 2
-    song += [(D2, 2), (D2, 1), (F2, 1.5), (D2, .5), (B, 1), (C2, 3), (E2, 3), (C2, 1), (G, 1), (E, 1), (G, 1.5), (F, .5), (D, 1), (C, 6)]
-    beat = .78; total = sum(d for _, d in song) * beat + 3; x = np.zeros(int(total * SR)); pos = 0
-    for note, dur in song:
-        n = dur * beat + 1.2; i = int(pos * SR); f = 440 * 2 ** ((note - 69) / 12); y = t(n)
-        tone = sum(a * np.sin(2 * np.pi * f * h * y + 1.2 * np.sin(2 * np.pi * .7 * y)) for h, a in ((1, 1), (2, .35), (3, .2), (5, .05)))
-        seg = tone * np.minimum(y / .02, 1) * np.exp(-1.5 * y); seg = seg[:len(x) - i]; x[i:i + len(seg)] += seg; pos += dur * beat
-    x = np.tanh(norm(filt(x, 'band', [350, 2800], 3), 1.4))
-    hiss = filt(noise(len(x) / SR), 'band', [900, 5000])[:len(x)] * slow(len(x) / SR, 2, .02, .07)
-    return loop(x + hiss, .5)
+    """Lassú tánczene kis zenekarra, régi rádión át. Saját szerzemény és saját szintézis: AABA, 32 ütem, F-dúr. Csak numpy kell hozzá."""
+    beat = 60 / 88; lead_in = .4; x = np.zeros(int((lead_in + 128 * beat + 3.5) * SR))
+    hz = lambda n: 440 * 2 ** ((n - 69) / 12)
+    # Triolás lüktetés: a fél ütés a kétharmadára csúszik.
+    when = lambda b: lead_in + (np.floor(b) + (2 / 3 if b % 1 else 0)) * beat
+    def put(y, at, gain):
+        i = max(0, int((at + rng.normal(0, .006)) * SR)); y = y[:len(x) - i]; x[i:i + len(y)] += gain * y
+    def held(n, sec, parts, attack, release, vibrato, depth):
+        """Kitartott hang: a rezgetés csak később erősödik fel."""
+        k = t(sec + release); f = hz(n) * (1 + depth * np.sin(2 * np.pi * vibrato * k + rng.uniform(0, 6)) * np.clip((k - .15) / .4, 0, 1))
+        ph = 2 * np.pi * np.cumsum(f) / SR + rng.uniform(0, 6)
+        y = sum(a * np.sin(h * ph) for h, a in parts if hz(n) * h < 6000)
+        return y * np.minimum(k / attack, 1) * np.clip((sec + release - k) / release, 0, 1) ** 1.5
+    def clarinet(n, sec): return held(n, sec, ((1, 1), (2, .04), (3, .42), (4, .05), (5, .2), (6, .05), (7, .1), (9, .05)), .045, .09, 5, .0025)
+    def strings(n, sec, attack=.16):
+        return sum(held(n + d, sec, [(h, h ** -1.25) for h in range(1, 13)], attack, .28, rng.uniform(4.8, 5.8), .004) for d in (-.09, -.03, .04, .1)) / 4
+    def piano(n, sec, hard=1):
+        k = t(min(sec + .5, 3.5)); f = hz(n); y = 0
+        for h in range(1, 11):
+            fh = f * h * np.sqrt(1 + .0004 * h * h)
+            if fh < 7000: y = y + hard ** (h - 1) * h ** -1.15 * np.sin(2 * np.pi * fh * k) * np.exp(-(.9 + .55 * h) * k * (f / 260) ** .5)
+        return y * np.minimum(k / .004, 1) * np.where(k > sec, np.exp(-14 * (k - sec)), 1)
+    def bass(n, sec):
+        k = t(sec + .1); f = hz(n)
+        y = sum(a * np.sin(2 * np.pi * f * h * k) * np.exp(-(1.6 + .9 * h) * k) for h, a in ((1, 1), (2, .7), (3, .4), (4, .22), (5, .1)))
+        return y * np.minimum(k / .008, 1) * np.clip((sec + .1 - k) / .08, 0, 1)
+    def brush(sec, lo, hi): k = t(sec); return norm(band(noise(sec), lo, hi), 1) * np.sin(np.pi * np.minimum(k / sec, 1)) ** 1.4
+
+    chords = {  # basszus alaphang és kvint, zongora- és vonósállás
+        'F': (41, 48, (57, 60, 64, 67)), 'Dm': (38, 45, (57, 60, 65, 69)), 'Gm': (43, 50, (58, 62, 65, 69)), 'C7': (36, 43, (58, 62, 64, 69)),
+        'Am': (45, 40, (55, 60, 64, 67)), 'D7': (38, 45, (54, 60, 64, 69)), 'F6': (41, 48, (57, 60, 62, 67)), 'Bb': (46, 41, (57, 62, 65, 69)),
+        'Bbm': (46, 41, (55, 61, 65, 70)), 'G7': (43, 50, (53, 59, 64, 69)),
+    }
+    A = ['F', 'Dm', 'Gm', 'C7', 'Am', 'D7', 'Gm C7']; B = ['Bb', 'Bbm', 'Am', 'D7', 'Gm', 'G7', 'Gm', 'C7']
+    bars = A + ['F6 C7'] + A + ['F6'] + B + A + ['F6']
+    tune_a = [(69, 1.5), (72, .5), (76, 2), (74, 1), (72, 1), (69, 2), (70, 1.5), (74, .5), (77, 2), (76, 1), (74, 1), (70, 2),
+              (72, 1.5), (76, .5), (79, 2), (78, 1), (76, 1), (72, 2), (70, 1), (74, 1), (76, 1), (67, 1)]
+    tune_b = [(74, 3), (77, 1), (73, 3), (77, 1), (72, 1.5), (76, .5), (79, 2), (78, 2), (72, 1), (69, 1), (70, 1.5), (74, .5), (77, 2), (71, 1.5), (74, .5), (77, 1), (76, 1),
+              (74, 2), (70, 2), (72, 1), (74, 1), (76, 1), (79, 1)]
+    def melody(notes, start, players):
+        b = start
+        for n, d in notes:
+            sec = when(b + d) - when(b)
+            for play, gain, shift in players: put(play(n + shift, sec * .94), when(b), gain * rng.uniform(.9, 1.05))
+            b += d
+    violins = lambda n, sec: strings(n, sec, .07)
+    melody(tune_a + [(69, 3)], 0, [(clarinet, .3, 0)])
+    melody(tune_a + [(77, 3)], 32, [(violins, .4, 0)])
+    melody(tune_b, 64, [(lambda n, sec: piano(n, sec, .8), .42, 0), (lambda n, sec: piano(n, sec, .8), .22, 12)])
+    melody(tune_a + [(77, 4)], 96, [(clarinet, .24, 0), (violins, .22, 0)])
+    for i, bar in enumerate(bars):
+        parts = bar.split(); long = 4 / len(parts)
+        for j, name in enumerate(parts):
+            root, fifth, voicing = chords[name]; b = i * 4 + j * long
+            sec = long * beat; last = i == len(bars) - 1
+            for n in voicing: put(strings(n, sec), when(b), .055)
+            put(bass(root, 1.8 * beat), when(b), .6)
+            if long == 4: put(bass(fifth, 1.8 * beat), when(b + 2), .5)
+            for off in ((0,) if last else (1, 3) if long == 4 else (1,)):
+                for v, n in enumerate(voicing): put(piano(n, 2.5 if last else .55 * beat, .6), when(b + off) + v * .007, .085)
+        if i == len(bars) - 1: continue
+        for q in range(4):
+            put(brush(beat * .95, 1800, 6000), when(i * 4 + q), .035)
+            if q % 2: put(brush(.09, 2500, 7000), when(i * 4 + q), .11); put(brush(.05, 2500, 7000), when(i * 4 + q + .5), .05)
+    x = small_room(x, .9, .22, 3500)[:len(x)]
+    # A rádió: szűk sáv, enyhe torzítás, alig érezhető nyávogás és lassú hullámzás, mögötte brumm, sustorgás és ritka sercegés.
+    s = len(x) / SR; k = np.arange(len(x)) / SR
+    x = np.interp(k + .0009 * np.sin(2 * np.pi * .55 * k) + .0002 * np.sin(2 * np.pi * 5.3 * k), k, x)
+    x = band(band(x, 190, 4300), 150, 5200); x = np.tanh(1.7 * x / np.percentile(np.abs(x), 99.5)); x *= .92 + .08 * np.sin(2 * np.pi * .07 * k)
+    crackle = np.zeros(len(x)); at = rng.integers(0, len(x), int(s * 2.2)); crackle[at] = rng.normal(0, 1, len(at)) * rng.uniform(.2, 1, len(at))
+    return loop(x + .018 * band(noise(s), 700, 5000)[:len(x)] + .012 * np.sin(2 * np.pi * 100 * k) + .5 * band(crackle, 900, 5000), .5)
 
 # --- A prológus hangjai. Csak numpy kell hozzájuk. ---
 
@@ -256,7 +313,7 @@ def ice_crack():
 SOUNDS = {
     'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),
-    'clock_loop': (clock, .35), 'radio_loop': (radio, .6), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),
+    'clock_loop': (clock, .35), 'radio_loop': (radio, .4), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),
     'breath': (breath, .3), 'ice_crack': (ice_crack, .75),
     'door_close': (door_close, .8),
     'door_locked': (lambda: np.concatenate([thud(60)[:7000], thud(60)[:7000]]), .6),

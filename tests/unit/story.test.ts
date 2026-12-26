@@ -62,6 +62,20 @@ describe('koppanás', () => {
   });
 });
 
+describe('az udvaron', () => {
+  const out = { type: 'zone:leave', zone: 'house' } as const, back = { type: 'zone:enter', zone: 'house' } as const;
+  it('a döndülés megvárja, amíg a játékos bemegy', () => {
+    const r = inHouse().find('table', 'chair', 'coat', 'thirdPlate').send(out).wait(60);
+    expect(r.state.beat).toBe('explore');
+    expect(r.send(back).wait(0.2).state.beat).toBe('rumble');
+  });
+  it('a koppanás is megvárja', () => {
+    const r = inHouse().find(...seven).wait(9).done('rumble').send(out).wait(400);
+    expect(r.state.beat).toBe('rumble');
+    expect(r.send(back).wait(0.2).state.beat).toBe('knock');
+  });
+});
+
 const toWindow = (r: ReturnType<typeof runner>) => r.send({ type: 'zone:enter', zone: 'living' }).send({ type: 'zone:enter', zone: 'livingWindow' });
 const figure = (r: ReturnType<typeof runner>) => r.log.filter((c) => c.type === 'say' && c.textId === 'window.figure').length;
 const cracks = (r: ReturnType<typeof runner>) => r.log.filter((c) => c.type === 'windowCall').length;

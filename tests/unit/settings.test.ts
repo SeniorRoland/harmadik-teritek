@@ -66,7 +66,7 @@ describe('készítők', () => {
     expect(Object.keys(import.meta.glob('../../public/licenses/*.txt', { query: '?url' }))).toContain('../../public/licenses/microsoft-rocketbox.txt');
   });
   it('a hangok és a felületek is szerepelnek', () => {
-    expect(credits.sounds.join()).toContain('Csendes éj');
+    expect(credits.sounds.join()).toContain('saját szerzemény');
     expect(credits.textures.join()).toContain('Saját készítés');
   });
 });

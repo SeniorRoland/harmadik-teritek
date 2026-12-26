@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, type BufferGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Texture, Vector3 } from 'three';
+import { BackSide, Box3, BoxGeometry, type BufferGeometry, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DOOR, DOORS, HOUSE, WINDOW_MODEL, WINDOWS } from '../../src/config';
 import { World } from '../../src/world/World';
@@ -117,6 +117,15 @@ describe('ajtómodellek', () => {
     const before = new Box3().setFromObject(door.object).getSize(new Vector3());
     door.setOpen();
     expect(new Box3().setFromObject(door.object).getSize(new Vector3()).z).toBeGreaterThan(before.z + 0.5);
+  });
+  it('a bejárati ajtó lapja vékony lemez: kívülről nem az előszoba fényét kapja', () => {
+    const world = new World();
+    world.attachOpening('frontDoor', front());
+    const door = world.doors.find((d) => d.id === 'front')!.object;
+    const [outside, inside] = ['leaf:outside', 'leaf:inside'].map((n) => door.getObjectByName(n) as Mesh<BufferGeometry, MeshStandardMaterial>);
+    expect([outside!.material.side, inside!.material.side]).toEqual([FrontSide, BackSide]);
+    expect(outside!.material).not.toBe(inside!.material);
+    expect(outside!.material.userData['bulb']).toBeUndefined();
   });
   it('1994-ben a nappali ajtaja csukva látszik, az ütközése nem változik', () => {
     const world = new World(), door = world.doors.find((d) => d.id === 'hall-living')!;

@@ -1,12 +1,12 @@
 import { Audio, AudioListener, type Camera, Group, PositionalAudio, type Vector3Like } from 'three';
 import { AUDIO, PLACEMENTS } from '../config';
 import type { World } from '../world/World';
-import { cutoffBetween } from './Occlusion';
+import { cutoffBetween, silentOutside } from './Occlusion';
 import type { PlayOptions, SoundOutput } from './SoundDirector';
 import { SOUNDS, type SoundDef, type SoundGroup, type SoundId } from './soundbank';
 
 type Node = Audio<AudioNode>;
-interface Voice { node: Node; spatial: PositionalAudio | undefined; filter: BiquadFilterNode | undefined }
+interface Voice { node: Node; spatial: PositionalAudio | undefined; filter: BiquadFilterNode | undefined; /** A ház fala: kintről elnémítja a benti hangot. */ wall: GainNode | undefined }
 /** A beállítások három hangereje. */
 export type VolumeId = 'ambient' | 'voice' | 'sfx';
 const VOLUME_OF: Readonly<Record<SoundGroup, VolumeId>> = { ambient: 'ambient', radio: 'ambient', voice: 'voice', sfx: 'sfx' };
@@ -130,16 +130,17 @@ export class AudioEngine implements SoundOutput {
     if ((this.wait -= dt) > 0) return;
     this.wait = AUDIO.occlusionInterval;
     const now = this.context?.currentTime ?? 0;
-    for (const bank of this.banks.values()) for (const { spatial, filter } of bank.voices) {
-      if (!spatial?.isPlaying || !filter) continue;
+    for (const bank of this.banks.values()) for (const { spatial, filter, wall } of bank.voices) {
+      if (!spatial?.isPlaying || !filter || !wall) continue;
       const cutoff = cutoffBetween(this.world, x, z, spatial.position.x, spatial.position.z);
       filter.frequency.setTargetAtTime(cutoff, now, AUDIO.cutoffFade / SETTLE);
+      wall.gain.setTargetAtTime(silentOutside(x, z, spatial.position.x, spatial.position.z) ? 0 : 1, now, AUDIO.wallFade / SETTLE);
     }
   }
 
   private launch(voice: Voice, at: Vector3Like | undefined, delay: number): void {
-    const { node, spatial, filter } = voice;
-    if (spatial && filter && at) {
+    const { node, spatial, filter, wall } = voice;
+    if (spatial && filter && wall && at) {
       spatial.position.copy(at);
       spatial.updateMatrixWorld(true);
       // Azonnal a helyén szóljon, ne az előző helyéről csússzon át.
@@ -151,6 +152,8 @@ export class AudioEngine implements SoundOutput {
       const { x, z } = this.camera.position;
       filter.frequency.cancelScheduledValues(0);
       filter.frequency.value = cutoffBetween(this.world, x, z, at.x, at.z);
+      wall.gain.cancelScheduledValues(0);
+      wall.gain.value = silentOutside(x, z, at.x, at.z) ? 0 : 1;
     }
     node.play(delay);
   }
@@ -194,15 +197,16 @@ export class AudioEngine implements SoundOutput {
     node.gain.disconnect();
     if (group) node.gain.connect(group);
     node.gain.gain.value = level(id).volume * (this.loopLevels.get(id) ?? 1);
-    let filter: BiquadFilterNode | undefined;
+    let filter: BiquadFilterNode | undefined, wall: GainNode | undefined;
     if (spatial) {
       spatial.setRefDistance(level(id).refDistance ?? 1);
       filter = listener.context.createBiquadFilter();
       filter.type = 'lowpass';
       filter.frequency.value = AUDIO.clearCutoff;
-      spatial.setFilter(filter);
+      wall = listener.context.createGain();
+      spatial.setFilters([filter, wall]);
     }
     this.object.add(node);
-    return { node, spatial, filter };
+    return { node, spatial, filter, wall };
   }
 }

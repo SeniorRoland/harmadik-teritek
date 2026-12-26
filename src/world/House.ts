@@ -1,4 +1,4 @@
-import { BackSide, type BufferGeometry, DoubleSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
+import { BackSide, type BufferGeometry, DoubleSide, FrontSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DOOR_FRAME, DOORS, FROST, HOUSE, LIGHTMAP, WINDOW_MODEL, WINDOWS } from '../config';
 import type { OpeningId } from '../core/assetManifest';
@@ -68,7 +68,9 @@ export class House {
 
   private attachDoor(door: Door, model: Object3D): void {
     const { def } = door, { leaf, frame } = hasFrontModel(def) ? this.painted(doorParts(def, model)) : doorParts(def, model), rooms = doorRooms(def);
-    door.attach(this.meshes(leaf, rooms));
+    // A bejárati ajtó lapja a modellben egyetlen lemez: a két oldala külön anyag, különben kint is az előszoba lámpája világítaná meg.
+    const sheet = (p: Part) => hasFrontModel(def) && p.name.includes('DOOR_BASE');
+    door.attach([...this.meshes(leaf.filter((p) => !sheet(p)), rooms), ...leaf.filter(sheet).flatMap((p) => this.twoSided(p, rooms))]);
     const group = new Group();
     group.name = `frame:${def.id}`;
     group.position.set(def.x, 0, def.z);
@@ -126,6 +128,20 @@ export class House {
       }
       this.object.add(group);
     }
+  }
+
+  /** Vékony lemez két helyiség között. A lap díszes, kifelé néző oldala a háromszögek eleje. */
+  private twoSided({ geometry, material }: Part, [front, back]: readonly [string, string]): Mesh[] {
+    const [inside, outside] = front === OUTSIDE ? [back, front] : [front, back];
+    return ([[outside, FrontSide], [inside, BackSide]] as const).map(([room, side]) => {
+      const m = this.materials.copy(room, material);
+      m.side = side;
+      m.shadowSide = DoubleSide;
+      const mesh = new Mesh(geometry, m);
+      mesh.name = room === OUTSIDE ? 'leaf:outside' : 'leaf:inside';
+      mesh.castShadow = mesh.receiveShadow = true;
+      return mesh;
+    });
   }
 
   /** A helyi +Z oldal az első, a −Z oldal a második helyiség fényét kapja. */

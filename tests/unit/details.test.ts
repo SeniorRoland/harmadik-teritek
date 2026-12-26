@@ -1,6 +1,6 @@
 import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, Texture } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DOORS, SWITCHES, WINDOW_MODEL, WINDOWS } from '../../src/config';
+import { DOORS, FURNITURE, SWITCHES, WINDOW_MODEL, WINDOWS } from '../../src/config';
 import { roofParts } from '../../src/world/Exterior';
 import { bakeOccluders, furnitureBoxes } from '../../src/world/Furniture';
 import { propBoxes } from '../../src/world/propLayout';
@@ -21,6 +21,19 @@ describe('háló', () => {
       expect(b.x0 >= 7.06 && b.x1 <= 11.94 && b.z0 >= 4.06 && b.z1 <= 8.8).toBe(true);
       expect(b.x0).toBeGreaterThan(door.x + door.width + 0.1);
       expect(Math.hypot(b.x0 - s.x, b.z1 - s.z)).toBeGreaterThan(0.6);
+    }
+  });
+  it('a két szekrény a komód anyagát kapja, a képnek csak a kijelölt részeiről', () => {
+    const world = new World(), wood = new MeshStandardMaterial({ map: new Texture() });
+    const cabinets = world.object.getObjectByName('cabinets') as Mesh<BoxGeometry, MeshStandardMaterial>;
+    expect(cabinets.material.map).not.toBe(wood.map);
+    world.attachProp('dresser', new Group().add(new Mesh(new BoxGeometry(1, 1, 1), wood)));
+    expect(cabinets.material.map).toBe(wood.map);
+    const uv = cabinets.geometry.getAttribute('uv'), { size, ...looks } = FURNITURE.atlas;
+    expect(uv.count).toBe(cabinets.geometry.getAttribute('position').count);
+    for (let i = 0; i < uv.count; i++) {
+      const x = uv.getX(i) * size, y = uv.getY(i) * size;
+      expect(Object.values(looks).some(([x0, x1, y0, y1]) => x >= x0 - 0.1 && x <= x1 + 0.1 && y >= y0 - 0.1 && y <= y1 + 0.1)).toBe(true);
     }
   });
   it('nem lehet átmenni a szekrényen', () => {

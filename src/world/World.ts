@@ -12,6 +12,7 @@ import { createArrivalPrints, createPrintMaterial, PlayerPrints } from './Footpr
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
+import type { ModelId } from '../core/assetManifest';
 import { houseLayout, isInsideHouse, yardLayout } from './layout';
 import { prologueSolids } from './PrologueSite';
 import { propBoxes, showerBox } from './propLayout';
@@ -50,6 +51,7 @@ export class World {
   private past = false;
   private readonly smoke = new Smoke();
   private readonly furniture = new RoomMaterials();
+  private readonly cabinets = createFurniture(this.surfaces, this.furniture);
   private readonly steam = new Steam();
   private readonly prints = new PlayerPrints(this.printMaterial);
   private readonly house: House;
@@ -71,7 +73,7 @@ export class World {
     this.props.present.add(this.steam.object);
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
-      this.switches.object, this.smoke.object, createFurniture(this.surfaces, this.furniture), this.decor.object,
+      this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
       createArrivalPrints(this.printMaterial), this.prints.mesh.object,
     );
 
@@ -112,6 +114,12 @@ export class World {
   attachOpening(id: OpeningId, model: Object3D): void {
     this.house.attachOpening(id, model);
     this.shadowsDirty = true;
+  }
+
+  /** A betöltött modell minden helyére bekerül. A komód anyagát a háló saját szekrényei is megkapják. */
+  attachProp(id: ModelId, model: Object3D): void {
+    if (id === 'dresser') this.cabinets.paint(model);
+    this.props.attach(id, model);
   }
 
   fadeFrost(level: number): void { this.house.fadeFrost(level); }

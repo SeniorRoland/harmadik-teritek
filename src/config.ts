@@ -226,6 +226,10 @@ export const SMALL_PROPS = {
 export const FURNITURE = {
   wardrobe: { x: 8.9, z: 4.36, size: [1.3, 2.0, 0.58] }, nightstand: { x: 10.46, z: 4.28, size: [0.44, 0.6, 0.38] },
   knobRadius: 0.014, tint: 0xffffff,
+  /** A komód textúrájának felhasznált részei képpontban, 1536-os képen: festett lap, keretes betét, fiók, keskeny léc, barna fa. */
+  atlas: {
+    size: 1536, body: [475, 915, 465, 790], panel: [965, 1115, 805, 1145], drawer: [28, 350, 850, 975], rail: [930, 1268, 590, 645], wood: [565, 830, 885, 1295],
+  },
 } as const;
 export const RUG = { x: 9.85, z: 5.95, size: [1.25, 1.85], thickness: 0.012 } as const;
 /** Az ágy és a fotelek a fénytérképhez: a matrac és a támla külön, mert egy tömör doboz mögött fekete lenne a fal. */
@@ -666,6 +670,8 @@ export const REFLECTION_TIMELINE = {
 
 export const AUDIO = {
   clearCutoff: 20000, occludedCutoff: 900, openDoorCutoff: 4000, cutoffFade: 0.15,
+  /** Ennyi idő alatt halkul el a ház, ha a játékos kilép, és szólal meg újra, ha belép. */
+  wallFade: 0.6,
   /** A tompítás ennyi időnként számolódik újra. */
   occlusionInterval: 0.1,
   /** Ebben a magasságban vizsgáljuk a takarást: a bútorok fölött, az ajtók szemöldöke alatt. */

@@ -218,7 +218,7 @@ A fürdő tükre ugyanezért **vak**: foltos, és csak egy elmosódott, arctalan
 | Lépés | Belépési feltétel | Mi történik |
 | --- | --- | --- |
 | `intro` | Új játék | A prológus (8.0), majd képváltás az utcára, a falu szélére |
-| `approach` | Intro vége | Hóesés, távoli rádió a házból. A `footprints` itt gyűjthető |
+| `approach` | Intro vége | Hóesés, szél; a ház hangjai kint nem hallatszanak. A `footprints` itt gyűjthető |
 | `explore` | Belépés a házba | Ajtó becsukódik, bent meleg fény, rádió, tűz |
 | `rumble` | Legalább 4 nyom, köztük `table` | 8 mp várakozás, majd mély döndülés a padló alól, poharak megcsördülnek |
 | `knock` | `rumble` után legalább 40 mp, **és** `photo`, `backDoor`, `familyPhoto` megvan, **és** összesen legalább 7 nyom | A koppanás-jelenet (8.1) |
@@ -229,7 +229,7 @@ A fürdő tükre ugyanezért **vak**: foltos, és csak egy elmosódott, arctalan
 **Szabályok**
 
 - A `rumble` és a `knock` nem indulhat, amíg a játékos tárgyat vizsgál, naplót olvas vagy fotót illeszt. Megvárja a bezárást, majd még 3 mp-et.
-- Az eseményeket a játékos a ház bármely pontján átélheti.
+- Az eseményeket a játékos a ház bármely pontján átélheti. Az udvaron nem hallaná őket, ezért a `rumble` és a `knock` megvárja, amíg bemegy.
 - Mentés minden lépésváltáskor és minden új nyomnál. Ha a játékos jelenet közben lép ki, betöltéskor az a jelenet elölről indul; befejezett jelenet nem ismétlődik.
 - Ha mind a négy kötelező nyom megvan, de 5 percig nem gyűlik össze a 7, a `knock` akkor is elindul.
 
@@ -536,7 +536,7 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 | --- | --- | --- |
 | `wind_out` / `wind_in` | Szél kint / tompítva bent | környezet |
 | `fire_loop` | Tűz ropogása | térbeli |
-| `radio_loop` | Recsegő karácsonyi dallam | térbeli |
+| `radio_loop` | Lassú tánczene, régi rádió hangján | térbeli |
 | `clock_loop` | Falióra | térbeli |
 | `steps_snow`, `steps_wood`, `steps_tile` | Lépések, egyenként 6 változat | játékos |
 | `door_open` (3 változat), `door_close`, `door_locked` | Ajtók: kilincs és nyikorgás, csapódás, zárt ajtó | térbeli |
@@ -549,9 +549,9 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 | `breath` | Dani lélegzete | játékos |
 | `align_hum` | Illesztés közbeni zúgás | felület |
 
-- **Térbeli hang:** `THREE.PositionalAudio`, HRTF panorámával. A közeli fal mögötti források aluláteresztő szűrőt kapnak `setFilter()`-rel (900 Hz, a váltás 150 ms). A nyitott ajtó 4000 Hz-re emel.
+- **Térbeli hang:** `THREE.PositionalAudio`, HRTF panorámával. A közeli fal mögötti források aluláteresztő szűrőt kapnak `setFilter()`-rel (900 Hz, a váltás 150 ms). A nyitott ajtó 4000 Hz-re emel. Az udvarról a házban lévő források nem hallhatók; a külső ajtók igen.
 - **Némítás jelenetben:** csoportonkénti hangerő (`ambient`, `radio`, `voice`, `sfx`), exponenciális átmenettel.
-- **Zene nincs.** A rádióban saját feldolgozású, közkincs dallam szóljon (például Csendes éj), ne letöltött felvétel. A dallam közkincs, egy konkrét felvétel nem feltétlenül az.
+- **Aláfestő zene nincs.** A rádióban saját szerzésű, saját szintézisű lassú tánczene szól, enyhe rádiós hangzással, nem letöltött felvétel.
 - **Antal hangja:** az 1. fejezetben nem szólal meg, az üzenete SMS.
 - **Prológus:** motorhang fordulatszám szerint, kipörgő kerék, autóajtó, az SMS csippanása.
 - Az `AudioContext` csak az első kattintás után indulhat.

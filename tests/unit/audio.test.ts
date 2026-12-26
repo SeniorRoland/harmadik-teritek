@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO, KNOCK_TIMELINE, PLACEMENTS, RUMBLE } from '../../src/config';
-import { cutoffBetween } from '../../src/audio/Occlusion';
+import { AUDIO, DOORS, KNOCK_TIMELINE, PLACEMENTS, RUMBLE } from '../../src/config';
+import { cutoffBetween, silentOutside } from '../../src/audio/Occlusion';
 import { type PlayOptions, SoundDirector, type SoundOutput } from '../../src/audio/SoundDirector';
 import { SOUNDS, type SoundGroup, type SoundId } from '../../src/audio/soundbank';
 import { StoryRunner } from '../../src/core/StoryRunner';
@@ -32,6 +32,17 @@ describe('hangtompítás', () => {
     const w = new World();
     expect(cutoffBetween(w, 7, 2, knock.x, knock.z)).toBe(occludedCutoff);
     expect(cutoffBetween(w, 6, 12, radio.x, radio.z)).toBe(occludedCutoff);
+  });
+  it('az udvarra a ház hangjai nem szűrődnek ki, a külső ajtó és a kinti hang hallatszik', () => {
+    for (const [x, z] of [[6, 12], [-3, 1.5], [6, -2], [14, 5]] as const) {
+      expect(silentOutside(x, z, radio.x, radio.z)).toBe(true);
+      expect(silentOutside(x, z, knock.x, knock.z)).toBe(true);
+      for (const d of DOORS.filter((d) => ['front', 'back'].includes(d.id))) expect(silentOutside(x, z, d.x, d.z)).toBe(false);
+      expect(silentOutside(x, z, 10, 13)).toBe(false);
+    }
+    // A belső ajtók két helyiség határán állnak: kint azok sem szólnak, bent viszont minden.
+    for (const d of DOORS.filter((d) => d.id.startsWith('hall-'))) expect(silentOutside(6, 12, d.x, d.z)).toBe(true);
+    expect(silentOutside(6, 7, radio.x, radio.z)).toBe(false);
   });
   it('nyitott ajtón át 4000 Hz, az ajtónyílással szemben tiszta', () => {
     const w = new World();

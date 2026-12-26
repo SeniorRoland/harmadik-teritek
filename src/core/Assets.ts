@@ -31,7 +31,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
   const jobs: Promise<void>[] = world.props.placeholders().map(async (id) => {
     const { file } = MODELS[id];
     const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
-    if (model) world.props.attach(id, model);
+    if (model) world.attachProp(id, model);
   });
   for (const id of OPENING_IDS) jobs.push((async () => {
     const { file } = MODELS[id];

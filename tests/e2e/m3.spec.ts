@@ -76,7 +76,7 @@ test.describe('M3: hang és koppanás', () => {
   // Úgy állunk, hogy a hang lehetőleg oldalról jöjjön: háttal alig volna különbség a két fül között.
   const places = [
     ['kamra', 4.6, 1.5, 0, 'left'], ['konyha', 7, 2, 0, 'left'], ['előszoba', 6.5, 7.5, -Math.PI / 2, 'left'],
-    ['nappali', 2, 7, Math.PI / 2, 'right'], ['háló', 9, 6, 2.4, 'right'], ['udvar', -3, 1.5, 0, 'right'],
+    ['nappali', 2, 7, Math.PI / 2, 'right'], ['háló', 9, 6, 2.4, 'right'],
   ] as const;
   for (const [name, x, z, yaw, side] of places) {
     test(`a koppanás a kamra felől hallatszik: ${name}`, async ({ page }) => {
@@ -102,4 +102,21 @@ test.describe('M3: hang és koppanás', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('az udvarra nem hallatszik ki a ház', async ({ page }) => {
+    const errors = await begin(page, PLAIN);
+    await ready(page);
+    await directional(page);
+    // Két lépésre a rádiótól, de a falon kívül; a szélnek nincs iránya, a rádiónak és a koppanásnak volna.
+    const level = async (x: number) => {
+      await page.evaluate((a) => { const g = (window as any).__game; g.teleport(a, 1.5, 0); g.skipTo('knock'); g.advance(7.1); }, x);
+      await page.waitForTimeout(1500);
+      await advance(page, 1.95);
+      return listen(page, 2600);
+    };
+    const yard = await level(-3), pantry = await level(4.6);
+    console.log(`udvar: ${yard.left.toFixed(4)} / ${yard.right.toFixed(4)}, kamra: ${pantry.left.toFixed(4)} / ${pantry.right.toFixed(4)}`);
+    expect(yard.left + yard.right).toBeLessThan((pantry.left + pantry.right) * 0.25);
+    expect(errors).toEqual([]);
+  });
 });

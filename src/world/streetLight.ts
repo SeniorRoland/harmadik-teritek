@@ -8,11 +8,11 @@ export const lampHead = (lamp: { x: number; z: number }) => ({ x: lamp.x, y: GRO
 const LAMPS = [...STREET_LAMPS, ...PROLOGUE.lamps];
 const beam = new Color(...PROLOGUE.head.color);
 
-/** Dani autójának lámpái, minden kinti anyagban közösek. A `w` az erősség; 0 mellett nem számolnak. */
+/** Dani autójának lámpái, minden kinti anyagban közösek. A `w` az erősség; 0 mellett nem számolnak. A `Vector4` alapértéke `w = 1`, ezért kell kiírni. */
 export const CAR_LIGHT = {
-  carHead: { value: new Vector4() }, carDir: { value: new Vector3(1, 0, 0) },
+  carHead: { value: new Vector4(0, 0, 0, 0) }, carDir: { value: new Vector3(1, 0, 0) },
   /** A vészvillogó: az autó közepe. Az első és a hátsó lámpák innen a menetirányban vannak. */
-  carBlink: { value: new Vector4() },
+  carBlink: { value: new Vector4(0, 0, 0, 0) },
 };
 
 /** Az utcai lámpák fénye egy ponton. Árnyék nélkül, ezért csak kinti felület kapja. */
