@@ -2,7 +2,7 @@ import { BackSide, Box3, BoxGeometry, type BufferGeometry, DoubleSide, FrontSide
 import { describe, expect, it } from 'vitest';
 import { DOOR, DOORS, HOUSE, WINDOW_MODEL, WINDOWS } from '../../src/config';
 import { World } from '../../src/world/World';
-import { doorParts, hasFrontModel } from '../../src/world/openings';
+import { doorParts, hasFrontModel, leafPlane } from '../../src/world/openings';
 
 const wood = new MeshStandardMaterial();
 const part = (name: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material = wood) => {
@@ -66,12 +66,12 @@ describe('ajtómodellek', () => {
     }
     expect(faces.size).toBe(2);
   });
-  it('a bélés a fal közepén ketté van osztva, így egyik oldala sem kapja a másik tér fényét', () => {
-    const { frame } = doorParts(DOORS.find((d) => d.id === 'front')!, front());
+  it('a bélés az ajtólapnál ketté van osztva, így egyik oldala sem kapja a másik tér fényét', () => {
+    const def = DOORS.find((d) => d.id === 'front')!, { frame } = doorParts(def, front()), plane = leafPlane(def);
     const g = frame.find((p) => p.name === 'lining')!.geometry, p = g.getAttribute('position');
     for (let i = 0; i < p.count; i += 3) {
       const z = [0, 1, 2].map((k) => p.getZ(i + k));
-      expect(Math.min(...z) >= -1e-6 || Math.max(...z) <= 1e-6).toBe(true);
+      expect(Math.min(...z) >= plane - 1e-6 || Math.max(...z) <= plane + 1e-6).toBe(true);
     }
   });
   it('a belső ajtó fordított lapjai sem látszanak át', () => {
@@ -126,6 +126,22 @@ describe('ajtómodellek', () => {
     expect([outside!.material.side, inside!.material.side]).toEqual([FrontSide, BackSide]);
     expect(outside!.material).not.toBe(inside!.material);
     expect(outside!.material.userData['bulb']).toBeUndefined();
+    // A tok nem osztozhat a lap egyoldalas anyagán, mert belülről eltűnne.
+    const frame = world.object.getObjectByName('frame:front')!;
+    frame.traverse((o) => { if (o instanceof Mesh) expect([outside!.material, inside!.material]).not.toContain(o.material); });
+  });
+  it('a kinyitott bejárati ajtó nem fordul bele a falba', () => {
+    const world = new World();
+    world.attachOpening('frontDoor', front());
+    const door = world.doors.find((d) => d.id === 'front')!, { outerWall, depth } = HOUSE;
+    door.setOpen();
+    const b = new Box3().setFromObject(door.object.getObjectByName('leaf:outside')!);
+    // A fal belső síkja mögé legfeljebb a zsanér melletti keskeny szél ér.
+    expect(b.max.z).toBeLessThan(depth - outerWall / 2 + 0.06);
+    expect(b.min.x).toBeGreaterThan(door.x);
+    door.lookClosed(true);
+    const closed = new Box3().setFromObject(door.object.getObjectByName('leaf:outside')!);
+    expect(closed.min.z).toBeGreaterThan(depth - outerWall / 2 - 0.03);
   });
   it('1994-ben a nappali ajtaja csukva látszik, az ütközése nem változik', () => {
     const world = new World(), door = world.doors.find((d) => d.id === 'hall-living')!;

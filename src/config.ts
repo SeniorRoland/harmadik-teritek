@@ -89,17 +89,19 @@ export interface DoorDef {
   hinge: 'min' | 'max';
   /** Merre nyílik: a falra merőleges tengely negatív vagy pozitív iránya. */
   swing: -1 | 1;
+  /** Ennyivel áll a lap a fal közepétől a nyílás iránya felé. Vastag falban így nem fordul bele a bélésbe. */
+  inset?: number;
 }
 
 export const DOOR = {
   thickness: 0.04, gap: 0.005, openAngleDeg: 90, ajarAngleDeg: 12, openTime: 0.8,
   handle: { height: 1.0, inset: 0.08, size: 0.1 },
   /** A bejárat ilyen mélyen a házban lévő játékos mögött csukódik be. */
-  frontAutoCloseDepth: 1.4,
+  frontAutoCloseDepth: 1.55,
 } as const;
 
 export const DOORS: readonly DoorDef[] = [
-  { id: 'front', x: 6, z: 9, wall: 'x', width: 1.0, height: 2.1, state: 'closed', hinge: 'max', swing: -1 },
+  { id: 'front', x: 6, z: 9, wall: 'x', width: 1.0, height: 2.1, state: 'closed', hinge: 'max', swing: -1, inset: 0.18 },
   { id: 'hall-living', x: 5, z: 6.5, wall: 'z', width: 0.9, height: 2.05, state: 'ajar', hinge: 'max', swing: -1 },
   { id: 'hall-kitchen', x: 6, z: 4, wall: 'x', width: 0.9, height: 2.05, state: 'closed', hinge: 'min', swing: -1 },
   { id: 'hall-bedroom', x: 7, z: 6.5, wall: 'z', width: 0.9, height: 2.05, state: 'closed', hinge: 'max', swing: 1 },
@@ -691,7 +693,7 @@ export const AUDIO = {
   levels: {
     wind_out: { volume: 0.4 }, wind_in: { volume: 0.4 },
     fire_loop: { volume: 1.3, refDistance: 1.2 }, clock_loop: { volume: 0.5, refDistance: 0.8 },
-    radio_loop: { volume: 0.6, refDistance: 4 },
+    radio_loop: { volume: 0.45, refDistance: 4 },
     steps_snow: { volume: 0.35 }, steps_wood: { volume: 0.35 }, steps_tile: { volume: 0.3 },
     door_open: { volume: 0.7, refDistance: 1.2 }, door_close: { volume: 0.8, refDistance: 1.5 },
     door_locked: { volume: 0.7, refDistance: 1.2 }, light_switch: { volume: 0.6, refDistance: 0.8 },

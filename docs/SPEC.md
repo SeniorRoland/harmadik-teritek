@@ -551,7 +551,7 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 
 - **Térbeli hang:** `THREE.PositionalAudio`, HRTF panorámával. A közeli fal mögötti források aluláteresztő szűrőt kapnak `setFilter()`-rel (900 Hz, a váltás 150 ms). A nyitott ajtó 4000 Hz-re emel. Az udvarról a házban lévő források nem hallhatók; a külső ajtók igen.
 - **Némítás jelenetben:** csoportonkénti hangerő (`ambient`, `radio`, `voice`, `sfx`), exponenciális átmenettel.
-- **Aláfestő zene nincs.** A rádióban saját szerzésű, saját szintézisű lassú tánczene szól, enyhe rádiós hangzással, nem letöltött felvétel.
+- **Aláfestő zene nincs.** A rádióban saját szerzésű, saját szintézisű lassú tánczene szól, halkan, kis rádió szűk, sercegő hangján, nem letöltött felvétel.
 - **Antal hangja:** az 1. fejezetben nem szólal meg, az üzenete SMS.
 - **Prológus:** motorhang fordulatszám szerint, kipörgő kerék, autóajtó, az SMS csippanása.
 - Az `AudioContext` csak az első kattintás után indulhat.

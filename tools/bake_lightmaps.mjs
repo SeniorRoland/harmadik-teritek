@@ -43,7 +43,8 @@ for (const g of yard.ground) {
 const boxes = bakeOccluders();
 for (const d of DOORS) if (d.state !== 'ajar') {
   const [hx, hz] = d.wall === 'x' ? [d.width / 2, DOOR.thickness / 2] : [DOOR.thickness / 2, d.width / 2];
-  boxes.push({ x0: d.x - hx, x1: d.x + hx, y0: 0, y1: d.height, z0: d.z - hz, z1: d.z + hz });
+  const off = (d.inset ?? 0) * d.swing, x = d.wall === 'x' ? d.x : d.x + off, z = d.wall === 'x' ? d.z + off : d.z;
+  boxes.push({ x0: x - hx, x1: x + hx, y0: 0, y1: d.height, z0: z - hz, z1: z + hz });
 }
 const { boxesGeometry } = await load('/src/world/boxes.ts');
 const { gables, shell: roof, chimney } = roofParts();

@@ -36,12 +36,13 @@ export class Door {
     this.id = def.id;
     const along = def.hinge === 'min' ? 1 : -1; // a zsanértól a lap felé
     const pivot = -along * (def.width - DOOR.thickness) / 2;
+    const inset = (def.inset ?? 0) * def.swing;
     if (def.wall === 'x') {
-      this.object.position.set(def.x + pivot, 0, def.z);
+      this.object.position.set(def.x + pivot, 0, def.z + inset);
       this.closedYaw = along === 1 ? 0 : Math.PI;
       this.turn = along * def.swing === 1 ? -1 : 1;
     } else {
-      this.object.position.set(def.x, 0, def.z + pivot);
+      this.object.position.set(def.x + inset, 0, def.z + pivot);
       this.closedYaw = along === 1 ? -Math.PI / 2 : Math.PI / 2;
       this.turn = along * def.swing === 1 ? 1 : -1;
     }

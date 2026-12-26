@@ -73,13 +73,20 @@ export function bounds(parts: readonly Part[]): Box3 {
   return b;
 }
 
-const isHandle = (p: Part): boolean => /Handle|DOORKNOB/.test(p.name);
+export const isHandle = (p: Part): boolean => /Handle|DOORKNOB/.test(p.name);
 export const isOuterDoor = (d: DoorDef): boolean => d.wall === 'x' && (d.z === 0 || d.z === HOUSE.depth);
 /** A bejáraté a díszes modell; a hátsó ajtó ugyanolyan, mint a beltériek, csak vastag falban áll. */
 export const hasFrontModel = (d: DoorDef): boolean => d.id === 'front';
 /** A csukott lap iránya, ahogy a `Door` számolja. */
 export const closedYaw = (d: DoorDef): number =>
   (d.wall === 'x' ? (d.hinge === 'min' ? 0 : Math.PI) : d.hinge === 'min' ? -Math.PI / 2 : Math.PI / 2);
+
+/** Itt válik el a tokon a két tér fénye, a tok helyi terében. A beljebb álló lapnál a benti oldalán, hogy a résen át kintről ne látsszon világos csík. */
+export const leafPlane = (d: DoorDef): number => {
+  if (!d.inset) return 0;
+  const yaw = closedYaw(d);
+  return (d.inset + DOOR.thickness / 2) * d.swing * Math.round(d.wall === 'x' ? Math.cos(yaw) : Math.sin(yaw));
+};
 
 /**
  * Ajtólap és tok a modellből. A lap a zsanér körüli helyi térben van, mint a `Door` lapja;
@@ -142,8 +149,8 @@ export function doorParts(def: DoorDef, model: Object3D): { leaf: Part[]; frame:
 /** Bélés a vastag külső falban: a két díszléc közötti deszka, a tok színével. */
 function lining(def: DoorDef, { geometry, material }: Part, z0: number, z1: number): Part {
   const half = def.width / 2, { overlap, lining: t, reveal } = DOOR_FRAME, inner = half - overlap, top = def.height - overlap;
-  // A fal közepén kettéosztva, mert a két fele más tér fényét kapja.
-  const halves = [[z0 + reveal / 4, 0], [0, z1 - reveal / 4]] as const;
+  // Az ajtólap síkjában kettéosztva, mert a két fele más tér fényét kapja.
+  const plane = leafPlane(def), halves = [[z0 + reveal / 4, plane], [plane, z1 - reveal / 4]] as const;
   const g = boxesGeometry(halves.flatMap(([a, b]) => {
     const board = { y0: 0, y1: top + t, z0: a, z1: b };
     return [{ ...board, x0: -inner - t, x1: -inner }, { ...board, x0: inner, x1: inner + t }, { ...board, x0: -inner, x1: inner, y0: top }];

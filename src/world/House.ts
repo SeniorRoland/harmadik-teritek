@@ -7,7 +7,7 @@ import { Door } from './Door';
 import { createExterior, windowFrames } from './Exterior';
 import { frostGeometry, sillSnow } from './frost';
 import { houseLayout } from './layout';
-import { closedYaw, doorParts, doorRooms, flatten, hasFrontModel, isOuterDoor, type Part, split } from './openings';
+import { closedYaw, doorParts, doorRooms, flatten, hasFrontModel, isHandle, isOuterDoor, leafPlane, type Part, split } from './openings';
 import { RoomMaterials } from './RoomMaterials';
 import { OUTSIDE, roomAt } from './rooms';
 import { createShell } from './Shell';
@@ -70,12 +70,14 @@ export class House {
     const { def } = door, { leaf, frame } = hasFrontModel(def) ? this.painted(doorParts(def, model)) : doorParts(def, model), rooms = doorRooms(def);
     // A bejárati ajtó lapja a modellben egyetlen lemez: a két oldala külön anyag, különben kint is az előszoba lámpája világítaná meg.
     const sheet = (p: Part) => hasFrontModel(def) && p.name.includes('DOOR_BASE');
-    door.attach([...this.meshes(leaf.filter((p) => !sheet(p)), rooms), ...leaf.filter(sheet).flatMap((p) => this.twoSided(p, rooms))]);
+    // A levélnyílás és a kopogtató csak kívül van: az egészük a kinti fényt kapja.
+    const outer = (p: Part) => hasFrontModel(def) && !sheet(p) && !isHandle(p);
+    door.attach([...this.meshes(leaf.filter((p) => !sheet(p) && !outer(p)), rooms), ...this.meshes(leaf.filter(outer), [OUTSIDE, OUTSIDE]), ...leaf.filter(sheet).flatMap((p) => this.twoSided(p, rooms))]);
     const group = new Group();
     group.name = `frame:${def.id}`;
     group.position.set(def.x, 0, def.z);
     group.rotation.y = closedYaw(def);
-    group.add(...this.meshes(frame, rooms));
+    group.add(...this.meshes(frame, rooms, leafPlane(def)));
     this.object.add(group);
   }
 
@@ -134,7 +136,8 @@ export class House {
   private twoSided({ geometry, material }: Part, [front, back]: readonly [string, string]): Mesh[] {
     const [inside, outside] = front === OUTSIDE ? [back, front] : [front, back];
     return ([[outside, FrontSide], [inside, BackSide]] as const).map(([room, side]) => {
-      const m = this.materials.copy(room, material);
+      // Saját példány: a tok ugyanennek az anyagnak a helyiségenkénti másolatát használja, és annak mindkét oldala kell.
+      const m = this.materials.copy(room, material.clone());
       m.side = side;
       m.shadowSide = DoubleSide;
       const mesh = new Mesh(geometry, m);
@@ -144,13 +147,13 @@ export class House {
     });
   }
 
-  /** A helyi +Z oldal az első, a −Z oldal a második helyiség fényét kapja. */
-  private meshes(parts: readonly Part[], [front, back]: readonly [string, string]): Mesh[] {
+  /** A `plane` síktól a helyi +Z oldal az első, a −Z oldal a második helyiség fényét kapja. */
+  private meshes(parts: readonly Part[], [front, back]: readonly [string, string], plane = 0): Mesh[] {
     const groups = new Map<Material, BufferGeometry[]>();
     const put = (material: Material, geometry: BufferGeometry) => groups.set(material, [...groups.get(material) ?? [], geometry]);
     for (const part of parts) {
       if (part.material === this.glass) { put(this.glass, part.geometry); continue; }
-      const [a, b] = split(part, (_x, _y, z) => z >= 0);
+      const [a, b] = split(part, (_x, _y, z) => z >= plane);
       for (const p of a) put(this.materials.copy(front, p.material), p.geometry);
       for (const p of b) put(this.materials.copy(back, p.material), p.geometry);
     }

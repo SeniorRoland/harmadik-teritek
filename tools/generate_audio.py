@@ -239,12 +239,12 @@ def radio():
             put(brush(beat * .95, 1800, 6000), when(i * 4 + q), .035)
             if q % 2: put(brush(.09, 2500, 7000), when(i * 4 + q), .11); put(brush(.05, 2500, 7000), when(i * 4 + q + .5), .05)
     x = small_room(x, .9, .22, 3500)[:len(x)]
-    # A rádió: szűk sáv, enyhe torzítás, alig érezhető nyávogás és lassú hullámzás, mögötte brumm, sustorgás és ritka sercegés.
+    # A rádió: kis hangszóró szűk, orrhangú sávja, hallható torzítás, alig érezhető nyávogás és lassú hullámzás, mögötte brumm, sustorgás és ritka sercegés.
     s = len(x) / SR; k = np.arange(len(x)) / SR
     x = np.interp(k + .0009 * np.sin(2 * np.pi * .55 * k) + .0002 * np.sin(2 * np.pi * 5.3 * k), k, x)
-    x = band(band(x, 190, 4300), 150, 5200); x = np.tanh(1.7 * x / np.percentile(np.abs(x), 99.5)); x *= .92 + .08 * np.sin(2 * np.pi * .07 * k)
-    crackle = np.zeros(len(x)); at = rng.integers(0, len(x), int(s * 2.2)); crackle[at] = rng.normal(0, 1, len(at)) * rng.uniform(.2, 1, len(at))
-    return loop(x + .018 * band(noise(s), 700, 5000)[:len(x)] + .012 * np.sin(2 * np.pi * 100 * k) + .5 * band(crackle, 900, 5000), .5)
+    x = band(band(x, 320, 2900), 260, 3300); x += .7 * band(x, 900, 1700); x = np.tanh(2.6 * x / np.percentile(np.abs(x), 99.5)); x = band(band(x, 300, 3200), 240, 3800); x *= slow(s + 1, .5, .8, 1)[:len(x)]
+    crackle = np.zeros(len(x)); at = rng.integers(0, len(x), int(s * 5)); crackle[at] = rng.normal(0, 1, len(at)) * rng.uniform(.2, 1, len(at))
+    return loop(x + .04 * band(noise(s), 600, 4200)[:len(x)] * slow(s + 1, .7, .5, 1.3)[:len(x)] + .02 * np.sin(2 * np.pi * 100 * k) + .8 * band(crackle, 900, 5000), .5)
 
 # --- A prológus hangjai. Csak numpy kell hozzájuk. ---
 
