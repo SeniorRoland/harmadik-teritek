@@ -98,6 +98,8 @@ export const DOOR = {
   handle: { height: 1.0, inset: 0.08, size: 0.1 },
   /** A bejárat ilyen mélyen a házban lévő játékos mögött csukódik be. */
   frontAutoCloseDepth: 1.55,
+  /** Ennyire a küszöbtől álló szereplőre nem csukódik rá. */
+  figureClearance: 1.6,
 } as const;
 
 export const DOORS: readonly DoorDef[] = [
@@ -601,11 +603,44 @@ export const MUMBLE = {
   second: 0.5, poles: 3, loudness: 0.16, rumbleCut: 0.012,
   /** Lejátszáskor. Megszakításkor ennyi idő alatt hal el. */
   volume: 0.55, release: 0.06,
+  /** Szereplőnél, akinek a hangja a szájától szól. */
+  refDistance: 1.6, spatialGain: 1.5,
 } as const;
 /** A szereplők hangja (`mumble.ts`). */
 export const SPEAKERS = {
   dani: { pitch: 112, fall: 0.16, tract: 1, cutoff: 620, breath: 0.22, pace: 1 },
+  /** Mély, rekedt, lassú. */
+  marci: { pitch: 88, fall: 0.2, tract: 0.9, cutoff: 560, breath: 0.42, pace: 1.12 },
 } as const;
+
+/** Élő szereplők (`world/characters`). Méter, másodperc, radián. */
+export const CHARACTER = {
+  /** A séta sebessége, és amennyivel a felvett mozgás halad. */
+  speed: 0.82, clipSpeed: 0.82, acceleration: 1.6, stride: 0.6, arrive: 0.04, stepRate: 9,
+  turnSpeed: 2.1, turnPace: 0.85, turnStep: 0.55, walkAngle: 0.5,
+  /** Ekkora eltérésnél fordul a játékos felé az egész testével, és ennyinél áll meg. */
+  faceAngle: 0.95, faceDone: 0.12,
+  /** A játékos nem mehet ennél közelebb, és járás közben ennyire előtte várja meg. */
+  radius: 0.5, stopAhead: 1.15, stopAside: 0.5,
+  /** Az arc 0,8 m-nél közelebbről nem látszik szemből: elfordítja a fejét. */
+  tooClose: 0.8, avoidYaw: 0.75, avoidPitch: -0.25,
+  gazeYaw: 1.05, gazePitch: 0.45, gazeGiveUp: 2.2, gazeRate: 4.5, /** Ennyire írja felül a tekintet a felvett fejmozgást. */ gazeHold: 0.85, eyeTurn: 0.3, eyeAbove: 0.1,
+  fade: 0.6, lookEvery: 14, stoop: 0.1,
+  blink: { every: [2.2, 5.5], time: 0.17, angle: 0.5 }, jaw: 0.085, mouthRate: 28,
+  /** A lámpát tartó jobb kar: felkar, alkar, csukló; lelógatva és felemelve. */
+  arm: { carry: [0.05, 0.25, 0], raised: [0.5, 1.15, -0.1] }, armCalm: 0.9, raiseRate: 2.2, curl: 0.75, grip: [0.09, 0.03, 0],
+  /** A valódi árnyékát ennyi időnként rajzoljuk újra járás közben és állva, felváltva a tűznél és a lámpánál. */
+  shadowInterval: { moving: 0.05, still: 0.2 },
+  shadow: { size: 0.95, strength: 0.62 }, lightRate: 4,
+  /** Kint a hóról, a küszöbön az előszoba falairól visszavert fény is éri. */
+  outsideLight: 3.2, doorstepLight: 2.4,
+} as const;
+/** M8 próbajelenet: Marci bácsi az ajtóban, majd a nappaliban. */
+export const CHARACTER_TRIAL = {
+  player: { x: 6.1, z: 5.4 }, door: { x: 6, z: 9.62 }, inside: [{ x: 6, z: 8.3 }, { x: 5.9, z: 6.55 }, { x: 3.7, z: 6.6 }],
+  before: 2.5, stare: 3, rest: 9, stepRate: 0.88,
+} as const;
+export const CARBIDE_LAMP = { color: 0xfff0d2, intensity: 1.15, distance: 6, flicker: 0.09, fade: 5, glow: 9 } as const;
 
 /** A ház válasza egy koppanásra: a kamera megrándul, a lámpák elhalványulnak. `decay`: a lecsengés gyorsasága. */
 export const KNOCK_JOLT = { decay: 6.5, rise: 0.02, pitchDeg: 0.75, drop: 0.014, frequency: 58, dim: 0.65 } as const;
@@ -712,7 +747,7 @@ export const AUDIO = {
     wind_out: { volume: 0.4 }, wind_in: { volume: 0.4 },
     fire_loop: { volume: 1.3, refDistance: 1.2 }, clock_loop: { volume: 0.5, refDistance: 0.8 },
     radio_loop: { volume: 0.45, refDistance: 4 },
-    steps_snow: { volume: 0.35 }, steps_wood: { volume: 0.35 }, steps_tile: { volume: 0.3 },
+    steps_snow: { volume: 0.35 }, steps_wood: { volume: 0.35 }, npc_snow: { volume: 0.5, refDistance: 1.4 }, npc_wood: { volume: 0.55, refDistance: 1.4 }, steps_tile: { volume: 0.3 },
     door_open: { volume: 0.7, refDistance: 1.2 }, door_close: { volume: 0.8, refDistance: 1.5 },
     door_locked: { volume: 0.7, refDistance: 1.2 }, light_switch: { volume: 0.6, refDistance: 0.8 },
     rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },

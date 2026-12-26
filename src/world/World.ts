@@ -1,7 +1,7 @@
 import { Group, type Object3D, type Texture, Vector3 } from 'three';
-import { DOOR, HOUSE, LIGHTS, PHYSICS, PROBES } from '../config';
+import { CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES } from '../config';
 import type { OpeningId } from '../core/assetManifest';
-import { CapsuleCollider } from '../player/CapsuleCollider';
+import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
 import { boxesGeometry } from './boxes';
 import { Decor } from './Decor';
@@ -42,11 +42,15 @@ export class World {
   readonly printMaterial = createPrintMaterial();
   /** Igaz, ha megmozdult valami, ami árnyékot vet. A kirajzolás állítja vissza. */
   shadowsDirty = true;
+  /** Csak egy szereplő mozdult: elég ezt az egy árnyékot újrarajzolni. A kirajzolás törli. */
+  movedShadow: 'fire' | 'lamp' | undefined;
   /** Igaz, ha lámpát kapcsoltak: a fénytérképet és a tükröződéseket is át kell állítani. */
   lampsDirty = true;
   /** Helyiségenként a tükröződés égő és sötét lámpával. */
   probes: ReadonlyMap<string, { on: Texture; off: Texture }> = new Map();
   readonly switches = new Switches();
+  /** Élő szereplők: a játékos nem mehet át rajtuk. */
+  readonly figures: { readonly walk: { x: number; z: number } }[] = [];
   private readonly lit = new Set<string>(LIGHTS.litAtStart);
   private past = false;
   private readonly smoke = new Smoke();
@@ -97,9 +101,19 @@ export class World {
         if (d.angle !== angle) this.shadowsDirty = true;
       }
       player.substep(time / n, input, yaw);
+      for (const f of this.figures) this.keepAway(player.position, f.walk);
     }
     this.closeFrontBehind(player.position);
     this.prints.update(player.position.x, player.position.z, player.strides);
+  }
+
+  private keepAway(p: Vector3, from: { x: number; z: number }): void {
+    const dx = p.x - from.x, dz = p.z - from.z, distance = Math.hypot(dx, dz);
+    if (distance >= CHARACTER.radius || distance === 0) return;
+    scratch.copy(p);
+    p.x += (dx / distance) * (CHARACTER.radius - distance);
+    p.z += (dz / distance) * (CHARACTER.radius - distance);
+    if (!resolveAll(this.colliders, p)) p.copy(scratch);
   }
 
   /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */
@@ -207,9 +221,12 @@ export class World {
     return false;
   }
 
+  /** A küszöb közelében álló szereplőre nem csukódik rá az ajtó. */
+  private inDoorway(p: { x: number; z: number }): boolean { return this.front !== undefined && Math.hypot(p.x - this.front.x, p.z - this.front.z) < DOOR.figureClearance; }
+
   private closeFrontBehind(p: Vector3): void {
     if (p.x < 0 || p.x > HOUSE.width || p.z < 0 || p.z > HOUSE.depth) this.wasOutside = true;
-    else if (this.wasOutside && isInsideHouse(p.x, p.z, DOOR.frontAutoCloseDepth)) {
+    else if (this.wasOutside && isInsideHouse(p.x, p.z, DOOR.frontAutoCloseDepth) && !this.figures.some((f) => this.inDoorway(f.walk))) {
       this.wasOutside = false;
       this.front?.close();
     }

@@ -93,9 +93,10 @@ Már a falu utcáján jár, amikor a kapunál meglátja az egyetlen, befelé tar
 ### 2. Nyomok a hóban (18:00)
 
 - A vezetékes telefonon a segélyhívó azt mondja, hogy a hágó járhatatlan, reggelig nem jut fel senki.
-- 18:40-kor becsönget Marci bácsi. Teát hoz, együtt keresik Antalt a fáskamrában és a kútnál. A figyelmes játékos észreveszi a szénport és a karbid szagát, amelyet Dani szóvá is tehet.
-- A lábnyomok csizmaméretét a játékos megmérheti. Marci bácsié egyezik. Ha rákérdez, azt feleli: „Délután hoztam neki bejglit.” A konyhában nincs bejgli.
-- 19:00-kor megjön Gábor a hókotróval. Udvarias, és túl sokat kérdez Antal papírjairól. A fényképet el akarja kérni.
+- 18:40-kor becsönget Marci bácsi. Megdöbben Dani arcán, mert Imrét látja benne, de ezt nem magyarázza meg. Két éve költözött a szomszédba, Dani ezért nem ismeri. Teát hoz, együtt keresik Antalt a fáskamrában és a kútnál. A figyelmes játékos észreveszi a szénport és a karbid szagát, amelyet Dani szóvá is tehet. A fáskamrából hiányzik Antal bányászlámpája: magával vitte, amikor lement Pállal.
+- A lábnyomok csizmaméretét a játékos megmérheti Dani mérőlécével, amely fotórestaurátorként mindig nála van. Marci bácsié egyezik, és ugyanaz a csorba van a sarkán. Ha rákérdez, azt feleli: „Délután hoztam neki bejglit.” A konyhában nincs bejgli.
+- 19:00-kor megjön Gábor a hókotróval. Udvarias, és túl sokat kérdez Antal papírjairól. A fényképet el akarja kérni. A kopogásra azt mondja: „Hűlnek a csövek.” Ugyanezt mondta az apja 1986-ban Antalnak.
+- Búcsúzóul Marci bácsi elszólja magát: „Bármit hallasz, ne menj le.” Dani addig nem beszélt neki a kopogásról.
 - **Fejezetzárás:** mindketten elmennek. Dani egyedül marad, és a kert végében kigyullad egy bányászlámpa. Nem mozdul. Aztán kialszik.
 
 ### 3. A kopogó ház (19:45)

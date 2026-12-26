@@ -37,6 +37,24 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm run assets -- --webp dani_bust antal_bust`.
 
+**Szereplők (Microsoft Rocketbox, MIT), 2. fejezet.** Minden fájl egy mappába: `assets-src/models/marci/`. A linken a „Download raw file” gomb tölti le. Ne nevezd át és ne alakítsd át őket.
+
+| Mi ez | Fájl | MB |
+| --- | --- | --- |
+| Alak | [Male_Adult_03.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Export/Male_Adult_03.fbx) | 0,5 |
+| Textúra | [m004_head_color.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Textures/m004_head_color.tga) | 12,6 |
+| Textúra | [m004_head_normal.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Textures/m004_head_normal.tga) | 12,6 |
+| Textúra | [m004_body_color.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Textures/m004_body_color.tga) | 12,6 |
+| Textúra | [m004_body_normal.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Textures/m004_body_normal.tga) | 12,6 |
+| Textúra | [m004_opacity_color.tga](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_03/Textures/m004_opacity_color.tga) | 8,4 |
+| Állás | [m_idle_neutral_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx) | 2,4 |
+| Állás, körülnéz | [m_idle_look_around_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_idle_look_around_01.max.fbx) | 1,7 |
+| Beszéd | [m_gestic_talk_neutral_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx) | 6,0 |
+| Beszéd, nyugodt | [m_gestic_talk_relaxed_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_relaxed_01.max.fbx) | 5,5 |
+| Séta | [m_walk_slow_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_xy/m_walk_slow_01.max.fbx) | 1,1 |
+
+Utána: `blender -b --factory-startup -P tools/convert_characters.py -- marci`, majd `npm run assets -- --webp marci`. A karbidlámpa nem fájl, a `src/world/characters/CarbideLamp.ts` építi fel.
+
 | Kész fájl neve | Mi ez | Javasolt forrás | Szerző | Licenc | Letöltve | Módosítás |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dining_chair.glb` | Étkezőszék (3×) | https://polyhaven.com/a/painted_wooden_chair_02 | Kirill Sannikov | CC0 | 2026.12.25 15:00 | |
@@ -58,6 +76,7 @@ Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm ru
 | `coat_rack.glb` | Fogas | https://sketchfab.com/3d-models/coat-hat-rack-b53aa4a6c9274284b0b35a229adcaae7 | KodaWowo | CC Attribution | 2026.12.25 15:00 | |
 | `dani_bust.glb` | Dani arca (Imréé is ebből készül) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.25 | Mellszoborrá vágva, leengedett karral, tömörített textúra |
 | `antal_bust.glb` | Antal arca a fényképen | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.25 | Mellszoborrá vágva, leengedett karral, tömörített textúra |
+| `marci.glb` | Marci bácsi (2. fejezet) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_03 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.26 | Öt mozgással összeépítve, saját készítésű sapkával, sállal és csizmával, koptatott kabáttal, borostával, tömörített textúra |
 | `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |
 | `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
 | `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |

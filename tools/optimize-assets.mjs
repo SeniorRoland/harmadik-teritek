@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { prepare } from './prepare_model.mjs';
 
 const SRC = 'assets-src/models', OUT = 'public/models';
-const KEY_PROPS = new Set(['dining_table.glb', 'dining_chair.glb', 'dani_bust.glb', 'radio.glb']);
+const KEY_PROPS = new Set(['dining_table.glb', 'dining_chair.glb', 'dani_bust.glb', 'radio.glb', 'marci.glb']);
 /** Tenyérnyi tárgyak. */
 const TINY = new Set(['light_switch.glb']);
 /** A túl részletes modellek: a csúcsok megtartott aránya és a megengedett eltérés. */
@@ -25,6 +25,8 @@ const SIMPLIFY = {
 };
 /** A lapot, a tokot és a kilincset a játék név szerint választja szét, ezért nem szabad összevonni őket. */
 const SEPARATE = new Set(['interior_door.glb', 'front_door.glb', 'light_switch.glb', 'wall_lamp.glb']);
+/** Csontvázas, mozgó alakok. */
+const CHARACTERS = new Set(['marci.glb']);
 const texture = process.argv.includes('--webp') ? 'webp' : 'ktx2';
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => `${a}.glb`);
@@ -66,6 +68,7 @@ for (const { input: raw, f } of jobs) {
   const simplify = SIMPLIFY[f];
   if (SEPARATE.has(f) || f === 'window.glb' || f === 'shower_tray.glb') args.push('--instance', 'false'); // az openings.ts nem ismeri a példányosítást
   if (SEPARATE.has(f)) args.push('--flatten', 'false', '--join', 'false');
+  if (CHARACTERS.has(f)) args.push('--simplify', 'false', '--flatten', 'false', '--join', 'false', '--instance', 'false', '--palette', 'false'); // a csontokhoz kötött háló maradjon érintetlen
   if (f === 'front_door.glb') args.push('--simplify', 'false'); // a lap és a tok határán kell a háromszöghatár
   if (simplify) args.push('--simplify-ratio', String(simplify[0]), '--simplify-error', String(simplify[1]));
   const run = spawnSync(process.execPath, args, { stdio: ['ignore', 'ignore', 'inherit'] });

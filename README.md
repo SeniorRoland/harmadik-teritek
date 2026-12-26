@@ -35,6 +35,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | M7 Csiszolás | **kész** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
 | Fürdőszoba | **kész** | Rusztikus falicsempe, zuhanyzó félmagas fallal, mosdó, vak tükör, WC, kapcsolható fali lámpa, polc kellékekkel, mosógép, bojler, radiátor, növények |
 | Prológus | **kész** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
+| M8 – Szereplőpróba (2. fejezet) | **kész** | Specifikáció: `docs/SPEC-2.md`. Marci bácsi az ajtóban áll, néz, beszél és besétál. Kipróbálható a fejlesztői szerveren: `http://localhost:5173/?proba=marci`. Az 1. fejezetet és a mentést nem érinti |
 
 ## Parancsok
 

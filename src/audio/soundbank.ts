@@ -12,6 +12,9 @@ export const SOUNDS = {
   radio_loop: { files: one('radio_loop'), group: 'radio', loop: true, spatial: true },
   steps_snow: { files: variants('steps_snow', 6), group: 'sfx', loop: false, spatial: false },
   steps_wood: { files: variants('steps_wood', 6), group: 'sfx', loop: false, spatial: false },
+  /** Egy szereplő lépései, a helyükről. */
+  npc_snow: { files: variants('steps_snow', 6), group: 'sfx', loop: false, spatial: true },
+  npc_wood: { files: variants('steps_wood', 6), group: 'sfx', loop: false, spatial: true },
   steps_tile: { files: variants('steps_tile', 6), group: 'sfx', loop: false, spatial: false },
   door_open: { files: variants('door_open', 3), group: 'sfx', loop: false, spatial: true },
   door_close: { files: one('door_close'), group: 'sfx', loop: false, spatial: true },

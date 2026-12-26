@@ -1,4 +1,5 @@
 import type { Game } from '../core/Game';
+import type { CharacterTrial } from './CharacterTrial';
 import type { AlignPhase } from '../interact/PhotoAlign';
 import { QUALITY, type QualityLevel } from '../render/quality';
 import type { BeatId, ClueId } from '../story/types';
@@ -16,6 +17,10 @@ export interface DebugApi {
     aligning: AlignPhase; score: number;
   };
   /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
+  /** A szereplő legnagyobb rándulása ennyi idő alatt, mm. */
+  shake(seconds: number): number;
+  /** A próbajelenet szereplője. */
+  figure(): { x: number; y: number; z: number; yaw: number; speed: number; eyeY: number; phase: string; speaking: boolean } | undefined;
   audio(): { running: boolean; ready: boolean; left: number; right: number };
   look(yaw: number, pitch: number): void;
   teleport(x: number, z: number, yaw: number): void;
@@ -98,6 +103,8 @@ export function installDebug(game: Game): void {
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score,
     }),
+    shake: (seconds) => (game.trial as CharacterTrial | undefined)?.shake(seconds) ?? 0,
+    figure: () => (game.trial as CharacterTrial | undefined)?.state(),
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
     teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },

@@ -40,7 +40,7 @@ export class AudioEngine implements SoundOutput {
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
   private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0]]);
   private wait = 0;
-  private speech: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+  private speech: { source: AudioBufferSourceNode; gain: GainNode; place?: { at: Vector3Like; panner: PannerNode; filter: BiquadFilterNode } } | undefined;
 
   constructor(private readonly camera: Camera, private readonly world: World) {
     this.object.name = 'audio';
@@ -88,8 +88,8 @@ export class AudioEngine implements SoundOutput {
     this.launch(voice, at, delay);
   }
 
-  /** Tompa mormogás a felirathoz. Az előző mondat elhallgat; üres szövegre csak elhallgat. */
-  speak(text: string, speaker: Speaker = SPEAKERS.dani): void {
+  /** Tompa mormogás a felirathoz. Az előző mondat elhallgat; üres szövegre csak elhallgat. `at`: a szereplő szája, a hang követi. */
+  speak(text: string, speaker: Speaker = SPEAKERS.dani, at?: Vector3Like): void {
     const { context } = this, group = this.groups.get('voice');
     if (!context || !group) return;
     if (this.speech) {
@@ -103,10 +103,28 @@ export class AudioEngine implements SoundOutput {
     buffer.copyToChannel(samples, 0);
     source.buffer = buffer;
     gain.gain.value = MUMBLE.volume;
-    source.connect(gain).connect(group);
-    source.onended = () => gain.disconnect();
-    source.start();
+    source.connect(gain);
     this.speech = { source, gain };
+    if (at) {
+      const panner = context.createPanner(), filter = context.createBiquadFilter();
+      panner.panningModel = 'HRTF';
+      panner.refDistance = MUMBLE.refDistance;
+      gain.gain.value = MUMBLE.volume * MUMBLE.spatialGain;
+      filter.type = 'lowpass';
+      gain.connect(filter).connect(panner).connect(group);
+      this.speech.place = { at, panner, filter };
+      this.placeSpeech();
+    } else gain.connect(group);
+    source.onended = () => { gain.disconnect(); };
+    source.start();
+  }
+
+  private placeSpeech(): void {
+    const place = this.speech?.place;
+    if (!place) return;
+    const { at, panner, filter } = place, { x, z } = this.camera.position;
+    panner.positionX.value = at.x; panner.positionY.value = at.y; panner.positionZ.value = at.z;
+    filter.frequency.value = cutoffBetween(this.world, x, z, at.x, at.z);
   }
 
   /** A játékos beállítása; a jelenetek hangerejétől független. */
@@ -150,6 +168,7 @@ export class AudioEngine implements SoundOutput {
 
   /** Újraszámolja a szóló térbeli hangok tompítását. */
   update(dt: number, x: number, z: number): void {
+    this.placeSpeech();
     if ((this.wait -= dt) > 0) return;
     this.wait = AUDIO.occlusionInterval;
     const now = this.context?.currentTime ?? 0;
@@ -203,7 +222,7 @@ export class AudioEngine implements SoundOutput {
       try {
         const data = await this.files.get(file);
         if (!data) throw new Error('nem tölthető le');
-        return this.createVoice(id, def, await listener.context.decodeAudioData(data), listener, group);
+        return this.createVoice(id, def, await listener.context.decodeAudioData(data.slice(0)), listener, group);
       } catch (e) {
         console.warn(`Hiányzó vagy hibás hang: ${file}`, e);
         return undefined;

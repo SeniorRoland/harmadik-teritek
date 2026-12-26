@@ -78,6 +78,8 @@ export class Game {
   loaded = false;
   /** Hibakereséshez: falu, tükröződés és bányászfotó nélkül gyorsabban indul. A látványt nem nézi, aki kéri. */
   plain = false;
+  /** Próbajelenet: a történet áll, és nincs mentés, hogy a játékos állása megmaradjon. */
+  trial: { begin(): void; update(dt: number): void; spoke(text: string, who: string): void } | undefined;
   quality: QualityLevel = loadQuality() ?? 'medium';
   /** Csak az első indításkor mér. */
   probe: QualityProbe | undefined = loadQuality() ? undefined : new QualityProbe((q) => { this.setQuality(q); saveQuality(q); });
@@ -108,7 +110,9 @@ export class Game {
       this.story.finishIntro();
     },
   });
-  private readonly subtitles = new Subtitles((text) => this.audio.speak(text));
+  readonly subtitles = new Subtitles((text, who) => {
+    if (who && this.trial) this.trial.spoke(text, who); else this.audio.speak(text);
+  });
   private readonly blackout = new Blackout();
   private readonly menu = new Menu({
     hasSave: this.saved !== null, settings: this.settings, quality: () => this.quality,
@@ -285,10 +289,18 @@ export class Game {
       if (this.world.lampsDirty) this.applyLamps();
       if (this.world.shadowsDirty) {
         this.world.shadowsDirty = false;
+        this.world.movedShadow = undefined;
         this.pipeline.renderer.shadowMap.needsUpdate = true;
+      }
+      const { fire, lamps, movedShadow } = this.world;
+      if (movedShadow) {
+        this.world.movedShadow = undefined;
+        this.pipeline.renderer.shadowMap.needsUpdate = true;
+        (movedShadow === 'fire' ? lamps : fire).light.shadow.autoUpdate = false;
       }
       this.reflection.render(this.pipeline.renderer, this.camera);
       this.pipeline.composer.render(delta);
+      fire.light.shadow.autoUpdate = lamps.light.shadow.autoUpdate = true;
       this.frames++;
     });
   }
@@ -304,7 +316,7 @@ export class Game {
     this.director.update();
     this.audio.update(dt, this.player.position.x, this.player.position.z);
     this.dust.update(dt);
-    this.story.update(dt);
+    if (this.trial) this.trial.update(dt); else this.story.update(dt);
     this.subtitles.update(dt);
     if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
 
@@ -454,6 +466,7 @@ export class Game {
     this.syncTakeables();
     // Az első képkocka már a jelenet szerint sötét, nem villan be a kép.
     this.updateScreen();
+    this.trial?.begin();
   }
 
   private restore(save: SaveV1): void {
@@ -467,6 +480,7 @@ export class Game {
   }
 
   private save(story: StoryState): void {
+    if (this.trial) return;
     const { x, y, z } = this.player.position;
     writeSave({
       version: 1, chapter: 1, story, player: { x, y, z, yaw: this.yaw, pitch: this.pitch },

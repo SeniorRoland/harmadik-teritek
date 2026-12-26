@@ -47,6 +47,15 @@ export function syllables(text: string, pace = 1): Syllable[] {
   return out;
 }
 
+/** Mennyire van nyitva a száj a mondat adott pillanatában, 0..1. */
+export function mouthAt(list: readonly Syllable[], time: number): number {
+  let s: Syllable | undefined;
+  for (const x of list) if (x.start <= time) s = x;
+  if (!s || time > s.start + s.length) return 0;
+  const into = (time - s.start) / s.length, wide = Math.min(1, FORMANTS[s.vowel]![0] / 700);
+  return wide * (0.6 + 0.4 * s.stress) * Math.sin(Math.PI * Math.min(1, into)) ** 0.7;
+}
+
 /** Azonos szöveghez mindig ugyanaz a hang tartozik. */
 function randomOf(text: string): () => number {
   let s = 2166136261;
