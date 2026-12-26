@@ -12,6 +12,7 @@ A nyomozás egy negyvenéves bűnhöz vezet. 1986 szentestéjén a nagyapa befal
 - **Játékidő:** 3–4 óra, nagyjából valós időérzettel, 24-én 16:55-től 25-én hajnalig.
 - **A félelem forrása:** három koppanás a falban. A játékos órákig fenyegetésnek hiszi, pedig **a nagyapja kér vele segítséget**.
 - **Téma:** mit ér a szeretet, ha hazugságra épült?
+- **Beszéd:** szinkronhang sehol sincs. Minden megszólalás felirat, mellette szavak nélküli hangimitáció. Ez a telefonra, a diszpécserszalagra és az ajtó mögüli hangokra is igaz.
 - **Természetfeletti:** minden jelenségnek van földi magyarázata, egyetlenegyet kivéve. Az a játék utolsó hangja.
 
 ## Szereplők
@@ -219,7 +220,7 @@ Hirtelen ijesztésből az egész játékban legfeljebb három legyen. A többit 
 
 ### Amit érdemes előre tudni
 
-- **A karakter a gyenge pont.** Az ingyenes arcok közelről nem érik el a fotórealizmust. Ezért visel Pál álarcot, ezért ül Antal félhomályban, és ezért hallani Annát csak telefonon.
+- **A karakter a gyenge pont.** Az ingyenes arcok közelről nem érik el a fotórealizmust. Ezért visel Pál álarcot, ezért ül Antal félhomályban, és ezért van jelen Anna csak telefonon.
 - **Az öreg Antal** valószínűleg egyedi arctextúrát igényel egy kész alapmodellen.
 - **A fényképek** új, saját készítésű képek legyenek. Imre arca Dani arcmodelljéből készüljön, hogy a hasonlóság hiteles legyen.
 - **Mixamo böngészős játékban:** a mozgásokat a karakterfájlba kell csomagolni, külön letölthető nyers fájlként ne legyenek elérhetők.

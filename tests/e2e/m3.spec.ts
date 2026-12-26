@@ -1,4 +1,5 @@
 import { expect, type Page, test } from './fixtures';
+import { TEXTS } from '../../src/story/chapter1/texts.hu';
 import { advance, begin, load, press, state, watchErrors, PLAIN } from './helpers';
 
 interface Meter { running: boolean; ready: boolean; left: number; right: number }
@@ -102,6 +103,24 @@ test.describe('M3: hang és koppanás', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('a felirattal együtt mormogás szól, irány nélkül, és a felirat eltűnéséig elhallgat', async ({ page }) => {
+    const errors = await begin(page, PLAIN);
+    await ready(page);
+    await page.evaluate(() => { const g = (window as any).__game; g.teleport(-3, 1.5, 0); g.advance(4); });
+    await page.waitForTimeout(1200);
+    const wind = await listen(page, 1200);
+    await page.evaluate(() => (window as any).__game.findClue('coat'));
+    await expect(page.locator('.subtitle')).toHaveText(TEXTS['clue.coat.say']!);
+    const speech = await listen(page, 2500);
+    console.log(`szél: ${wind.left.toFixed(4)}, mormogás: ${speech.left.toFixed(4)} / ${speech.right.toFixed(4)}`);
+    expect(speech.left).toBeGreaterThan(wind.left * 2);
+    expect(Math.abs(speech.left / speech.right - 1)).toBeLessThan(0.05);
+    await expect(page.locator('.subtitle')).toHaveText('', { timeout: 15_000 });
+    await page.waitForTimeout(800);
+    expect((await listen(page, 800)).left).toBeLessThan(speech.left * 0.5);
+    expect(errors).toEqual([]);
+  });
 
   test('az udvarra nem hallatszik ki a ház', async ({ page }) => {
     const errors = await begin(page, PLAIN);

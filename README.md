@@ -19,7 +19,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbálást vagy mérést kér, az az állapottáblában van.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen.
 
 ## Állapot
 
@@ -28,13 +28,13 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbál
 | M0 Alap | **kész** | Renderelő, egérzár, szünet, hibakereső panel |
 | M1 Bejárható ház | **kész** | Ház, udvar és a falu utcája, nyitható ajtók, ütközés, mozgás, célzópont |
 | M2 Történet | **kész** | Mind a 10 nyom, tárgyvizsgálat, napló, felirat, mentés és folytatás, szürke dobozokkal |
-| M3 Hang és koppanás | **kész, füllel még jóváhagyandó** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet: az ütésekre a kép megrándul, a poharak csörögnek, a lámpák elhalványulnak. Az udvarra a ház hangjai nem hallatszanak ki; a rádióban saját szerzésű tánczene szól. A hangok ideiglenesek |
-| M4 Fotóillesztés | **kész, kipróbálókkal még igazolandó** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
+| M3 Hang és koppanás | **kész** | Térbeli hang, tompítás falak és ajtók szerint, lépések, döndülés, a koppanás-jelenet: az ütésekre a kép megrándul, a poharak csörögnek, a lámpák elhalványulnak. Az udvarra a ház hangjai nem hallatszanak ki; a rádióban saját szerzésű tánczene szól. Szinkronhang helyett tompa, szavak nélküli mormogás kíséri a feliratokat. A hangok ideiglenesek |
+| M4 Fotóillesztés | **kész** | A családi kép levétele, illesztés, az 1994-es jelenet. A kép a jelenetből készül |
 | M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), berendezett szobák, karácsonyfa, lábazat és lépcső, havas udvar melléképülettel, paddal és kúttal, felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, lábnyomok, tető; falusi utca házakkal, fákkal és közvilágítással, köd, erős hóesés, füstös levegő a házban, minőségválasztás az első indításkor |
-| M6 Záró jelenet | **kész, kipróbálókkal még igazolandó** | Felvezetés: reccsen a jég, és egy sötét alak látszik az ablakban. Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
-| M7 Csiszolás | **kész, a játékidő kipróbálókkal még igazolandó** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
-| Fürdőszoba | **kész, kézzel még kipróbálandó** | Rusztikus falicsempe, zuhanyzó félmagas fallal, mosdó, vak tükör, WC, kapcsolható fali lámpa, polc kellékekkel, mosógép, bojler, radiátor, növények |
-| Prológus | **kész, füllel és kézzel még jóváhagyandó** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
+| M6 Záró jelenet | **kész** | Felvezetés: reccsen a jég, és egy sötét alak látszik az ablakban. Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
+| M7 Csiszolás | **kész** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
+| Fürdőszoba | **kész** | Rusztikus falicsempe, zuhanyzó félmagas fallal, mosdó, vak tükör, WC, kapcsolható fali lámpa, polc kellékekkel, mosógép, bojler, radiátor, növények |
+| Prológus | **kész** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
 
 ## Parancsok
 

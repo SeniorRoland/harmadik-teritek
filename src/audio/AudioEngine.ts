@@ -1,7 +1,8 @@
 import { Audio, AudioListener, type Camera, Group, PositionalAudio, type Vector3Like } from 'three';
-import { AUDIO, PLACEMENTS } from '../config';
+import { AUDIO, MUMBLE, PLACEMENTS, SPEAKERS } from '../config';
 import type { World } from '../world/World';
 import { cutoffBetween, silentOutside } from './Occlusion';
+import { isSpoken, mumble, type Speaker } from './mumble';
 import type { PlayOptions, SoundOutput } from './SoundDirector';
 import { SOUNDS, type SoundDef, type SoundGroup, type SoundId } from './soundbank';
 
@@ -39,6 +40,7 @@ export class AudioEngine implements SoundOutput {
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
   private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0]]);
   private wait = 0;
+  private speech: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
 
   constructor(private readonly camera: Camera, private readonly world: World) {
     this.object.name = 'audio';
@@ -84,6 +86,27 @@ export class AudioEngine implements SoundOutput {
     voice.node.gain.gain.value = level(id).volume * volume;
     voice.node.setPlaybackRate(rate);
     this.launch(voice, at, delay);
+  }
+
+  /** Tompa mormogás a felirathoz. Az előző mondat elhallgat; üres szövegre csak elhallgat. */
+  speak(text: string, speaker: Speaker = SPEAKERS.dani): void {
+    const { context } = this, group = this.groups.get('voice');
+    if (!context || !group) return;
+    if (this.speech) {
+      this.fade(this.speech.gain.gain, 0, MUMBLE.release);
+      this.speech.source.stop(context.currentTime + MUMBLE.release * 2);
+      this.speech = undefined;
+    }
+    const samples = isSpoken(text) ? mumble(text, speaker) : undefined;
+    if (!samples?.length) return;
+    const buffer = context.createBuffer(1, samples.length, MUMBLE.rate), source = context.createBufferSource(), gain = context.createGain();
+    buffer.copyToChannel(samples, 0);
+    source.buffer = buffer;
+    gain.gain.value = MUMBLE.volume;
+    source.connect(gain).connect(group);
+    source.onended = () => gain.disconnect();
+    source.start();
+    this.speech = { source, gain };
   }
 
   /** A játékos beállítása; a jelenetek hangerejétől független. */

@@ -108,7 +108,7 @@ export class Game {
       this.story.finishIntro();
     },
   });
-  private readonly subtitles = new Subtitles();
+  private readonly subtitles = new Subtitles((text) => this.audio.speak(text));
   private readonly blackout = new Blackout();
   private readonly menu = new Menu({
     hasSave: this.saved !== null, settings: this.settings, quality: () => this.quality,

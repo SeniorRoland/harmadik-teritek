@@ -589,6 +589,24 @@ export const RUMBLE = { duration: 6, glassRattle: 0.8 } as const;
 /** Egy felirat ideje: alap + karakterenként. */
 export const SUBTITLE = { baseTime: 1.5, perCharacter: 0.06 } as const;
 
+/** Hangimitáció a felirat mellé, másodpercben: szinkronhang nincs, a beszéd tompa, szavak nélküli mormogás. */
+export const MUMBLE = {
+  rate: 22050, /** Ennyi mintánként igazodik a rezonancia. */ retune: 16, lead: 0.05, short: 0.15, long: 0.21, wordGap: 0.035, comma: 0.16, stop: 0.32, tail: 0.12,
+  /** A szótag ekkora része a mássalhangzó, és ennyire halkabb a hangsúlytalan szótag. */
+  onset: 0.28, unstressed: 0.72,
+  /** Milyen gyorsan csúszik át egyik szótag a másikba, és milyen lágyan indul. */
+  glide: 0.035, attack: 0.012,
+  /** Hangmagasság: szótagonkénti eltérés, remegés, és a kérdés végének emelkedése. */
+  waver: 0.07, jitter: 0.0016, question: 0.38,
+  second: 0.5, poles: 3, loudness: 0.16, rumbleCut: 0.012,
+  /** Lejátszáskor. Megszakításkor ennyi idő alatt hal el. */
+  volume: 0.55, release: 0.06,
+} as const;
+/** A szereplők hangja (`mumble.ts`). */
+export const SPEAKERS = {
+  dani: { pitch: 112, fall: 0.16, tract: 1, cutoff: 620, breath: 0.22, pace: 1 },
+} as const;
+
 /** A ház válasza egy koppanásra: a kamera megrándul, a lámpák elhalványulnak. `decay`: a lecsengés gyorsasága. */
 export const KNOCK_JOLT = { decay: 6.5, rise: 0.02, pitchDeg: 0.75, drop: 0.014, frequency: 58, dim: 0.65 } as const;
 

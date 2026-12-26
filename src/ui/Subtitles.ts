@@ -7,7 +7,8 @@ export class Subtitles {
   private readonly root = document.createElement('p');
   private shown = '';
 
-  constructor() {
+  /** `onShow`: akkor szól, amikor a felirat ténylegesen megjelenik; üres szöveg, amikor eltűnik. */
+  constructor(private readonly onShow: (text: string) => void = () => {}) {
     this.root.className = 'subtitle';
     this.root.setAttribute('role', 'status');
     document.querySelector('#ui')?.append(this.root);
@@ -23,6 +24,7 @@ export class Subtitles {
     if (this.queue.current === this.shown) return;
     this.shown = this.queue.current;
     this.root.textContent = this.shown;
+    this.onShow(this.shown);
   }
 
   clear(): void { this.queue.clear(); this.update(0); }
