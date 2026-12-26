@@ -21,6 +21,10 @@ export const SOUNDS = {
   glass_rattle: { files: one('glass_rattle'), group: 'sfx', loop: false, spatial: true },
   knock_pipe: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'knock.caption' },
   breath: { files: one('breath'), group: 'voice', loop: false, spatial: false },
+  engine_loop: { files: one('engine_loop'), group: 'sfx', loop: true, spatial: false },
+  wheel_spin: { files: one('wheel_spin'), group: 'sfx', loop: true, spatial: false },
+  car_door: { files: one('car_door'), group: 'sfx', loop: false, spatial: false },
+  sms_beep: { files: one('sms_beep'), group: 'sfx', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

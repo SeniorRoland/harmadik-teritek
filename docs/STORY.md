@@ -49,7 +49,7 @@ Ez a teljes igazság. A játékos csak darabokban és rossz sorrendben ismeri me
 
 - **Október:** Ottó meghal. Pált többé semmi nem köti. A kutatótárón át bejár Antal pincéjébe, és éjszakánként kopog a falon. Antal azt hiszi, Imre az.
 - **November:** Gábor megtalálja apja széfjében a papírokat. Cége december 27-én kezdené elárasztani a bányát, és ezzel minden bizonyíték víz alá kerülne.
-- **December közepe:** Antal felhívja Danit: „Gyere idén. Valamit oda kell adnom.”
+- **December közepe:** Antal eldönti, hogy idén mindent elmond Daninak. Az üzenetet napokig halogatja, végül szenteste délután küldi el.
 
 ### A mai este, percre pontosan
 
@@ -71,7 +71,15 @@ Minden fejezet egy kérdésre válaszol, és egy rosszabbat hagy maga után.
 
 ### Prológus: Hazafelé (16:55)
 
-Dani autója elakad a hóban, a falu szélétől gyalog megy tovább. A telefonján meghallgatja Antal üzenetét, aztán elmegy a térerő. A kapunál meglátja az egyetlen, befelé tartó lábnyomsort.
+Sötét van, sűrűn esik a hó. Dani a havas erdei úton vezet a nagyapjához, csak az autó lámpái világítanak. Az utat alig takarították, lassan lehet haladni. A telefon a kormány mellett, tartóban áll: nincs térerő.
+
+Közben a gondolataiból kiderül, ki ő és hová tart. Karácsonykor nem szokott a nagyapjához menni, három éve egyáltalán nem járt nála. Idén mégis elindult, és nem szólt neki.
+
+A falu határában, az első lámpák előtt az autó belefut egy hófúvásba, és elakad. Dani előre-hátra próbálja kihajtani, a kerekek kipörögnek. Harmadszorra feladja: „Ez innen nem megy tovább.” Kiszáll, a csomagtartóból előveszi az elakadásjelzőt, kiteszi az autó mögé, és körülnéz. Mögötte sötét erdő, előtte a falu fényei. Visszafelé nincs út.
+
+Ekkor csippan a telefonja. Egy pillanatra lett térerő, és megjött Antal SMS-e: „Gyere fel idén karácsonykor, jó? Valamit oda kell adnom.” Mire elolvassa, a térerő megint eltűnt. Véletlen egybeesés: Antal épp most hívja, pedig nem tudja, hogy Dani már úton van. Dani gyalog indul a falu felé, a kép elsötétül, és megjelenik a játék címe.
+
+Már a falu utcáján jár, amikor a kapunál meglátja az egyetlen, befelé tartó lábnyomsort.
 
 ### 1. A harmadik teríték (17:10)
 

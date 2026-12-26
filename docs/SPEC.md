@@ -21,7 +21,7 @@ Jelölések: **KELL** = kötelező, **JÓ LENNE** = elhagyható, **KÉSŐBB** = 
 
 Egy önállóan végigjátszható, 15–20 perces fejezet asztali böngészőre. Azt kell eldöntenie, hogy a játék hangulata működik-e.
 
-**A fejezet íve:** Dani a falu széléről a havas utcán a kapuig gyalogol, meglátja a befelé tartó lábnyomokat, belép az üres házba, átvizsgálja, meghallja a három koppanást, végül az ablakban felismeri a saját arcát az ismeretlen férfiéban.
+**A fejezet íve:** a prológusban Dani autója elakad a falu határában (8.0). Innen a havas utcán a kapuig gyalogol, meglátja a befelé tartó lábnyomokat, belép az üres házba, átvizsgálja, meghallja a három koppanást, végül az ablakban felismeri a saját arcát az ismeretlen férfiéban.
 
 **Benne van**
 
@@ -210,7 +210,7 @@ A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőt
 
 | Lépés | Belépési feltétel | Mi történik |
 | --- | --- | --- |
-| `intro` | Új játék | Fekete kép, Antal hangüzenete felirattal, majd képfelnyílás az utcán, a falu szélén |
+| `intro` | Új játék | A prológus (8.0), majd képváltás az utcára, a falu szélére |
 | `approach` | Intro vége | Hóesés, távoli rádió a házból. A `footprints` itt gyűjthető |
 | `explore` | Belépés a házba | Ajtó becsukódik, bent meleg fény, rádió, tűz |
 | `rumble` | Legalább 4 nyom, köztük `table` | 8 mp várakozás, majd mély döndülés a padló alól, poharak megcsördülnek |
@@ -259,7 +259,7 @@ A szövegek véglegesek, a `texts.hu.ts` fájlba kerülnek. Dani rövid, belső 
 - Hátlap, idegen kézírással: „1986. XII. 24. Ő a harmadik.”
 - A játékos a vizsgálat során KELL, hogy megfordítsa. A nyom csak a hátlap elolvasása után számít megtaláltnak.
 
-**Antal üzenete (intro)**
+**Antal üzenete (SMS a prológusban)**
 
 > „Dani, én vagyok az. Papa. Gyere fel idén karácsonykor, jó? Valamit oda kell adnom. Régen oda kellett volna. Halászlé lesz. … Vigyázz az úton.”
 
@@ -364,6 +364,25 @@ A napló megnyitása megállítja az időt.
 ---
 
 ## 8. Kulcsjelenetek
+
+### 8.0 Prológus: az elakadt autó
+
+Külön helyszín, a végén képváltás visz az utcára. Az `intro` lépés alatt zajlik; félbehagyva elölről indul.
+
+| Szakasz | Mi történik | Irányítás |
+| --- | --- | --- |
+| Út, kb. 30 mp | Havas erdei út belső nézetből, az utastérből. Hóesés, ablaktörlő, csak a fényszóró világít. A kormány melletti telefonon 16:55 és „Nincs térerő” | Az autó magától megy, körülnézni lehet. Feliratok mutatják be Danit, az időpontot és az úticélt |
+| Elakadás | A falu első lámpái előtt az autó hófúvásba fut | W és S: próbálkozás, a kerék kipörög, az autó billeg. Három próba után Dani feladja |
+| Kiszállás | Rövid sötétítés, Dani az autó mellett áll. A vészvillogó villog | E: „Kiszáll”, utána szabad mozgás |
+| Elakadásjelző | A csomagtartóból előveszi, az autó mögött leteszi | E: „Elővesz”, „Letesz” |
+| SMS | Csippanás, egy vonalnyi térerő. Dani előveszi a telefont, a kijelzőn Antal üzenete olvasható; a térerő eltűnik | E: elteszi |
+| Gyalog | A falu felé indulva elsötétül a kép, megjelenik a játék címe, és az utcán folytatódik a játék | szabad mozgás |
+
+- Aki már végigjátszotta, az autóban E-vel átugorhatja („Átugrás”).
+- A bemutató mondatok (`prologue.*`): dátum és időpont; Dani neve és foglalkozása; az úticél; karácsonykor nem szokott jönni; most sem szólt. Az SMS ezért véletlen egybeesés, ezt Dani ki is mondja.
+- Az autó oldalsó és hátsó ablakai havasak, jegesek, de ki lehet látni rajtuk.
+- A helységnévtáblát hó takarja, a falunak nincs neve.
+- Ha a játékos az elakadásjelző nélkül indul el, az SMS akkor is megérkezik.
 
 ### 8.1 Három koppanás
 
@@ -521,7 +540,8 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 - **Térbeli hang:** `THREE.PositionalAudio`, HRTF panorámával. A közeli fal mögötti források aluláteresztő szűrőt kapnak `setFilter()`-rel (900 Hz, a váltás 150 ms). A nyitott ajtó 4000 Hz-re emel.
 - **Némítás jelenetben:** csoportonkénti hangerő (`ambient`, `radio`, `voice`, `sfx`), exponenciális átmenettel.
 - **Zene nincs.** A rádióban saját feldolgozású, közkincs dallam szóljon (például Csendes éj), ne letöltött felvétel. A dallam közkincs, egy konkrét felvétel nem feltétlenül az.
-- **Antal hangja:** ideiglenesen csak felirat és telefonzörej. Végleges hang: saját felvétel.
+- **Antal hangja:** az 1. fejezetben nem szólal meg, az üzenete SMS.
+- **Prológus:** motorhang fordulatszám szerint, kipörgő kerék, autóajtó, az SMS csippanása.
 - Az `AudioContext` csak az első kattintás után indulhat.
 
 ---

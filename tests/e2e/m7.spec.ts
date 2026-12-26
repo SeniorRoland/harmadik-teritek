@@ -1,6 +1,6 @@
 import { REFLECTION_TIMELINE as T } from '../../src/config';
 import { expect, type Page, test } from './fixtures';
-import { advance, advanceTo, begin, load, nextFrame, press, state, watchErrors, PLAIN } from './helpers';
+import { advance, advanceTo, begin, load, nextFrame, playPrologue, press, state, watchErrors, PLAIN } from './helpers';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const slide = (page: Page, name: string, value: number) => page.getByRole('slider', { name }).fill(String(value));
@@ -105,7 +105,8 @@ test.describe('M7: menü és beállítások', () => {
       expect(await beat()).toBe(wanted);
     };
     expect(await beat()).toBe('intro');
-    await until('approach', 60);
+    await playPrologue(page);
+    expect(await beat()).toBe('approach');
     await page.evaluate(() => { const g = (window as any).__game; g.findClue('footprints'); g.teleport(6, 7, 0); });
     await until('explore', 5);
     for (const id of ['table', 'thirdPlate', 'chair', 'photo']) await page.evaluate((c) => (window as any).__game.findClue(c), id);

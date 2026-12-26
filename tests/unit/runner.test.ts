@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { INTRO, KNOCK_TIMELINE, RUMBLE } from '../../src/config';
+import { KNOCK_TIMELINE, RUMBLE } from '../../src/config';
 import { StoryRunner } from '../../src/core/StoryRunner';
-import { introDarkness } from '../../src/sequences/Sequencer';
 import { clueLog } from '../../src/story/ClueLog';
 import { initialStory } from '../../src/story/StoryMachine';
 import type { ClueId, StoryState } from '../../src/story/types';
@@ -26,7 +25,7 @@ function start(from: StoryState = initialStory()) {
 /** A döndülés utánig viszi a történetet, mind a hét nyommal. */
 function untilRumbleDone() {
   const r = start();
-  r.wait(INTRO.duration + 0.2);
+  r.story.finishIntro();
   r.story.send({ type: 'zone:enter', zone: 'house' });
   r.find(...SEVEN);
   r.wait(9 + RUMBLE.duration);
@@ -34,13 +33,14 @@ function untilRumbleDone() {
 }
 
 describe('történetfuttató', () => {
-  it('új játéknál az intro alatt elhangzik az üzenet, utána a kapunál folytatódik', () => {
+  it('új játéknál a prológus addig tart, amíg véget nem vetnek neki, utána az utcán folytatódik', () => {
     const r = start();
-    r.wait(INTRO.voicemailAt + 0.2);
-    expect(r.said).toEqual(['intro.voicemail']);
+    r.wait(120);
     expect(r.story.state.beat).toBe('intro');
-    r.wait(INTRO.duration);
+    r.story.finishIntro();
     expect(r.story.state.beat).toBe('approach');
+    r.story.finishIntro();
+    expect(r.saves.map((x) => x.beat)).toEqual(['approach']);
   });
   it('végigjátszható a koppanásig és az utóhangig', () => {
     const r = untilRumbleDone();
@@ -74,14 +74,6 @@ describe('történetfuttató', () => {
     r.story.send({ type: 'zone:enter', zone: 'house' });
     expect(r.saves.map((s) => [s.beat, s.clues.length])).toEqual([['approach', 1], ['explore', 1]]);
   });
-});
-
-it('az intro fekete képről nyílik fel', () => {
-  expect(introDarkness('intro', 0)).toBe(1);
-  expect(introDarkness('intro', INTRO.fadeAt)).toBe(1);
-  expect(introDarkness('intro', INTRO.duration)).toBe(0);
-  expect(introDarkness('knock', 0)).toBe(0);
-  expect(introDarkness(undefined, 0)).toBe(0);
 });
 
 describe('napló', () => {

@@ -11,7 +11,7 @@ export interface DebugApi {
     doors: Record<string, number>;
     /** Az égő lámpák helyiségei. */
     lamps: string[];
-    beat: BeatId; clues: ClueId[]; sequence: string | undefined; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
+    beat: BeatId; clues: ClueId[]; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
   };
@@ -95,7 +95,7 @@ export function installDebug(game: Game): void {
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
       lamps: game.world.litLamps(),
       beat: game.story.state.beat, clues: [...game.story.state.clues],
-      sequence: game.story.sequence, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
+      sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score,
     }),
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),

@@ -1,8 +1,8 @@
-import { INTRO, KNOCK_TIMELINE, REFLECTION_TIMELINE as R, RUMBLE } from '../config';
+import { KNOCK_TIMELINE, REFLECTION_TIMELINE as R, RUMBLE } from '../config';
 
 /** Amit egy jelenet a világtól kér. A hangokat a `SoundDirector`, a port a `Dust` hajtja végre. */
 export type SequenceEffect =
-  | 'introSilence' | 'introOpen' | 'rumble' | 'glassRattle'
+  | 'rumble' | 'glassRattle'
   | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn'
   | 'reflectionStart' | 'fireFlare' | 'lastKnock' | 'cutToBlack';
 
@@ -12,14 +12,8 @@ interface Timeline { duration: number; cues: readonly Cue[] }
 const T = KNOCK_TIMELINE;
 
 const TIMELINES: Readonly<Record<string, Timeline>> = {
-  intro: {
-    duration: INTRO.duration,
-    cues: [
-      { at: 0, effect: 'introSilence' },
-      { at: INTRO.voicemailAt, textId: 'intro.voicemail' },
-      { at: INTRO.fadeAt, effect: 'introOpen' },
-    ],
-  },
+  /** A `Prologue` viszi végig: addig tart, amíg a játékos elindul gyalog. */
+  intro: { duration: Infinity, cues: [] },
   rumble: {
     duration: RUMBLE.duration,
     cues: [{ at: 0, effect: 'rumble' }, { at: RUMBLE.glassRattle, effect: 'glassRattle' }],
@@ -81,10 +75,4 @@ export class Sequencer {
     this.active = undefined;
     return id;
   }
-}
-
-/** Mennyire fekete a kép: 1 = teljesen. */
-export function introDarkness(sequence: string | undefined, time: number): number {
-  if (sequence !== 'intro') return 0;
-  return Math.min(1, Math.max(0, (INTRO.duration - time) / (INTRO.duration - INTRO.fadeAt)));
 }

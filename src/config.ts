@@ -495,8 +495,39 @@ export const STORY = {
   hintSay: 90, hintSound: 180, hintNotebook: 300,
 } as const;
 
-/** Az intro lépései másodpercben. A kép `fadeAt` és `duration` között nyílik fel. */
-export const INTRO = { voicemailAt: 1, fadeAt: 13.5, duration: 16.5 } as const;
+/** A prológus: idők másodpercben, helyek méterben. Külön helyszín a falutól messze nyugatra, az út +X felé tart. */
+export const PROLOGUE = {
+  /** Mikor hangzanak el vezetés közben a bemutató mondatok. */
+  intro: { when: 2.6, who: 6.8, where: 13, why: 17.8, surprise: 24.6 },
+  /** Itt akad el az autó közepe. */
+  stop: { x: -300, z: 0 },
+  drive: { speed: 8, cruise: 26, brake: 4.5 },
+  /** A kép az elején ennyi idő alatt nyílik fel. */
+  fadeIn: { from: 0.6, to: 3.2 }, cut: 0.7, open: 1.4,
+  /** Ennyi ideig áll a játék címe a fekete képen, amikor Dani elindul gyalog. */
+  title: 4.2,
+  /** Egy próbálkozás legrövidebb és leghosszabb ideje, és a szünet két próba között. `idle`: ennyi várakozás után Dani magától próbálja. */
+  tries: { count: 3, min: 1, max: 2.4, pause: 0.7, idle: 12, rock: 0.16 },
+  quitPause: 2.2, readAtMost: 25, beepAfter: 2.2, phoneAfter: 1.4, phoneRaise: 0.6, readAtLeast: 1.5,
+  /** Hol nyúlhat a csomagtartóba, milyen messze az autó mögött teheti le a jelzőt, és hol vált a kép. */
+  trunk: { back: 2.05, reach: 1.7 }, triangle: { min: 3.4, max: 13, ahead: 0.8 }, earlyAt: 7, leaveAt: 11,
+  exit: { side: -1.65, forward: 0.1 }, area: { west: 14, east: 16, side: 3.3 },
+  /** Az út kanyarjai; a megállás előtti szakasz egyenes. */
+  road: { half: 2.6, ruts: 0.78, ridge: 3.15, straight: 22, ease: 60, bends: [[7, 24], [1.2, 11]] },
+  site: { x0: -612, x1: -212, half: 34, segment: 25, treesFrom: 5, clearing: 3.4, trees: 27 },
+  lamps: [{ x: -274, z: -3.15 }, { x: -254, z: -3.15 }],
+  sign: { x: -293.5, z: 4.1 },
+  /** A falu első házai az elakadás előtt. */
+  houses: [
+    { x: -268, z: -12.5, side: 'north', roof: 'gable', width: 7, depth: 11, wall: 0xbfae86, trim: 0x54402e, lit: [true, true], smoke: true },
+    { x: -262, z: 12, side: 'south', roof: 'tent', width: 10, depth: 9, wall: 0xa9b09c, trim: 0x4a3a2c, lit: [true, false, true], smoke: false },
+    { x: -246, z: -12, side: 'north', roof: 'tent', width: 10, depth: 9, wall: 0xb59c80, trim: 0x553a2a, lit: [false, true, true], smoke: true },
+  ],
+  /** Fényszóró és vészvillogó. */
+  head: { power: 360, height: 0.66, ahead: 1.95, tilt: -0.045, color: [1, 0.87, 0.66] }, blink: { power: 2.6, period: 0.8, reach: 1.85, height: 0.68 },
+  /** Dani szeme az ülésben, az autó középpontjától: előre, fel, jobbra. */
+  eye: { x: -0.12, y: 1.17, z: -0.36 }, lookYawDeg: 125, clock: '16:55', seenKey: 'harmadik-teritek:prologue',
+} as const;
 
 /** A döndülés hossza, és mikor csördülnek meg a poharak. */
 export const RUMBLE = { duration: 6, glassRattle: 0.8 } as const;
@@ -588,13 +619,13 @@ export const AUDIO = {
   crouchStepVolume: 0.45, fastStepVolume: 1.4,
   /** A lépéshangok magassága legfeljebb ennyivel tér el, hogy ne legyenek egyformák. */
   stepRateSpread: 0.06,
-  /** Az intro telefonzöreje és a rádió recsegése, számított zaj. */
-  staticVolume: 0.05,
   /** Az illesztés zúgása ennyi idő alatt követi a közeledést. */
   humFade: 0.25,
   crackle: { steps: 22, min: 0.05, max: 1.1 },
   hintVolume: 0.5,
   /** Hangerő, és térbeli hangnál az a távolság, amelyen belül nem halkul. */
+  /** A prológus motorhangja: alapjárat és teljes gáz közti hangmagasság, és a szél ereje az utastérben. */
+  engine: { idle: 0.75, full: 1.9, quiet: 0.45, fade: 0.12, cabinWind: 0.35 },
   levels: {
     wind_out: { volume: 0.4 }, wind_in: { volume: 0.4 },
     fire_loop: { volume: 1.3, refDistance: 1.2 }, clock_loop: { volume: 0.5, refDistance: 0.8 },
@@ -605,5 +636,6 @@ export const AUDIO = {
     rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },
     knock_pipe: { volume: 1, refDistance: 3 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
+    engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
   },
 } as const;

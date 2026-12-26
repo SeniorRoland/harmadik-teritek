@@ -1,5 +1,5 @@
-import { BufferGeometry, Float32BufferAttribute, Points, ShaderMaterial, Vector3 } from 'three';
-import { STREET_LIGHT_GLSL } from './streetLight';
+import { BufferGeometry, Float32BufferAttribute, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
+import { CAR_LIGHT, STREET_LIGHT_GLSL } from './streetLight';
 import { GROUND, HOUSE, ROOF, SNOWFALL } from '../config';
 
 /** Hóesés a kamera körüli dobozban. A mozgást a videókártya számolja, a házban nem látszik. */
@@ -14,12 +14,13 @@ export class Snowfall {
     const o = HOUSE.outerWall / 2;
     this.object = new Points(geometry, new ShaderMaterial({
       uniforms: {
-        time: { value: 0 }, eye: { value: new Vector3() }, height: { value: 1 },
+        ...CAR_LIGHT, cabin: { value: new Matrix4().multiplyScalar(0) }, time: { value: 0 }, eye: { value: new Vector3() }, height: { value: 1 },
         houseMin: { value: new Vector3(-o, 0, -o) }, houseMax: { value: new Vector3(HOUSE.width + o, HOUSE.ceiling + ROOF.rise, HOUSE.depth + o) },
       },
       vertexShader: /* glsl */ `
         attribute float seed;
         uniform float time, height;
+        uniform mat4 cabin;
         uniform vec3 eye, houseMin, houseMax;
         varying float vAlpha;
         varying vec3 vColor;
@@ -31,6 +32,9 @@ export class Snowfall {
           p.z += cos(time * (0.5 + seed) + seed * 70.0) * ${drift.toFixed(3)};
           vec3 world = eye + mod(p - eye, ${box.toFixed(1)}) - ${(box / 2).toFixed(1)};
           bool inside = all(greaterThan(world, houseMin)) && all(lessThan(world, houseMax));
+          // Az autó utasterében sem esik: a doboz a saját terében egység méretű.
+          vec3 seat = abs((cabin * vec4(world, 1.0)).xyz);
+          inside = inside || (cabin[3][3] > 0.5 && max(seat.x, max(seat.y, seat.z)) < 1.0);
           vec4 view = viewMatrix * vec4(world, 1.0);
           float far = length(view.xyz);
           vAlpha = (inside || world.y < ${GROUND.level.toFixed(2)}) ? 0.0 : (1.0 - smoothstep(${(box * 0.3).toFixed(1)}, ${(box / 2).toFixed(1)}, far)) * smoothstep(0.9, 2.4, far);
@@ -49,6 +53,12 @@ export class Snowfall {
     }));
     this.object.name = 'snowfall';
     this.object.frustumCulled = false;
+  }
+
+  /** Az utastér doboza, amelyben nem esik; `undefined`, ha Dani nem az autóban ül. */
+  setCabin(inverse: Matrix4 | undefined): void {
+    const m = this.object.material.uniforms['cabin']!.value as Matrix4;
+    if (inverse) m.copy(inverse); else m.elements[15] = 0;
   }
 
   /** `height`: a kép magassága képpontban, a pelyhek méretéhez. */

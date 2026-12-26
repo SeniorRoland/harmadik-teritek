@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, MENU, PHYSICS, PLAYER, REFLECTION, SETTINGS } from '../config';
+import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, MENU, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -20,7 +20,8 @@ import { drawMinersPhoto } from '../render/MinersPhoto';
 import { disposeModel } from '../world/faces';
 import { WindowReflection } from '../render/WindowReflection';
 import { createReflectionPose, reflectionPose, type ReflectionPose } from '../sequences/ReflectionSequence';
-import { introDarkness, type SequenceEffect } from '../sequences/Sequencer';
+import { PrologueStage } from '../sequences/PrologueStage';
+import type { SequenceEffect } from '../sequences/Sequencer';
 import { clueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { initialStory } from '../story/StoryMachine';
@@ -92,6 +93,16 @@ export class Game {
   private readonly lighting = new Lighting(this.scene);
   private readonly village = new Village(this.world.surfaces);
   private readonly dust = new Dust();
+  readonly prologue = new PrologueStage(this.world, this.camera, {
+    say: (id) => this.subtitles.say(id),
+    effect: (id) => {
+      this.director.prologue(id);
+      if (id !== 'arrive') return;
+      // Előbb áll át a játékos az utcára, mert a lépésváltás ment.
+      this.leavePrologue();
+      this.story.finishIntro();
+    },
+  });
   private readonly subtitles = new Subtitles();
   private readonly blackout = new Blackout();
   private readonly menu = new Menu({
@@ -113,7 +124,7 @@ export class Game {
   private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.scene.add(this.world.object, this.village.object, this.dust.object, this.audio.object, this.camera, this.reflection.glass);
+    this.scene.add(this.world.object, this.village.object, this.prologue.object, this.dust.object, this.audio.object, this.camera, this.reflection.glass);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
@@ -139,7 +150,7 @@ export class Game {
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.menu.setVisible(!locked);
-      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && (this.inIntro || !this.scripted));
+      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading);
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
     this.menu.onQuit = () => { this.save(this.story.state); location.reload(); };
@@ -183,6 +194,8 @@ export class Game {
     this.applyLamps();
     await renderer.compileAsync(this.scene, this.camera);
     this.capturePhoto();
+    // Aki a házból folytatja, annak a prológus nem kell.
+    if (!this.plain && (!this.saved || this.saved.story.beat === 'intro')) this.prologue.warm(() => this.pipeline.composer.render(0));
     this.loaded = true;
     this.menu.setProgress(1);
   }
@@ -246,6 +259,7 @@ export class Game {
       }
       this.placeCamera();
       this.world.animate(delta, this.camera.position, innerHeight * this.pipeline.renderer.getPixelRatio(), this.reflecting, this.closing?.flare);
+      this.prologue.animate(delta);
       this.village.update(delta, isInsideHouse(this.camera.position.x, this.camera.position.z, 0));
       this.lighting.update(delta);
       if (this.world.lampsDirty) this.applyLamps();
@@ -263,6 +277,7 @@ export class Game {
   update(delta: number): void {
     if (this.notebook.isOpen) return;
     const dt = Math.min(delta, PHYSICS.maxFrameDelta);
+    this.updatePrologue(dt);
     this.readMove();
     this.world.update(dt, this.player, this.move, this.yaw);
     this.zones.update(this.player.position.x, this.player.position.z);
@@ -289,6 +304,39 @@ export class Game {
     this.zones.reset();
     if (this.align.active) { this.align.cancel(); this.endAlign(); }
     this.story.start({ ...this.story.state, beat, beatSeconds: 0, armedSeconds: 0 });
+    this.syncPrologue();
+  }
+
+  /** A prológus az `intro` lépéshez tartozik: elölről indul, vagy ha a lépés elmúlt, véget ér. */
+  private syncPrologue(): void {
+    if (this.story.sequence === 'intro') {
+      this.prologue.start();
+      this.village.object.visible = false;
+      this.player.teleport(PROLOGUE.stop.x + PROLOGUE.exit.forward, PROLOGUE.stop.z + PROLOGUE.exit.side);
+      this.yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
+      this.pitch = 0;
+    } else if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
+  }
+
+  /** Képváltás a falu utcájára. */
+  private leavePrologue(): void {
+    this.prologue.leaveSite();
+    this.subtitles.clear();
+    this.village.object.visible = !this.plain;
+    this.player.teleport(PLAYER.start.x, PLAYER.start.z);
+    this.yaw = THREE.MathUtils.degToRad(PLAYER.start.yawDeg);
+    this.pitch = 0;
+    this.director.drive(undefined);
+    this.director.sync();
+  }
+
+  private updatePrologue(dt: number): void {
+    const { prologue, player, input } = this;
+    if (!prologue.active) return;
+    const { reading } = prologue;
+    prologue.update(dt, player.position, this.yaw, input.axis('KeyS', 'KeyW'), this.settings.reduceFlicker);
+    if (prologue.onSite) this.director.drive(prologue.seated ? prologue.car : undefined);
+    if (prologue.reading !== reading) this.hud.setVisible(!prologue.reading);
   }
 
   private effect(id: SequenceEffect): void {
@@ -301,8 +349,8 @@ export class Game {
   /** A koppanás után a tűz az ablakban is látszik. */
   private get reflecting(): boolean { return ['aftermath', 'reflection', 'end'].includes(this.story.state.beat); }
   private get ended(): boolean { return this.story.state.beat === 'end'; }
-  /** Az intro, a záró jelenet és a vége alatt a játékos nem irányít. */
-  private get scripted(): boolean { return this.inIntro || this.ended || this.story.sequence === 'reflection'; }
+  /** A záró jelenet és a vége alatt a játékos nem irányít. */
+  private get scripted(): boolean { return this.ended || this.story.sequence === 'reflection'; }
   /** A záró jelenet pillanata, különben `undefined`. */
   private get closing(): ReflectionPose | undefined {
     return this.story.sequence === 'reflection' ? reflectionPose(this.story.sequenceTime, this.endPose) : undefined;
@@ -320,8 +368,8 @@ export class Game {
   /** Fekete kép és cím az elején meg a végén; a záró jelenet tükörképe és fényképe. */
   private updateScreen(): void {
     const { closing, ended } = this;
-    this.blackout.set(ended || closing?.black ? 1 : introDarkness(this.story.sequence, this.story.sequenceTime));
-    this.blackout.setTitle(ended || closing?.title ? TEXTS['title.chapter1'] : undefined);
+    this.blackout.set(ended || closing?.black ? 1 : this.prologue.darkness);
+    this.blackout.setTitle(ended || closing?.title ? TEXTS['title.chapter1'] : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.reflection.glass.visible !== (closing !== undefined)) {
       this.pipeline.setAligning(closing !== undefined);
       if (!closing) { this.inspector.release(); this.hud.setVisible(!this.ended); }
@@ -330,7 +378,6 @@ export class Game {
     this.reflection.show(closing);
   }
 
-  private get inIntro(): boolean { return this.story.sequence === 'intro'; }
   /** Tárgy vagy a családi kép van a játékos kezében. */
   private get handsFull(): boolean { return this.inspector.active !== undefined || this.align.active; }
 
@@ -372,6 +419,7 @@ export class Game {
     const save = mode === 'continue' ? this.saved : null;
     if (save) this.restore(save);
     this.story.start(save?.story ?? initialStory());
+    this.syncPrologue();
     this.syncTakeables();
     // Az első képkocka már a jelenet szerint sötét, nem villan be a kép.
     this.updateScreen();
@@ -401,14 +449,19 @@ export class Game {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
       return;
     }
-    if (this.align.cinematic) return;
+    if (this.align.cinematic || this.prologue.reading) return;
     const speed = CAMERA.lookSpeed * this.settings.sensitivity;
     this.yaw -= dx * speed;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * speed * (this.settings.invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
+    if (this.prologue.seated) this.yaw = this.prologue.limitYaw(this.yaw);
   }
 
   private press(code: string): void {
     if (this.scripted) return;
+    if (this.prologue.onSite) {
+      if (code === 'KeyE' || code === 'Mouse0') this.prologue.act(code === 'KeyE');
+      return;
+    }
     if (this.notebook.isOpen) {
       if (code === 'Tab' || code === 'KeyE') this.closeNotebook();
     } else if (this.inspector.active) {
@@ -484,7 +537,7 @@ export class Game {
 
   private readMove(): void {
     const { input, move } = this;
-    const free = !this.inspector.active && !this.align.cinematic && !this.scripted;
+    const free = !this.inspector.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen;
     move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
     move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
@@ -493,6 +546,12 @@ export class Game {
 
   private aim(): void {
     if (this.handsFull || this.scripted) { this.target = undefined; return; }
+    if (this.prologue.onSite) {
+      const { prompt } = this.prologue;
+      this.target = undefined;
+      this.hud.setTarget(prompt !== undefined, prompt && TEXTS[prompt]);
+      return;
+    }
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues);
     const door = this.target?.door;
     const lamp = this.target?.lamp;
@@ -507,6 +566,7 @@ export class Game {
     const { position, eyeY, strides, speed } = this.player;
     this.camera.position.set(position.x, eyeY + (this.settings.headBob ? headBobOffset(strides, speed) : 0), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
+    if (this.prologue.seated) this.prologue.placeCamera(this.camera);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);
     else this.blendCamera(this.align.blend, FAMILY_PHOTO_ALIGN.camera, PHOTO_POSE, FAMILY_PHOTO_ALIGN.verticalFovDeg);

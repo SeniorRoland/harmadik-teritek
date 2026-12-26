@@ -17,7 +17,7 @@ const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -37,9 +37,7 @@ export class AudioEngine implements SoundOutput {
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0]]);
-  private staticSource: AudioBufferSourceNode | undefined;
-  private staticWanted = false;
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0]]);
   private wait = 0;
 
   constructor(private readonly camera: Camera, private readonly world: World) {
@@ -67,7 +65,6 @@ export class AudioEngine implements SoundOutput {
       gain.connect(this.volumes.get(VOLUME_OF[group])!);
       this.groups.set(group, gain);
     }
-    if (this.staticWanted) this.static(true);
     await Promise.all(IDS.map((id) => this.createBank(id, listener)));
     for (const id of RUNNING_LOOPS) for (const v of this.banks.get(id)?.voices ?? []) this.launch(v, LOOP_PLACES[id], 0);
     this.ready = true;
@@ -101,9 +98,12 @@ export class AudioEngine implements SoundOutput {
     this.fade(this.groups.get(group)?.gain, value, seconds);
   }
 
-  setLoop(id: SoundId, value: number, seconds = 0): void {
+  setLoop(id: SoundId, value: number, seconds = 0, rate?: number): void {
     this.loopLevels.set(id, value);
-    for (const v of this.banks.get(id)?.voices ?? []) this.fade(v.node.gain.gain, value * level(id).volume, seconds);
+    for (const v of this.banks.get(id)?.voices ?? []) {
+      this.fade(v.node.gain.gain, value * level(id).volume, seconds);
+      if (rate !== undefined) v.node.setPlaybackRate(rate);
+    }
   }
 
   flutterRadio(seconds: number): void {
@@ -115,32 +115,8 @@ export class AudioEngine implements SoundOutput {
     for (let i = 0; i < steps; i++) gain.setValueAtTime(min + Math.random() * (max - min), now + (i * seconds) / steps);
   }
 
-  static(on: boolean): void {
-    this.staticWanted = on;
-    this.staticSource?.stop();
-    this.staticSource = undefined;
-    const context = this.context, group = this.groups.get('voice');
-    if (!on || !context || !group) return;
-    // Telefonvonal: sávszűrt zaj, benne ritka pattanásokkal.
-    const buffer = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (Math.random() < 0.0004 ? 6 : 0.6);
-    const source = this.staticSource = context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = true;
-    const band = context.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = 1400;
-    band.Q.value = 0.6;
-    const gain = context.createGain();
-    gain.gain.value = AUDIO.staticVolume;
-    source.connect(band).connect(gain).connect(group);
-    source.start();
-  }
-
   /** Jelenet megszakításakor: elhallgatnak az egyszeri hangok, visszaáll a hangerő. */
   reset(): void {
-    this.static(false);
     for (const [id, bank] of this.banks) {
       if (SOUNDS[id].loop) continue;
       for (const { node } of bank.voices) if (node.isPlaying) node.stop();

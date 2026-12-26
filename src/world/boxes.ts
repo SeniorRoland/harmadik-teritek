@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry } from 'three';
+import { BoxGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Box } from './layout';
 
@@ -21,4 +21,20 @@ export function boxesGeometry(boxes: readonly Box[]): BufferGeometry {
   const merged = metricUv(mergeGeometries(parts));
   for (const p of parts) p.dispose();
   return merged;
+}
+
+/** Rúd két pont között, téglalap keresztmetszettel. */
+export function beam(from: readonly [number, number, number], to: readonly [number, number, number], width: number, depth: number): BufferGeometry {
+  const a = new Vector3(...from), b = new Vector3(...to), dir = b.clone().sub(a), g = new BoxGeometry(width, dir.length(), depth);
+  const m = new Matrix4().lookAt(new Vector3(), dir, Math.abs(dir.y) > 0.9 * dir.length() ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationX(Math.PI / 2));
+  return g.applyMatrix4(m).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}
+
+/** Négyszöglap négy sarokból, kétoldalas anyaghoz. */
+export function quad(...c: [number[], number[], number[], number[]]): BufferGeometry {
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute([...c[0], ...c[1], ...c[2], ...c[0], ...c[2], ...c[3]], 3));
+  g.setAttribute('uv', new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2));
+  g.computeVertexNormals();
+  return g;
 }

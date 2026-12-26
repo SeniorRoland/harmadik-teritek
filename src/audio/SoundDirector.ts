@@ -1,6 +1,7 @@
 import type { Vector3Like } from 'three';
-import { AUDIO, KNOCK_TIMELINE as T, INTRO, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES } from '../config';
+import { AUDIO, KNOCK_TIMELINE as T, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES } from '../config';
 import type { PlayerController } from '../player/PlayerController';
+import type { CarPose, PrologueEffect } from '../sequences/Prologue';
 import type { SequenceEffect } from '../sequences/Sequencer';
 import type { ClueId } from '../story/types';
 import type { Door } from '../world/Door';
@@ -14,11 +15,10 @@ export interface PlayOptions { at?: Vector3Like; volume?: number; /** Lejátszá
 export interface SoundOutput {
   play(id: SoundId, options?: PlayOptions): void;
   setGroup(group: SoundGroup, level: number, seconds?: number): void;
-  setLoop(id: SoundId, level: number, seconds?: number): void;
+  /** `rate`: a hang sebessége és magassága; elhagyva nem változik. */
+  setLoop(id: SoundId, level: number, seconds?: number, rate?: number): void;
   /** A rádió hangereje ennyi ideig szaggat. */
   flutterRadio(seconds: number): void;
-  /** Telefonzörej az intróhoz. */
-  static(on: boolean): void;
 }
 
 const { knockSource, table, photo, familyPhoto } = PLACEMENTS;
@@ -36,6 +36,7 @@ const HINTS: Readonly<Partial<Record<ClueId, { id: SoundId; at: Vector3Like }>>>
 export class SoundDirector {
   private steps = 0;
   private outside: boolean | undefined;
+  private seated = false;
   private readonly doors: { door: Door; open: boolean; shut: boolean }[];
 
   constructor(world: World, private readonly player: PlayerController, private readonly out: SoundOutput) {
@@ -79,19 +80,29 @@ export class SoundDirector {
     if (hint) this.out.play(hint.id, { at: hint.at, volume: AUDIO.hintVolume });
   }
 
+  /** Dani az autóban: a motor a fordulatszámot követi, kint tompább a szél. `undefined`: az autó áll, a motor nem jár. */
+  drive(car: CarPose | undefined): void {
+    const { engine: e } = AUDIO, { out } = this;
+    if (car) {
+      out.setLoop('engine_loop', e.quiet + (1 - e.quiet) * car.rev, e.fade, e.idle + (e.full - e.idle) * car.rev);
+      out.setLoop('wheel_spin', car.spin, e.fade);
+    } else if (this.seated) {
+      out.setLoop('engine_loop', 0, e.fade);
+      out.setLoop('wheel_spin', 0, e.fade);
+    }
+    if (this.seated === (car !== undefined)) return;
+    this.seated = car !== undefined;
+    out.setLoop('wind_out', this.seated ? e.cabinWind : this.outside ? 1 : 0, AUDIO.windFade);
+  }
+
+  prologue(id: PrologueEffect): void {
+    if (id === 'getOut' || id === 'takeTriangle') this.out.play('car_door');
+    if (id === 'beep') this.out.play('sms_beep');
+  }
+
   effect(id: SequenceEffect): void {
     const { out } = this;
     switch (id) {
-      case 'introSilence':
-        out.setGroup('ambient', 0);
-        out.setGroup('radio', 0);
-        out.static(true);
-        break;
-      case 'introOpen':
-        out.static(false);
-        out.setGroup('ambient', 1, INTRO.duration - INTRO.fadeAt);
-        out.setGroup('radio', 1, INTRO.duration - INTRO.fadeAt);
-        break;
       case 'rumble': out.play('rumble', { at: knockSource }); break;
       case 'glassRattle': out.play('glass_rattle', { at: { x: table.x, y: 0.8, z: table.z } }); break;
       case 'radioCrackle': out.flutterRadio(T.radioOff - T.radioCrackle); break;

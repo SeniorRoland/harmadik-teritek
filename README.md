@@ -33,6 +33,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Ami még emberi kipróbál
 | M5 Látvány | **kész, a célgépen még mérendő** | Modellek (ajtók és ablakok is), berendezett szobák, karácsonyfa, lábazat és lépcső, havas udvar melléképülettel, paddal és kúttal, felületek, beégetett fény, tűz, kapcsolható lámpák, gőz, kéményfüst, jégvirág, lábnyomok, tető; falusi utca házakkal, fákkal és közvilágítással, köd, erős hóesés, füstös levegő a házban, minőségválasztás az első indításkor |
 | M6 Záró jelenet | **kész, kipróbálókkal még igazolandó** | Dani tükörképe az ablakban, mellette a bányászfotó, amelyen Imre arca ugyanabból a modellből készül; koppanás, fekete kép, cím |
 | M7 Csiszolás | **kész, a játékidő kipróbálókkal még igazolandó** | Főmenü a ház képével, szünetmenü, beállítások, fényerő az első indításkor, készítők az `ASSETS.md`-ből, a cím után vissza a főmenübe. A súgójelzések az M2 óta működnek |
+| Prológus | **kész, füllel és kézzel még jóváhagyandó** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
 
 ## Parancsok
 

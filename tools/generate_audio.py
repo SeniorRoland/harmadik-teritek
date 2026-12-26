@@ -2,6 +2,7 @@
 Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, scipy, ffmpeg.
 A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
+Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -195,7 +196,38 @@ def radio():
     hiss = filt(noise(len(x) / SR), 'band', [900, 5000])[:len(x)] * slow(len(x) / SR, 2, .02, .07)
     return loop(x + hiss, .5)
 
+# --- A prológus hangjai. Csak numpy kell hozzájuk. ---
+
+def engine():
+    """Négyhengeres motor alapjáraton: egyenetlen robbanások gerjesztik a kipufogót és a karosszériát. A magasságát a játék állítja."""
+    s = 5.5; force = np.zeros(int((s + .2) * SR)); at = .01; i = 0
+    while at < s:
+        push(force, at, .0055, (1, .82, .94, .76)[i % 4] * rng.uniform(.88, 1.1)); at += (1 / 46) * (1 + rng.normal(0, .012)); i += 1
+    pipe = board(.16, [(46, .9, .05), (92, 1, .04), (150, .7, .03), (260, .45, .02), (480, .25, .012), (900, .1, .008)], 46)
+    body = norm(conv(force, pipe)[:int(s * SR)], 1)
+    hum = sum(a * np.sin(2 * np.pi * f * t(s) + rng.uniform(0, 6)) for f, a in ((138, .5), (276, .22), (414, .1)))
+    return loop(body + .1 * hum * slow(s, 3, .6, 1) + .05 * norm(band(noise(s), 200, 1500), 1) * slow(s, 5, .6, 1))
+
+def wheel_spin():
+    """Kipörgő kerék: a gumi búgva súrolja a jeget, közben havat ver a kerékjáratba."""
+    s = 4.5; k = t(s); wobble = 1 + .35 * np.sin(2 * np.pi * 14 * k) * slow(s, 4, .4, 1)
+    rub = norm(band(noise(s), 330, 1300), 1) * wobble; spray = norm(band(noise(s), 1800, 5200), 1) * slow(s, 9, .15, .8)
+    f = 310 + 22 * (slow(s, 3, -1, 1)); whine = np.sin(2 * np.pi * np.cumsum(f) / SR) + .4 * np.sin(4 * np.pi * np.cumsum(f) / SR)
+    return loop(rub + .45 * spray + .13 * whine * slow(s, 5, .2, 1), .8)
+
+def car_door():
+    """Kis autó ajtaja: lemez döndül, a zár kattan, a gumi tompít."""
+    panel = [(68, .7, .07), (105, 1, .06), (165, .8, .045), (280, .5, .03), (520, .3, .018), (1100, .15, .01)]
+    force = np.zeros(int(.4 * SR)); push(force, .002, .006, 1); push(force, .045, .009, .25)
+    return fade_out(small_room(mix(.6, (0, norm(conv(force, board(.4, panel)), 1)), (.02, .22 * latch(.02))), .3, .05))
+
+def sms_beep():
+    """Két rövid, csilingelő hang."""
+    def tone(f): return sum(a * np.sin(2 * np.pi * f * h * t(.5)) * np.exp(-(9 + 5 * h) * t(.5)) for h, a in ((1, 1), (2, .3), (3, .12))) * np.minimum(t(.5) / .004, 1)
+    return fade_out(mix(.75, (0, tone(1318.5)), (.13, tone(1760))))
+
 SOUNDS = {
+    'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),
     'clock_loop': (clock, .35), 'radio_loop': (radio, .6), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),
     'breath': (breath, .3),

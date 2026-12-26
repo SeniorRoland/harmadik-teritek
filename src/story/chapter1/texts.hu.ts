@@ -3,7 +3,17 @@ export const TEXTS: Readonly<Record<string, string>> = {
   'title.game': 'A harmadik teríték',
   'title.chapter1': '1. fejezet: A harmadik teríték',
 
-  'intro.voicemail':
+  'prologue.when': '2026. december 24., szenteste. 16:55.',
+  'prologue.who': 'Keresztes Dániel vagyok. Régi fényképeket hozok rendbe egy levéltárban.',
+  'prologue.where': 'A nagyapámhoz tartok, egy mecseki bányászfaluba.',
+  'prologue.why': 'Karácsonykor nem szoktam hozzá menni. Három éve egyáltalán nem jártam nála.',
+  'prologue.surprise': 'Idén mégis elindultam. Ő még nem is tud róla.',
+  'prologue.noSignal': 'Nincs térerő',
+  'prologue.tryAgain': 'Gyerünk már…',
+  'prologue.giveUp': 'Ez innen nem megy tovább.',
+  'prologue.invited': 'Épp most hív. Pedig nem is tudja, hogy úton vagyok.',
+  'prologue.onFoot': 'Innen már gyalog.',
+  'prologue.sms':
     'Dani, én vagyok az. Papa. Gyere fel idén karácsonykor, jó? Valamit oda kell adnom. ' +
     'Régen oda kellett volna. Halászlé lesz. … Vigyázz az úton.',
 
@@ -43,6 +53,10 @@ export const TEXTS: Readonly<Record<string, string>> = {
   'knock.caption': '[Három koppanás a padló alól]',
   'reflection.dani': 'Ez… én vagyok.',
 
+  'action.getOut': 'Kiszáll',
+  'action.takeTriangle': 'Elővesz',
+  'action.putTriangle': 'Letesz',
+  'action.skip': 'Átugrás',
   'action.look': 'Megnéz',
   'action.open': 'Kinyit',
   'action.close': 'Becsuk',

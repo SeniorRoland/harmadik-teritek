@@ -28,6 +28,13 @@ export class StoryRunner {
 
   send(event: StoryEvent): void { this.apply(reduceStory(this.state, event)); }
 
+  /** A prológus végén: a játékos megérkezett a falu utcájára. */
+  finishIntro(): void {
+    if (this.sequencer.active !== 'intro') return;
+    this.sequencer.active = undefined;
+    this.send({ type: 'sequence:done', id: 'intro' });
+  }
+
   /** Szünetben és nyitott napló mellett ne hívd. */
   update(dt: number): void {
     const done = this.sequencer.update(dt, this.out);

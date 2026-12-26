@@ -88,7 +88,7 @@ describe('villanykapcsolók', () => {
   });
   it('kattan, a kapcsoló helyén', () => {
     const played: unknown[] = [];
-    const out: SoundOutput = { play: (id, o) => played.push([id, o?.at]), setGroup() {}, setLoop() {}, flutterRadio() {}, static() {} };
+    const out: SoundOutput = { play: (id, o) => played.push([id, o?.at]), setGroup() {}, setLoop() {}, flutterRadio() {} };
     const world = new World();
     new SoundDirector(world, new PlayerController(world.colliders), out).lightSwitch('hall');
     const s = SWITCHES.find((x) => x.room === 'hall')!;

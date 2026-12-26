@@ -66,6 +66,12 @@ export class Surfaces {
     }
   }
 
+  /** Saját, textúra nélküli anyag a kinti fényekkel. */
+  paint(material: MeshStandardMaterial, surface?: string, declarations?: string): MeshStandardMaterial {
+    this.outside.push(litByStreet(material, `street-paint-${material.name}`, surface, declarations));
+    return material;
+  }
+
   /** Kinti felület: az éjszakai ég tükröződését és az utcai lámpák fényét kapja. */
   outdoor(id: SurfaceId, color = 0xffffff): MeshStandardMaterial {
     const material = litByStreet(this.variant(id, color));

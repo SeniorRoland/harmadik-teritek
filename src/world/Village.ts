@@ -3,7 +3,7 @@ import {
   Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial, TubeGeometry, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FOG, GROUND, HOUSE, STREET as S, STREET_LAMP as L, STREET_LAMPS, TREE, TREES, VILLAGE as V, VILLAGE_HOUSES, YARD } from '../config';
+import { FOG, GROUND, HOUSE, STREET as S, STREET_LAMP as L, STREET_LAMPS, TREE, TREES, VILLAGE as V, type VillageHouse, VILLAGE_HOUSES, YARD } from '../config';
 import { OUTDOOR_FADE_GLSL } from '../render/atmosphere';
 import { NOISE_GLSL } from './noise';
 import { Smoke } from './Smoke';
@@ -14,7 +14,7 @@ import { Buckets, type BucketId, buildHouse } from './villageHouse';
 import { pickets } from './Yard';
 
 /** Simított értékzaj a talajhoz, 0..1. */
-function bumps(x: number, z: number): number {
+export function bumps(x: number, z: number): number {
   const at = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
   const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
   return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
@@ -146,7 +146,7 @@ const haloMaterial = () => new ShaderMaterial({
     }`,
   transparent: true, blending: AdditiveBlending, depthWrite: false,
 });
-const coneMaterial = () => new ShaderMaterial({
+export const coneMaterial = () => new ShaderMaterial({
   uniforms: { color: { value: new Color(L.color) }, time: { value: 0 } },
   vertexShader: `varying vec3 vNormal, vWorld; varying float vDown;
     void main() { vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vWorld = w.xyz; vNormal = normal; vDown = 1.0 - uv.y; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -163,6 +163,69 @@ const coneMaterial = () => new ShaderMaterial({
   transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide,
 });
 
+/** Lámpasor: oszlopok, vezetékek, égők, fényudvar és fénykúp. */
+export function streetLamps(lamps: readonly { x: number; z: number }[], surfaces: Surfaces, cone: ShaderMaterial): Group {
+  const object = new Group();
+  const add = (geometry: Geometry, material: MeshStandardMaterial | MeshBasicMaterial, name: string) => { const mesh = new Mesh(geometry, material); mesh.name = name; object.add(mesh); };
+  const parts: Geometry[] = [], cap = new Vector3(), next = new Vector3();
+  for (const l of lamps) {
+    parts.push(
+      new CylinderGeometry(L.radius * 0.6, L.radius, L.pole, 10).translate(l.x, L.pole / 2, l.z),
+      new CylinderGeometry(0.03, 0.03, L.arm, 8).rotateX(Math.PI / 2).translate(l.x, L.height + 0.16, l.z + L.arm / 2),
+      new CylinderGeometry(0.02, 0.02, 0.85, 6).rotateX(Math.PI / 4).translate(l.x, L.height - 0.12, l.z + 0.32),
+      new CylinderGeometry(0.06, 0.24, 0.17, 18, 1, false).translate(l.x, L.height + 0.12, l.z + L.arm),
+      new BoxGeometry(1.2, 0.08, 0.08).translate(l.x, L.pole - 0.3, l.z),
+    );
+    for (const x of [-0.5, 0.5]) parts.push(new CylinderGeometry(0.03, 0.045, 0.12, 8).translate(l.x + x, L.pole - 0.2, l.z));
+  }
+  const metal = litByStreet(surfaces.outdoor('plaster', 0x6d6f70), 'street-top', snowOnTop(0.75, 0.95));
+  add(mergeGeometries(parts.map((g) => g.toNonIndexed())), metal, 'poles');
+
+  // Belógó vezetékek az oszlopok között.
+  const cables = lamps.slice(1).flatMap((l, i) => [-0.5, 0.5].map((side) => {
+    const a = lamps[i]!, y = L.pole - 0.13;
+    cap.set(a.x + side, y, a.z); next.set(l.x + side, y, l.z);
+    const points = Array.from({ length: 9 }, (_, k) => new Vector3().lerpVectors(cap, next, k / 8).setY(y - L.cable.sag * 4 * (k / 8) * (1 - k / 8)));
+    return new TubeGeometry(new CatmullRomCurve3(points), 14, L.cable.radius, 4);
+  }));
+  add(mergeGeometries(cables), new MeshBasicMaterial({ color: 0x07080a }), 'cables');
+
+  const m = new Matrix4(), heads = lamps.map(lampHead);
+  const spread = (geometry: Geometry, material: ShaderMaterial | MeshBasicMaterial, name: string) => {
+    const mesh = new InstancedMesh(geometry, material, heads.length);
+    heads.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, L.height, p.z)));
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    object.add(mesh);
+  };
+  spread(new CylinderGeometry(0.2, 0.17, 0.05, 18), new MeshBasicMaterial({ color: new Color(L.color).multiplyScalar(5) }), 'bulbs');
+  spread(new CylinderGeometry(0.16, L.cone.radius, L.height, 36, 6, true).translate(0, -L.height / 2, 0), cone, 'cones');
+  spread(new PlaneGeometry(1, 1), haloMaterial(), 'halos');
+  return object;
+}
+
+/** Házak egyetlen vödörben, a kéményeik tetejével együtt. */
+export function placeHouses(b: Buckets, houses: readonly VillageHouse[]): (Vector3 | undefined)[] {
+  const tops = houses.map((h, i) => {
+    b.place.makeRotationY(h.side === 'south' ? Math.PI : 0).setPosition(h.x, 0, h.z);
+    const top = new Vector3().copy(buildHouse(b, h, i + 1)).applyMatrix4(b.place);
+    return h.smoke ? top : undefined;
+  });
+  b.place.identity();
+  return tops;
+}
+
+/** A vödrök hálói a kinti anyagokkal. */
+export function houseMeshes(b: Buckets, surfaces: Surfaces): Mesh[] {
+  const mesh = (id: BucketId | 'glass', material: ShaderMaterial | MeshStandardMaterial) => { const m = new Mesh(b.merged(id), material); m.name = `houses:${id}`; return m; };
+  return [...(['plaster', 'wood', 'snow', 'brick'] as BucketId[]).map((id) => {
+    const material = surfaces.outdoor(id);
+    material.vertexColors = true;
+    if (id !== 'snow') litByStreet(material, 'street-top', snowOnTop(0.75, 0.95));
+    return mesh(id, material);
+  }), mesh('glass', glassMaterial())];
+}
+
 const UP = new Vector3(0, 1, 0);
 
 /** A falu a ház körül: utca, járda, közvilágítás, szomszéd házak, kerítések, fák. Csak látvány; az ütközés a `yardLayout`-ban van. */
@@ -177,7 +240,7 @@ export class Village {
     this.object.position.y = GROUND.level;
     this.add(streetGeometry(), streetMaterial(surfaces), 'street');
     this.houses();
-    this.lamps();
+    this.object.add(streetLamps(STREET_LAMPS, surfaces, this.cone));
     this.trees();
   }
 
@@ -197,23 +260,14 @@ export class Village {
 
   private houses(): void {
     const b = new Buckets();
-    VILLAGE_HOUSES.forEach((h, i) => {
-      b.place.makeRotationY(h.side === 'south' ? Math.PI : 0).setPosition(h.x, 0, h.z);
-      const top = new Vector3().copy(buildHouse(b, h, i + 1)).applyMatrix4(b.place);
-      if (!h.smoke) return;
+    placeHouses(b, VILLAGE_HOUSES).forEach((top, i) => {
+      if (!top) return;
       const smoke = new Smoke(top, V.smoke.scale, i * 13.7);
       this.smokes.push(smoke);
       this.object.add(smoke.object);
     });
-    b.place.identity();
     this.fences(b);
-    for (const id of ['plaster', 'wood', 'snow', 'brick'] as BucketId[]) {
-      const material = this.surfaces.outdoor(id);
-      material.vertexColors = true;
-      if (id !== 'snow') litByStreet(material, 'street-top', snowOnTop(0.75, 0.95));
-      this.add(b.merged(id), material, `houses:${id}`);
-    }
-    this.add(b.merged('glass'), glassMaterial(), 'houses:glass');
+    this.object.add(...houseMeshes(b, this.surfaces));
   }
 
   /** Léckerítés a szomszédok előtt, alacsony lábazattal, a tetején hóval; a házaknál csukott kapu. */
@@ -231,43 +285,6 @@ export class Village {
         b.box('snow', [{ x0: x - 0.075, x1: x + 0.075, y0: 1.36, y1: 1.45, z0: z - 0.075, z1: z + 0.075 }]);
       }
     }
-  }
-
-  private lamps(): void {
-    const parts: Geometry[] = [], cap = new Vector3(), next = new Vector3();
-    for (const l of STREET_LAMPS) {
-      parts.push(
-        new CylinderGeometry(L.radius * 0.6, L.radius, L.pole, 10).translate(l.x, L.pole / 2, l.z),
-        new CylinderGeometry(0.03, 0.03, L.arm, 8).rotateX(Math.PI / 2).translate(l.x, L.height + 0.16, l.z + L.arm / 2),
-        new CylinderGeometry(0.02, 0.02, 0.85, 6).rotateX(Math.PI / 4).translate(l.x, L.height - 0.12, l.z + 0.32),
-        new CylinderGeometry(0.06, 0.24, 0.17, 18, 1, false).translate(l.x, L.height + 0.12, l.z + L.arm),
-        new BoxGeometry(1.2, 0.08, 0.08).translate(l.x, L.pole - 0.3, l.z),
-      );
-      for (const x of [-0.5, 0.5]) parts.push(new CylinderGeometry(0.03, 0.045, 0.12, 8).translate(l.x + x, L.pole - 0.2, l.z));
-    }
-    const metal = litByStreet(this.surfaces.outdoor('plaster', 0x6d6f70), 'street-top', snowOnTop(0.75, 0.95));
-    this.add(mergeGeometries(parts.map((g) => g.toNonIndexed())), metal, 'poles');
-
-    // Belógó vezetékek az oszlopok között.
-    const cables = STREET_LAMPS.slice(1).flatMap((l, i) => [-0.5, 0.5].map((side) => {
-      const a = STREET_LAMPS[i]!, y = L.pole - 0.13;
-      cap.set(a.x + side, y, a.z); next.set(l.x + side, y, l.z);
-      const points = Array.from({ length: 9 }, (_, k) => new Vector3().lerpVectors(cap, next, k / 8).setY(y - L.cable.sag * 4 * (k / 8) * (1 - k / 8)));
-      return new TubeGeometry(new CatmullRomCurve3(points), 14, L.cable.radius, 4);
-    }));
-    this.add(mergeGeometries(cables), new MeshBasicMaterial({ color: 0x07080a }), 'cables');
-
-    const m = new Matrix4(), heads = STREET_LAMPS.map(lampHead);
-    const spread = (geometry: Geometry, material: ShaderMaterial | MeshBasicMaterial, name: string) => {
-      const mesh = new InstancedMesh(geometry, material, heads.length);
-      heads.forEach((p, i) => mesh.setMatrixAt(i, m.makeTranslation(p.x, L.height, p.z)));
-      mesh.name = name;
-      mesh.frustumCulled = false;
-      this.object.add(mesh);
-    };
-    spread(new CylinderGeometry(0.2, 0.17, 0.05, 18), new MeshBasicMaterial({ color: new Color(L.color).multiplyScalar(5) }), 'bulbs');
-    spread(new CylinderGeometry(0.16, L.cone.radius, L.height, 36, 6, true).translate(0, -L.height / 2, 0), this.cone, 'cones');
-    spread(new PlaneGeometry(1, 1), haloMaterial(), 'halos');
   }
 
   private trees(): void {

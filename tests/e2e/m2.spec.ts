@@ -1,8 +1,11 @@
 import type { ClueId } from '../../src/story/types';
 import { CLUE_POSES, lookAt } from '../cluePoses';
+import { PROLOGUE } from '../../src/config';
+import { TEXTS } from '../../src/story/chapter1/texts.hu';
 import { floorHeight } from '../../src/world/layout';
 import { expect, type Page, test } from './fixtures';
-import { advance, align, begin, load, nextFrame, press, state, watchErrors, PLAIN } from './helpers';
+import { advance, align, begin, load, nextFrame, playPrologue, press, state, watchErrors, PLAIN } from './helpers';
+import { BUDGET } from './views';
 
 const subtitle = (page: Page) => page.locator('.subtitle');
 const shot = (page: Page, name: string) => page.screenshot({ path: `test-results/m2-${name}.png` });
@@ -38,20 +41,40 @@ async function collect(page: Page, id: Exclude<ClueId, 'yardSnow'>): Promise<voi
 }
 
 test.describe('M2: történet', () => {
-  test('új játék: az intro üzenete, majd a kapu', async ({ page }) => {
+  test('új játék: a prológus az elakadt autótól a falu utcájáig vezet', async ({ page }) => {
     const errors = watchErrors(page);
     await load(page);
     await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
     await press(page, 'Új játék');
-    await advance(page, 1.2);
-    await expect(subtitle(page)).toContainText('Dani, én vagyok az. Papa.');
-    await expect(page.locator('.blackout')).toHaveCSS('opacity', '1');
-    await shot(page, 'intro');
-    await advance(page, 17);
+    // A feliratok pár másodpercig látszanak, ezért gyűjtjük őket.
+    await page.evaluate(() => {
+      const p = document.querySelector('.subtitle')!, said: string[] = (window as any).__said = [];
+      new MutationObserver((records) => { for (const r of records) for (const n of r.addedNodes) said.push(n.textContent!); }).observe(p, { childList: true, characterData: true, subtree: true });
+    });
+    await playPrologue(page, async (phase) => {
+      await nextFrame(page);
+      const s = await state(page);
+      expect(s.calls, phase).toBeLessThan(BUDGET.calls);
+      expect(s.triangles, phase).toBeLessThan(BUDGET.triangles);
+      if (phase === 'title') await expect(page.locator('.blackout h2')).toHaveText('A harmadik teríték');
+      if (['drive', 'sms', 'title'].includes(phase)) await shot(page, phase);
+    });
+    expect(await page.evaluate(() => (window as any).__said)).toEqual(['when', 'who', 'where', 'why', 'surprise', 'tryAgain', 'giveUp', 'invited', 'onFoot'].map((id) => TEXTS[`prologue.${id}`]));
     await expect(page.locator('.blackout')).toHaveCSS('opacity', '0');
     const s = await state(page);
-    expect([s.beat, s.x, s.z]).toEqual(['approach', -26, 28.6]);
+    expect([s.beat, s.prologue, s.x, s.z]).toEqual(['approach', 'off', -26, 28.6]);
     expect(errors).toEqual([]);
+  });
+
+  test('a prológust csak az ugorhatja át, aki már végigjátszotta', async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 270 });
+    const start = async () => { await load(page, PLAIN); await press(page, 'Új játék'); await advance(page, 5); await page.keyboard.press('KeyE'); await advance(page, 1); };
+    await start();
+    expect((await state(page)).prologue).toBe('drive');
+    await expect(page.locator('.crosshair')).not.toContainText('Átugrás');
+    await page.evaluate((key) => localStorage.setItem(key, '1'), PROLOGUE.seenKey);
+    await start();
+    expect((await state(page)).beat).toBe('approach');
   });
 
   test('végigjátszható a koppanásig, és frissítés után onnan folytatódik', async ({ page }) => {

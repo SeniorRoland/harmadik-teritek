@@ -80,7 +80,6 @@ class Recorder implements SoundOutput {
   setGroup(group: SoundGroup, level: number) { this.levels[group] = level; }
   setLoop(id: SoundId, level: number) { this.loops[id] = level; }
   flutterRadio() {}
-  static(_on: boolean) {}
   names() { return this.played.map(([id]) => id); }
 }
 function scene(x: number, z: number) {
