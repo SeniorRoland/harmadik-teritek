@@ -8,7 +8,7 @@ import { Decor } from './Decor';
 import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
 import { Fire } from './Fire';
-import { createArrivalPrints, createPrintMaterials, WalkPrints } from './Footprints';
+import { arrivalPrints, createArrivalPrints, createPrintMaterials, WalkPrints } from './Footprints';
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
@@ -57,7 +57,10 @@ export class World {
   private readonly furniture = new RoomMaterials();
   private readonly cabinets = createFurniture(this.surfaces, this.furniture);
   private readonly steam = new Steam();
-  private readonly prints = new WalkPrints('dani', this.printMaterials.dani);
+  /** Dani nyomai. */
+  readonly ownPrints = new WalkPrints('dani', this.printMaterials.dani);
+  /** A délutáni látogató nyomai a kaputól az ajtóig. */
+  readonly arrival = arrivalPrints();
   /** Marci bácsi nyomai: ugyanaz a csizma, mint a délutáni nyomoké. */
   readonly bootPrints = new WalkPrints('marci', this.printMaterials.marci);
   private readonly house: House;
@@ -80,7 +83,7 @@ export class World {
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      createArrivalPrints(this.printMaterials.marci), this.prints.mesh.object, this.bootPrints.mesh.object,
+      createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
@@ -107,7 +110,7 @@ export class World {
     }
     this.closeFrontBehind(player.position);
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
-    this.prints.update(player.position.x, player.position.z, player.strides);
+    this.ownPrints.update(player.position.x, player.position.z, player.strides);
   }
 
   private keepAway(p: Vector3, from: { x: number; z: number }): void {

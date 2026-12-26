@@ -16,11 +16,11 @@ export class Buckets {
   private readonly parts = new Map<BucketId | 'glass', BufferGeometry[]>();
   readonly place = new Matrix4();
 
-  add(id: BucketId, source: BufferGeometry, color = 0xffffff): void {
+  add(id: BucketId, source: BufferGeometry, color = 0xffffff, brighter = 1): void {
     const g = source.index ? source.toNonIndexed() : source;
     metricUv(g);
     const count = g.getAttribute('position').count, colors = new Float32Array(count * 3);
-    tint.set(color);
+    tint.set(color).multiplyScalar(brighter);
     for (let i = 0; i < count; i++) tint.toArray(colors, i * 3);
     g.setAttribute('color', new Float32BufferAttribute(colors, 3));
     this.push(id, g);

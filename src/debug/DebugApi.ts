@@ -1,5 +1,6 @@
 import type { Game } from '../core/Game';
 import type { CharacterTrial } from './CharacterTrial';
+import type { MeasurePhase } from '../interact/PrintMeasure';
 import type { AlignPhase } from '../interact/PhotoAlign';
 import { QUALITY, type QualityLevel } from '../render/quality';
 import type { AnyClueId, Beat2Id } from '../story/chapter2/types';
@@ -17,6 +18,8 @@ export interface DebugApi {
     beat: BeatId | Beat2Id; clues: AnyClueId[]; chapter: 1 | 2; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Danin van-e kabát. */ coat: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
+    /** A nyommérés szakasza, és a léc távolsága a saroktól, méterben. */
+    measuring: MeasurePhase; ruler: number;
   };
   /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
   /** A szereplő legnagyobb rándulása ennyi idő alatt, mm. */
@@ -104,7 +107,7 @@ export function installDebug(game: Game): void {
       beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter2(game.story.state) ? 2 : 1,
       asked: isChapter2(game.story.state) ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, coat: !game.world.props.coat.visible, bootPrints: game.world.bootPrints.count,
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
-      aligning: game.align.phase, score: game.align.score,
+      aligning: game.align.phase, score: game.align.score, measuring: game.measure.phase, ruler: game.measure.offset,
     }),
     shake: (seconds) => (game.trial as CharacterTrial | undefined)?.shake(seconds) ?? 0,
     figure: () => {

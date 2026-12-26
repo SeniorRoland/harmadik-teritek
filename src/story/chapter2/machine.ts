@@ -3,7 +3,7 @@ import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
 import { CLUE_IDS, type StoryState } from '../types';
 import { hintOf } from './clues';
 import { questionOf } from './dialogues';
-import type { Beat2Id, Story2Command, Story2Event, Story2Result, Story2State } from './types';
+import { type Beat2Id, MEASURED, type PrintKind, type Story2Command, type Story2Event, type Story2Result, type Story2State } from './types';
 
 const keep = (state: Story2State): Story2Result => ({ state, commands: [] });
 
@@ -20,6 +20,8 @@ export function resumeChapter2(saved: Story2State): Story2Result {
   const state: Story2State = { ...withoutPresence(saved), asked: [...saved.asked] };
   // Aki útközben mentett, annál Marci bácsi újra elindul.
   state.flags = { ...state.flags, calling: false, approaching: false, atDoor: false };
+  // Aki a két mérés után, az összevetés előtt lépett ki, az egyiket újra elvégzi, különben a nyom elveszne.
+  if (measuredBoth(state) && !state.clues.includes('bootPrint')) state.flags[MEASURED.marci] = false;
   const commands: Story2Command[] = [{ type: 'setRadio', on: false }];
   if (state.beat === 'call' && state.beatSeconds === 0) commands.push({ type: 'save' });
   if (state.beat === 'doorbell') { state.beatSeconds = 0; commands.push({ type: 'ring' }); }
@@ -44,6 +46,7 @@ export function reduceChapter2(state: Story2State, event: Story2Event): Story2Re
       if (state.beat !== 'alone') return keep(state);
       return go(state, 'marci', { type: 'playSequence', id: 'arrival' });
     case 'coat:taken': return state.flags['coat'] ? keep(state) : { state: withFlag(state, 'coat', true), commands: [{ type: 'save' }] };
+    case 'print:measured': return measured(state, event.print);
     case 'sequence:done': return finished(state, event.id);
     case 'question:answered': return answered(state, event.id);
     case 'tick': return tick(state, event.dt, event.talking);
@@ -53,6 +56,15 @@ export function reduceChapter2(state: Story2State, event: Story2Event): Story2Re
 function foundClue(state: Story2State, id: Story2State['clues'][number]): Story2Result {
   if (state.beat === 'end' || state.clues.includes(id)) return keep(state);
   return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0 }, commands: [{ type: 'say', textId: `clue.${id}.say` }, { type: 'save' }] };
+}
+
+const measuredBoth = (s: Story2State): boolean => s.flags[MEASURED.old] === true && s.flags[MEASURED.marci] === true;
+
+/** A csizmák mérése közül az első a csorbát mondja ki, a második hasonlít, bármelyik nyommal kezdi. */
+function measured(state: Story2State, print: PrintKind): Story2Result {
+  if (state.flags[MEASURED[print]]) return keep(state);
+  const next = { ...withFlag(state, MEASURED[print], true), idleSeconds: 0 };
+  return { state: next, commands: [{ type: 'say', textId: print === 'own' ? 'measure.own' : measuredBoth(next) ? 'measure.marci' : 'measure.old' }, { type: 'save' }] };
 }
 
 function finished(state: Story2State, id: string): Story2Result {

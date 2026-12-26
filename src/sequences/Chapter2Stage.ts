@@ -4,8 +4,9 @@ import { CHAPTER2 as C, CHARACTER, DECOR, DOOR, SPEAKERS } from '../config';
 import { Conversation } from '../interact/Conversation';
 import type { ThingId } from '../world/propLayout';
 import { DIALOGUES, offered } from '../story/chapter2/dialogues';
-import { CALL, CALL_END, GREETING } from '../story/chapter2/scenes';
-import { isChapter2, type Story2Event, type Story2State } from '../story/chapter2/types';
+import type { PrintOffers } from '../interact/PrintMeasure';
+import { CALL, CALL_END, GREETING, SEARCH } from '../story/chapter2/scenes';
+import { isChapter2, MEASURED, type Story2Event, type Story2State } from '../story/chapter2/types';
 import type { AnyStory } from '../core/StoryRunner';
 import { Choices } from '../ui/Choices';
 import type { Subtitles } from '../ui/Subtitles';
@@ -17,7 +18,7 @@ import type { World } from '../world/World';
 import { Speech } from './Speech';
 
 /** Marci bácsi útja a fejezetben. */
-type Phase = 'away' | 'toDoor' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toYard' | 'yard';
+type Phase = 'away' | 'toDoor' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toShed' | 'shed' | 'toWell' | 'well';
 type CallPhase = 'none' | 'dial' | 'talk' | 'cut';
 
 export interface Chapter2Host {
@@ -42,7 +43,10 @@ const PARKED = -80;
 const last = <T>(list: readonly T[]): T => list[list.length - 1]!;
 const BELL = { x: DECOR.bell.x, y: 2.2, z: DECOR.bell.z - 0.35 } as const;
 
-/** A 2. fejezet jelenetei: a hívás, a csengő, Marci bácsi érkezése és a beszélgetés vele. */
+/** Áll, és lehet hozzá szólni. */
+const WAITS: readonly Phase[] = ['post', 'shed', 'well'];
+
+/** A 2. fejezet jelenetei: a hívás, a csengő, Marci bácsi érkezése, a beszélgetés vele és a keresés. */
 export class Chapter2Stage {
   who: Figure | undefined;
   phase: Phase = 'away';
@@ -59,11 +63,15 @@ export class Chapter2Stage {
   private lastZ = Infinity;
   /** Indulás előtt már szólt a kabát miatt. */
   private told = false;
+  /** A keresésnél: a mostani helyről már szólt, és mennyi ideje nincs a közelében a játékos, aki ezt a helyet már megnézte. */
+  private commented = false;
+  private waited = 0;
   private loading: Promise<Figure> | undefined;
   private readonly front: Door;
   private readonly table = new Vector3(C.table.x, C.table.y, C.table.z);
   private readonly flame = new Vector3();
   private readonly things = new Set<ThingId>();
+  private readonly offers: PrintOffers = {};
 
   constructor(private readonly host: Chapter2Host) {
     this.front = host.world.doors.find((d) => d.id === 'front')!;
@@ -99,9 +107,12 @@ export class Chapter2Stage {
     this.rest = [];
     this.sinceWarning = this.lastZ = Infinity;
     this.told = false;
-    const { beat, flags } = story;
-    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? (flags['coat'] ? 'yard' : 'post') : 'away';
-    this.host.world.props.tea.visible = this.phase === 'post' || this.phase === 'yard';
+    this.waited = 0;
+    const { beat, flags, clues } = story, seen = clues.includes('woodshed');
+    // Aki mindkét helyet megnézte, annak már szólt.
+    this.commented = seen && clues.includes('well');
+    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? (!flags['coat'] ? 'post' : !seen ? 'toShed' : this.commented ? 'well' : 'toWell') : 'away';
+    this.host.world.props.tea.visible = this.phase === 'post' || beat === 'search';
     if (this.phase === 'stare' && !this.front.isOpen) this.front.setOpen();
     this.arrange();
   }
@@ -118,13 +129,24 @@ export class Chapter2Stage {
     if (s.beat === 'call' && this.call === 'none') things.add('phone');
     if (this.host.world.props.tea.visible && !s.clues.includes('cup')) things.add('cup');
     if (s.asked.includes('m.boots') && !s.clues.includes('bejgli')) things.add('bejgli');
+    if (s.beat === 'search') for (const place of ['woodshed', 'well'] as const) if (!s.clues.includes(place)) things.add(place);
     return things;
+  }
+
+  /** A most megmérhető nyomok. Mindegyik egyszer; Marci bácsié azután, hogy bemutatkozott. */
+  prints(): PrintOffers | undefined {
+    const s = this.state(), { offers } = this, { world } = this.host;
+    if (!s || s.beat === 'call') return undefined;
+    offers.old = s.flags[MEASURED.old] ? undefined : world.arrival;
+    offers.marci = s.flags[MEASURED.marci] || !s.flags['arrived'] ? undefined : world.bootPrints.prints;
+    offers.own = s.flags[MEASURED.own] ? undefined : world.ownPrints.prints;
+    return offers;
   }
 
   /** Akivel most beszélni lehet. */
   person(): Point | undefined {
     const s = this.state();
-    if (!s || !this.who || (this.phase !== 'post' && this.phase !== 'yard')) return undefined;
+    if (!s || !this.who || !WAITS.includes(this.phase)) return undefined;
     return offered(DIALOGUES.marci, s.clues, s.asked).length ? this.who.walk : undefined;
   }
 
@@ -289,17 +311,19 @@ export class Chapter2Stage {
       case 'post':
         if (this.state()?.beat !== 'search' || this.conversation.active) break;
         // Kabát nélkül nem indul el vele: egyszer magától szól, és megvárja.
-        if (!this.keepsIn) this.walk('toYard', C.toYard);
+        if (!this.keepsIn) this.walk('toShed', [...C.toYard, ...C.toShed]);
         else if (!this.told) this.told = this.warn();
         break;
-      case 'toYard': if (arrived) this.next('yard'); break;
+      case 'toShed': if (arrived) this.wait('shed'); break;
+      case 'toWell': if (arrived) this.wait('well'); break;
+      case 'shed': case 'well': this.search(who, dt); break;
       case 'door':
         // Aki csengetés előtt nyit ajtót, annak sem csenget.
         if (!this.meets(who) && this.front.isOpen && this.state()?.beat === 'alone') host.send({ type: 'visitor:met' });
         break;
-      case 'yard': case 'away': break;
+      case 'away': break;
     }
-    if (this.phase === 'post' || this.phase === 'yard') this.smell(who, dt);
+    if (WAITS.includes(this.phase)) this.smell(who, dt);
 
     who.lamp.steady = host.steady();
     who.lookAt = this.phase === 'pour' ? this.table : this.phase.startsWith('to') ? undefined : host.eye;
@@ -314,6 +338,29 @@ export class Chapter2Stage {
       audio.play(roomAt(who.walk.x, who.walk.z) === OUTSIDE ? 'npc_snow' : 'npc_wood', { at: who.object.position, rate: C.stepRate });
     }
     audio.moveLoop('carbide_hiss', who.lamp.object.getWorldPosition(this.flame));
+  }
+
+  /** Megvárja a játékost, szól hozzá, és a fáskamrától továbbmegy a kúthoz. Ha a kutat már megnézték, ott marad. */
+  private search(who: Figure, dt: number): void {
+    const { eye } = this.host, { clues } = this.state()!, { near, patience, beckon, raise } = C.search;
+    const distance = Math.hypot(who.walk.x - eye.x, who.walk.z - eye.z), shed = this.phase === 'shed', well = clues.includes('well');
+    who.lampRaise = distance > beckon ? raise : 0;
+    if (this.conversation.active || !clues.includes(shed ? 'woodshed' : 'well')) return;
+    if (!this.commented) {
+      this.waited = distance > near ? this.waited + dt : 0;
+      if (this.waited > patience) this.commented = true;
+      if (distance > near || this.speech.busy) return;
+      this.commented = true;
+      this.speech.play(!shed ? SEARCH.well : well ? [SEARCH.shed[0], ...SEARCH.well] : SEARCH.shed);
+      return;
+    }
+    if (shed && !well && !this.speech.busy) { who.lampRaise = 0; this.walk('toWell', C.toWell); }
+  }
+
+  private wait(at: 'shed' | 'well'): void {
+    this.next(at);
+    this.commented = false;
+    this.waited = 0;
   }
 
   /** Aki kint elé megy, azt csengetés nélkül, ott helyben szólítja meg. */
@@ -372,9 +419,14 @@ export class Chapter2Stage {
     world.bootPrints.clear();
     if (!on) { who.object.position.y = PARKED; return; }
     if (phase !== 'toDoor') world.bootPrints.trail(C.fromGate, CHARACTER.stride);
-    if (phase === 'yard') world.bootPrints.trail(C.toYard, CHARACTER.stride);
-    const at = phase === 'toDoor' ? C.fromGate[0] : phase === 'post' ? last(C.toPost) : phase === 'yard' ? last(C.toYard) : C.door;
+    if (phase === 'toShed' || phase === 'toWell' || phase === 'well') world.bootPrints.trail(C.toYard, CHARACTER.stride);
+    if (phase === 'toWell' || phase === 'well') world.bootPrints.trail([last(C.toYard), ...C.toShed], CHARACTER.stride);
+    if (phase === 'well') world.bootPrints.trail([last(C.toShed), ...C.toWell], CHARACTER.stride);
+    const at = phase === 'toDoor' ? C.fromGate[0] : phase === 'post' ? last(C.toPost) : phase === 'toShed' ? last(C.toYard) : phase === 'toWell' ? last(C.toShed) : phase === 'well' ? last(C.toWell) : C.door;
     who.place(at.x, at.z, phase === 'post' ? Math.PI / 2 : phase === 'toDoor' ? -Math.PI / 2 : Math.PI);
+    // Betöltés után onnan folytatja, ahol a keresés tart.
+    if (phase === 'toShed') who.go(...C.toShed);
+    if (phase === 'toWell') who.go(...C.toWell);
     this.steps = Math.floor(who.strides);
   }
 }

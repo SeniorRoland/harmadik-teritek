@@ -13,13 +13,13 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Végigjátszható az egész 1. fejezet, utána a 2. fejezet eleje (a keresésig), és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
+Végigjátszható az egész 1. fejezet, utána a 2. fejezet eleje (a keresés végéig), és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
 Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló (lapozás: A és D vagy görgő), F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést.
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet készül (`docs/SPEC-2.md`); a következő mérföldkő az M10.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet készül (`docs/SPEC-2.md`); a következő mérföldkő az M11.
 
 ## Állapot
 
@@ -36,7 +36,8 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | Fürdőszoba | **kész** | Rusztikus falicsempe, zuhanyzó félmagas fallal, mosdó, vak tükör, WC, kapcsolható fali lámpa, polc kellékekkel, mosógép, bojler, radiátor, növények |
 | Prológus | **kész** | Havas erdei út az autóból nézve, elakadás, elakadásjelző, Antal SMS-e, képváltás a falu utcájára. Másodszorra átugorható |
 | M8 – Szereplőpróba (2. fejezet) | **kész** | Specifikáció: `docs/SPEC-2.md`. Marci bácsi az ajtóban áll, néz, beszél és besétál. Kipróbálható a fejlesztői szerveren: `http://localhost:5173/?proba=marci`. Az 1. fejezetet és a mentést nem érinti |
-| M9 – Fejezetváz és párbeszéd (2. fejezet) | **kész** | Az 1. fejezet címe után a 2. következik, a menüből külön is indítható. Telefon az előszobában, a hívás, csengő, Marci bácsi érkezése a teával, kérdések és válaszok, három új nyom, a beszélgetések a naplóban, mentés. Marci bácsi az utcáról, a kapun át gyalog érkezik, az ablakból látszik; aki kint elé megy vagy nyitott ajtóval várja, annak nem csenget. Lenézve látszik Dani lába és kabátja vagy pulóvere, a keze még nem. Dani kabátja a fogason lóg; Marci bácsi mellett kabát nélkül nem lehet kimenni. Mindkét fejezet szövegei bővebbek, a beszélgetések több mondatosak, Dani gondolatai közben dőlt betűsek (`docs/SZOVEGEK.md`). A `search` lépésig játszható: Marci bácsi kimegy az udvarra, a keresés az M10-ben jön. A hóban lábnyomot hagy, a ruháján kint hó gyűlik, bent elolvad |
+| M9 – Fejezetváz és párbeszéd (2. fejezet) | **kész** | Az 1. fejezet címe után a 2. következik, a menüből külön is indítható. Telefon az előszobában, a hívás, csengő, Marci bácsi érkezése a teával, kérdések és válaszok, három új nyom, a beszélgetések a naplóban, mentés. Marci bácsi az utcáról, a kapun át gyalog érkezik, az ablakból látszik; aki kint elé megy vagy nyitott ajtóval várja, annak nem csenget. Lenézve látszik Dani lába és kabátja vagy pulóvere, a keze még nem. Dani kabátja a fogason lóg; Marci bácsi mellett kabát nélkül nem lehet kimenni. Mindkét fejezet szövegei bővebbek, a beszélgetések több mondatosak, Dani gondolatai közben dőlt betűsek (`docs/SZOVEGEK.md`). A hóban lábnyomot hagy, a ruháján kint hó gyűlik, bent elolvad |
+| M10 – Keresés és mérés (2. fejezet) | **kész** | Marci bácsi a lámpájával a fáskamrához, majd a kúthoz megy, mindkét helyen megvárja Danit, és ott is lehet vele beszélni. A fásszínbe be lehet nézni: üres szög, mögötte a lámpa világosabb helye. A kúton deszkafedő van érintetlen hóval. A lábnyomok mérőléccel megmérhetők (egérrel vagy A, D), a bal csizmanyom sarka csorba; a két csizmanyom a második mérés után egymás mellett látszik. Betöltés után a keresés onnan megy tovább, ahol tartott. A keresés után még nem történik semmi: a hókotró és Gábor az M11-ben jön |
 
 ## Parancsok
 

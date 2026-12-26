@@ -31,3 +31,9 @@ export const GREETING: readonly Line[] = [
   { who: 'marci', textId: 'marci.hello.10', pause: 0.6 },
   { who: 'marci', textId: 'marci.hello.11' },
 ];
+
+/** 8.3: amit Marci bácsi a fáskamránál és a kútnál mond, miután Dani megnézte a helyet. */
+export const SEARCH = {
+  shed: [{ who: 'marci', textId: 'search.marci1', pause: 0.8 }, { who: 'marci', textId: 'search.marci2', pause: 0.5 }],
+  well: [{ who: 'marci', textId: 'search.marci3', pause: 1 }, { who: 'dani', textId: 'search.dani', pause: 0.6, thought: true }],
+} as const satisfies Record<string, readonly Line[]>;

@@ -1,7 +1,7 @@
-import { type BufferAttribute, BoxGeometry, BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, TorusGeometry } from 'three';
+import { type BufferAttribute, BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, SphereGeometry, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FENCE_SNOW as F, GROUND, LIGHTS, PICKET, YARD_OBJECTS as O } from '../config';
-import { metricUv } from './boxes';
+import { boxesGeometry, metricUv } from './boxes';
 import type { Box } from './layout';
 import { seeded } from './random';
 import { Buckets } from './villageHouse';
@@ -112,6 +112,11 @@ function shed(b: Buckets, rnd: () => number): void {
     const r = 0.068 + rnd() * 0.014;
     b.add('wood', new CylinderGeometry(r, r, 0.8 + rnd() * 0.12, 6 + Math.floor(rnd() * 2)).rotateX(Math.PI / 2).rotateZ(rnd() * 0.02).translate(x, 0.1 + row * 0.14, 1.35), [0x8a7458, 0x75614a, 0x9a8465][Math.floor(rnd() * 3)]);
   }
+  // Üres szög a hátfalon, körülötte a lámpa alakja: ott nem fakult ki a fa.
+  const { nail } = O, nx = (room + w) / 2, [pw, ph] = nail.patch;
+  const top = nail.height - 0.12, paler = (x0: number, x1: number, y0: number, y1: number): Box => ({ x0: nx + x0, x1: nx + x1, y0, y1, z0: t, z1: t + 0.004 });
+  b.add('wood', boxesGeometry([paler(-pw / 2, pw / 2, top - ph, top), paler(-pw / 4, pw / 4, top, top + 0.05), paler(-0.012, 0.012, top + 0.05, nail.height + 0.01)]), 0xb39a78, nail.brighter);
+  b.add('wood', new CylinderGeometry(0.008, 0.008, 0.1, 6).rotateX(Math.PI / 2 - 0.35).translate(nx, nail.height, t + 0.04), 0x14110f);
   // Hófúvás a fal tövében.
   b.add('snow', mound({ x0: -0.05, x1: room - 0.1, y0: -0.02, y1: 0.24, z0: d - 0.5, z1: d + 0.7 }, 2));
   b.add('snow', mound({ x0: w - 0.5, x1: w + 0.65, y0: -0.02, y1: 0.3, z0: 0, z1: d }, 2));
@@ -140,25 +145,28 @@ function tube(outer: number, inner: number, height: number): BufferGeometry {
 
 /** Kerekes kút: betongyűrű, két ágas, nyeregtető, tengely kerékkel, lánc és vödör. */
 function well(b: Buckets): void {
-  const { radius: r, wall, height: h, post } = O.well;
+  const { radius: r, wall, height: h, post, lid } = O.well;
   // Két egymásra tett betongyűrű, köztük árnyékos hézag.
   const half = h / 2, joint = 0.018;
   for (const [y, tone] of [[0, 0x7c8894], [half, 0x87939e]] as const) b.add('plaster', tube(r, r - wall, half - joint).translate(0, y, 0), tone);
   b.add('plaster', tube(r - 0.008, r - wall + 0.008, joint).translate(0, half - joint, 0), 0x4a4c4e);
   const top = h - joint;
-  // A mélye fekete. A normálisa oldalra néz, különben havat kapna a felfelé néző lapja.
-  const deep = new CircleGeometry(r - wall + 0.01, 24).rotateX(-Math.PI / 2).translate(0, h - 0.7, 0), n = deep.getAttribute('normal');
-  for (let i = 0; i < n.count; i++) n.setXYZ(i, 1, 0, 0);
-  b.add('wood', deep, 0x020203);
-  b.add('snow', tube(r + 0.015, r - wall - 0.01, 0.06).translate(0, top - 0.005, 0));
+  // Deszkafedő, rajta érintetlen hó: ide ma senki nem nézett be.
+  for (let i = 0; i < 6; i++) {
+    const c = r - 0.02, a = -c + (i * 2 * c) / 6, half = Math.sqrt(Math.max(0.09, c * c - Math.max(Math.abs(a), Math.abs(a + c / 3)) ** 2)) + 0.05;
+    b.box('wood', [{ x0: a + 0.004, x1: a + c / 3 - 0.004, y0: top, y1: top + lid, z0: -half, z1: half }], WOOD[i % 4]);
+  }
+  b.add('snow', new SphereGeometry(r + 0.01, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.2, 1).translate(0, top + lid - 0.012, 0));
   const x = r + 0.02, wood = 0x5d4c3b;
   b.box('wood', [-x, x].map((c) => ({ x0: c - 0.05, x1: c + 0.05, y0: 0, y1: post, z0: -0.05, z1: 0.05 })), wood);
   const axle = h + 0.42;
   b.add('wood', new CylinderGeometry(0.065, 0.065, 2 * x, 10).rotateZ(Math.PI / 2).translate(0, axle, 0), 0x75614a);
   for (let i = 0; i < 6; i++) b.add('wood', new BoxGeometry(0.025, 0.66, 0.03).rotateX((i * Math.PI) / 6).translate(x + 0.1, axle, 0), wood);
   b.add('wood', new TorusGeometry(0.34, 0.024, 8, 32).rotateY(Math.PI / 2).translate(x + 0.1, axle, 0), 0x3a3733);
-  b.add('wood', new CylinderGeometry(0.008, 0.008, 0.36, 5).translate(0.05, axle - 0.2, 0.06), 0x1c1c1d);
-  b.add('wood', new CylinderGeometry(0.13, 0.1, 0.22, 14).translate(0.05, axle - 0.48, 0.06), 0x565b5e);
+  // A lánc föl van tekerve, a vödör a kút mellett áll, havasan.
+  b.add('wood', new CylinderGeometry(0.08, 0.08, 0.3, 10).rotateZ(Math.PI / 2).translate(0.05, axle, 0), 0x1c1c1d);
+  b.add('wood', new CylinderGeometry(0.14, 0.11, 0.26, 14).translate(-r - 0.02, 0.17, 0.42), 0x565b5e);
+  b.add('snow', new SphereGeometry(0.135, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1).translate(-r - 0.02, 0.295, 0.42));
   for (const e of [-1, 1]) {
     const side = new Matrix4().makeRotationX(e * 0.72).setPosition(0, post + 0.03, e * 0.3);
     b.add('wood', new BoxGeometry(2 * x + 0.36, 0.035, 0.86).applyMatrix4(side), 0x4d443a);

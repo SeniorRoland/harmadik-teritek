@@ -550,8 +550,25 @@ export const FOOTPRINTS = {
    * Mindenkinek saját talpa van: a mérete (hossz, szélesség) és a mintája (`public/textures/<minta>_{color,normal}.webp`) is eltér.
    * Csak a délutáni látogató nyoma egyezik Marci bácsiéval, mert az is az övé.
    */
-  soles: { marci: { size: [0.3, 0.115], texture: 'footprint' }, dani: { size: [0.262, 0.1], texture: 'footprint_dani' } },
-  lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6],
+  soles: {
+    /** `pair`: a jobb és a bal láb képe egymás mellett van a textúrában, mert a bal sarok csorba. */
+    marci: { size: [0.3, 0.115], texture: 'footprint', pair: true }, dani: { size: [0.262, 0.1], texture: 'footprint_dani', pair: false },
+  },
+  opacity: 0.9, lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6],
+} as const;
+
+/** Nyommérés: a kamera a nyom fölé kerül, a játékos a lécet a sarokhoz tolja. Távolság méterben, idő másodpercben. */
+export const MEASURE = {
+  camera: { height: 0.6, verticalFovDeg: 42 }, lowerTime: 0.9,
+  /** Ennyire a saroktól indul a léc, eddig tolható, és ilyen közelről áll a helyére. */
+  start: 0.075, reach: 0.12, snap: 0.005, settleTime: 0.15,
+  /** Egérrel (méter képpontonként) és az A, D billentyűkkel (méter másodpercenként). */
+  mouseSpeed: 0.00022, keySpeed: 0.07,
+  readTime: 1.8, fadeTime: 0.6, compareTime: 4,
+  /** Milyen messze lehet a nézett pont a nyom közepétől. */
+  pick: 0.3,
+  /** A léc a nyom mellett fekszik; az összevetésnél a másik nyom a túloldalán jelenik meg. A képek mérete képpontban, centinként. */
+  ruler: { size: [0.4, 0.034, 0.003], beside: 0.105, color: 0xe9e7df, /** A hold fénye a fehér lécen: a hó fényét a fénytérkép adja, a lécét ez. */ glow: 0x8fa3c4, glowLevel: 0.22, ink: '#23211f', pixelsPerCm: 48, digits: { small: 0.6, large: 1.05 } }, ghost: 0.155,
 } as const;
 export type SoleId = keyof typeof FOOTPRINTS.soles;
 
@@ -564,7 +581,9 @@ export const FENCE_SNOW = {
 export const YARD_OBJECTS = {
   shed: { x: -8.95, z: 4.6, width: 4.1, depth: 2.6, back: 2.75, front: 2.05, room: 2.2, over: 0.35, snow: 0.2 },
   bench: { x: 2.4, z: 14.6, yaw: 90, length: 1.7, depth: 0.55, height: 0.95 },
-  well: { x: 12.6, z: 17.6, yaw: -20, radius: 0.55, wall: 0.13, height: 0.85, post: 2.05, size: 1.5 },
+  /** Üres szög a fásszín hátfalán: itt lógott Antal bányászlámpája, a helyén világosabb a fa. A `stack` a farakás mélysége és teteje. */
+  nail: { height: 1.66, patch: [0.17, 0.2], brighter: 5 }, stack: { depth: 1.8, height: 1.2 },
+  well: { x: 12.6, z: 17.6, yaw: -20, radius: 0.55, wall: 0.13, height: 0.85, post: 2.05, size: 1.5, lid: 0.05 },
   block: { x: -4.1, z: 8.8, size: 0.6, height: 0.5 },
   feeder: { x: 9.6, z: 13.4, yaw: 25, size: 0.2, height: 1.9 },
   /** Nyílt pont az udvaron: a tárgyak hava ennek a fényét kapja. */
@@ -606,6 +625,11 @@ export const CHAPTER2 = {
   toTable: [{ x: 6, z: 8.3 }, { x: 6.05, z: 4.6 }, { x: 6.15, z: 3.1 }, { x: 7.45, z: 2.95 }], table: { x: 7.45, y: 0.75, z: 3.7 }, pour: { cup: 1.5, done: 2.6 },
   toPost: [{ x: 6.4, z: 2.75 }, { x: 5.55, z: 2.6 }],
   toYard: [{ x: 6.15, z: 3.1 }, { x: 6.05, z: 4.6 }, { x: 6, z: 8.3 }, { x: 6, z: 9.62 }, { x: 5.2, z: 12.2 }],
+  /** Keresés: a fásszín elé, a nyílása mellé, onnan a kúthoz. Ezeken a helyeken várja meg a játékost. */
+  toShed: [{ x: -2.4, z: 11.2 }, { x: -5.2, z: 10.2 }, { x: -7.1, z: 8.4 }],
+  toWell: [{ x: -5.2, z: 10.2 }, { x: -1.5, z: 11.6 }, { x: 5, z: 12.7 }, { x: 8.4, z: 15.8 }, { x: 10.6, z: 18.9 }, { x: 11.7, z: 19.4 }],
+  /** Ilyen közelről szól a játékoshoz; ha az a nyom után ennyi ideig nincs a közelében, szó nélkül továbbmegy. Távolabbról feléje emeli a lámpát. */
+  search: { near: 7, patience: 12, beckon: 5, raise: 0.8 },
   /** Ajtót nyit maga előtt ilyen közelről, és addig áll, amíg az ennyire ki nem nyílt. */
   doorReach: 1.5, doorAside: 0.6, doorOpen: 0.75,
   /** Becsukja maga mögött a bejáratot, ha ennyire bent van. */
@@ -844,6 +868,6 @@ export const AUDIO = {
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
-    carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 },
+    carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, ruler: { volume: 0.5 },
   },
 } as const;

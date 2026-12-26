@@ -78,8 +78,8 @@ Az alaprajz nem változik. A tárgyak a fejezet elején a helyükön maradnak, a
 | Csengő | a bejárat mellett, kívül | Csak hang és egy gomb |
 | Termosz, bögre | konyhai kisasztal: 7,65; 3,94 | Marci bácsi teszi le |
 | Üres süteményestál | konyhai kisasztal | A bejgli hiánya itt nézhető meg |
-| Fáskamra | a melléképület fásszín fele, −8,95; 4,6 | Mostantól be lehet nézni; üres szög a falon |
-| Kút | 12,6; 17,6 | Megnézhető |
+| Fáskamra | a melléképület fásszín fele, −8,95; 4,6 | Mostantól be lehet nézni; üres szög a hátfalon, alatta a lámpa világosabb helye |
+| Kút | 12,6; 17,6 | Megnézhető. Deszkafedő van rajta, érintetlen hóval |
 | Lábnyomok | a kaputól a bejáratig | Mérhetők. A bal sarkon **csorba**, ez az 1. fejezet nyomaira is rákerül **[ÚJ]** |
 | Hókotró | az utcán, a kapu előtt | Csak a 8.4 jelenetben, járó motorral, forgó sárga fénnyel |
 | Lámpafény | a kert végében, kb. −4; 24,5 | 8.5 jelenet |
@@ -130,8 +130,8 @@ A hátsó ajtó ebben a fejezetben is reteszelve marad: „Azon most nem megyek 
 ### Nyommérés (új művelet)
 
 1. A nyomra nézve a felirat „Megmér”. Dani leguggol, a kamera a nyom fölé kerül, mellé fektet egy fehér, beosztásos mérőlécet. (Fotórestaurátor, ilyen mindig van nála. **[ÚJ]**)
-2. A játékos az egérrel a nyom sarkához tolja a lécet. Ha 5 mm-en belül van, a léc a helyére áll, és a hossz leolvasható.
-3. Kétszer kell elvégezni: a **délutáni** nyomon és **Marci bácsi friss** nyomán. A sorrend mindegy. Marci bácsi nyomai a `marci` lépéstől vannak a hóban, és a fejezet végéig megmaradnak.
+2. A játékos az egérrel (vagy az A, D billentyűkkel) a nyom sarkához tolja a lécet. E-vel félbehagyható. Ha 5 mm-en belül van, a léc a helyére áll, és a hossz leolvasható.
+3. Kétszer kell elvégezni: a **délutáni** nyomon és **Marci bácsi friss** nyomán. A sorrend mindegy: az elsőnél `measure.old`, a másodiknál `measure.marci` hangzik el. Mindig a legközelebbi bal csizmanyomot méri, mert annak csorba a sarka. Egy nyomfajta egyszer mérhető. Marci bácsi nyomai a `marci` lépéstől vannak a hóban, és a fejezet végéig megmaradnak.
 4. A második mérés után a két nyom 4 mp-ig egymás mellett látszik. Ugyanaz a hossz, ugyanaz a csorba.
 
 A játékos saját nyoma is megmérhető: 26 centi. Ez csak visszajelzés, nem nyom.
@@ -489,6 +489,7 @@ Az 1. fejezet fekete képéről nyílik fel a kép: Dani a nappaliban áll, a k�
 
 - **Kabát:** Dani kabátja a fogason lóg, E-vel veszi fel, és a fejezet végéig rajta marad. (Az 1. fejezetben végig rajta van, a fogas ott üres.) Marci bácsi érkezése előtt kabát nélkül is kimehet. Amíg Marci bácsi bent van, kabát nélkül a bejárat nem nyílik, nyitott ajtón sem lehet kimenni, és minden próbálkozásra rászól. A „Menjünk.” után magától is szól, és csak akkor indul, ha Dani felvette.
 - Marci bácsi elöl megy a lámpával: bejárat → fáskamra → kút. Mindkét helyen megvárja a játékost, és addig nem indul tovább, amíg az nem nézte meg a helyet.
+- A megjegyzéseit csak a közelben lévő játékosnak mondja (7 m). Ha Dani a fáskamra megnézése után 12 mp-ig nincs a közelében, szó nélkül továbbmegy a kúthoz. Ha a kutat Dani már megnézte, Marci bácsi a fáskamránál marad.
 - Ha a játékos másfelé megy, nem szól utána. Ha visszanéz, a lámpa fénye mindig felé fordul.
 - Friss nyomokat hagy, ezek mérhetők.
 - Az asztal, a bögre és a tál a keresés alatt is megnézhető, egyedül.

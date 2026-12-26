@@ -29,7 +29,10 @@ function said(asked: readonly string[]): Said[] {
 /** A lépés teendője, ha a játékos elakadt. */
 export function hintOf(s: Story2State): string | undefined {
   if (s.beat === 'call') return 'hint.phoneCall';
-  return s.beat === 'doorbell' ? 'hint.doorbell' : undefined;
+  if (s.beat === 'doorbell') return 'hint.doorbell';
+  if (s.beat !== 'search') return undefined;
+  const missing = (['woodshed', 'well', 'bootPrint'] as const).find((c) => !s.clues.includes(c));
+  return missing && `hint.${missing}`;
 }
 
 export function clueLog2(state: Story2State): ClueLog {

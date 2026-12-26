@@ -1,4 +1,4 @@
-import { DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
 import { floorHeight } from './layout';
 import { OUTSIDE, roomAt } from './rooms';
@@ -20,35 +20,54 @@ export function arrivalPrints(): Print[] {
 
 const position = new Vector3(), scale = new Vector3(), turn = new Quaternion(), matrix = new Matrix4(), UP = new Vector3(0, 1, 0);
 
-class PrintMesh {
+export class PrintMesh {
   readonly object: InstancedMesh<PlaneGeometry, MeshStandardMaterial>;
+  /** 0: a jobb láb képe, 1: a balé. Csak a kettős képű talp nézi. */
+  private readonly foot: InstancedBufferAttribute;
   constructor(max: number, readonly size: readonly [number, number], material: MeshStandardMaterial) {
     this.object = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, max);
+    this.foot = new InstancedBufferAttribute(new Float32Array(max), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.object.geometry.setAttribute('foot', this.foot);
     this.object.instanceMatrix.setUsage(DynamicDrawUsage);
     this.object.count = 0;
     this.object.frustumCulled = false;
     this.object.receiveShadow = true;
   }
   set(index: number, p: Print): void {
-    // A bal láb a jobb tükörképe.
     matrix.compose(position.set(p.x, GROUND.level + F.lift, p.z), turn.setFromAxisAngle(UP, p.yaw), scale.set(this.size[1] * F.margin[1], 1, this.size[0] * F.margin[0]));
     this.object.setMatrixAt(index, matrix);
+    this.foot.setX(index, p.side === 1 ? 0 : 1);
+    this.foot.needsUpdate = true;
     this.object.count = Math.max(this.object.count, index + 1);
     this.object.instanceMatrix.needsUpdate = true;
   }
 }
 
-const createPrintMaterial = (): MeshStandardMaterial => new MeshStandardMaterial({
-  color: 0x8d99b0, roughness: 0.95, transparent: true, opacity: 0.9, depthWrite: false,
-  polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'footprint',
-});
+export function createPrintMaterial(sole: SoleId): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({
+    color: 0x8d99b0, roughness: 0.95, transparent: true, opacity: F.opacity, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'footprint',
+  });
+  if (!F.soles[sole].pair) return material;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float foot;\nvoid main() {').replace('#include <uv_vertex>', `#include <uv_vertex>
+      #ifdef USE_MAP
+        vMapUv.x = (vMapUv.x + foot) * 0.5;
+      #endif
+      #ifdef USE_NORMALMAP
+        vNormalMapUv.x = (vNormalMapUv.x + foot) * 0.5;
+      #endif`);
+  };
+  material.customProgramCacheKey = () => 'footprint-pair';
+  return material;
+}
 /** Talpanként egy anyag: a mintájuk a textúrában van. */
 export type PrintMaterials = Readonly<Record<SoleId, MeshStandardMaterial>>;
-export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial(), dani: createPrintMaterial() });
+export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial('marci'), dani: createPrintMaterial('dani') });
 
 /** A délutáni látogató nyomai: Marci bácsi csizmája. */
-export function createArrivalPrints(material: MeshStandardMaterial): InstancedMesh {
-  const prints = arrivalPrints(), mesh = new PrintMesh(prints.length, F.soles.marci.size, material);
+export function createArrivalPrints(prints: readonly Print[], material: MeshStandardMaterial): InstancedMesh {
+  const mesh = new PrintMesh(prints.length, F.soles.marci.size, material);
   prints.forEach((p, i) => mesh.set(i, p));
   mesh.object.name = 'arrivalPrints';
   return mesh.object;
@@ -57,19 +76,21 @@ export function createArrivalPrints(material: MeshStandardMaterial): InstancedMe
 /** Egy ember nyomai, a saját talpával: járás közben keletkeznek, csak a hóban. */
 export class WalkPrints {
   readonly mesh: PrintMesh;
+  /** A hóban lévő nyomok. */
+  readonly prints: Print[] = [];
   private total = 0;
   private steps = 0;
   private x = 0;
   private z = 0;
 
-  constructor(sole: SoleId, material = createPrintMaterial()) {
+  constructor(sole: SoleId, material = createPrintMaterial(sole)) {
     this.mesh = new PrintMesh(YARD.maxPlayerPrints, F.soles[sole].size, material);
     this.mesh.object.name = `${sole}Prints`;
   }
 
   get count(): number { return Math.min(this.total, YARD.maxPlayerPrints); }
 
-  clear(): void { this.total = this.mesh.object.count = 0; }
+  clear(): void { this.total = this.mesh.object.count = this.prints.length = 0; }
 
   /** Egy korábban megtett út nyomai, a pontokon végig. */
   trail(path: readonly { x: number; z: number }[], stride: number): void {
@@ -91,9 +112,11 @@ export class WalkPrints {
     const moved = length > 1e-5 && length < PLAYER.fastStrideLength * 1.5;
     if (steps !== this.steps && moved && roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level) {
       const side = steps % 2 === 0 ? 1 : -1;
-      this.mesh.set(this.total++ % YARD.maxPlayerPrints, {
+      const index = this.total++ % YARD.maxPlayerPrints, print: Print = {
         x: x + (-dz / length) * side * F.spread, z: z + (dx / length) * side * F.spread, yaw: Math.atan2(-dx, -dz), side,
-      });
+      };
+      this.prints[index] = print;
+      this.mesh.set(index, print);
     }
     this.steps = steps;
     this.x = x;

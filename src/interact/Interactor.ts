@@ -1,18 +1,19 @@
 import { type Vector3Like, Vector3 } from 'three';
-import { CHAPTER2, INTERACT } from '../config';
+import { CHAPTER2, GROUND, INTERACT } from '../config';
 import { CapsuleCollider } from '../player/CapsuleCollider';
 import type { ClueId } from '../story/types';
 import { boxesGeometry } from '../world/boxes';
 import type { Door } from '../world/Door';
 import { floorHeight } from '../world/layout';
+import { type Found, nearestPrint, type PrintOffers } from './PrintMeasure';
 import { clueTargets, type ThingId, thingTargets } from '../world/propLayout';
 import type { World } from '../world/World';
 
 /** Amire a játékos néz: ajtó (zárt is lehet), villanykapcsoló vagy még meg nem talált nyom. */
-export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined }
+export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined }
 
 /** Amit a 2. fejezet hozzátesz: a most megnézhető tárgyak, és akivel beszélni lehet. */
-export interface Extras { things: ReadonlySet<ThingId>; person: { x: number; z: number } | undefined }
+export interface Extras { things: ReadonlySet<ThingId>; person: { x: number; z: number } | undefined; prints: PrintOffers | undefined }
 
 /** Zárt ajtó, amelynek megnézése nyom. */
 const DOOR_CLUES: Readonly<Record<string, ClueId>> = { back: 'backDoor' };
@@ -41,6 +42,8 @@ export class Interactor {
     origin.copy(from);
     direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     let nearest = Math.min(INTERACT.range, this.world.solid.raycast(origin, direction, INTERACT.range));
+    const reach = nearest;
+    this.target.print = undefined;
     if (extras) {
       const special = this.pickExtra(extras, nearest);
       if (special) return special;
@@ -68,6 +71,16 @@ export class Interactor {
     if (clue === undefined && door !== undefined) {
       const behind = DOOR_CLUES[door.id];
       if (behind !== undefined && !found.includes(behind)) clue = behind;
+    }
+    if (extras?.prints && door === undefined && (clue === undefined || clue === 'footprints')) {
+      // Hol éri a tekintet a havat; ami előtte áll, az takarja.
+      const t = (GROUND.level - origin.y) / direction.y;
+      const print = t > 0 && t < reach + INTERACT.targetMargin ? nearestPrint(extras.prints, origin.x + direction.x * t, origin.z + direction.z * t) : undefined;
+      if (print) {
+        this.target.print = print;
+        this.target.clue = this.target.door = undefined;
+        return this.target;
+      }
     }
     if (clue === undefined && door === undefined) return undefined;
     this.target.clue = clue;

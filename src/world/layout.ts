@@ -99,11 +99,14 @@ export function houseLayout(): HouseLayout {
 
 /** Az udvar tárgyai, amelyeknek neki lehet menni. */
 export function yardSolids(): { id: string; box: Box }[] {
-  const { shed: s, bench, well, block, feeder } = YARD_OBJECTS, y0 = GROUND.level;
+  const { shed: s, stack, bench, well, block, feeder } = YARD_OBJECTS, y0 = GROUND.level;
   const around = (p: { x: number; z: number }, w: number, d: number, height: number): Box =>
     ({ x0: p.x - w / 2, x1: p.x + w / 2, z0: p.z - d / 2, z1: p.z + d / 2, y0, y1: y0 + height });
   return [
-    { id: 'shed', box: { x0: s.x, x1: s.x + s.width, z0: s.z, z1: s.z + s.depth, y0, y1: y0 + s.back } },
+    // A zárt fele, a farakás a nyitott felében, és a szélső fal.
+    { id: 'shed', box: { x0: s.x, x1: s.x + s.room + 0.03, z0: s.z, z1: s.z + s.depth, y0, y1: y0 + s.back } },
+    { id: 'shed', box: { x0: s.x + s.room, x1: s.x + s.width, z0: s.z, z1: s.z + stack.depth, y0, y1: y0 + s.back } },
+    { id: 'shed', box: { x0: s.x + s.width - 0.12, x1: s.x + s.width, z0: s.z, z1: s.z + s.depth, y0, y1: y0 + s.back } },
     // A pad kelet felé néz, ezért a hossza a Z mentén fut.
     { id: 'bench', box: around(bench, bench.depth, bench.length, bench.height) },
     { id: 'well', box: around(well, well.size, well.size, well.post) },

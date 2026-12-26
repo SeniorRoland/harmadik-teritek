@@ -363,7 +363,15 @@ def cup_down():
     wood = norm(conv(tin, board(.2, [(180, 1, .035), (420, .6, .02)]))[:len(tin)], 1)
     return fade_out(small_room(.8 * thud_ + .42 * ring + .5 * wood, .3, .08)[:len(force)], .2)
 
+def ruler():
+    """Mérőléc a havon: rövid súrlódás, aztán halk, tompa koppanás."""
+    s = .9; k = t(s); rub = band(noise(s), 700, 5200)[:len(k)] * np.clip(k / .06, 0, 1) * np.exp(-((k - .16) / .13) ** 2)
+    force = np.zeros(len(k)); push(force, .34, .003, 1)
+    tap = norm(conv(force, board(.12, [(420, 1, .03), (980, .5, .015), (2300, .3, .008)]))[:len(k)], .6)
+    return fade_out(norm(rub, .5) + tap, .2)
+
 SOUNDS = {
+    'ruler': (ruler, .4),
     'doorbell': (doorbell, .7), 'phone_line': (phone_line, .5), 'phone_cut': (phone_cut, .5), 'carbide_hiss': (carbide_hiss, .4), 'cup_down': (cup_down, .6),
     'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),

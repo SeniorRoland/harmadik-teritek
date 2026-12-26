@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, CHAPTER2, FAMILY_PHOTO_ALIGN, KNOCK_JOLT, LIGHTMAP, MENU, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
+import { CAMERA, CHAPTER2, FAMILY_PHOTO_ALIGN, KNOCK_JOLT, LIGHTMAP, MEASURE, MENU, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { type Extras, Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
+import { type Found, PrintMeasure } from '../interact/PrintMeasure';
+import { Ruler } from '../interact/Ruler';
 import { createInspectMaterials } from '../interact/photoTextures';
 import { verticalFov } from '../player/fov';
 import { PlayerBody } from '../player/PlayerBody';
@@ -30,7 +32,7 @@ import { TEXTS } from '../story/chapter1/texts.hu';
 import { clueLog2 } from '../story/chapter2/clues';
 import { initialChapter2 } from '../story/chapter2/machine';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
-import { BEAT2_IDS, type Beat2Id, isChapter2, type Story2State } from '../story/chapter2/types';
+import { BEAT2_IDS, MEASURED, type Beat2Id, isChapter2, type Story2State } from '../story/chapter2/types';
 import { initialStory } from '../story/StoryMachine';
 import type { BeatId, StoryState } from '../story/types';
 import { Blackout } from '../ui/Blackout';
@@ -80,6 +82,8 @@ export class Game {
   readonly inspector = new Inspector(createInspectMaterials());
   readonly notebook = new Notebook();
   readonly align = new PhotoAlign();
+  readonly measure = new PrintMeasure();
+  private readonly ruler = new Ruler();
   readonly familyPhoto = new FamilyPhoto();
   readonly reflection = new WindowReflection();
   paused = true;
@@ -130,7 +134,7 @@ export class Game {
     story: () => this.story.state, sequence: () => this.story.sequence, steady: () => this.settings.reduceFlicker,
     send: (event) => this.story.send(event), finish: (id) => this.story.finish(id), lampOn: (room) => this.switchLamp(room), busy: (on) => this.setBlocking(on),
   });
-  private readonly extras: Extras = { things: new Set(), person: undefined };
+  private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
   private readonly blackout = new Blackout();
   private readonly menu = new Menu({
     hasSave: this.saved !== null, reached: this.saved && (this.saved.chapter === 2 || this.saved.story.beat === 'end') ? 2 : reachedChapter(), settings: this.settings, quality: () => this.quality,
@@ -151,7 +155,7 @@ export class Game {
   private fov = 60;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.scene.add(this.world.object, this.village.object, this.prologue.object, this.dust.object, this.audio.object, this.camera, this.body.object, this.reflection.glass);
+    this.scene.add(this.world.object, this.village.object, this.prologue.object, this.dust.object, this.audio.object, this.camera, this.body.object, this.reflection.glass, this.ruler.object);
     this.player.teleport(PLAYER.start.x, PLAYER.start.z);
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
@@ -352,6 +356,7 @@ export class Game {
     if (this.inspector.update(dt)) this.story.send({ type: 'clue:found', id: 'photo' });
 
     this.updateAlign(dt);
+    this.updateMeasure(dt);
 
     this.placeCamera();
     this.fadeFigure(dt);
@@ -370,10 +375,11 @@ export class Game {
     this.audio.reset();
     this.zones.reset();
     if (this.align.active) { this.align.cancel(); this.endAlign(); }
+    if (this.measure.active) { this.measure.cancel(); this.endMeasure(); }
     const { state } = this.story;
     if (isSecond(beat)) {
-      const from = isChapter2(state) ? state : initialChapter2();
-      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: false, coat: from.flags['coat'] === true || !['call', 'alone', 'doorbell', 'marci'].includes(beat) } });
+      const from = isChapter2(state) ? state : initialChapter2(), later = !['call', 'alone', 'doorbell', 'marci'].includes(beat);
+      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: later, coat: later || from.flags['coat'] === true } });
     } else this.story.start({ ...(isChapter2(state) ? initialStory() : state), beat, beatSeconds: 0, armedSeconds: 0 });
     this.syncPrologue();
   }
@@ -549,6 +555,26 @@ export class Game {
     this.syncTakeables();
   }
 
+  private startMeasure({ kind, print }: Found): void {
+    const { state } = this.story, other = kind === 'old' ? MEASURED.marci : MEASURED.old;
+    this.measure.open(print, kind, kind !== 'own' && state.flags[other] === true);
+    this.audio.play('ruler');
+    this.setBlocking(true);
+  }
+
+  /** A nyommérés egy lépése. Az összevetés pillanata a nyom. */
+  private updateMeasure(dt: number): void {
+    const { measure, input } = this;
+    if (!measure.active) return;
+    measure.slide(input.axis('KeyA', 'KeyD') * MEASURE.keySpeed * dt);
+    const event = measure.update(dt, this.subtitles.busy);
+    if (event === 'measured') { this.audio.play('ruler'); this.story.send({ type: 'print:measured', print: measure.kind }); }
+    if (event === 'compared') this.story.send({ type: 'clue:found', id: 'bootPrint' });
+    if (event === 'done') this.endMeasure();
+  }
+
+  private endMeasure(): void { this.setBlocking(false); }
+
   private begin(mode: StartMode): void {
     this.started = true;
     const save = mode === 'continue' ? this.saved : null;
@@ -587,6 +613,7 @@ export class Game {
 
   private look(dx: number, dy: number): void {
     if (this.notebook.isOpen || this.scripted) return;
+    if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
       return;
@@ -611,6 +638,8 @@ export class Game {
       if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
     } else if (this.align.active) {
       if (code === 'KeyE' && this.align.close()) this.endAlign();
+    } else if (this.measure.active) {
+      if (code === 'KeyE') this.measure.close();
     } else if (code === 'Tab') this.openNotebook();
     else if (code === 'KeyF') { if (this.story.state.clues.includes('photo')) this.openInspector('photo'); }
     else if (code === 'KeyE' || code === 'Mouse0') this.act();
@@ -619,6 +648,7 @@ export class Game {
   private act(): void {
     const door = this.target?.door, lamp = this.target?.lamp, second = isChapter2(this.story.state);
     if (this.target?.person) this.stage.talk();
+    else if (this.target?.print) this.startMeasure(this.target.print);
     else if (this.target?.thing) this.stage.use(this.target.thing);
     else if (lamp) {
       this.switchLamp(lamp);
@@ -697,7 +727,7 @@ export class Game {
 
   private readMove(): void {
     const { input, move } = this;
-    const free = !this.inspector.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen;
+    const free = !this.inspector.active && !this.measure.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen;
     move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
     move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
@@ -705,7 +735,7 @@ export class Game {
   }
 
   private aim(): void {
-    if (this.handsFull || this.scripted || this.stage.frozen || this.opening) { this.target = undefined; return; }
+    if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.opening) { this.target = undefined; return; }
     if (this.prologue.onSite) {
       const { prompt } = this.prologue;
       this.target = undefined;
@@ -715,7 +745,7 @@ export class Game {
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = this.target?.person ? 'action.talk' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
+    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
     this.hud.setTarget(this.target !== undefined, this.target && (TEXTS[word] ?? TEXTS2[word]));
   }
 
@@ -728,6 +758,7 @@ export class Game {
     if (!isChapter2(this.story.state)) return undefined;
     this.extras.things = this.stage.targets();
     this.extras.person = this.stage.person();
+    this.extras.prints = this.stage.prints();
     return this.extras;
   }
 
@@ -747,7 +778,9 @@ export class Game {
     if (this.prologue.seated) this.prologue.placeCamera(this.camera);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);
+    else if (this.measure.active) this.blendCamera(this.measure.blend, this.measure.camera, this.measure.pose, MEASURE.camera.verticalFovDeg);
     else this.blendCamera(this.align.blend, FAMILY_PHOTO_ALIGN.camera, PHOTO_POSE, FAMILY_PHOTO_ALIGN.verticalFovDeg);
+    this.ruler.update(this.measure, this.world.printMaterials.marci);
     this.familyPhoto.update(this.align, this.camera);
     if (closing) this.inspector.hold(this.camera, closing.photoUp, closing.photoBeside);
     else if (this.opening?.photo) this.inspector.hold(this.camera, 1 - THREE.MathUtils.smoothstep(this.opening.time, CHAPTER2.open.photoDown, CHAPTER2.open.photoDown + CHAPTER2.open.photoTime), 0);
@@ -756,7 +789,7 @@ export class Game {
   /** Dani teste csak akkor látszik, amikor a kamera a szemében van. */
   private moveBody(delta: number): void {
     const { body, player, world } = this;
-    body.object.visible = this.started && !this.prologue.seated && !this.closing && !this.ended && !this.align.active && this.align.blend === 0;
+    body.object.visible = this.started && !this.prologue.seated && !this.closing && !this.ended && !this.align.active && this.align.blend === 0 && !this.measure.active;
     if (body.object.visible) body.update(Math.min(delta, PHYSICS.maxFrameDelta), player, this.camera.position, this.yaw, this.pitch, world.probes, world.shownLamps());
   }
 

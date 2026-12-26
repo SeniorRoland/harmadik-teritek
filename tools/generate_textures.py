@@ -274,15 +274,26 @@ def frost():
 
 
 def footprint():
-    """Jobb-bal lábra egyforma bakancsnyom a hóban: sötétebb mélyedés, bordázott talp, feltúrt perem."""
+    """Bordázott csizmanyom a hóban, feltúrt peremmel. Balra a jobb láb, jobbra a bal: annak a sarkából hiányzik egy darab."""
+    wobble = noise(16, octaves=3)[::4, ::4] * 0.03
+    pair = [boot(wobble, False), boot(wobble, True)]
+    for i, kind in enumerate(('color', 'normal')):
+        data = np.concatenate([p[i] for p in pair], axis=1)
+        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_{kind}.webp', quality=92, method=6)
+    print('footprint')
+
+
+def boot(wobble, left):
     n = 256
     y, x = np.mgrid[0:n, 0:n] / n
     # A kép teteje a cipő orra. A valós méret: szélesség × 1,6 és hossz × 1,25.
     u, v = (x - 0.5) * 1.6, (y - 0.5) * 1.25
     half = 0.40 + 0.10 * smooth(0.1, -0.25, v) - 0.13 * np.exp(-((v - 0.08) / 0.12) ** 2)
     end = np.sqrt(np.clip(1 - (np.abs(v) / 0.5) ** 4, 0, 1))
-    d = half * end - np.abs(u)  # pozitív a talpon belül
-    wobble = noise(16, octaves=3)[::4, ::4] * 0.03
+    d = half * end - np.abs(u) - 1.5 * np.clip(np.abs(v) - 0.49, 0, 1)  # pozitív a talpon belül
+    if left:
+        # Csorba a bal sarok külső felén: ott a hó magasan marad, éles, szabálytalan széllel.
+        d = np.minimum(d, 1.2 * np.maximum(u + 0.13 + 0.25 * (v - 0.385), np.abs(v - 0.385) - 0.065))
     inside = smooth(-0.02, 0.07, d + wobble - 0.015)
     rim = np.exp(-((d + 0.05) / 0.045) ** 2)
     ribs = 0.5 + 0.5 * np.sin(v * 2 * np.pi * 13)
@@ -294,10 +305,7 @@ def footprint():
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     shade = np.clip(0.80 - 0.42 * inside + 0.16 * ribs + 0.12 * rim, 0, 1)
     alpha = np.clip(inside + rim * 0.6, 0, 1) * smooth(0, 0.06, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
-    color = np.dstack([shade * 0.86, shade * 0.92, shade, alpha])
-    for kind, data in (('color', color), ('normal', normal * 0.5 + 0.5)):
-        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_{kind}.webp', quality=92, method=6)
-    print('footprint')
+    return np.dstack([shade * 0.86, shade * 0.92, shade, alpha]), normal * 0.5 + 0.5
 
 
 def footprint_dani():

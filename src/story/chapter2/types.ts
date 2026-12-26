@@ -14,6 +14,10 @@ export interface Story2State extends StoryBase<Beat2Id, AnyClueId> {
   asked: string[];
 }
 
+/** Kinek a nyoma: a délutáni látogatóé, Marci bácsi friss nyoma, vagy Danié. */
+export type PrintKind = 'old' | 'marci' | 'own';
+export const MEASURED: Readonly<Record<PrintKind, string>> = { old: 'measuredOld', marci: 'measuredMarci', own: 'measuredOwn' };
+
 export type Story2Event = CommonEvent
   | { type: 'clue:found'; id: AnyClueId }
   | { type: 'phone:used' }
@@ -23,6 +27,8 @@ export type Story2Event = CommonEvent
   | { type: 'visitor:atDoor' }
   /** Kint összetalálkoztak, vagy nyitott ajtónál érkezett: nem csenget. */
   | { type: 'visitor:met' }
+  /** Megmért egy lábnyomot. */
+  | { type: 'print:measured'; print: PrintKind }
   /** Dani felvette a kabátját. */
   | { type: 'coat:taken' }
   /** A válasz végén. */

@@ -1,4 +1,4 @@
-import { DECOR, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD } from '../config';
+import { DECOR, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
 import { bathShelfBoards } from './decor/layout';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
@@ -140,12 +140,16 @@ export const familyPhotoBox = (): Box => centered(PLACEMENTS.familyPhoto, turned
 export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(SMALL_PROPS.cellarHook));
 
 /** A 2. fejezet megnézhető tárgyai. */
-export type ThingId = 'phone' | 'cup' | 'bejgli' | 'coat';
+export type ThingId = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
 export function thingTargets(): { thing: ThingId; box: Box }[] {
   const of = (model: ModelId) => propBoxes().find((p) => p.model === model)!.box, r = DECOR.cakePlate.radius * 2;
+  const { shed: s, stack, well: w } = YARD_OBJECTS, y = GROUND.level;
   return [
     { thing: 'phone' as const, box: of('telephone') }, { thing: 'coat' as const, box: of('winterCoat') }, { thing: 'cup' as const, box: around([of('mug')]) },
     { thing: 'bejgli' as const, box: standing(PLACEMENTS.cakePlate, [r, 0.03, r]) },
+    // A fásszín nyílása a farakás fölött: elölről bele lehet nézni, a szög a hátfalon van.
+    { thing: 'woodshed' as const, box: { x0: s.x + s.room + 0.1, x1: s.x + s.width - 0.1, y0: y + stack.height, y1: y + s.front - 0.15, z0: s.z, z1: s.z + stack.depth + 0.05 } },
+    { thing: 'well' as const, box: standing({ x: w.x, y: y + 0.3, z: w.z }, [w.size, 1.3, w.size]) },
   ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
 }
 

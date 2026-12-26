@@ -141,8 +141,8 @@ test.describe('M9: a 2. fejezet váza', () => {
     const arrived = (await state(page) as any).bootPrints;
     expect(arrived).toBeGreaterThan(20);
     await page.evaluate(() => (window as any).__game.teleport(8.2, 2.6, 0));
-    for (let i = 0; i < 60 && (await figure(page)).phase !== 'yard'; i++) await advance(page, 0.5);
-    expect((await figure(page)).phase).toBe('yard');
+    for (let i = 0; i < 60 && (await figure(page)).z < 11.5; i++) await advance(page, 0.5);
+    expect((await figure(page)).phase).toBe('toShed');
     expect((await state(page) as any).bootPrints).toBeGreaterThan(arrived);
     expect(errors).toEqual([]);
   });
@@ -247,8 +247,8 @@ test.describe('M9: a 2. fejezet váza', () => {
     expect(await state(page)).toMatchObject({ coat: true });
     await shot(page, '10-ures-fogas');
     await page.evaluate(() => (window as any).__game.teleport(6.6, 7.4, 0));
-    for (let i = 0; i < 80 && (await figure(page)).phase !== 'yard'; i++) await advance(page, 0.5);
-    expect((await figure(page)).phase).toBe('yard');
+    for (let i = 0; i < 80 && (await figure(page)).z < 11.5; i++) await advance(page, 0.5);
+    expect((await figure(page)).phase).toBe('toShed');
     expect(errors).toEqual([]);
   });
 
