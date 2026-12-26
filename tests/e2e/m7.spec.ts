@@ -115,7 +115,7 @@ test.describe('M7: menü és beállítások', () => {
     await until('knock', 90);
     await until('aftermath', 40);
     await page.evaluate(() => (window as any).__game.teleport(2.2, 7.9, 2.6));
-    await until('reflection', 5);
+    await until('reflection', 12);
     await advanceTo(page, T.end - 1);
     await expect(page.getByRole('heading', { name: '1. fejezet: A harmadik teríték' })).toBeVisible();
     await page.evaluate(() => (window as any).__game.advance(2));

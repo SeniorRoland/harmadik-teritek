@@ -3,15 +3,19 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOG, HOUSE, LAMP_MODEL, LIGHTS } from '../config';
+import { MODELS, type ModelAsset } from '../core/assetManifest';
+import { fitModel } from './fitModel';
 import { showBulbs } from './bulbs';
 import { boxesGeometry } from './boxes';
 import { bounds, flatten, type Part } from './openings';
 import { RoomMaterials } from './RoomMaterials';
 
-const { lamp } = LIGHTS;
-const ALL = [{ ...lamp, width: LAMP_MODEL.width }, ...LIGHTS.static.map((l) => ({ ...l, width: LAMP_MODEL.smallWidth }))];
+const { lamp, wall } = LIGHTS;
+/** A mennyezetről lógó, csak a fénytérképen világító lámpák. A fürdőé a falon van. */
+const CEILING = LIGHTS.static.filter((l) => l.room !== wall.room);
+const HANGING = [{ ...lamp, width: LAMP_MODEL.width }, ...CEILING.map((l) => ({ ...l, width: LAMP_MODEL.smallWidth }))];
 /** Azok a helyiségek, amelyekben lámpa van. */
-export const LAMP_ROOMS: readonly string[] = ALL.map((l) => l.room);
+export const LAMP_ROOMS: readonly string[] = [...HANGING.map((l) => l.room), wall.room];
 
 type PieceName = 'bulb' | 'inside' | 'body';
 
@@ -27,10 +31,13 @@ export class Lamps {
   private readonly mounts: { room: string; y: number; width: number; group: Group }[];
   private glows: { room: string; material: MeshStandardMaterial; strength: number }[] = [];
   private lit: ReadonlySet<string> = new Set();
+  /** Mennyire ég most minden felkapcsolt lámpa, 0..1. */
+  private level = 1;
+  private readonly wallMount = new Group();
 
   constructor() {
     this.object.name = 'lamps';
-    this.mounts = ALL.map(({ room, x, y, z, width }) => {
+    this.mounts = HANGING.map(({ room, x, y, z, width }) => {
       const group = new Group(), half = width / 2;
       group.name = `lamp:${room}`;
       group.position.set(x, 0, z);
@@ -45,6 +52,7 @@ export class Lamps {
       this.object.add(group);
       return { room, y, width, group };
     });
+    this.addWallLamp();
     const light = new SpotLight(lamp.color, lamp.intensity, lamp.distance, MathUtils.degToRad(lamp.angleDeg), lamp.penumbra);
     light.position.set(lamp.x, lamp.y, lamp.z);
     light.target.position.set(lamp.x, 0, lamp.z);
@@ -66,7 +74,7 @@ export class Lamps {
     const top = (box.max.y - box.min.y) * unit;
     const pieces = parts.flatMap(pieceOf);
     const shapes = new Map<string, BufferGeometry[]>();
-    this.glows = [];
+    this.glows = this.glows.filter((g) => g.room === wall.room);
     for (const { room, y, width, group } of this.mounts) {
       const old = group.getObjectByName('placeholder') as Mesh;
       group.remove(old);
@@ -85,6 +93,49 @@ export class Lamps {
     }
     for (const p of [...parts, ...pieces]) p.geometry.dispose();
     this.show(this.lit);
+  }
+
+  /** A fali lámpa helye és szürke doboza. A csoport eleje a szoba felé néz, a háta a falon van. */
+  private addWallLamp(): void {
+    const [w, h, d] = MODELS.wallLamp.size, mount = this.wallMount;
+    mount.name = `lamp:${wall.room}`;
+    mount.position.set(wall.x, wall.y, wall.z);
+    mount.rotation.y = MathUtils.degToRad(wall.yaw);
+    mount.add(new Mesh(boxesGeometry([{ x0: -w / 2, x1: w / 2, y0: -h / 2, y1: h / 2, z0: 0, z1: d }]), new MeshStandardMaterial({ color: 0x858585, roughness: 0.6 })));
+    this.glowWall();
+    this.object.add(mount);
+  }
+
+  /** A fali lámpa modellje. Ha van benne izzónak, búrának vagy üvegnek nevezett rész, csak az világít, különben az egész. */
+  attachWall(model: Object3D): void {
+    const { size, front = 0 }: ModelAsset = MODELS.wallLamp, mount = this.wallMount;
+    for (const old of [...mount.children]) {
+      mount.remove(old);
+      if (old instanceof Mesh) { old.geometry.dispose(); (old.material as MeshStandardMaterial).dispose(); }
+    }
+    this.glows = this.glows.filter((g) => g.room !== wall.room);
+    const fitted = fitModel(model, size, front);
+    fitted.position.set(0, -size[1] / 2, size[2] / 2);
+    mount.add(fitted);
+    this.glowWall();
+    this.show(this.lit);
+  }
+
+  private glowWall(): void {
+    const all: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
+    this.wallMount.traverse((o) => { if (o instanceof Mesh) all.push(o as Mesh<BufferGeometry, MeshStandardMaterial>); });
+    const shining = all.filter((m) => /bulb|glass|shade|globe|emiss|light/i.test(`${m.name} ${m.material.name}`));
+    for (const m of all) {
+      m.material = m.material.clone();
+      m.receiveShadow = true;
+      this.materials.track(wall.room, m.material);
+      m.material.emissive.set(0);
+      if (shining.length && !shining.includes(m)) continue;
+      m.material.emissive.set(lamp.color);
+      m.material.emissiveMap = m.material.map;
+      m.material.emissiveIntensity = 0;
+      this.glows.push({ room: wall.room, material: m.material, strength: wall.glow });
+    }
   }
 
   private material(room: string, piece: PieceName, source: MeshStandardMaterial): MeshStandardMaterial {
@@ -108,10 +159,16 @@ export class Lamps {
   /** A felsorolt helyiségek lámpája ég. A fény nem tűnik el, csak nullára csökken, így nem kell új árnyalóprogram. */
   show(lit: ReadonlySet<string>): void {
     this.lit = lit;
-    showBulbs(lit);
+    showBulbs(lit, this.level);
     this.shaft.visible = lit.has(lamp.room);
-    this.light.intensity = lit.has(lamp.room) ? lamp.intensity : 0;
-    for (const { room, material, strength } of this.glows) material.emissiveIntensity = lit.has(room) ? strength : 0;
+    this.light.intensity = lit.has(lamp.room) ? lamp.intensity * this.level : 0;
+    for (const { room, material, strength } of this.glows) material.emissiveIntensity = lit.has(room) ? strength * this.level : 0;
+  }
+
+  /** A koppanásra elhalványul minden égő lámpa. */
+  setLevel(level: number): void {
+    this.level = level;
+    this.show(this.lit);
   }
 
   setEnvironment(room: string, map: Texture): void { this.materials.setEnvironment(room, map); }
@@ -141,7 +198,7 @@ function createShaft(): Mesh {
 /** A mennyezeti lámpák ernyői a fénytérképhez: a fémernyő nem engedi át felfelé a fényt. */
 export function lampShades(): BufferGeometry {
   const { smallWidth: w, bulbCenter, shadeBottom, shadeTop, neckRadius } = LAMP_MODEL;
-  return mergeGeometries(LIGHTS.static.flatMap(({ x, y, z }) => {
+  return mergeGeometries(CEILING.flatMap(({ x, y, z }) => {
     const bottom = y + (shadeBottom - bulbCenter) * w, top = y + (shadeTop - bulbCenter) * w;
     return [
       new CylinderGeometry(neckRadius * w, w / 2, top - bottom, 24, 1, true).translate(x, (top + bottom) / 2, z),

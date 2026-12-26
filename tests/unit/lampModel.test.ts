@@ -2,10 +2,11 @@ import { Box3, BufferGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBa
 import { describe, expect, it } from 'vitest';
 import { HOUSE, LAMP_MODEL, LIGHTS } from '../../src/config';
 import { MODELS } from '../../src/core/assetManifest';
-import { lampShades, LAMP_ROOMS } from '../../src/world/Lamps';
+import { lampShades } from '../../src/world/Lamps';
 import { World } from '../../src/world/World';
 
-const ALL = [LIGHTS.lamp, ...LIGHTS.static];
+const HANGING = LIGHTS.static.filter((l) => l.room !== 'bath');
+const ALL = [LIGHTS.lamp, ...HANGING], ROOMS = ALL.map((l) => l.room);
 /** A valódi modell arányai: izzó, kétrétegű ernyő, foglalat, zsinór és rózsa, eltolt középponttal. */
 function raw(): Group {
   const metal = new MeshStandardMaterial({ map: new Texture(), emissive: 0xffffff, emissiveMap: new Texture() });
@@ -29,13 +30,13 @@ const material = (m: Mesh) => m.material as MeshStandardMaterial;
 
 describe('lámpamodell', () => {
   it('minden lámpához tartozik egy darab a listában', () => {
-    expect(MODELS.lamp.count).toBe(LAMP_ROOMS.length);
+    expect(MODELS.lamp.count).toBe(ROOMS.length);
   });
   it('a modell nélkül szürke doboz lóg a helyén, a modell leváltja', () => {
     const world = new World();
-    expect(LAMP_ROOMS.every((r) => named(world, r, 'placeholder'))).toBe(true);
+    expect(ROOMS.every((r) => named(world, r, 'placeholder'))).toBe(true);
     world.lamps.attach(raw());
-    expect(LAMP_ROOMS.some((r) => named(world, r, 'placeholder'))).toBe(false);
+    expect(ROOMS.some((r) => named(world, r, 'placeholder'))).toBe(false);
   });
   it.each(ALL)('$room: a mennyezettől lóg, az izzója a fény helyén van, és nem torzul', (l) => {
     const world = new World();
@@ -65,11 +66,11 @@ describe('lámpamodell', () => {
   it('nem vet árnyékot, mert a fény az ernyőn belül van, de árnyék eshet rá', () => {
     const world = new World();
     world.lamps.attach(raw());
-    for (const r of LAMP_ROOMS) for (const m of meshes(world, r)) expect([m.castShadow, m.receiveShadow]).toEqual([false, true]);
+    for (const r of ROOMS) for (const m of meshes(world, r)) expect([m.castShadow, m.receiveShadow]).toEqual([false, true]);
   });
   it('a fénytérképen az ernyő felfelé eltakarja az izzót, lefelé nem', () => {
     const shades = new Mesh(lampShades(), new MeshBasicMaterial({ side: DoubleSide }));
-    for (const l of LIGHTS.static) for (const [dir, hit] of [[[0, 1, 0], 1], [[1, 0.6, 0], 1], [[0, 0.3, -1], 1], [[0, -1, 0], 0], [[1, -0.5, 0], 0]] as const) {
+    for (const l of HANGING) for (const [dir, hit] of [[[0, 1, 0], 1], [[1, 0.6, 0], 1], [[0, 0.3, -1], 1], [[0, -1, 0], 0], [[1, -0.5, 0], 0]] as const) {
       const ray = new Raycaster(new Vector3(l.x, l.y, l.z), new Vector3(...dir).normalize(), 0, 0.5);
       expect(ray.intersectObject(shades).length > 0, `${l.room} ${dir}`).toBe(hit === 1);
     }

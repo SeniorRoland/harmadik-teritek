@@ -51,6 +51,8 @@ export const TEXTS: Readonly<Record<string, string>> = {
 
   'knock.dani': '…Papa?',
   'knock.caption': '[Három koppanás a padló alól]',
+  'window.figure': 'Valaki áll az ablaknál.',
+  'window.him': 'Ő az. A képről.',
   'reflection.dani': 'Ez… én vagyok.',
 
   'action.getOut': 'Kiszáll',

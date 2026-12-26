@@ -150,15 +150,26 @@ describe('hangrendező', () => {
     expect([inside.out.loops.wind_in, inside.out.loops.wind_out]).toEqual([1, 0]);
     expect([outside.out.loops.wind_in, outside.out.loops.wind_out]).toEqual([0, 1]);
   });
-  it('a három koppanás a padló alól, 0,9 mp-es ritmusban szól; másodszor gyengébben', () => {
+  it('a három koppanás a padló alól, 0,9 mp-es ritmusban szól; másodszor erősebben, és a padló is dübörög', () => {
     const s = scene(6, 6);
     s.director.effect('firstKnocks');
     s.director.effect('secondKnocks');
-    expect(s.out.names()).toEqual(Array(6).fill('knock_pipe'));
-    const [a, b, c, d] = s.out.played.map(([, o]) => o);
+    const of = (id: SoundId) => s.out.played.filter(([n]) => n === id).map(([, o]) => o);
+    const [a, b, c, d] = of('knock_pipe');
+    expect(of('knock_pipe')).toHaveLength(6);
+    expect(of('knock_boom').map((o) => o.delay)).toEqual([0, 0.9, 1.8, 0, 0.9, 1.8]);
+    expect(of('knock_boom').every((o) => o.at === PLACEMENTS.knockSource)).toBe(true);
+    expect(of('glass_rattle')).toHaveLength(2);
     expect([a!.delay, b!.delay, c!.delay]).toEqual([0, 0.9, 1.8]);
     expect(a!.at).toMatchObject(PLACEMENTS.knockSource);
-    expect(d!.volume! / a!.volume!).toBeCloseTo(KNOCK_TIMELINE.secondKnockGain);
+    expect(d!.volume!).toBeGreaterThan(a!.volume!);
+    expect(d!.volume!).toBe(KNOCK_TIMELINE.secondKnockGain);
+  });
+  it('a jég reccsenése az ablaktól szól', () => {
+    const s = scene(6, 6);
+    s.director.effect('iceCrack');
+    expect(s.out.played[0]![0]).toBe('ice_crack');
+    expect(s.out.played[0]![1].at).toMatchObject({ x: 2.5, z: 9 });
   });
   it('a jelenetben elhallgat a rádió és a környezet, a végén csak a környezet tér vissza', () => {
     const s = scene(6, 6);

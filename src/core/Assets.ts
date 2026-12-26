@@ -49,6 +49,9 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const { file } = MODELS.lamp, model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
     if (model) world.lamps.attach(model);
   })(), (async () => {
+    const { file } = MODELS.wallLamp, model = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
+    if (model) world.lamps.attachWall(model);
+  })(), (async () => {
     const map = await texture('textures/frost.webp');
     if (!map) return;
     map.colorSpace = SRGBColorSpace;

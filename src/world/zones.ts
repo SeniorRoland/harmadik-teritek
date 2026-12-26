@@ -1,6 +1,6 @@
 import { HOUSE, PLAYER, REFLECTION, ROOMS, WINDOWS, ZONES } from '../config';
 
-export type Zone = 'house' | 'livingWindow' | 'behindHouse';
+export type Zone = 'house' | 'living' | 'livingWindow' | 'behindHouse';
 
 const living = ROOMS.find((r) => r.id === 'living')!;
 const livingWindow = WINDOWS.find((w) => w.id === 'living')!;
@@ -8,6 +8,7 @@ const OUT = HOUSE.outerWall / 2 + PLAYER.capsuleRadius;
 
 const TESTS: Readonly<Record<Zone, (x: number, z: number) => boolean>> = {
   house: (x, z) => x > 0 && x < HOUSE.width && z > 0 && z < HOUSE.depth - OUT,
+  living: (x, z) => x > living.x0 && x < living.x1 && z > living.z0 && z < living.z1,
   livingWindow: (x, z) => x < living.x1 && z > living.z0 && z < living.z1
     && Math.hypot(x - livingWindow.x, z - livingWindow.z) < REFLECTION.triggerDistance,
   behindHouse: (x, z) => x > 0 && x < HOUSE.width && z < -OUT && z > -OUT - ZONES.behindHouseDepth,

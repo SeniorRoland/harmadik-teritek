@@ -1,5 +1,5 @@
 import type { Vector3Like } from 'three';
-import { AUDIO, KNOCK_TIMELINE as T, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES } from '../config';
+import { AUDIO, KNOCK_TIMELINE as T, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES, WINDOWS } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { CarPose, PrologueEffect } from '../sequences/Prologue';
 import type { SequenceEffect } from '../sequences/Sequencer';
@@ -23,6 +23,8 @@ export interface SoundOutput {
 
 const { knockSource, table, photo, familyPhoto } = PLACEMENTS;
 const DOOR_HEIGHT = 1;
+const living = WINDOWS.find((w) => w.id === 'living')!;
+const WINDOW: Vector3Like = { x: living.x, y: living.sill + living.height / 2, z: living.z };
 
 /** Az elakadást segítő hangok: ajtó nyikorgása, keret koccanása (SPEC 5). */
 const HINTS: Readonly<Partial<Record<ClueId, { id: SoundId; at: Vector3Like }>>> = {
@@ -112,9 +114,10 @@ export class SoundDirector {
         out.setGroup('ambient', 0, T.silenceFade);
         out.play('breath');
         break;
-      case 'firstKnocks': this.knock(1); break;
+      case 'firstKnocks': this.knock(T.firstKnockGain); break;
       case 'secondKnocks': this.knock(T.secondKnockGain); break;
       case 'ambientReturn': out.setGroup('ambient', 1, T.ambientReturnTime); break;
+      case 'iceCrack': out.play('ice_crack', { at: WINDOW }); break;
       case 'lastKnock': out.play('knock_pipe', { at: knockSource, volume: REFLECTION.knockGain }); break;
       case 'cutToBlack': out.setGroup('ambient', 0, REFLECTION.silenceTime); break;
       case 'reflectionStart': case 'fireFlare': case 'dust': break;
@@ -123,7 +126,13 @@ export class SoundDirector {
 
   /** A ritmus kötött, ezért egyszerre ütemezzük mindhárom ütést. */
   private knock(volume: number): void {
-    for (let i = 0; i < T.knockCount; i++) this.out.play('knock_pipe', { at: knockSource, volume, delay: i * T.knockInterval });
+    for (let i = 0; i < T.knockCount; i++) {
+      const delay = i * T.knockInterval;
+      this.out.play('knock_pipe', { at: knockSource, volume, delay });
+      this.out.play('knock_boom', { at: knockSource, volume, delay });
+    }
+    // A csörgés hossza lefedi mindhárom ütést.
+    this.out.play('glass_rattle', { at: { x: table.x, y: 0.8, z: table.z }, volume: volume * T.rattleGain });
   }
 
   private playDoor(id: SoundId, door: Door): void {

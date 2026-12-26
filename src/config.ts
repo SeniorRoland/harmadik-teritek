@@ -67,7 +67,7 @@ export const ROOMS: readonly Room[] = [
   { id: 'pantry', name: 'Kamra', x0: 3, x1: 5, z0: 0, z1: 3, accessible: true },
   { id: 'bedroom', name: 'Háló', x0: 7, x1: 12, z0: 4, z1: 9, accessible: true },
   { id: 'study', name: 'Dolgozószoba', x0: 0, x1: 3, z0: 0, z1: 3, accessible: false },
-  { id: 'bath', name: 'Fürdő', x0: 9, x1: 12, z0: 0, z1: 4, accessible: false },
+  { id: 'bath', name: 'Fürdő', x0: 9, x1: 12, z0: 0, z1: 4, accessible: true },
 ];
 
 export interface DoorDef {
@@ -97,7 +97,7 @@ export const DOORS: readonly DoorDef[] = [
   { id: 'kitchen-pantry', x: 5, z: 1.5, wall: 'z', width: 0.9, height: 2.05, state: 'closed', hinge: 'max', swing: 1 },
   { id: 'back', x: 7, z: 0, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
   { id: 'study', x: 1.5, z: 3, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: -1 },
-  { id: 'bath', x: 9, z: 2, wall: 'z', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
+  { id: 'bath', x: 9, z: 2, wall: 'z', width: 0.9, height: 2.05, state: 'closed', hinge: 'min', swing: 1 },
   { id: 'cellar', x: 4, z: 0.1, wall: 'x', width: 0.9, height: 2.05, state: 'locked', hinge: 'min', swing: 1 },
 ];
 
@@ -125,6 +125,7 @@ export const SWITCHES = [
   { room: 'kitchen', x: 6.68, z: 3.94, yaw: 180 },
   { room: 'bedroom', x: 7.06, z: 5.85, yaw: 90 },
   { room: 'pantry', x: 4.94, z: 0.84, yaw: -90 },
+  { room: 'bath', x: 9.06, z: 2.65, yaw: 90 },
 ] as const;
 
 /** Az ajtótok ennyivel áll ki a falból. A bejárati modellben a lap és a tok egy háló, itt válik ketté (a modell méreteivel). */
@@ -174,8 +175,22 @@ export const PLACEMENTS = {
   bed: { x: 11.29, y: 0, z: 5.08 },
   bedroomDresser: { x: 11.7, y: 0, z: 7.35 },
   bedroomArmchair: { x: 7.62, y: 0, z: 8.2 },
+  washbasin: { x: 11.545, y: 0, z: 2.0 },
+  bathroomMirror: { x: 11.789, y: 1.5, z: 2.0 },
+  toilet: { x: 11.495, y: 0, z: 0.8 },
+  showerTray: { x: 11.35, y: 0, z: 3.49 },
+  showerHead: { x: 11.495, y: 1.5, z: 3.49 },
   coatRack: { x: 6.85, y: 1.7, z: 5.2 },
   knockSource: { x: 4.0, y: -1.8, z: 1.5 },
+} as const;
+
+/**
+ * A fürdő tükre vak: Dani arca nem látszhat benne, mert az a záró fordulat (SPEC 8.2). Foltos üveg, benne egy elmosódott alak.
+ * A `depth` az üveg mélysége a keret hátától. A méret szélesség és magasság, a fej és a váll sugara méterben, az alak a szemhez képest.
+ */
+export const BATH_MIRROR = {
+  size: [0.535, 0.617], depth: 0.0175, color: 0x8f9290, roughness: 0.34,
+  head: [0.115, 0.155], shoulders: { drop: 0.47, radius: [0.27, 0.3] }, soft: 0.55, darkness: 0.86, tarnish: 0x2b241b,
 } as const;
 
 /** Egy teríték a tányér közepétől, az ott ülő felől nézve: jobbra és előre. */
@@ -390,7 +405,7 @@ export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, snow: 3, wood: 1, b
 export const LIGHTMAP = {
   size: 2048, padding: 4, range: 2, groundMargin: 3,
   /** Alapréteg (hold, ég, tűz) és lámpánként egy: `textures/lightmap_<név>_<réteg>.webp`. Az udvarra csak az ablakos szobák világítanak ki. */
-  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry'], ground: ['base', 'living', 'bedroom'] },
+  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry', 'bath'], ground: ['base', 'living', 'bedroom'] },
   /** Derengés a sötét helyiségekben, a térkép egységében. */
   fill: [0.0105, 0.0112, 0.014],
 } as const;
@@ -405,11 +420,15 @@ export const LIGHTS = {
     { room: 'hall', x: 6, y: 2.35, z: 6.6, intensity: 3 },
     { room: 'bedroom', x: 9.6, y: 2.35, z: 6.4, intensity: 9 },
     { room: 'pantry', x: 4, y: 2.35, z: 1.6, intensity: 1.3 },
+    /** Fali lámpa a fürdő tükre fölött: a fényforrás jóval a búra előtt van, különben kiégne mögötte a fal. */
+    { room: 'bath', x: 11.2, y: 2.1, z: 2.0, intensity: 2.6 },
   ],
   /** A karácsonyfa égősora a hálóban. Mindig ég, az alaprétegen van. */
   tree: { room: 'bedroom', x: 11.0, y: 1.05, z: 7.95, color: 0xffa552, intensity: 0.9 },
   /** A mennyezeti izzó közvetlen fénye a bútorokon: a fénytérkép csak a falakat világítja. `near`: ennél közelebb már nem erősebb. */
   bulb: { strength: 1, near: 0.6 },
+  /** A fali lámpa helye a falon, a háta közepe. */
+  wall: { room: 'bath', x: 11.8, y: 2.02, z: 2.0, yaw: -90, glow: 2.2 },
   /** A játék elején égő lámpák. */
   litAtStart: ['living', 'hall'],
   /** Az izzó és az ernyő belsejének izzása. */
@@ -535,10 +554,16 @@ export const RUMBLE = { duration: 6, glassRattle: 0.8 } as const;
 /** Egy felirat ideje: alap + karakterenként. */
 export const SUBTITLE = { baseTime: 1.5, perCharacter: 0.06 } as const;
 
+/** A ház válasza egy koppanásra: a kamera megrándul, a lámpák elhalványulnak. `decay`: a lecsengés gyorsasága. */
+export const KNOCK_JOLT = { decay: 6.5, rise: 0.02, pitchDeg: 0.75, drop: 0.014, frequency: 58, dim: 0.65 } as const;
+
+/** 8.2 előtt: a jég reccsenése a nappali ablakához hív. Másodpercek; a `line` és a `look` a reccsenéstől, illetve a mondattól számít. */
+export const WINDOW_CALL = { delay: 2.5, line: 1.6, repeat: 25, look: 2.6, figureFade: 1.2 } as const;
+
 /** 8.1 jelenet, másodpercben a kezdetétől. */
 export const KNOCK_TIMELINE = {
   radioCrackle: 0, radioOff: 2.5, ambientDuck: 2.5, ambientDuckTime: 4, ambientLevel: 0.3,
-  silence: 7, silenceFade: 0.6, firstKnocks: 9, knockCount: 3, knockInterval: 0.9, secondKnocks: 14.5, secondKnockGain: 0.7,
+  silence: 7, silenceFade: 0.6, firstKnocks: 9, knockCount: 3, knockInterval: 0.9, secondKnocks: 14.5, firstKnockGain: 0.8, secondKnockGain: 1, rattleGain: 0.3,
   dust: 17, daniLine: 19, ambientReturn: 22, ambientReturnTime: 8, end: 30,
 } as const;
 
@@ -577,6 +602,8 @@ export const REFLECTION = {
   flare: { rise: 0.5, fall: 2.5, peak: 2.2, rest: 1.35 },
   /** A kézben tartott fénykép a kamera előtt: félig felemelve, majd az arc mellett. */
   photo: { distance: 0.36, hidden: { x: -0.08, y: -0.22 }, low: { x: -0.08, y: -0.12 }, beside: { x: -0.103, y: 0.008 }, tiltDeg: 4 },
+  /** Az alak az ablakban, mielőtt kiderül, hogy Dani tükörképe: ennyivel áll az üveg mögött, és ennyire takar. */
+  figure: { depth: 1.1, reach: 0.5, cover: 0.9, strength: 0.018, body: { radius: [0.29, 0.14], top: -0.45, bottom: -1.62, color: 0x0c0d10 } },
   /** A koppanás hangereje: távoli. */
   knockGain: 0.45, silenceTime: 0.4,
 } as const;
@@ -604,8 +631,8 @@ export const MINERS_PHOTO = {
 
 /** 8.2 jelenet, másodpercben a kezdetétől. A mondat után két másodperc csend, aztán egyetlen koppanás. */
 export const REFLECTION_TIMELINE = {
-  photoUp: 0.4, photoUpTime: 1.2, room: 1, roomTime: 2, flare: 4, faceTime: 1.8,
-  photoBeside: 7.5, photoBesideTime: 1.6, line: 11, knock: 15.4, black: 17.4, title: 18.4, end: 23,
+  photoUp: 0.4, photoUpTime: 1.2, him: 1.8, room: 1, roomTime: 2, flare: 5.2, faceTime: 1.8,
+  photoBeside: 8.7, photoBesideTime: 1.6, line: 12.2, knock: 16.6, black: 18.6, title: 19.6, end: 24.2,
 } as const;
 
 export const AUDIO = {
@@ -614,7 +641,7 @@ export const AUDIO = {
   occlusionInterval: 0.1,
   /** Ebben a magasságban vizsgáljuk a takarást: a bútorok fölött, az ajtók szemöldöke alatt. */
   occlusionHeight: 1.5,
-  tileRooms: ['kitchen', 'pantry'],
+  tileRooms: ['kitchen', 'pantry', 'bath'],
   windFade: 1.2, groupFade: 0.2,
   crouchStepVolume: 0.45, fastStepVolume: 1.4,
   /** A lépéshangok magassága legfeljebb ennyivel tér el, hogy ne legyenek egyformák. */
@@ -634,7 +661,7 @@ export const AUDIO = {
     door_open: { volume: 0.7, refDistance: 1.2 }, door_close: { volume: 0.8, refDistance: 1.5 },
     door_locked: { volume: 0.7, refDistance: 1.2 }, light_switch: { volume: 0.6, refDistance: 0.8 },
     rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },
-    knock_pipe: { volume: 1, refDistance: 3 },
+    knock_pipe: { volume: 0.72, refDistance: 7 }, knock_boom: { volume: 0.36, refDistance: 7 }, ice_crack: { volume: 0.9, refDistance: 3 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
   },

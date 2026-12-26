@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { initialStory, reduceStory, resumeStory } from '../../src/story/StoryMachine';
+import { WINDOW_CALL as C } from '../../src/config';
 import type { ClueId, StoryCommand, StoryEvent, StoryState } from '../../src/story/types';
 
 function runner(start: StoryState = initialStory()) {
@@ -61,18 +62,55 @@ describe('koppanás', () => {
   });
 });
 
+const toWindow = (r: ReturnType<typeof runner>) => r.send({ type: 'zone:enter', zone: 'living' }).send({ type: 'zone:enter', zone: 'livingWindow' });
+const figure = (r: ReturnType<typeof runner>) => r.log.filter((c) => c.type === 'say' && c.textId === 'window.figure').length;
+const cracks = (r: ReturnType<typeof runner>) => r.log.filter((c) => c.type === 'windowCall').length;
+
+describe('az ablak hívása', () => {
+  const after = () => inHouse().find(...seven).wait(9).done('rumble').wait(41).done('knock');
+  it('a koppanás után megreccsen a jég, és időnként megismétlődik', () => {
+    const r = after().wait(1);
+    expect(cracks(r)).toBe(0);
+    expect(cracks(r.wait(3))).toBe(1);
+    expect(cracks(r.wait(C.repeat))).toBe(2);
+  });
+  it('Dani csak a nappaliból látja az alakot, és egyszer szól', () => {
+    const r = after().wait(10);
+    expect(figure(r)).toBe(0);
+    r.send({ type: 'zone:enter', zone: 'living' }).wait(2);
+    expect(figure(r)).toBe(1);
+    expect(figure(r.wait(5))).toBe(1);
+  });
+  it('ha nem megy oda, a mondat is megismétlődik', () => {
+    const r = after().wait(10).send({ type: 'zone:enter', zone: 'living' }).wait(C.repeat + 1);
+    expect(figure(r)).toBe(2);
+  });
+  it('az ablaknál a mondat után indul a jelenet, nem előbb', () => {
+    const r = toWindow(after().wait(10)).wait(C.look - 0.5);
+    expect(r.state.beat).toBe('aftermath');
+    expect(r.wait(1).state.beat).toBe('reflection');
+  });
+  it('vizsgálódás közben nem indul', () => {
+    const r = toWindow(after()).send({ type: 'ui:blocking', on: true }).wait(20);
+    expect(r.state.beat).toBe('aftermath');
+    expect(r.send({ type: 'ui:blocking', on: false }).wait(8).state.beat).toBe('reflection');
+  });
+});
+
 describe('fejezet', () => {
   it('végigjátszható', () => {
     const r = inHouse().find(...seven).wait(9).done('rumble').wait(41).done('knock');
     expect(r.state.beat).toBe('aftermath');
-    r.send({ type: 'zone:enter', zone: 'livingWindow' });
+    toWindow(r).wait(8);
     expect(r.state.beat).toBe('reflection');
     expect(r.done('reflection').state.beat).toBe('end');
     for (const id of ['rumble', 'knock', 'reflection']) expect(r.played(id)).toBe(1);
   });
   it('a záró jelenet akkor is indul, ha a játékos már az ablaknál áll', () => {
-    const r = inHouse().find(...seven).send({ type: 'zone:enter', zone: 'livingWindow' });
-    expect(r.wait(9).done('rumble').wait(41).done('knock').state.beat).toBe('reflection');
+    const r = toWindow(inHouse().find(...seven)).wait(9).done('rumble').wait(41).done('knock');
+    expect(r.state.beat).toBe('aftermath');
+    expect(r.wait(8).state.beat).toBe('reflection');
+    expect(figure(r)).toBe(1);
   });
   it('ugyanaz a nyom csak egyszer számít', () => expect(inHouse().find('coat', 'coat').state.clues).toEqual(['coat']));
   it('a súgó 90, 180 és 300 mp-nél egyszer-egyszer szól', () => {

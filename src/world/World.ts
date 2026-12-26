@@ -14,7 +14,7 @@ import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
 import { houseLayout, isInsideHouse, yardLayout } from './layout';
 import { prologueSolids } from './PrologueSite';
-import { propBoxes } from './propLayout';
+import { propBoxes, showerBox } from './propLayout';
 import { Props } from './Props';
 import { RoomMaterials } from './RoomMaterials';
 import { OUTSIDE } from './rooms';
@@ -78,7 +78,7 @@ export class World {
     const h = houseLayout(), y = yardLayout();
     this.solid = new CapsuleCollider(boxesGeometry([
       ...h.walls, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
-      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(),
+      ...propBoxes().filter((p) => p.solid).map((p) => p.box), showerBox(), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(),
     ]));
     this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider)];

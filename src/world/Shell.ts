@@ -24,7 +24,7 @@ const visible = (f: Face): boolean => f.size[0] > 0.001 && f.size[1] > 0.001
 
 function floorBoxes(tiled: boolean): Box[] {
   const { floor } = houseLayout();
-  return ROOMS.filter((r) => ((AUDIO.tileRooms as readonly string[]).includes(r.id) || r.id === 'bath') === tiled).map((r) => ({
+  return ROOMS.filter((r) => (AUDIO.tileRooms as readonly string[]).includes(r.id) === tiled).map((r) => ({
     ...floor,
     x0: r.x0 === 0 ? floor.x0 : r.x0, x1: r.x1 === HOUSE.width ? floor.x1 : r.x1,
     z0: r.z0 === 0 ? floor.z0 : r.z0, z1: r.z1 === HOUSE.depth ? floor.z1 : r.z1,

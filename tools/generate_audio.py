@@ -3,6 +3,7 @@ Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, 
 A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
+és a koppanás-jeleneté: knock_ ice_crack
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -52,14 +53,6 @@ def fire(sec):
         i = rng.integers(0, len(x) - 3000); n = rng.integers(200, 1800)
         x[i:i + n] += rng.standard_normal(n) * np.exp(-np.linspace(0, 9, n)) * rng.exponential(0.35)
     return loop(filt(x, 'low', 6000))
-
-def knock(i):
-    s = 1.6; x = np.zeros(int(s * SR))
-    for f, a, d in [(196, 1, 9), (437, .7, 12), (811, .5, 17), (1370, .3, 25), (2240, .15, 38)]:
-        f *= 1 + 0.012 * (i - 2); x += a * np.sin(2 * np.pi * f * t(s) + rng.uniform(0, 6)) * np.exp(-d * t(s))
-    x += filt(noise(s), 'low', 1800) * np.exp(-140 * t(s)) * 1.5
-    x[:40] *= np.linspace(0, 1, 40)
-    return room(x, 1.8, 1100, 0.8)
 
 def click():
     """Billenőkapcsoló: rövid előkattanás, majd a rugó csattanása."""
@@ -226,17 +219,52 @@ def sms_beep():
     def tone(f): return sum(a * np.sin(2 * np.pi * f * h * t(.5)) * np.exp(-(9 + 5 * h) * t(.5)) for h, a in ((1, 1), (2, .3), (3, .12))) * np.minimum(t(.5) / .004, 1)
     return fade_out(mix(.75, (0, tone(1318.5)), (.13, tone(1760))))
 
+# --- A koppanás-jelenet hangjai. Csak numpy kell hozzájuk. ---
+
+def knock(i):
+    """Nehéz vas csapódik egy vastag, falba kötött csőhöz: éles ütés, kongó cső, a végén visszapattan."""
+    s = 2.6; k = t(s); force = np.zeros(int(s * SR)); d = 1 + .015 * (i - 2)
+    push(force, .003, .0005, 1); push(force, .058 + .006 * i, .0009, .16); push(force, .092 + .008 * i, .0008, .07)
+    # Nem harmonikus csőmódusok; páronként kissé elhangolva, ettől lüktet és nyugtalan.
+    pipe = [(f * m, a, c) for f, a, c in ((131, .55, .62), (283, .75, .5), (467, .9, .4), (742, 1, .3), (1130, 1, .2), (1790, .85, .12), (2870, .6, .06), (4300, .35, .03)) for m in (d, d * 1.013)]
+    ring = norm(conv(force, modes(1.9, pipe, .004))[:len(k)], 1)
+    hit = norm(conv(force, board(.12, [(180, .8, .02), (420, 1, .012), (1100, .9, .006), (2600, .6, .003), (5200, .3, .0015)]))[:len(k)], 1)
+    y = np.tanh(1.7 * (.85 * hit + .8 * ring))
+    return fade_out(small_room(y, 1.7, .5, 1500)[:len(k)], .3)
+
+def knock_boom(i):
+    """Az ütés a ház szerkezetén át: mély lökés, utána megzörrennek a padlódeszkák."""
+    s = 1.5; k = t(s); force = np.zeros(int(s * SR)); push(force, .003, .006, 1)
+    f = 44 + 34 * np.exp(-k * 16); thump = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-k * 5.2) * np.minimum(k / .004, 1)
+    floor = norm(conv(force, board(.6, [(75, .7, .11), (120, 1, .09), (190, 1, .065), (300, .7, .04), (520, .35, .02)], 40))[:len(k)], 1)
+    for _ in range(9): push(force, rng.uniform(.03, .28), .0014, rng.uniform(.01, .05))
+    rattle = norm(conv(force, board(.12, DOOR_PANEL))[:len(k)], 1)
+    return fade_out(np.tanh(1.5 * (.6 * thump + floor + .14 * rattle)), .2)
+
+def ice_crack():
+    """Megreped a jég az ablaküvegen: szaggatott, gyorsuló pattogás, a végén egy nagy reccsenés, amelytől az üveg megcsendül."""
+    s = 2.0; force = np.zeros(int(s * SR)); at = .02
+    while at < .85:
+        push(force, at, rng.uniform(.0002, .0005), rng.exponential(.16)); at += rng.exponential(.05) * (1.1 - at) + .002
+    for n in range(26): push(force, .9 + .13 * rng.uniform() ** 2, rng.uniform(.0002, .0006), (1 if n == 0 else rng.exponential(.3)))
+    push(force, .9, .0012, 1.4)
+    ice = board(.07, [(650, .5, .008), (1300, .9, .007), (2400, 1, .005), (4200, .8, .003), (7600, .4, .0015)])
+    pane = modes(.7, [(318, .5, .12), (742, .5, .1), (1290, .4, .08), (2130, .3, .06), (3370, .2, .04)])
+    y = norm(conv(force, ice)[:len(force)], 1) + .22 * norm(conv(force, pane)[:len(force)], 1)
+    return fade_out(small_room(y, .5, .2, 4500)[:len(force)], .2)
+
 SOUNDS = {
     'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),
     'wind_out': (lambda: wind(21.5, 900), .55), 'wind_in': (lambda: wind(21.5, 260), .4), 'fire_loop': (lambda: fire(17.5), .7),
     'clock_loop': (clock, .35), 'radio_loop': (radio, .6), 'rumble': (rumble, .9), 'glass_rattle': (glasses, .4),
-    'breath': (breath, .3),
+    'breath': (breath, .3), 'ice_crack': (ice_crack, .75),
     'door_close': (door_close, .8),
     'door_locked': (lambda: np.concatenate([thud(60)[:7000], thud(60)[:7000]]), .6),
     'light_switch': (click, .5),
     'align_hum': (lambda: loop(sum(np.sin(2 * np.pi * f * t(9)) for f in (110, 110.5, 165)) * slow(9, 1, .7, 1)), .3),
 }
-for i in range(1, 4): SOUNDS[f'knock_pipe_{i}'] = (lambda i=i: knock(i), .9)
+for i in range(1, 4): SOUNDS[f'knock_pipe_{i}'] = (lambda i=i: knock(i), .95)
+for i in range(1, 4): SOUNDS[f'knock_boom_{i}'] = (lambda i=i: knock_boom(i), .9)
 for i in range(1, 7):
     SOUNDS[f'steps_snow_{i}'] = (snow_step, .5)
     SOUNDS[f'steps_wood_{i}'] = (lambda: step('wood'), .5)

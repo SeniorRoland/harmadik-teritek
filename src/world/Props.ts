@@ -4,6 +4,7 @@ import { MODELS, type ModelId } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import { boxesGeometry } from './boxes';
 import { fitModel, placeModel } from './fitModel';
+import { createBlindMirror } from './BlindMirror';
 import type { Box } from './layout';
 import { createPast1994 } from './Past1994';
 import { RoomMaterials } from './RoomMaterials';
@@ -47,6 +48,9 @@ export class Props {
       return mesh;
     };
     add([cellarHookBox()], 0x6b655c, 0.5, this.object);
+    const mirror = createBlindMirror();
+    this.materials.track('bath', mirror.material);
+    this.object.add(mirror);
     add(tableclothBoxes(), 0xb9b0a0, 0.95, this.object);
     this.addMeals(props);
     this.takeable = { photo: add([photoBox()], 0xd8d2c4, 0.7, this.present), familyPhoto: this.addPicture() };

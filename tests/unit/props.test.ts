@@ -71,7 +71,7 @@ it('zónák: ház, ház mögött, nappali ablaka', () => {
   const events: string[] = [];
   const zones = new ZoneTracker((zone, inside) => events.push(`${inside ? '+' : '-'}${zone}`));
   for (const [x, z] of [[6, 12], [6, -2], [6, 12], [2.5, 9.8], [6, 7], [2.5, 7.8], [2.5, 5], [6, 12]] as const) zones.update(x, z);
-  expect(events).toEqual(['+behindHouse', '-behindHouse', '+house', '+livingWindow', '-livingWindow', '-house']);
+  expect(events).toEqual(['+behindHouse', '-behindHouse', '+house', '+living', '+livingWindow', '-livingWindow', '-house', '-living']);
 });
 
 describe('mentett ajtók', () => {

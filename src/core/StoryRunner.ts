@@ -54,6 +54,7 @@ export class StoryRunner {
       case 'save': this.out.save(this.state); break;
       case 'hintNotebook': break; // a napló az állapotból számolja, így betöltés után is látszik
       case 'setRadio': this.out.setRadio(command.on); break;
+      case 'windowCall': this.out.effect('iceCrack'); break;
       case 'hintSound': this.out.hintSound(command.clue); break;
     }
   }

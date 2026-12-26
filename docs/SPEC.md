@@ -34,7 +34,7 @@ Egy önállóan végigjátszható, 15–20 perces fejezet asztali böngészőre.
 **Nincs benne**
 
 - Mozgó karakter, ellenfél, bujkálás, játékos halála
-- Pince, padlás, dolgozószoba és fürdő (zárt ajtók)
+- Pince, padlás és dolgozószoba (zárt ajtók)
 - Elmélettábla, kopogás mint játékosi művelet, lámpa mint mechanika
 - Mobil, érintés, kontroller, többnyelvűség
 
@@ -119,7 +119,7 @@ Külméret 12,0 × 9,0 m, belmagasság 2,75 m, külső fal 0,40 m, belső fal 0,
 ```text
  z=0  +--------+-----+--[É]-------+---------+
       |DOLGOZÓ |KAMRA|   KONYHA   | FÜRDŐ   |
-      |(zárva) |     K            Z (zárva) |
+      |(zárva) |     K            A         |
  z=3  +---Z----+-----+            |         |
       |              |            |         |
  z=4  |              +--A--+------+---------+
@@ -141,7 +141,7 @@ Külméret 12,0 × 9,0 m, belmagasság 2,75 m, külső fal 0,40 m, belső fal 0,
 | Kamra | 3–5 | 0–3 | igen |
 | Háló | 7–12 | 4–9 | igen |
 | Dolgozószoba | 0–3 | 0–3 | nem |
-| Fürdő | 9–12 | 0–4 | nem |
+| Fürdő | 9–12 | 0–4 | igen |
 
 A konyha nyugati fala z=3 és z=4 között a nappalival közös, ott nincs átjáró.
 
@@ -154,7 +154,7 @@ A konyha nyugati fala z=3 és z=4 között a nappalival közös, ott nincs átj�
 | Konyha–kamra | 5,0; 1,5 | nyitható |
 | Hátsó ajtó | 7,0; 0,0 | belülről reteszelve |
 | Dolgozószoba | 1,5; 3,0 | zárva |
-| Fürdő | 9,0; 2,0 | zárva |
+| Konyha–fürdő | 9,0; 2,0 | nyitható |
 | Nappali ablak | 2,5; 9,0 | 2,0 × 1,4 m, mellvéd 0,75 m; **záró jelenet** |
 | Háló ablak | 9,5; 9,0 | 2,0 × 1,4 m, mellvéd 0,75 m |
 
@@ -179,6 +179,8 @@ A ház lábazaton áll: a padló a 0, a hó felszíne −0,34 m. A bejárathoz e
 | Fogas | 6,85; 1,7; 5,2 | előszoba |
 | Szekrény, éjjeliszekrény | 8,9; 0; 4,36 és 10,46; 0; 4,28 | háló, északi fal |
 | Komód, fotel | 11,7; 0; 7,35 és 7,62; 0; 8,2 | háló |
+| Mosdó, tükör, fali lámpa | 11,6; 0; 2,0 | fürdő, keleti fal, egymás fölött |
+| WC, zuhanyzó | 11,45; 0; 0,8 és 11,35; 0; 3,49 | fürdő |
 | **Koppanás hangforrása** | 4,0; −1,8; 1,5 | padló alatt, a kamránál |
 
 ### Berendezés
@@ -191,9 +193,12 @@ A helyek és méretek a `src/config.ts` `DECOR` részében vannak.
 | Előszoba | Fényképek, rongyszőnyeg, növény |
 | Konyha | Két tányéros falipolc, hímzett falvédő, kis asztal, paprikafüzér, kenyér, kanna |
 | Kamra | Rúdon kolbász, sonka, szalonna; a polcon liszt, cukor, konzerv, tészta, befőtt; ládák |
+| Fürdő | Zuhanytálca, zuhanyoszlop, mosdó, vak tükör, WC. A tükör fölötti lámpát az ajtó melletti kapcsoló kapcsolja |
 | Háló | Karácsonyfa égősorral és régi díszekkel (mindig ég), könyvespolc, szarvasos fali szőnyeg, fekete-fehér fényképek, virágos pad |
 
 A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőtt arca nem lehet a falon, mert az Imréé is (8.2). A képek nem tartalmaznak szöveget.
+
+A fürdő tükre ugyanezért **vak**: foltos, és csak egy elmosódott, arctalan alak látszik benne.
 
 ### Udvar
 
@@ -215,8 +220,8 @@ A falon lévő fényképeken Antal, a felesége és Anna látható. Dani felnőt
 | `explore` | Belépés a házba | Ajtó becsukódik, bent meleg fény, rádió, tűz |
 | `rumble` | Legalább 4 nyom, köztük `table` | 8 mp várakozás, majd mély döndülés a padló alól, poharak megcsördülnek |
 | `knock` | `rumble` után legalább 40 mp, **és** `photo`, `backDoor`, `familyPhoto` megvan, **és** összesen legalább 7 nyom | A koppanás-jelenet (8.1) |
-| `aftermath` | Koppanás vége | A rádió néma. A nappali ablaka halványan felfénylik, a tűz visszatükröződik |
-| `reflection` | A játékos 1,5 m-en belül van a nappali ablakánál, a fénykép nála van | A záró jelenet (8.2) |
+| `aftermath` | Koppanás vége | A rádió néma. A nappali ablaka halványan felfénylik, a tűz visszatükröződik. 2,5 mp után megreccsen a jég az ablakon, és egy sötét alak látszik benne (8.2) |
+| `reflection` | Dani már szóvá tette az alakot, a játékos 1,5 m-en belül van a nappali ablakánál, a fénykép nála van | A záró jelenet (8.2) |
 | `end` | Jelenet vége | Fejezetcím, vissza a menübe |
 
 **Szabályok**
@@ -394,21 +399,24 @@ A fejezet csúcspontja. **A csend fontosabb, mint a hang.**
 | 2,5 mp | A rádió elhallgat. A tűz és a szél 4 mp alatt 30%-ra halkul |
 | 7,0 mp | Teljes csend, csak Dani lélegzete |
 | 9,0 mp | **Kopp. Kopp. Kopp.** Fém a fémen, 0,9 mp-enként, a padló alól |
-| 14,5 mp | Ugyanez másodszor, valamivel gyengébben |
+| 14,5 mp | Ugyanez másodszor, **erősebben** |
 | 17,0 mp | Por hullik a kamra mennyezetéről, ha a játékos ott van |
 | 19,0 mp | Dani: „…Papa?” |
 | 22,0 mp | A környezeti hangok 8 mp alatt visszatérnek. A rádió néma marad |
 
+- Minden ütés a ház szerkezetén át is dübörög, ugyanabból a forrásból, de messzebbre hallatszik. A kép megrándul, a poharak csörögnek, az égő lámpák egy pillanatra elhalványulnak. Kikapcsolt fejmozgásnál nincs rándulás, csökkentett villódzásnál nincs elhalványulás.
 - A játékos végig szabadon mozoghat. A kamerát nem vesszük el.
 - A hang térbeli, a forrása rögzített, így követhető a kamráig. Ott a pinceajtó zárva.
 - A ritmus kötött: három ütés, szünet, három ütés. A 4. fejezetben ez jelentést kap.
 
 ### 8.2 Az arc az ablakban
 
-1. Az ablakhoz lépve Dani magától előveszi a fényképet. Az irányítás 1 mp alatt finoman átkerül a jelenethez.
+**Felvezetés.** Dani a saját tükörképét idegennek nézi. A koppanás után a jég megreccsen a nappali ablakán (a hang térbeli, 25 mp-enként ismétlődik), és az üvegben egy sötét férfialak látszik, mintha kint állna. Aki a nappaliból nézi: „Valaki áll az ablaknál.” Az alak közelről pontosan Dani tükörképe.
+
+1. Az ablakhoz lépve Dani magától előveszi a fényképet, hogy összevesse az alakkal: „Ő az. A képről.” Az irányítás 1 mp alatt finoman átkerül a jelenethez.
 2. A kamera az ablaküveg elé áll: (2,95; 1,62; 8,2), dél felé. Középen (x = 2,5) az ablak osztóléce takarná az arcot. Közben a jégvirág elhalványul.
 3. Az üvegen a szoba és a tűz tükörképe, kint fekete éjszaka és hó.
-4. A tűz fellobban. Dani arca kirajzolódik az üvegen.
+4. A tűz fellobban. Az alakból Dani arca lesz: kirajzolódik az üvegen.
 5. A fénykép felemelkedik az arc mellé. A két arc **azonos**.
 6. Dani: „Ez… én vagyok.” 2 mp csend, majd még egyetlen, távoli koppanás.
 7. Vágás feketére. Cím: **1. fejezet: A harmadik teríték**.
@@ -533,7 +541,9 @@ A félelem kétharmada innen jön. Fejhallgató ajánlott, ezt a menü jelzi.
 | `light_switch` | Villanykapcsoló kattanása | térbeli |
 | `rumble` | Mély döndülés, 30–60 Hz | térbeli |
 | `glass_rattle` | Megcsördülő poharak | térbeli |
-| `knock_pipe` | Fémcső koppanása, 3 változat | térbeli |
+| `knock_pipe` | Nehéz vasütés fémcsövön, 3 változat | térbeli |
+| `knock_boom` | Ugyanaz az ütés a ház szerkezetén át, 3 változat | térbeli |
+| `ice_crack` | A jég reccsenése az ablakon | térbeli |
 | `breath` | Dani lélegzete | játékos |
 | `align_hum` | Illesztés közbeni zúgás | felület |
 

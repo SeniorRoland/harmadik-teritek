@@ -19,7 +19,7 @@ export interface StoryState {
   beatSeconds: number;
   /** Az utolsó új nyom óta eltelt idő. */
   idleSeconds: number;
-  /** A döndülés feltételeinek teljesülése óta eltelt idő. */
+  /** A döndülés feltételeinek teljesülése, az utójátékban az ablakban látott alak óta eltelt idő. */
   armedSeconds: number;
   /** Vizsgálódás utáni türelmi idő, visszafelé számol. */
   cooldown: number;
@@ -41,6 +41,8 @@ export type StoryCommand =
   | { type: 'setRadio'; on: boolean }
   | { type: 'hintSound'; clue: ClueId }
   | { type: 'hintNotebook'; clue: ClueId }
+  /** Megreccsen a jég a nappali ablakán. */
+  | { type: 'windowCall' }
   | { type: 'save' };
 
 export interface StoryResult { state: StoryState; commands: StoryCommand[] }

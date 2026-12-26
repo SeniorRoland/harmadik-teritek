@@ -86,6 +86,13 @@ describe('villanykapcsolók', () => {
     world.applyProbes();
     expect(env()).toBe(on);
   });
+  it('a koppanásra elhalványul minden égő lámpa, utána visszatér', () => {
+    const world = new World();
+    world.lamps.setLevel(0.5);
+    expect(world.lamps.light.intensity).toBeCloseTo(LIGHTS.lamp.intensity / 2);
+    world.lamps.setLevel(1);
+    expect(world.lamps.light.intensity).toBe(LIGHTS.lamp.intensity);
+  });
   it('kattan, a kapcsoló helyén', () => {
     const played: unknown[] = [];
     const out: SoundOutput = { play: (id, o) => played.push([id, o?.at]), setGroup() {}, setLoop() {}, flutterRadio() {} };

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { CAMERA, FAMILY_PHOTO_ALIGN, LIGHTMAP, MENU, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS } from '../config';
+import { CAMERA, FAMILY_PHOTO_ALIGN, KNOCK_JOLT, LIGHTMAP, MENU, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -19,6 +19,7 @@ import { loadQuality, QUALITY, type QualityLevel, QualityProbe, saveQuality } fr
 import { drawMinersPhoto } from '../render/MinersPhoto';
 import { disposeModel } from '../world/faces';
 import { WindowReflection } from '../render/WindowReflection';
+import { knockJolt } from '../sequences/KnockJolt';
 import { createReflectionPose, reflectionPose, type ReflectionPose } from '../sequences/ReflectionSequence';
 import { PrologueStage } from '../sequences/PrologueStage';
 import type { SequenceEffect } from '../sequences/Sequencer';
@@ -86,6 +87,10 @@ export class Game {
   pitch = 0;
   private started = false;
   private leaving = false;
+  private lampLevel = 1;
+  /** Fut-e a záró jelenet képe, és mennyire látszik előtte az alak az ablakban. */
+  private wasClosing = false;
+  private figure = 0;
   private readonly mixers: LightmapMixer[] = [];
   private readonly saved = unfinished(loadSave());
   private readonly timer = new THREE.Timer();
@@ -193,6 +198,7 @@ export class Game {
     if (faces.dani) this.reflection.attach(faces.dani);
     this.applyLamps();
     await renderer.compileAsync(this.scene, this.camera);
+    if (!this.plain) this.reflection.warm(renderer, this.camera);
     this.capturePhoto();
     // Aki a házból folytatja, annak a prológus nem kell.
     if (!this.plain && (!this.saved || this.saved.story.beat === 'intro')) this.prologue.warm(() => this.pipeline.composer.render(0));
@@ -200,11 +206,24 @@ export class Game {
     this.menu.setProgress(1);
   }
 
+  /** A koppanás ereje ebben a képkockában, 0..1. */
+  private get jolt(): number { return this.story.sequence === 'knock' ? knockJolt(this.story.sequenceTime) : 0; }
+
+  /** Az ütésekre elhalványulnak a lámpák. Villódzáscsökkentéssel nem. */
+  private dimLamps(): void {
+    const level = this.settings.reduceFlicker ? 1 : 1 - KNOCK_JOLT.dim * this.jolt;
+    if (level === this.lampLevel) return;
+    this.lampLevel = level;
+    this.world.lamps.setLevel(level);
+    const lit = this.world.shownLamps();
+    for (const m of this.mixers) m.mix(this.pipeline.renderer, lit, level);
+  }
+
   /** A kapcsolók állása szerint összerakja a beégetett fényt és a tükröződéseket. */
   private applyLamps(): void {
     this.world.lampsDirty = false;
     const lit = this.world.shownLamps();
-    for (const m of this.mixers) m.mix(this.pipeline.renderer, lit);
+    for (const m of this.mixers) m.mix(this.pipeline.renderer, lit, this.lampLevel);
     this.world.applyProbes();
   }
 
@@ -262,6 +281,7 @@ export class Game {
       this.prologue.animate(delta);
       this.village.update(delta, isInsideHouse(this.camera.position.x, this.camera.position.z, 0));
       this.lighting.update(delta);
+      this.dimLamps();
       if (this.world.lampsDirty) this.applyLamps();
       if (this.world.shadowsDirty) {
         this.world.shadowsDirty = false;
@@ -290,6 +310,8 @@ export class Game {
 
     this.updateAlign(dt);
 
+    this.placeCamera();
+    this.fadeFigure(dt);
     this.updateScreen();
     this.placeCamera();
     this.aim();
@@ -370,12 +392,21 @@ export class Game {
     const { closing, ended } = this;
     this.blackout.set(ended || closing?.black ? 1 : this.prologue.darkness);
     this.blackout.setTitle(ended || closing?.title ? TEXTS['title.chapter1'] : this.prologue.title ? TEXTS['title.game'] : undefined);
-    if (this.reflection.glass.visible !== (closing !== undefined)) {
+    if (this.wasClosing !== (closing !== undefined)) {
+      this.wasClosing = closing !== undefined;
       this.pipeline.setAligning(closing !== undefined);
       if (!closing) { this.inspector.release(); this.hud.setVisible(!this.ended); }
     }
     this.world.fadeFrost(closing ? THREE.MathUtils.lerp(1, REFLECTION.frostLevel, closing.room) : 1);
-    this.reflection.show(closing);
+    if (closing) this.reflection.show(closing, this.camera);
+    else this.reflection.showFigure(this.figure, this.camera);
+  }
+
+  /** A jég reccsenésétől látszik az alak a nappali ablakában. A múlt képén nincs ott. */
+  private fadeFigure(dt: number): void {
+    const { beat, beatSeconds } = this.story.state;
+    const there = beat === 'aftermath' && beatSeconds >= WINDOW_CALL.delay && !this.align.active;
+    this.figure = there ? Math.min(1, this.figure + dt / WINDOW_CALL.figureFade) : 0;
   }
 
   /** Tárgy vagy a családi kép van a játékos kezében. */
@@ -566,6 +597,12 @@ export class Game {
     const { position, eyeY, strides, speed } = this.player;
     this.camera.position.set(position.x, eyeY + (this.settings.headBob ? headBobOffset(strides, speed) : 0), position.z);
     this.camera.rotation.set(this.pitch, this.yaw, 0);
+    const { jolt } = this;
+    // Aki a fejmozgást kikapcsolta, annak a kép sem rándul meg.
+    if (jolt > 0 && this.settings.headBob) {
+      this.camera.position.y -= KNOCK_JOLT.drop * jolt;
+      this.camera.rotation.x += THREE.MathUtils.degToRad(KNOCK_JOLT.pitchDeg) * jolt * Math.sin(this.story.sequenceTime * KNOCK_JOLT.frequency);
+    }
     if (this.prologue.seated) this.prologue.placeCamera(this.camera);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);

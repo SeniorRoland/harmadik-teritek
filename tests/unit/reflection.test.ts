@@ -20,7 +20,11 @@ function play(seconds: number) {
     say: (id) => log.push({ t, what: id }), save() {}, effect: (id: SequenceEffect) => log.push({ t, what: id }), setRadio() {}, hintSound() {},
   });
   story.start({ ...initialStory(), beat: 'aftermath', clues: ['photo'] });
+  story.send({ type: 'zone:enter', zone: 'living' });
   story.send({ type: 'zone:enter', zone: 'livingWindow' });
+  while (story.state.beat === 'aftermath') story.update(0.05);
+  log.length = 0;
+  story.start(story.state);
   for (; t < seconds; t += 0.05) story.update(0.05);
   return { story, log, when: (what: string) => log.find((l) => l.what === what)?.t };
 }
@@ -28,7 +32,7 @@ function play(seconds: number) {
 describe('8.2 jelenet: időzítés', () => {
   it('a sorrend: tűz fellobban, mondat, két másodperc csend, egyetlen koppanás, fekete', () => {
     const { log, when, story } = play(T.end + 1);
-    expect(log.map((l) => l.what)).toEqual(['reflectionStart', 'fireFlare', 'reflection.dani', 'lastKnock', 'cutToBlack']);
+    expect(log.map((l) => l.what)).toEqual(['reflectionStart', 'window.him', 'fireFlare', 'reflection.dani', 'lastKnock', 'cutToBlack']);
     const sentence = SUBTITLE.baseTime + TEXTS['reflection.dani']!.length * SUBTITLE.perCharacter;
     expect(when('lastKnock')! - when('reflection.dani')! - sentence).toBeCloseTo(2, 0);
     expect(story.state.beat).toBe('end');
@@ -47,6 +51,8 @@ describe('8.2 jelenet: időzítés', () => {
     expect(at(T.photoBeside).photoBeside).toBe(0);
     expect(at(T.line).photoBeside).toBe(1);
     expect(at(T.flare).flare).toBe(1);
+    expect(T.him).toBeGreaterThanOrEqual(T.photoUp + T.photoUpTime);
+    expect([at(0).figure, at(T.flare).figure, at(T.photoBeside).figure]).toEqual([1, 1, 0]);
     expect(at(T.flare + REFLECTION.flare.rise).flare).toBeCloseTo(REFLECTION.flare.peak);
   });
   it('a cím csak a vágás után látszik, és a vágás azonnali', () => {
@@ -89,9 +95,23 @@ describe('8.2 jelenet: tükörkép', () => {
   it('csak a jelenet alatt látszik', () => {
     const reflection = new WindowReflection();
     expect(reflection.glass.visible).toBe(false);
-    reflection.show(at(T.line));
+    reflection.show(at(T.line), new PerspectiveCamera());
     expect(reflection.glass.visible).toBe(true);
     reflection.show(undefined);
+    expect(reflection.glass.visible).toBe(false);
+  });
+  it('a koppanás után távolról egy alak áll közvetlenül az üveg mögött, közelről Dani pontos tükörképe', () => {
+    const reflection = new WindowReflection(), camera = new PerspectiveCamera(), mirror = reflection.glass.position.z;
+    camera.position.set(4.6, 1.6, 4);
+    reflection.showFigure(1, camera);
+    expect(reflection.glass.visible).toBe(true);
+    expect(reflection.bust.position.z - mirror).toBeCloseTo(REFLECTION.figure.depth);
+    expect(Math.abs(reflection.bust.position.x - window.x)).toBeLessThan(window.width / 2);
+    camera.position.set(2.2, 1.6, 8.1);
+    reflection.showFigure(1, camera);
+    expect(reflection.bust.position.x).toBeCloseTo(2.2);
+    expect(reflection.bust.position.z - mirror).toBeCloseTo(mirror - 8.1);
+    reflection.showFigure(0, camera);
     expect(reflection.glass.visible).toBe(false);
   });
   it('Dani a tükörben ugyanolyan messze van az üvegtől, mint a kamera', () => {

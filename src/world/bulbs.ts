@@ -14,9 +14,11 @@ const rooms = new Map<string, Slot>(BULBS.map((b) => {
   }];
 }));
 
-/** A felsorolt szobák izzója ég. */
-export function showBulbs(lit: ReadonlySet<string>): void {
-  for (const b of BULBS) rooms.get(b.room)!.color.value[0]!.copy(lit.has(b.room) ? colorOf(b) : new Color(0));
+const full = BULBS.map((b) => ({ room: b.room, color: colorOf(b) }));
+
+/** A felsorolt szobák izzója ég, `level` erősséggel. */
+export function showBulbs(lit: ReadonlySet<string>, level = 1): void {
+  for (const { room, color } of full) rooms.get(room)!.color.value[0]!.copy(color).multiplyScalar(lit.has(room) ? level : 0);
 }
 
 /** Az izzó közvetlen fénye egy tárgyon, árnyék nélkül. A valós idejű lámpás szobában nem kell. */

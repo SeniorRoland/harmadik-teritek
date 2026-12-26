@@ -10,7 +10,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (40 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs | Saját készítés. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
+| `public/audio/*.ogg` (44 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs | Saját készítés. A rádió dallama: Csendes éj, F. X. Gruber, 1818, közkincs |
 | `public/textures/{floor,plaster,tile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, csempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, csempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
@@ -62,7 +62,13 @@ Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm ru
 | `front_door.glb` | Bejárati ajtó | https://sketchfab.com/3d-models/wooden-front-door-game-ready-4k-f4d580b8b7ae4f5eb57812d00a4be4e0 | bralunit | CC Attribution | 2026.12.25 15:00 | 1K WebP textúra, világosabb festés, a nyílásra méretezve, a lap és a tok szétválasztva, a gomb és a tok díszléce a másik oldalra is lemásolva |
 | `window.glb` | Ablak függönnyel | Saját készítés | | Saját | | Egyszerűsített háló, eredeti méretben, barna függöny |
 | `lamp.glb` | Mennyezeti lámpa (5×) | https://sketchfab.com/3d-models/lamp-02-lowpoly-0f5519beb6644e5ea714055382c20d5f | chris_models | CC Attribution | 2026.12.25 | Tömörített textúra, szobánként méretezve, a zsinór hossza igazítva, az izzó és az ernyő belseje kapcsolható |
-| `light_switch.glb` | Villanykapcsoló (5×) | https://sketchfab.com/3d-models/light-switch-v2-textured-88abadabd9414b01b4c1ba761f9b65cd | AMMediaGames | CC Attribution | 2026.12.25 | Egyszerűsített háló, 256 képpontos textúra, a billenő külön mozog |
+| `light_switch.glb` | Villanykapcsoló (6×) | https://sketchfab.com/3d-models/light-switch-v2-textured-88abadabd9414b01b4c1ba761f9b65cd | AMMediaGames | CC Attribution | 2026.12.25 | Egyszerűsített háló, 256 képpontos textúra, a billenő külön mozog |
+| `shower_tray.glb` | Zuhanytálca | https://sketchfab.com/3d-models/shower-tray-90x90cm-3c6a1278fce94bd3b4948baeb8907e21 | Ivan.Ivanov | CC Attribution | 2026.12.26 | A padló alatti szifon nélkül, méretre igazítva |
+| `shower_head.glb` | Zuhanyfej csővel | https://sketchfab.com/3d-models/shower-middlepoly-c1278c38a0d345219ad3e04ad2fe0007 | Zuckergelee | CC Attribution | 2026.12.26 | Egyszerűsített háló, méretre igazítva, tömörített textúra |
+| `washbasin.glb` | Mosdó csappal | https://sketchfab.com/3d-models/sink-with-faucet-8e32e72b0de64d9bacc3453f68682d7d | Annelida | CC Attribution | 2026.12.26 | A folyó víz és az animáció nélkül, egyszerűsített háló, tömörített textúra |
+| `toilet.glb` | WC tartállyal | https://sketchfab.com/3d-models/toilet-132a8ee2af3a40d39d270fbed3d3666c | HippoStance | CC Attribution | 2026.12.26 | Tömörített textúra, méretre igazítva |
+| `bathroom_mirror.glb` | Keretes fali tükör | https://sketchfab.com/3d-models/mirror-237787f29d904c0fb685d76c928c612a | Difficult | CC Attribution | 2026.12.26 | Csak a kerete, a foltos üveget a játék teszi rá; átalakított anyag, tömörített textúra |
+| `wall_lamp.glb` | Fali lámpa a tükör fölé | https://sketchfab.com/3d-models/lamp-4485b3c6d9ff4be69a9c70f1f9dbca8f | teanid | CC Attribution | 2026.12.26 | Falra fordítva, a két fénycső külön világít, tömörített textúra |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.
 

@@ -71,6 +71,8 @@ export function propBoxes(): PropBox[] {
     prop('pantryShelf', P.pantryShelf, 90),
     prop('bed', P.bed), prop('dresser', P.bedroomDresser, -90), prop('armchair', P.bedroomArmchair, 140),
     hung('coatRack', P.coatRack, -90),
+    prop('washbasin', P.washbasin, -90), prop('toilet', P.toilet, -90), prop('showerTray', P.showerTray, -90),
+    hung('showerHead', P.showerHead, -90), hung('bathroomMirror', P.bathroomMirror, -90),
   ];
 }
 /** A modell befoglaló mérete a megadott irányból. A ferdén álló tárgyé a szemből vett méret. */
@@ -104,6 +106,12 @@ export function tableclothBoxes(): Box[] {
   const top: Box = { x0: x - w / 2 - t, x1: x + w / 2 + t, y0: h, y1: h + t, z0: z - d / 2 + inset, z1: z + d / 2 - inset };
   return [top, { ...top, x1: top.x0 + t, y0: h - drop, y1: h }, { ...top, x0: top.x1 - t, y0: h - drop, y1: h }];
 }
+
+/** A zuhanyzó tere ütközéshez: a tálca olyan alacsony, hogy a játékos különben fellépne rá. */
+export const showerBox = (): Box => {
+  const { box } = propBoxes().find((p) => p.model === 'showerTray')!;
+  return { ...box, y1: HOUSE.ceiling };
+};
 
 /** Saját geometriájú tárgyak. A fénykép képpel lefelé fekszik, a családi kép és a kulcsszög a keleti falon van. */
 export const photoBox = (): Box => {

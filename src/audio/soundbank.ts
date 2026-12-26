@@ -20,6 +20,9 @@ export const SOUNDS = {
   rumble: { files: one('rumble'), group: 'sfx', loop: false, spatial: true },
   glass_rattle: { files: one('glass_rattle'), group: 'sfx', loop: false, spatial: true },
   knock_pipe: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'knock.caption' },
+  /** A koppanás dübörgése a padlón át: ugyanonnan jön, de messzebbre hallatszik. */
+  knock_boom: { files: variants('knock_boom', 3), group: 'sfx', loop: false, spatial: true },
+  ice_crack: { files: one('ice_crack'), group: 'sfx', loop: false, spatial: true },
   breath: { files: one('breath'), group: 'voice', loop: false, spatial: false },
   engine_loop: { files: one('engine_loop'), group: 'sfx', loop: true, spatial: false },
   wheel_spin: { files: one('wheel_spin'), group: 'sfx', loop: true, spatial: false },

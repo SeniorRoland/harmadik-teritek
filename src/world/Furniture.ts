@@ -24,6 +24,10 @@ export function bakeOccluders(): Box[] {
     if (model === 'bed') return [
       { ...b, y0: BAKE_BED.under, y1: BAKE_BED.mattress }, { ...b, y0: BAKE_BED.under, z1: b.z0 + BAKE_BED.headboard },
     ];
+    // A mosdó lábon áll, a pereme fölött csak a csap van.
+    if (model === 'washbasin') return [{ ...b, y0: 0.66, y1: 0.85 }];
+    // A WC ülőkéje fölött csak a keskeny tartály van, a talpa pedig nem ér a falig.
+    if (model === 'toilet') return [{ x0: b.x0 + 0.05, x1: b.x1 - 0.2, y0: 0.1, y1: 0.38, z0: b.z0 + 0.1, z1: b.z1 - 0.1 }];
     const y1 = (MATTRESS_MODELS as readonly string[]).includes(model) ? b.y0 + (b.y1 - b.y0) * 0.45 : b.y1;
     return [{ ...b, y0: Math.max(b.y0, 0.06), y1 }];
   });

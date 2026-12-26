@@ -105,7 +105,7 @@ describe('ajtók', () => {
   });
   it('a zárt ajtó nem nyílik', () => {
     const { world, run } = setup(6, 6);
-    for (const id of ['back', 'study', 'bath', 'cellar']) {
+    for (const id of ['back', 'study', 'cellar']) {
       expect(door(world, id).toggle(), id).toBe(false);
       run(1, NORTH, IDLE);
       expect(door(world, id).angle, id).toBe(0);
@@ -166,6 +166,7 @@ it('a kaputól minden nyitható helyiségbe be lehet jutni, és a házat körbe 
   open(WEST); go(3, 6.5); go(6, 6.5);
   open(EAST); go(9, 6.5); go(6, 6.5); go(6, 5.4);
   open(NORTH); go(6.4, 1.5);
-  open(WEST); go(4, 1.5);
+  open(WEST); go(4, 1.5); go(7.6, 1.5); go(7.6, 2);
+  open(EAST); go(10.3, 2);
   expect([...visited].sort()).toEqual(ROOMS.filter((r) => r.accessible).map((r) => r.id).sort());
 });

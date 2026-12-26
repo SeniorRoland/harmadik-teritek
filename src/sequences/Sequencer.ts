@@ -4,6 +4,8 @@ import { KNOCK_TIMELINE, REFLECTION_TIMELINE as R, RUMBLE } from '../config';
 export type SequenceEffect =
   | 'rumble' | 'glassRattle'
   | 'radioCrackle' | 'radioOff' | 'ambientDuck' | 'silence' | 'firstKnocks' | 'secondKnocks' | 'dust' | 'ambientReturn'
+  /** Az ablak hívása: a történet kéri, nem idővonal. */
+  | 'iceCrack'
   | 'reflectionStart' | 'fireFlare' | 'lastKnock' | 'cutToBlack';
 
 interface Cue { at: number; textId?: string; effect?: SequenceEffect }
@@ -36,6 +38,7 @@ const TIMELINES: Readonly<Record<string, Timeline>> = {
     duration: R.end,
     cues: [
       { at: 0, effect: 'reflectionStart' },
+      { at: R.him, textId: 'window.him' },
       { at: R.flare, effect: 'fireFlare' },
       { at: R.line, textId: 'reflection.dani' },
       { at: R.knock, effect: 'lastKnock' },
