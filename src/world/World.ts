@@ -13,12 +13,12 @@ import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { LAMP_ROOMS, Lamps } from './Lamps';
 import type { ModelId } from '../core/assetManifest';
-import { houseLayout, isInsideHouse, yardLayout } from './layout';
+import { floorHeight, houseLayout, isInsideHouse, yardLayout } from './layout';
 import { prologueSolids } from './PrologueSite';
 import { propBoxes, showerBox } from './propLayout';
 import { Props } from './Props';
 import { RoomMaterials } from './RoomMaterials';
-import { OUTSIDE } from './rooms';
+import { OUTSIDE, roomAt } from './rooms';
 import { Smoke } from './Smoke';
 import { Snowfall } from './Snowfall';
 import { Steam } from './Steam';
@@ -227,6 +227,21 @@ export class World {
     if (this.walls.raycast(origin, direction, distance) < distance) return true;
     for (const d of this.doors) if (d.collider.raycast(origin, direction, distance) < distance) return true;
     return false;
+  }
+
+  /** Végigmehet-e egy szereplő a két pont között: a bútorok, az ajtók, a kerítés és az udvar tárgyai is számítanak. A küszöbön nem kerülget senkit. */
+  passable(from: { x: number; z: number }, to: { x: number; z: number }): boolean {
+    if ((roomAt(from.x, from.z) === OUTSIDE) !== (roomAt(to.x, to.z) === OUTSIDE)) return false;
+    direction.set(to.x - from.x, 0, to.z - from.z);
+    const distance = direction.length();
+    if (distance === 0) return true;
+    direction.divideScalar(distance);
+    // A teste két széle mentén is szabad legyen.
+    for (const side of [-CHARACTER.radius / 2, CHARACTER.radius / 2]) {
+      origin.set(from.x - direction.z * side, floorHeight(from.x, from.z) + CHARACTER.radius, from.z + direction.x * side);
+      for (const c of this.colliders) if (c.raycast(origin, direction, distance + CHARACTER.radius) < distance + CHARACTER.radius / 2) return false;
+    }
+    return true;
   }
 
   /** A küszöb közelében álló szereplőre nem csukódik rá az ajtó. */

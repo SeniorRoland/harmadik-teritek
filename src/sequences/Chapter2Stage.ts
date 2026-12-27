@@ -16,7 +16,7 @@ import type { Door } from '../world/Door';
 import { OUTSIDE, roomAt } from '../world/rooms';
 import { CAR_LIGHT } from '../world/streetLight';
 import type { World } from '../world/World';
-import { along, openAhead } from './doorway';
+import { along, stepFigure } from './doorway';
 import { GaborStage } from './GaborStage';
 import { GardenStage } from './GardenStage';
 import { Speech } from './Speech';
@@ -381,7 +381,7 @@ export class Chapter2Stage {
     lamp.steady = host.steady();
     who.lookAt = this.phase === 'pour' ? this.table : this.phase.startsWith('to') || this.phase === 'leaving' ? undefined : this.visit > 0 && this.phase !== 'bye' && this.phase !== 'byeWait' ? this.gabor.plow.object.position : host.eye;
     // Csukott ajtó előtt megvárja, amíg kinyílik.
-    who.update(dt, openAhead(world, who) ?? host.eye, world.probes, world.shownLamps());
+    stepFigure(world, who, host.eye, dt, this.phase === 'toShed' || this.phase === 'toWell');
     this.shutBehind(who);
     world.bootPrints.update(who.walk.x, who.walk.z, who.strides);
 

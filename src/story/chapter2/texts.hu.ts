@@ -139,12 +139,15 @@ export const TEXTS2: Readonly<Record<string, string>> = {
   'g.end': 'Köszönöm, hogy benézett. Reggel várom.',
 
   'alone.again': 'Megint csend van. Ketten is jártak itt, és most kevesebbet értek, mint előtte.',
-  'lamp.see': 'Valaki áll a kertben.',
-  'lamp.out': 'Nem kialudt. Eloltották.',
+  'lamp.see': 'Valaki áll odakint, a kerítésnél.\nLámpa van nála… olyan fehér a lángja, mint a régi bányászlámpáké.\nNem mozdul. Csak áll, és néz.',
+  'lamp.out': 'Nem kialudt. Eloltotta.\nÉszrevette, hogy figyelem… és nem akarja, hogy megtudjam, ki az.',
   'title.chapter2': '2. fejezet: Nyomok a hóban',
 
   'hint.phoneCall': 'Az előszobában van egy vezetékes telefon. Onnan tudok segítséget hívni.',
   'hint.doorbell': 'Csöngettek. Meg kellene néznem, ki az.',
+  'hint.marci': 'Marci bácsi a konyhában vár. Beszélnem kell vele, mielőtt elindulunk.',
+  'hint.coat': 'Így nem mehetek ki. A kabátom az előszobában van.',
+  'hint.gabor': 'Gábor a kandallónál vár. Beszélnem kell vele.',
   'hint.bootPrint': 'Azok a nyomok a kapunál… a mérőlécemmel meg tudnám nézni, mekkorák.',
   'hint.woodshed': 'A fáskamrát még nem néztem meg, a ház mellett.',
   'hint.well': 'A kút a kert másik oldalán van. Azt is meg kell néznem.',

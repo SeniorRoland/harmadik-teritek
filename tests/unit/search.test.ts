@@ -17,6 +17,7 @@ const send = (state: Story2State, ...events: Story2Event[]) => events.reduce((r,
 
 describe('keresés: történet', () => {
   it('a súgó előbb a fáskamrát, utána a kutat, végül a mérést ajánlja', () => {
+    expect(hintOf(searching({ flags: { coat: false } }))).toBe('hint.coat');
     expect(hintOf(searching())).toBe('hint.woodshed');
     expect(hintOf(searching({ clues: ['woodshed'] }))).toBe('hint.well');
     expect(hintOf(searching({ clues: ['well'] }))).toBe('hint.woodshed');

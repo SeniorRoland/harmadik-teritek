@@ -657,8 +657,8 @@ export const PLOW = {
   /** Az út: egyenes a kanyarig, majd ív (Bézier) a megállóig. */
   from: [62, 34.2], bend: [[20, 34.2], [13, 34.2], [9.1, 35.7], [8.1, 32.9]], to: [-62, 34.2],
   cruise: 7, turnSpeed: 2.6, backSpeed: 2.1, acceleration: 2.4, brake: 7, pause: 1,
-  /** Akkora helyet hagy a játékosnak; elölről és oldalról. A két kör, amelyen nem lehet átmenni. */
-  clear: { ahead: 5.2, aside: 1.7 }, body: { offset: 1.25, radius: 1.3 },
+  /** Akkora helyet hagy a játékosnak; elölről és oldalról. `front`: a megálló után ennyire érne előre. A két kör, amelyen nem lehet átmenni. */
+  clear: { ahead: 5.2, aside: 1.7, front: 3 }, body: { offset: 1.25, radius: 1.3 },
   /** Helyük az autó közepéhez képest: oldalra, föl, előre. Forgófény: fordulat másodpercenként, a nyaláb széle (koszinusz), derengés villódzáscsökkentéssel. */
   head: { x: 0.715, y: 0.865, z: 1.76, power: 430, tilt: -0.05, halo: 1.5, nearer: 0.7 }, beacon: { x: 0, y: 1.96, z: 0.05, power: 150, turns: 0.75, edge: 0.6, still: 0.22, halo: 1.9 },
   /** A tetőn lévő négy lámpa, a két fényszóróéval azonos fényű üveggel. A hátsó lámpák halványabbak. */
@@ -705,11 +705,11 @@ export const GARDEN = {
   /** Dani ennyivel Gábor után szólal meg; a lámpa legkorábban `after`, a nappali ablaka `callAfter` után hív, és ennyi időnként újra. */
   aloneLine: 4, after: 45, callAfter: 120, callEvery: 45,
   /** Az utcán áll, a kerítés túloldalán, szemben a nappali ablakával. Ha Dani `near`-nél közelebb megy, elfut: a kapu nyílása előtt, vagy ha Dani a kapunál van, a másik irányba. */
-  at: { x: -0.4, z: 28.5 }, clear: 14, near: 12, away: { east: [{ x: 58, z: 28.7 }], west: [{ x: -8, z: 28.9 }, { x: -48, z: 28.8 }] }, gateNear: 6, haste: 3.2, fleeing: 0.7,
+  at: { x: 3.9, z: 28.5 }, clear: 14, near: 12, away: { east: [{ x: 58, z: 28.7 }], west: [{ x: -8, z: 28.9 }, { x: -48, z: 28.8 }] }, gateNear: 6, haste: 3.2, fleeing: 0.7,
   /** A jelenet kezdetétől: a szél elül, a láng meggyullad. Ránézés után ennyi ideig ég. */
-  calm: 3, light: 3, seenFor: 10, unseen: 30, sweep: { time: 3.2, every: 14, from: -2, to: 7, z: 12.2, y: 1.9, intensity: 75, distance: 18 },
+  calm: 3, light: 3, seenFor: 13, unseen: 30, sweep: { time: 3.2, every: 14, from: -2, to: 7, z: 12.2, y: 1.9, intensity: 75, distance: 18 },
   /** Az eloltás után: a mondat, a fekete kép, a cím és a vége. */
-  line: 2, black: 5, title: 6, end: 11.5,
+  line: 2, black: 10.7, title: 11.7, end: 17.2,
   /** Ennyire kell a láng felé nézni (fok), és a láng magassága. */
   lookDeg: 15, height: 1.45, raise: 1.75, wind: 0.1, snow: 0.22, glare: 0.9, dim: 0.22,
   /** Az ablaküveg érdessége a jelenet alatt: a kandalló csillanása különben összetéveszthető volna a lánggal. */
@@ -812,6 +812,8 @@ export const CHARACTER = {
   faceAngle: 0.95, faceDone: 0.12,
   /** A játékos nem mehet ennél közelebb, és járás közben ennyire előtte várja meg. */
   radius: 0.5, stopAhead: 1.15, stopAside: 0.5,
+  /** Ennyi várakozás után kikerüli az útjában állót: ekkora távolságban, szűk helyen közelebb. */
+  patience: 4, detour: 1.05, squeeze: 0.8, push: { time: 3, pace: 0.6 },
   /** Az arc 0,8 m-nél közelebbről nem látszik szemből: elfordítja a fejét. */
   tooClose: 0.8, avoidYaw: 0.75, avoidPitch: -0.25,
   gazeYaw: 1.05, gazePitch: 0.45, gazeGiveUp: 2.2, gazeRate: 4.5, /** Ennyire írja felül a tekintet a felvett fejmozgást. */ gazeHold: 0.85, eyeTurn: 0.3, eyeAbove: 0.1,

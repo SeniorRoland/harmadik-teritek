@@ -4,7 +4,7 @@
 
 ## Amit szándékosan rövidnek hagytam
 
-A legfeszültebb pillanatokban a rövid mondat erősebb: a koppanás utáni „…Papa?”, a tükörkép („Ez… én vagyok.”) és a kerti lámpa („Nem kialudt. Eloltották.”). A menü, a beállítások és a gombfeliratok sem változnak.
+A legfeszültebb pillanatokban a rövid mondat erősebb: a koppanás utáni „…Papa?” és a tükörkép („Ez… én vagyok.”). A menü, a beállítások és a gombfeliratok sem változnak.
 
 ## Új állítások a történetben
 
@@ -519,8 +519,8 @@ Ezek új állítások vagy új elszólások, amelyek eddig nem voltak a történ
 | Azonosító | Most | Javaslat |
 | --- | --- | --- |
 | `alone.again` | Megint csend van. | Megint csend van. Ketten is jártak itt, és most kevesebbet értek, mint előtte. |
-| `lamp.see` | Valaki áll a kertben. | *(marad)* |
-| `lamp.out` | Nem kialudt. Eloltották. | *(marad)* |
+| `lamp.see` | Valaki áll a kertben. | Valaki áll odakint, a kerítésnél. Lámpa van nála… olyan fehér a lángja, mint a régi bányászlámpáké. Nem mozdul. Csak áll, és néz. |
+| `lamp.out` | Nem kialudt. Eloltották. | Nem kialudt. Eloltotta. Észrevette, hogy figyelem… és nem akarja, hogy megtudjam, ki az. |
 
 ### Nyitott kérdések a naplóban
 

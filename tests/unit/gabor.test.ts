@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { GABOR, GARDEN, HOUSE } from '../../src/config';
+import { CHAPTER2, GABOR, GARDEN, HOUSE } from '../../src/config';
 import { StoryRunner } from '../../src/core/StoryRunner';
 import { ASK, BYE, HELLO } from '../../src/story/chapter2/scenes';
 import { DIALOGUES, offered } from '../../src/story/chapter2/dialogues';
 import { initialChapter2, reduceChapter2, resumeChapter2 } from '../../src/story/chapter2/machine';
 import { TEXTS2 } from '../../src/story/chapter2/texts.hu';
 import type { AnyClueId, Beat2Id, Story2Command, Story2Event, Story2State } from '../../src/story/chapter2/types';
+import { readingTime } from '../../src/ui/SubtitleQueue';
 import { ZoneTracker } from '../../src/world/zones';
 
 function at(beat: Beat2Id, more: Partial<Story2State> = {}, clues: AnyClueId[] = []) {
@@ -42,6 +43,30 @@ describe('2. fejezet: a hókotró', () => {
     r.send({ type: 'ui:blocking', on: false }).wait(GABOR.after + 5, true);
     expect(r.state.beat).toBe('search');
     expect(r.wait(3).state.beat).toBe('gabor');
+  });
+  it('a súgó csak akkor küldi Gáborhoz vagy Marci bácsihoz, amikor már várnak rá', () => {
+    const said = (r: ReturnType<typeof at>, id: string) => r.log.filter((c) => c.type === 'say' && c.textId === id).length;
+    for (const [beat, sequence, hint, last] of [['gabor', 'visit', 'hint.gabor', 'g.end'], ['marci', 'arrival', 'hint.marci', 'm.go']] as const) {
+      const r = at(beat, { flags: { arrived: false } }).wait(CHAPTER2.hintSay + 30);
+      expect(said(r, hint), hint).toBe(0);
+      r.send({ type: 'sequence:done', id: sequence }).wait(CHAPTER2.hintSay - 5);
+      expect(said(r, hint), hint).toBe(0);
+      r.wait(10);
+      expect(said(r, hint), hint).toBe(1);
+      expect(TEXTS2[hint]).toBeTruthy();
+      r.send({ type: 'question:answered', id: last }).wait(CHAPTER2.hintSay + 5);
+      expect(said(r, hint), hint).toBe(1);
+    }
+  });
+  it('a lángnál mindkét gondolatnak jut ideje', () => {
+    expect(GARDEN.seenFor).toBeGreaterThan(readingTime(TEXTS2['lamp.see']!));
+    expect(GARDEN.black - GARDEN.line).toBeGreaterThan(readingTime(TEXTS2['lamp.out']!));
+  });
+  it('a kabátra is emlékeztet', () => {
+    const r = at('search', { flags: { coat: false } }).wait(CHAPTER2.hintSay + 1);
+    expect(r.log).toContainEqual({ type: 'say', textId: 'hint.coat' });
+    r.send({ type: 'coat:taken' }).wait(CHAPTER2.hintSay + 1);
+    expect(r.log).toContainEqual({ type: 'say', textId: 'hint.woodshed' });
   });
   it('minden szakaszból folytatható', () => {
     expect(at('gabor').plays('visit')).toBe(1);

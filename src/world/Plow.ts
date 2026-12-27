@@ -161,7 +161,7 @@ export class Plow {
     const slow = (rest: number, end: number) => Math.sqrt(end * end + 2 * P.acceleration * Math.max(0, rest));
     let target = Math.min(back ? P.backSpeed : P.cruise, slow(left, 0) + 0.05);
     if (this.phase === 'arriving') target = Math.min(target, slow(STRAIGHT - this.along, P.turnSpeed));
-    if (this.inWay(eye, back)) target = 0;
+    if (this.inWay(eye, back, left)) target = 0;
     this.speed += Math.max(-P.brake * dt, Math.min(P.acceleration * dt, target - this.speed));
     this.along += Math.min(left, this.speed * dt) * (back ? -1 : 1);
     if (left <= this.speed * dt + 1e-3) {
@@ -172,10 +172,10 @@ export class Plow {
     this.follow();
   }
 
-  /** Áll-e a játékos az útjában. */
-  private inWay(eye: { x: number; z: number }, back: boolean): boolean {
+  /** Áll-e a játékos az útjában. `left`: a hátralévő út; aki a megállón túl áll, az nincs útban. */
+  private inWay(eye: { x: number; z: number }, back: boolean, left: number): boolean {
     const dx = eye.x - this.x, dz = eye.z - this.z, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), ahead = (dx * sin + dz * cos) * (back ? -1 : 1);
-    return ahead > 0 && ahead < P.clear.ahead && Math.abs(dx * cos - dz * sin) < P.clear.aside;
+    return ahead > 0 && ahead < Math.min(P.clear.ahead, left + P.clear.front) && Math.abs(dx * cos - dz * sin) < P.clear.aside;
   }
 
   /** A megtett út szerinti hely és irány. */

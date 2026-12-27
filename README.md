@@ -19,7 +19,7 @@ Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és k
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható; hátravan az M12, a csiszolás.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható, az M12 csiszolása is kész. Hátravan, hogy külső játékosok is kipróbálják: meg tudják-e mondani, ki járt a házban délután.
 
 ## Állapot
 
@@ -38,7 +38,8 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | M8 – Szereplőpróba (2. fejezet) | **kész** | Specifikáció: `docs/SPEC-2.md`. Marci bácsi az ajtóban áll, néz, beszél és besétál. Kipróbálható a fejlesztői szerveren: `http://localhost:5173/?proba=marci`. Az 1. fejezetet és a mentést nem érinti |
 | M9 – Fejezetváz és párbeszéd (2. fejezet) | **kész** | Az 1. fejezet címe után a 2. következik, a menüből külön is indítható. Telefon az előszobában, a hívás, csengő, Marci bácsi érkezése a teával, kérdések és válaszok, három új nyom, a beszélgetések a naplóban, mentés. Marci bácsi az utcáról, a kapun át gyalog érkezik, az ablakból látszik; aki kint elé megy vagy nyitott ajtóval várja, annak nem csenget. Lenézve látszik Dani lába és kabátja vagy pulóvere, a keze még nem. Dani kabátja a fogason lóg; Marci bácsi mellett kabát nélkül nem lehet kimenni. Mindkét fejezet szövegei bővebbek, a beszélgetések több mondatosak, Dani gondolatai közben dőlt betűsek (`docs/SZOVEGEK.md`). A hóban lábnyomot hagy, a ruháján kint hó gyűlik, bent elolvad |
 | M10 – Keresés és mérés (2. fejezet) | **kész** | Marci bácsi a lámpájával a fáskamrához, majd a kúthoz megy, mindkét helyen megvárja Danit, és ott is lehet vele beszélni. A fásszínbe be lehet nézni: üres szög, mögötte a lámpa világosabb helye. A kúton deszkafedő van érintetlen hóval. A lábnyomok mérőléccel megmérhetők (egérrel vagy A, D), a bal csizmanyom sarka csorba; a két csizmanyom a második mérés után egymás mellett látszik. Betöltés után a keresés onnan megy tovább, ahol tartott. |
-| M11 – Gábor és a lámpa (2. fejezet) | **kész** | Hókotró forgó sárga fénnyel és világító lámpasorral, a havas szélvédőn át látszik a volánnál ülő Gábor. A reflektora a kapun és a kerítésen át árnyékot vet az udvarra. Marci bácsi elköszön, és a kapuban szó nélkül elmegy Gábor mellett. Rácz Gábor saját alak, saját lábnyommal; kiszáll az autóból, köszön, a tűzhöz áll, lehet vele beszélni, közben a dolgozószoba ajtajára pillant, majd az iratokat kéri. Utána csend, végül láng a kerítés túloldalán: ránézésre tíz másodperc múlva eloltják, közeledésre azonnal, és az alak elfut. Fejezetcím, vissza a menübe. Mentésből minden lépés folytatható |
+| M11 – Gábor és a lámpa (2. fejezet) | **kész** | Hókotró forgó sárga fénnyel és világító lámpasorral, a havas szélvédőn át látszik a volánnál ülő Gábor. A reflektora a kapun és a kerítésen át árnyékot vet az udvarra. Marci bácsi elköszön, és a kapuban szó nélkül elmegy Gábor mellett. Rácz Gábor saját alak, saját lábnyommal; kiszáll az autóból, köszön, a tűzhöz áll, lehet vele beszélni, közben a dolgozószoba ajtajára pillant, majd az iratokat kéri. Utána csend, végül láng a kerítés túloldalán: ránézésre tizenhárom másodperc múlva eloltják, közeledésre azonnal, és az alak elfut. Fejezetcím, vissza a menübe. Mentésből minden lépés folytatható |
+| M12 – Csiszolás (2. fejezet) | **kész, külső kipróbálás hátravan** | Egy automata játékos végigjátssza a fejezetet: célratörően 11,9, mindent megkérdezve 17,9 perc. Marci bácsi és Gábor négy másodperc várakozás után kikerüli az útjában állót. A hókotró akkor is leparkol, ha Dani a kapunál várja. A súgó a beszélgetéseknél és a kabátnál is segít. A záró láng a nappali ablakából nem vész el a faágak közt. Képkockaidő hat jelenetben, 1080p-ben, közepes minőségen: 95%-ban 8 ms alatt vagy körül |
 
 ## Parancsok
 
@@ -48,7 +49,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | `npm run build` | Típusellenőrzés és kész build a `dist` mappába |
 | `npm test` | Logikai tesztek |
 | `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala. Windowson a videókártya rajzol; `SOFTWARE_GL=1` mellett a processzor, sokkal lassabban |
-| `npm run test:perf` | Képkockaidő valódi videókártyán, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
+| `npm run test:perf` | Képkockaidő valódi videókártyán, mindkét fejezet jeleneteiben, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
 | `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. három és fél perc). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák. A falu nincs benne: azt futás közben világítják az utcai lámpák |
 | `python tools/generate_textures.py` | A felületi textúrák előállítása (numpy és Pillow kell hozzá) |
 | `npm run assets` | Modellek tömörítése (`-- --webp`: KTX-Software nélkül) |

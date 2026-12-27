@@ -2,7 +2,7 @@ import { CHAPTER2, CHARACTER as C } from '../../config';
 
 export interface Point { x: number; z: number }
 /** Egy álló vagy járó alak helye. A `yaw` 0 értéke +Z felé néz. */
-export interface Walk { x: number; z: number; yaw: number; speed: number; /** A hátralévő pontok. */ path: Point[]; /** A fordulás sebessége, 0..1. */ turning: number; /** A séta sebessége, ha eltér a szokásostól. */ pace?: number; /** Ennyiszer gyorsabban indul és fordul a szokásosnál. */ haste?: number }
+export interface Walk { x: number; z: number; yaw: number; speed: number; /** A hátralévő pontok. */ path: Point[]; /** A fordulás sebessége, 0..1. */ turning: number; /** A séta sebessége, ha eltér a szokásostól. */ pace?: number; /** Ennyiszer gyorsabban indul és fordul a szokásosnál. */ haste?: number; /** Áll-e valaki az útjában, és mióta vár rá. */ blocked?: boolean; waited?: number; /** Még ennyi ideig nem vár, hanem lassan odébb tolja, aki az útjában áll. */ pushing?: number }
 
 export const createWalk = (x: number, z: number, yaw: number): Walk => ({ x, z, yaw, speed: 0, path: [], turning: 0 });
 /** A legrövidebb elfordulás, −π…π. */
@@ -20,7 +20,8 @@ function turnTo(w: Walk, yaw: number, dt: number): number {
  * A nagy fordulót helyben teszi meg, a kicsit menet közben.
  */
 export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void {
-  const next = w.path[0], pace = w.pace ?? C.speed, acceleration = C.acceleration * (w.haste ?? 1);
+  w.blocked = false;
+  const next = w.path[0], pushing = (w.pushing = Math.max(0, (w.pushing ?? 0) - dt)) > 0, pace = (w.pace ?? C.speed) * (pushing ? C.push.pace : 1), acceleration = C.acceleration * (w.haste ?? 1);
   if (!next) {
     w.speed = Math.max(0, w.speed - acceleration * dt);
     const far = face ? Math.abs(turnBetween(w.yaw, yawTo(w, face))) : 0;
@@ -32,7 +33,8 @@ export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void 
   }
   const heading = yawTo(w, next), rest = turnTo(w, heading, dt), distance = Math.hypot(next.x - w.x, next.z - w.z);
   const ox = other.x - w.x, oz = other.z - w.z, ahead = ox * Math.sin(heading) + oz * Math.cos(heading), aside = Math.abs(ox * Math.cos(heading) - oz * Math.sin(heading));
-  const blocked = ahead > 0 && ahead < C.stopAhead && aside < C.stopAside && ahead < distance + C.radius;
+  const blocked = !pushing && ahead > 0 && ahead < C.stopAhead && aside < C.stopAside && ahead < distance + C.radius;
+  w.blocked = blocked;
   // Az utolsó pontnál lassít, a közbensőn átmegy.
   const last = w.path.length === 1, target = blocked || rest > C.walkAngle ? 0 : last ? Math.min(pace, Math.sqrt(2 * acceleration * distance)) : pace;
   w.turning = rest > C.walkAngle ? 1 : 0;
@@ -41,6 +43,32 @@ export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void 
   w.x += ((next.x - w.x) / (distance || 1)) * step;
   w.z += ((next.z - w.z) / (distance || 1)) * step;
   if (distance - step < C.arrive) w.path.shift();
+}
+
+/**
+ * Aki sokáig az útjában áll, azt kikerüli; ha nincs hely, lassan odébb tolja. Különben örökre állna. A `stepWalk` után hívd.
+ * `free`: szabad-e az út a két pont között. `yields`: az útja végén álló embert nem kerülgeti, hanem ott megáll.
+ */
+export function goAround(w: Walk, dt: number, other: Point, free: (from: Point, to: Point) => boolean, yields = false): void {
+  let next = w.path[0];
+  w.waited = w.blocked && next ? (w.waited ?? 0) + dt : 0;
+  if (!next || w.waited < C.patience) return;
+  w.waited = 0;
+  const taken = (p: Point) => Math.hypot(p.x - other.x, p.z - other.z) < C.detour;
+  if (yields && w.path.length === 1 && taken(next)) { w.path = []; return; }
+  // A közbenső pontot, amelyen a másik áll, kihagyja.
+  const skipped = w.path.length > 1 && taken(next);
+  if (skipped) next = w.path[1]!;
+  const heading = yawTo(w, next), sin = Math.sin(heading), cos = Math.cos(heading), side = (other.x - w.x) * cos - (other.z - w.z) * sin;
+  // Arra kerül, amerre közelebb van a széle.
+  const near = side > 0 ? -1 : 1;
+  for (const way of [near * C.detour, -near * C.detour, near * C.squeeze, -near * C.squeeze]) {
+    const around = { x: other.x + cos * way, z: other.z - sin * way };
+    if (!free(w, around) || !free(around, next)) continue;
+    if (skipped) w.path[0] = around; else w.path.unshift(around);
+    return;
+  }
+  w.pushing = C.push.time;
 }
 
 /** Átmegy-e hamarosan ezen az ajtón: közel van, előtte, és az útja a túloldalán folytatódik. */

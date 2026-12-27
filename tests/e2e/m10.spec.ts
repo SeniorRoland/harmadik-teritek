@@ -65,10 +65,14 @@ test.describe('M10: keresés és mérés', () => {
     // Aki elé áll, azt megvárja, utána továbbmegy.
     await advance(page, 4);
     await page.evaluate(() => { const g = (window as any).__game, f = g.figure(); g.teleport(f.x + Math.sin(f.yaw) * 0.9, f.z + Math.cos(f.yaw) * 0.9, 0); });
-    await advance(page, 3);
+    await advance(page, 1.5);
     const stopped = await figure(page);
-    await advance(page, 5);
+    await advance(page, 1.5);
     expect((await figure(page)).x).toBeCloseTo(stopped.x, 1);
+    // Nem áll ott örökké: egy idő után kikerüli.
+    await advance(page, 8);
+    const beyond = await figure(page);
+    expect(Math.hypot(beyond.x - stopped.x, beyond.z - stopped.z)).toBeGreaterThan(1);
     await page.evaluate(() => (window as any).__game.teleport(10.4, 16.2, 3.9));
     await until(page, 'well');
     await look(page, 11, 17, WELL);

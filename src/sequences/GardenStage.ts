@@ -85,6 +85,8 @@ export class GardenStage {
     const near = Math.hypot(eye.x - G.at.x, eye.z - G.at.z) < G.near;
     if (this.burning && (near || this.time - this.seen >= G.seenFor)) {
       this.out = this.time;
+      // Aki közben odamegy, annál a megkezdett gondolat a lánggal együtt szakad meg.
+      subtitles.clear();
       lamp.burning = 0;
       audio.play('lamp_out', { at: FLAME });
       who.go(...(eye.z > YARD.gate.z || Math.hypot(eye.x - YARD.gate.x, eye.z - YARD.gate.z) < G.gateNear ? G.away.west : G.away.east));

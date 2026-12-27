@@ -48,7 +48,7 @@ export function reduceChapter2(state: Story2State, event: Story2Event): Story2Re
     case 'visitor:met':
       if (state.beat !== 'alone') return keep(state);
       return go(state, 'marci', { type: 'playSequence', id: 'arrival' });
-    case 'coat:taken': return state.flags['coat'] ? keep(state) : { state: withFlag(state, 'coat', true), commands: [{ type: 'save' }] };
+    case 'coat:taken': return state.flags['coat'] ? keep(state) : { state: { ...withFlag(state, 'coat', true), idleSeconds: 0 }, commands: [{ type: 'save' }] };
     case 'print:measured': return measured(state, event.print);
     case 'sequence:done': return finished(state, event.id);
     case 'question:answered': return answered(state, event.id);
@@ -75,8 +75,8 @@ function finished(state: Story2State, id: string): Story2Result {
     // A nyomot a hívás utolsó mondata mondja ki, külön nem szól.
     return go({ ...withFlag(state, 'calling', false), clues: [...state.clues.filter((c) => c !== 'phoneCall'), 'phoneCall'] }, 'alone');
   }
-  if (id === 'arrival' && state.beat === 'marci') return { state: withFlag(state, 'arrived', true), commands: [{ type: 'save' }] };
-  if (id === 'visit' && state.beat === 'gabor') return { state: withFlag(state, 'gaborIn', true), commands: [{ type: 'save' }] };
+  if (id === 'arrival' && state.beat === 'marci') return { state: { ...withFlag(state, 'arrived', true), idleSeconds: 0 }, commands: [{ type: 'save' }] };
+  if (id === 'visit' && state.beat === 'gabor') return { state: { ...withFlag(state, 'gaborIn', true), idleSeconds: 0 }, commands: [{ type: 'save' }] };
   if (id === 'leave' && state.beat === 'gabor') return go(state, 'aloneAgain');
   if (id === 'lamp' && state.beat === 'lamp') return go(state, 'end');
   return keep(state);

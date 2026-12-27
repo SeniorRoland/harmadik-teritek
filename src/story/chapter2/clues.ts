@@ -30,7 +30,11 @@ function said(asked: readonly string[]): Said[] {
 export function hintOf(s: Story2State): string | undefined {
   if (s.beat === 'call') return 'hint.phoneCall';
   if (s.beat === 'doorbell') return 'hint.doorbell';
+  // Csak akkor küldi oda, amikor az illető már a helyén vár.
+  if (s.beat === 'marci') return s.flags['arrived'] ? 'hint.marci' : undefined;
+  if (s.beat === 'gabor') return s.flags['gaborIn'] && !s.asked.includes('g.end') ? 'hint.gabor' : undefined;
   if (s.beat !== 'search') return undefined;
+  if (!s.flags['coat']) return 'hint.coat';
   const missing = (['woodshed', 'well', 'bootPrint'] as const).find((c) => !s.clues.includes(c));
   return missing && `hint.${missing}`;
 }

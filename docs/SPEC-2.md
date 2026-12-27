@@ -440,8 +440,8 @@ A `g.end` után:
 | Id | Szöveg |
 | --- | --- |
 | `alone.again` | Megint csend van. Ketten is jártak itt, és most kevesebbet értek, mint előtte. |
-| `lamp.see` | Valaki áll a kertben. |
-| `lamp.out` | Nem kialudt. Eloltották. |
+| `lamp.see` | Valaki áll odakint, a kerítésnél. Lámpa van nála… olyan fehér a lángja, mint a régi bányászlámpáké. Nem mozdul. Csak áll, és néz. |
+| `lamp.out` | Nem kialudt. Eloltotta. Észrevette, hogy figyelem… és nem akarja, hogy megtudjam, ki az. |
 | `title.chapter2` | 2. fejezet: Nyomok a hóban |
 
 ### Súgó, napló és felület
@@ -450,6 +450,9 @@ A `g.end` után:
 | --- | --- |
 | `hint.phoneCall` | Az előszobában van egy vezetékes telefon. Onnan tudok segítséget hívni. |
 | `hint.doorbell` | Csöngettek. Meg kellene néznem, ki az. |
+| `hint.marci` | Marci bácsi a konyhában vár. Beszélnem kell vele, mielőtt elindulunk. |
+| `hint.coat` | Így nem mehetek ki. A kabátom az előszobában van. |
+| `hint.gabor` | Gábor a kandallónál vár. Beszélnem kell vele. |
 | `hint.bootPrint` | Azok a nyomok a kapunál… a mérőlécemmel meg tudnám nézni, mekkorák. |
 | `hint.woodshed` | A fáskamrát még nem néztem meg, a ház mellett. |
 | `hint.well` | A kút a kert másik oldalán van. Azt is meg kell néznem. |
@@ -510,10 +513,10 @@ A fejezet csúcspontja. Itt is a csend a fontos.
 | --- | --- |
 | 0,0 mp | A szél elül, a hóesés gyérül |
 | 3,0 mp | A kerítés túloldalán, az utcán meggyullad egy kicsi, fehéres láng. Mögötte alig kivehető alak |
-| amikor a játékos ránéz | „Valaki áll a kertben.” |
-| ránézés után 10 mp | A láng elalszik. Ha a játékos 12 m-nél közelebb megy, azonnal, és az alak elfut |
-| +2 mp | „Nem kialudt. Eloltották.” |
-| +5 mp | Vágás feketére, fejezetcím |
+| amikor a játékos ránéz | „Valaki áll odakint, a kerítésnél. Lámpa van nála… olyan fehér a lángja, mint a régi bányászlámpáké. Nem mozdul. Csak áll, és néz.” |
+| ránézés után 13 mp | A láng elalszik. Ha a játékos 12 m-nél közelebb megy, azonnal, és az alak elfut |
+| +2 mp | „Nem kialudt. Eloltotta. Észrevette, hogy figyelem… és nem akarja, hogy megtudjam, ki az.” |
+| +10,7 mp | Vágás feketére, fejezetcím |
 
 - Az irányítás a játékosnál marad. Ha 30 mp-ig nem néz oda, a láng megmozdul, és a fénye átsuhan a nappali ablakán.
 - Amíg ég a láng, az alak nem mozdul, és nem jön közelebb. Ha messziről nézik, az eloltás után elsétál a sötétben. Ha Dani közeledik, gyorsan elfut: a kapu nyílása előtt, vagy ha Dani a kapunál van, a másik irányba.
@@ -530,7 +533,7 @@ Szinkronhang nincs. Új `SPEAKERS` bejegyzések: `marci`, `gabor`, `operator` (t
 | Id | Hang | Típus |
 | --- | --- | --- |
 | `doorbell` | Halk, kétszólamú ajtócsengő (ding-dong) | térbeli |
-| `phone_line` | Tárcsahang, bontott vonal | térbeli |
+| `phone_line` | Tárcsahang, bontott vonal | nem térbeli, Dani fülénél szól |
 | `carbide_hiss` | Karbidlámpa halk sziszegése | térbeli |
 | `plow_loop` | Hókotró járó motorja | térbeli |
 | `lamp_light`, `lamp_out` | Lámpa meggyújtása, eloltása | térbeli |
@@ -547,7 +550,7 @@ Mind saját szintézis (`tools/generate_audio.py`). A rádió végig néma. A b�
 - **Mentés:** új verzió, fejezetszámmal, jelzőkkel és feltett kérdésekkel. A régi mentés 1. fejezetként betöltődik.
 - **Menü:** az 1. fejezet végén a cím után a 2. fejezet indul. Aki egyszer eljutott a 2. fejezetig, a főmenüből is onnan kezdheti.
 - **Szereplők:** `src/world/characters/`. Csontvázas modell, egy anyag, legfeljebb 25 000 háromszög és két 2K textúra szereplőnként. A helyiség lámpáinak fényét ugyanúgy kapják, mint a tárgyak. Egyszerre legfeljebb kettő látszik.
-- **Útvonal:** kézzel kijelölt pontok a `config.ts`-ben. Ajtón áthaladáskor az ajtó kinyílik. Ha a játékos az útjában áll, a szereplő megáll és vár.
+- **Útvonal:** kézzel kijelölt pontok a `config.ts`-ben. Ajtón áthaladáskor az ajtó kinyílik. Ha a játékos az útjában áll, a szereplő megáll, és 4 másodpercig vár. Utána kikerüli; ha nincs hely mellette, lassan odébb tolja.
 - **Teljesítmény:** a `SPEC.md` 9.4 kerete változatlan. A teljes letöltés a 2. fejezettel együtt is 90 MB alatt marad.
 - **Dani teste belső nézetben** (`src/player/PlayerBody.ts`): láb és törzs, pulóverben vagy kabátban, fej és kéz nélkül. A lépést a `gait.ts` a megtett út szerint számolja, ezért a talp nem csúszik, és a lábnyomra esik. Árnyékot nem vet. A prológusban, a családi fotónál és a záró jelenetben rejtve van.
 

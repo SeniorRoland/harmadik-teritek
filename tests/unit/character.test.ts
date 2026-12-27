@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mouthAt, syllables } from '../../src/audio/mumble';
 import { CHARACTER as C, SPEAKERS } from '../../src/config';
 import { TEXTS2 } from '../../src/story/chapter2/texts.hu';
-import { createWalk, gazeAt, stepWalk, turnBetween } from '../../src/world/characters/walk';
+import { createWalk, gazeAt, goAround, stepWalk, turnBetween } from '../../src/world/characters/walk';
 
 const FAR = { x: 50, z: 50 }, DT = 1 / 60;
 const run = (w: ReturnType<typeof createWalk>, seconds: number, other = FAR, face?: typeof FAR) => { for (let t = 0; t < seconds; t += DT) stepWalk(w, DT, other, face); };
@@ -18,6 +18,39 @@ describe('a szereplő járása', () => {
     expect(w.speed).toBe(0);
     expect(fastest).toBeCloseTo(C.speed, 2);
     expect(longest).toBeLessThanOrEqual(C.speed * DT + 1e-9);
+  });
+  it('akit sokáig nem engednek el, az kikerüli az útjában állót', () => {
+    const w = createWalk(0, 0, 0), other = { x: 0.1, z: 2 };
+    w.path = [{ x: 0, z: 5 }];
+    const go = (seconds: number, free = true) => { let near = Infinity; for (let t = 0; t < seconds; t += DT) { stepWalk(w, DT, other); goAround(w, DT, other, () => free); near = Math.min(near, Math.hypot(w.x - other.x, w.z - other.z)); } return near; };
+    go(4);
+    expect(w.z).toBeLessThan(1.2);
+    expect(go(16)).toBeGreaterThan(C.radius);
+    expect(w.z).toBeCloseTo(5, 1);
+  });
+  it('ha nincs hely kikerülni, várakozás után lassan továbbmegy', () => {
+    const w = createWalk(0, 0, 0), other = { x: 0.1, z: 2 };
+    w.path = [{ x: 0, z: 5 }];
+    let fastest = 0;
+    const go = (seconds: number) => { for (let t = 0; t < seconds; t += DT) { stepWalk(w, DT, other); goAround(w, DT, other, () => false); if (w.pushing) fastest = Math.max(fastest, w.speed); } };
+    go(4.5);
+    expect(w.z).toBeLessThan(1.2);
+    go(16);
+    expect(w.z).toBeCloseTo(5, 1);
+    expect(fastest).toBeLessThanOrEqual(C.speed * C.push.pace + 0.02);
+  });
+  it('ha a játékos egy közbenső ponton áll, azt kihagyja', () => {
+    const w = createWalk(0, 0, 0), other = { x: 0, z: 2.8 };
+    w.path = [{ x: 0, z: 3 }, { x: 0, z: 6 }];
+    for (let t = 0; t < 25; t += DT) { stepWalk(w, DT, other); goAround(w, DT, other, () => true, true); }
+    expect(w.z).toBeCloseTo(6, 1);
+  });
+  it('ha a játékos éppen az úticélján áll, megáll előtte', () => {
+    const w = createWalk(0, 0, 0), other = { x: 0, z: 3 };
+    w.path = [{ x: 0, z: 3 }];
+    for (let t = 0; t < 12; t += DT) { stepWalk(w, DT, other); goAround(w, DT, other, () => true, true); }
+    expect(w.path).toEqual([]);
+    expect(w.z).toBeLessThan(2.5);
   });
   it('a háta mögé előbb megfordul, csak aztán indul', () => {
     const w = createWalk(0, 0, 0);

@@ -20,6 +20,8 @@ export interface DebugApi {
     aligning: AlignPhase; score: number;
     /** A nyommérés szakasza, és a léc távolsága a saroktól, méterben. */
     measuring: MeasurePhase; ruler: number;
+    /** A fejezetekben eltöltött játékidő, másodperc. */
+    playSeconds: number;
   };
   /** A hangmotor állapota, és a két fülhöz érkező jel erőssége (RMS) az elmúlt pillanatban. */
   /** A szereplő legnagyobb rándulása ennyi idő alatt, mm. */
@@ -111,7 +113,7 @@ export function installDebug(game: Game): void {
       beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter2(game.story.state) ? 2 : 1,
       asked: isChapter2(game.story.state) ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, coat: !game.world.props.coat.visible, bootPrints: game.world.bootPrints.count,
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
-      aligning: game.align.phase, score: game.align.score, measuring: game.measure.phase, ruler: game.measure.offset,
+      aligning: game.align.phase, score: game.align.score, measuring: game.measure.phase, ruler: game.measure.offset, playSeconds: game.story.state.playSeconds,
     }),
     shake: (seconds) => (game.trial as CharacterTrial | undefined)?.shake(seconds) ?? 0,
     figure: () => {

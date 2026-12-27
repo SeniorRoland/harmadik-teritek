@@ -133,7 +133,7 @@ test.describe('M11: Gábor és a lámpa', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a láng: Dani meglátja, tíz másodperc múlva eloltják, és vége a fejezetnek', async ({ page }) => {
+  test('a láng: Dani meglátja, tizenhárom másodperc múlva eloltják, és vége a fejezetnek', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await from(page, 'aloneAgain');
     await page.evaluate(() => (window as any).__game.teleport(2.6, 5.6, 0));

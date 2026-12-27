@@ -11,7 +11,7 @@ import { Plow } from '../world/Plow';
 import { OUTSIDE, roomAt } from '../world/rooms';
 import { CAR_LIGHT } from '../world/streetLight';
 import type { Chapter2Host } from './Chapter2Stage';
-import { openAhead } from './doorway';
+import { stepFigure } from './doorway';
 import type { Speech } from './Speech';
 
 /** Gábor útja: az autóban ül, kiszáll, a házhoz tart, az ajtónál áll, bemegy, a tűz előtt vár, kérdezhető, ő kérdez, távozik, beszáll. */
@@ -177,7 +177,7 @@ export class GaborStage {
     this.glancing = Math.max(0, this.glancing - dt);
     who.lookAt = this.glancing > 0 ? this.study : who.walk.path.length > 0 ? undefined : this.phase === 'leaving' ? this.out : eye;
     if (this.phase === 'toDoor' && this.plow.door > 0 && this.time > G.exit.shut) this.shut();
-    who.update(dt, openAhead(world, who) ?? eye, world.probes, world.shownLamps());
+    stepFigure(world, who, eye, dt);
     if (this.phase === 'toFire' && who.walk.z < C.shutBehind && this.front.isOpen && eye.z < C.shutBehind) this.front.toggle();
     this.shade(who, dt);
     world.gaborPrints.update(who.walk.x, who.walk.z, who.strides);
