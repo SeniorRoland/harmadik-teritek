@@ -12,6 +12,8 @@ import { QUALITY, type QualityLevel } from './quality';
 export interface Pipeline {
   renderer: THREE.WebGLRenderer;
   composer: EffectComposer;
+  /** Előre lefordítja a jelenet árnyalóit, és egyszer mindent kirajzol, hogy játék közben semmi ne akadjon. A képernyőt a hívónak kell takarnia. */
+  warm(): Promise<void>;
   setSize(width: number, height: number): void;
   setQuality(level: QualityLevel): void;
   setBrightness(value: number): void;
@@ -66,6 +68,21 @@ export function createPipeline(
 
   const pipeline: Pipeline = {
     renderer, composer,
+    async warm() {
+      // Az árnyaló a rajzolás céljától is függ: a képernyőre fordított változatot a kompozitor nem tudná használni.
+      const target = renderer.getRenderTarget();
+      renderer.setRenderTarget(composer.inputBuffer);
+      const ready = [scene, inspectScene].map((s) => renderer.compileAsync(s, camera));
+      renderer.setRenderTarget(target);
+      await Promise.all(ready);
+      // A textúrák és a hálók a kirajzoláskor kerülnek a videókártyára, a látómezőn kívüliek is.
+      const culled: THREE.Object3D[] = [];
+      scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      renderer.shadowMap.needsUpdate = true;
+      composer.render(0);
+      for (const o of culled) o.frustumCulled = true;
+      renderer.shadowMap.needsUpdate = true;
+    },
     setSize(width, height) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();

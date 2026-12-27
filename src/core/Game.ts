@@ -229,7 +229,7 @@ export class Game {
     this.applyLamps();
     if (body) this.body.attach(body);
     this.body.update(0, this.player, this.camera.position, 0, 0, this.world.probes, this.world.shownLamps());
-    await renderer.compileAsync(this.scene, this.camera);
+    await this.pipeline.warm();
     if (!this.plain) this.reflection.warm(renderer, this.camera);
     this.capturePhoto();
     // Aki a házból folytatja, annak a prológus nem kell.
@@ -444,7 +444,7 @@ export class Game {
       const fresh = this.stage.objects.filter((o) => !o.parent);
       if (fresh.length) {
         this.scene.add(...fresh);
-        await this.pipeline.renderer.compileAsync(this.scene, this.camera);
+        await this.pipeline.warm();
       }
       opening.ready = true;
     });
