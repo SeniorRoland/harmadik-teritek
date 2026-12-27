@@ -14,12 +14,12 @@ export class Snowfall {
     const o = HOUSE.outerWall / 2;
     this.object = new Points(geometry, new ShaderMaterial({
       uniforms: {
-        ...CAR_LIGHT, cabin: { value: new Matrix4().multiplyScalar(0) }, time: { value: 0 }, eye: { value: new Vector3() }, height: { value: 1 },
+        ...CAR_LIGHT, cabin: { value: new Matrix4().multiplyScalar(0) }, time: { value: 0 }, eye: { value: new Vector3() }, height: { value: 1 }, density: { value: 1.07 },
         houseMin: { value: new Vector3(-o, 0, -o) }, houseMax: { value: new Vector3(HOUSE.width + o, HOUSE.ceiling + ROOF.rise, HOUSE.depth + o) },
       },
       vertexShader: /* glsl */ `
         attribute float seed;
-        uniform float time, height;
+        uniform float time, height, density;
         uniform mat4 cabin;
         uniform vec3 eye, houseMin, houseMax;
         varying float vAlpha;
@@ -38,6 +38,7 @@ export class Snowfall {
           vec4 view = viewMatrix * vec4(world, 1.0);
           float far = length(view.xyz);
           vAlpha = (inside || world.y < ${GROUND.level.toFixed(2)}) ? 0.0 : (1.0 - smoothstep(${(box * 0.3).toFixed(1)}, ${(box / 2).toFixed(1)}, far)) * smoothstep(0.9, 2.4, far);
+          vAlpha *= 1.0 - smoothstep(density - 0.06, density, seed);
           gl_Position = vAlpha > 0.0 ? projectionMatrix * view : vec4(2.0, 2.0, 2.0, 1.0);
           vColor = vec3(0.27, 0.32, 0.41) + 0.9 * streetLight(world, vec3(0.0, 1.0, 0.0));
           gl_PointSize = max(1.5, ${size.toFixed(3)} * (0.6 + 0.8 * seed) * height * projectionMatrix[1][1] / max(0.1, -view.z));
@@ -54,6 +55,9 @@ export class Snowfall {
     this.object.name = 'snowfall';
     this.object.frustumCulled = false;
   }
+
+  /** Mennyire sűrű a hóesés, 0..1. */
+  setDensity(share: number): void { this.object.material.uniforms['density']!.value = share * 1.07; }
 
   /** Az utastér doboza, amelyben nem esik; `undefined`, ha Dani nem az autóban ül. */
   setCabin(inverse: Matrix4 | undefined): void {

@@ -1,6 +1,19 @@
-import { CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { AdditiveBlending, CanvasTexture, CylinderGeometry, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, SphereGeometry, Sprite, SpriteMaterial, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARBIDE_LAMP as L } from '../../config';
+
+/** Kerek fényudvar: a messziről nézett lámpa a ködben. */
+export function createHalo(color: number, size: number): Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d')!, g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [stop, level] of [[0, 1], [0.05, 0.75], [0.16, 0.22], [0.45, 0.05], [1, 0]] as const) g.addColorStop(stop, `rgba(255,255,255,${level})`);
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  const halo = new Sprite(new SpriteMaterial({ map: new CanvasTexture(canvas), color, blending: AdditiveBlending, transparent: true, depthWrite: false, fog: false }));
+  halo.scale.setScalar(size);
+  return halo;
+}
 
 /** Régi bányász karbidlámpa. Az origója a kampó teteje, ott fogja a kéz; a lángja +Z felé néz. */
 export class CarbideLamp {
@@ -8,6 +21,9 @@ export class CarbideLamp {
   readonly light = new PointLight(L.color, 0, L.distance, 2);
   readonly metal = new MeshStandardMaterial({ color: 0x6d5230, metalness: 0.75, roughness: 0.42 });
   private readonly flame: Mesh<SphereGeometry, MeshBasicMaterial>;
+  private readonly halo = createHalo(L.color, L.halo);
+  /** A fényudvar erőssége, 0..1. */
+  glare = 0;
   private time = 0;
   private level = 0;
   /** 0: elaludt, 1: ég. Lágyan követi. */
@@ -29,7 +45,8 @@ export class CarbideLamp {
     this.flame = new Mesh(new SphereGeometry(1, 12, 10).translate(0, 0, 0.8), new MeshBasicMaterial({ color: L.color, toneMapped: false }));
     this.flame.position.set(0, -0.162, 0.058);
     this.light.position.set(0, -0.15, 0.13);
-    this.object.add(body, this.flame, this.light);
+    this.halo.position.set(0, -0.162, 0.1);
+    this.object.add(body, this.flame, this.light, this.halo);
   }
 
   update(dt: number): void {
@@ -39,6 +56,8 @@ export class CarbideLamp {
     this.light.intensity = L.intensity * this.level * flicker;
     this.flame.visible = this.level > 0.02;
     this.flame.scale.set(0.0042, 0.0042, 0.013 * this.level * flicker);
+    this.halo.visible = this.glare > 0 && this.level > 0.02;
+    this.halo.material.opacity = this.glare * this.level * flicker;
     this.flame.material.color.set(L.color).multiplyScalar(L.glow * this.level);
   }
 
@@ -46,6 +65,8 @@ export class CarbideLamp {
     this.object.traverse((o) => { if (o instanceof Mesh) o.geometry.dispose(); });
     this.metal.dispose();
     this.flame.material.dispose();
+    this.halo.material.map?.dispose();
+    this.halo.material.dispose();
     this.light.dispose();
   }
 }

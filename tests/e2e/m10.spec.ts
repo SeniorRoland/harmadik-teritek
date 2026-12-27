@@ -80,11 +80,15 @@ test.describe('M10: keresés és mérés', () => {
     await hears(page, 'search.dani');
     expect(await now(page)).toMatchObject({ beat: 'search', frozen: false });
 
-    // Itt is lehet kérdezni.
-    await advance(page, 6);
+    // Itt is lehet kérdezni, amíg meg nem jön a hókotró. A megkezdett beszélgetést az sem szakítja félbe.
     const him = await figure(page);
     await look(page, him.x - 1.2, him.z - 1.2, [him.x, 1.2, him.z]);
+    for (let i = 0; i < 20 && !(await word(page).textContent())?.includes(TEXTS2['action.talk']!); i++) { await advance(page, 0.25); await nextFrame(page); }
     await expect(word(page)).toContainText(TEXTS2['action.talk']!);
+    await page.keyboard.press('KeyE');
+    await advance(page, 25);
+    await expect(page.locator('.choices')).toBeVisible();
+    expect(await now(page)).toMatchObject({ beat: 'search' });
     expect(errors).toEqual([]);
   });
 

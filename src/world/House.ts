@@ -14,6 +14,8 @@ import { createShell } from './Shell';
 import type { Surfaces } from './surfaces';
 
 /** Falak, padló, mennyezet, ablakok, ajtók és tető. A modellek megérkezéséig egyszerű ajtó- és ablakformák állnak a helyükön. */
+const GLASS_ROUGHNESS = 0.05;
+
 export class House {
   readonly object = new Group();
   readonly doors: Door[];
@@ -23,7 +25,7 @@ export class House {
   private paint: MeshStandardMaterial | undefined;
   private readonly ice: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
   private readonly frost = new MeshStandardMaterial({ color: 0xdfe8f2, roughness: 0.75, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide });
-  private readonly glass = new MeshStandardMaterial({ color: 0x223040, roughness: 0.05, transparent: true, opacity: 0.22, depthWrite: false });
+  private readonly glass = new MeshStandardMaterial({ color: 0x223040, roughness: GLASS_ROUGHNESS, transparent: true, opacity: 0.22, depthWrite: false });
 
   constructor(surfaces: Surfaces) {
     this.object.name = 'house';
@@ -96,6 +98,9 @@ export class House {
 
   /** A jégvirág képe: amíg nincs betöltve, az üveg tiszta. */
   /** A jégvirág halványítása: 1 = teljes. A záró jelenetben különben az arcot takarná. */
+  /** Az üveg érdessége; alapból tükörsima. */
+  dullGlass(roughness: number = GLASS_ROUGHNESS): void { this.glass.roughness = roughness; }
+
   fadeFrost(level: number): void {
     if (this.frost.map) for (const { material } of this.ice) material.opacity = FROST.opacity * level;
   }

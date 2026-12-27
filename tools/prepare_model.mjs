@@ -25,13 +25,28 @@ function pieces(position) {
 }
 
 /** Az alapszín képére rajzol. Az `svg` a kép méretét kapja, és a rárajzolandó elemeket adja vissza. */
-async function paint(doc, svg) {
-  const map = doc.getRoot().listMaterials()[0].getBaseColorTexture(), image = sharp(map.getImage()), { width, height } = await image.metadata();
+const plowPaint = (doc) => doc.getRoot().listMaterials().find((m) => m.getName() === 'plow');
+async function paint(doc, svg, material = doc.getRoot().listMaterials()[0]) {
+  const map = material.getBaseColorTexture(), image = sharp(map.getImage()), { width, height } = await image.metadata();
   const over = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${svg(width)}</svg>`);
   map.setImage(await image.composite([{ input: over }]).png().toBuffer()).setMimeType('image/png');
 }
 
 const STEPS = {
+  /** Előtte: tools/convert_plow.py. A feliratok és a rendszám lekerülnek, a piros festés közútkezelői narancs lesz. */
+  'snow_plow.glb': async (doc) => {
+    const red = [[0.817, 0.32, 0.066, 0.078], [0.803, 0.515, 0.078, 0.103], [0.327, 0.5, 0.042, 0.13], [0.438, 0.086, 0.013, 0.034], [0.26, 0.15, 0.015, 0.034]];
+    await paint(doc, (w) => `${red.map(([x, y, a, b]) => `<rect x="${x * w}" y="${y * w}" width="${a * w}" height="${b * w}" fill="#921715"/>`).join('')}<rect x="${0.013 * w}" y="${0.562 * w}" width="${0.066 * w}" height="${0.058 * w}" fill="#b9b9b4"/>`, plowPaint(doc));
+    const map = plowPaint(doc).getBaseColorTexture(), { data, info } = await sharp(map.getImage()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += 3) {
+      const [r, g, b] = [data[i], data[i + 1], data[i + 2]], red = Math.max(0, r - Math.max(g, b));
+      // A hátsó lámpa élénk pirosa marad.
+      if (r > 225 && g < 60) continue;
+      data[i] = Math.min(255, r + red * 0.35);
+      data[i + 1] = Math.min(255, g + red * 0.5);
+    }
+    map.setImage(await sharp(data, { raw: info }).png().toBuffer()).setMimeType('image/png');
+  },
   /** A tárcsa közepéről a szovjet címer, hátulról a falba szúró vezeték lekerül. */
   'telephone.glb': async (doc) => {
     await paint(doc, (w) => `<circle cx="${w * 0.6235}" cy="${w * 0.777}" r="${w * 0.038}" fill="#f8f2d3"/>`);

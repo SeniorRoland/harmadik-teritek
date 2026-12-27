@@ -54,6 +54,10 @@ export const MODELS = {
   daniBody: { file: 'models/dani_body.glb', size: [1.63, 1.52, 0.4], count: 1 },
   /** Marci bácsi, mozgásokkal (`tools/convert_characters.py`). Az origója a talpak között van. */
   marci: { file: 'models/marci.glb', size: [0.6, 1.8, 0.36], count: 1 },
+  /** Rácz Gábor, télikabátban, mozgásokkal. */
+  gabor: { file: 'models/gabor.glb', size: [0.6, 1.8, 0.36], count: 1 },
+  /** A polgármester hókotrója, a tolólappal együtt. A részei (`door`, `glass`, `lens`, `tail`, `cab`, `dash`) a tools/convert_plow.py-ból jönnek, a fényeit a `world/Plow.ts` adja. */
+  snowPlow: { file: 'models/snow_plow.glb', size: [2.35, 2.31, 5.06], count: 1, front: 0 },
   /** Tárcsás telefon az előszobában, az 1. fejezettől. Kagylózsinórral együtt. */
   telephone: { file: 'models/telephone.glb', size: [0.41, 0.133, 0.265], count: 1 },
   /** Dani kabátja az előszobai fogason a 2. fejezetben, amíg fel nem veszi. */

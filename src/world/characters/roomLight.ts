@@ -1,4 +1,4 @@
-import { CanvasTexture, MathUtils, Mesh, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type Texture } from 'three';
+import { CanvasTexture, Color, MathUtils, Mesh, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type Texture, Vector3 } from 'three';
 import { CHARACTER as C, LIGHTS, PROBES } from '../../config';
 import { type BulbSlot, copyBulb, createBulbSlot, litByBulbAt } from '../bulbs';
 import { OUTSIDE, roomAt } from '../rooms';
@@ -9,6 +9,10 @@ export type Probes = ReadonlyMap<string, { on: Texture; off: Texture }>;
 export class RoomLight {
   private readonly bulb: BulbSlot = createBulbSlot();
   private level = 0;
+  /** Mennyire látszik a környezet fényében, 0..1. */
+  dim = 1;
+  /** Közeli kis fény (műszerfal), szobától függetlenül. */
+  readonly glow = { at: new Vector3(), color: new Color(0), level: 0 };
 
   constructor(private readonly materials: readonly MeshStandardMaterial[]) {
     for (const m of materials) litByBulbAt(m, this.bulb);
@@ -17,7 +21,7 @@ export class RoomLight {
   update(dt: number, x: number, z: number, probes: Probes, lit: ReadonlySet<string>): void {
     const room = roomAt(x, z), at = probes.get(room);
     if (at) {
-      const map = lit.has(room) ? at.on : at.off, intensity = room === OUTSIDE ? C.outsideLight : room === LIGHTS.lamp.room ? PROBES.propIntensity : PROBES.ceilingLampIntensity;
+      const map = lit.has(room) ? at.on : at.off, intensity = room === OUTSIDE ? C.outsideLight * this.dim : room === LIGHTS.lamp.room ? PROBES.propIntensity : PROBES.ceilingLampIntensity;
       for (const m of this.materials) {
         m.envMapIntensity = m.envMap ? MathUtils.damp(m.envMapIntensity, intensity, C.lightRate, dt) : intensity;
         if (m.envMap === map) continue;
@@ -25,8 +29,11 @@ export class RoomLight {
         m.envMap = map;
       }
     }
-    this.level = MathUtils.damp(this.level, room === OUTSIDE ? C.doorstepLight : 1, C.lightRate, dt);
+    this.level = MathUtils.damp(this.level, room === OUTSIDE ? C.doorstepLight * this.dim : 1, C.lightRate, dt);
     copyBulb(this.bulb, room === OUTSIDE ? 'hall' : room, this.level);
+    if (this.glow.level === 0) return;
+    this.bulb.position.value[1]!.copy(this.glow.at);
+    this.bulb.color.value[1]!.copy(this.glow.color).multiplyScalar(this.glow.level);
   }
 }
 

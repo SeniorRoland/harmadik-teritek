@@ -63,7 +63,7 @@ export class CharacterTrial {
     if (!who) return;
     this.time += dt;
     this.play(who);
-    who.lamp.steady = game.settings.reduceFlicker;
+    if (who.lamp) who.lamp.steady = game.settings.reduceFlicker;
     who.lookAt = this.phase === 'leave' ? undefined : game.camera.position;
     who.update(dt, game.player.position, game.world.probes, game.world.shownLamps());
     const steps = Math.floor(who.strides);

@@ -339,9 +339,37 @@ def footprint_dani():
     print('footprint_dani')
 
 
+def footprint_gabor():
+    """Gábor városi félcipője: keskeny, hegyes orrú, sima talp és külön, szögletes sarok."""
+    n = 256
+    y, x = np.mgrid[0:n, 0:n] / n
+    u, v = (x - 0.5) * 1.6, (y - 0.5) * 1.25
+    wobble = noise(16, octaves=3)[::4, ::4] * 0.03 - 0.015
+    # Elöl a talp csúcsban végződik, a boltív alatt elkeskenyedik.
+    half = 0.40 * np.sqrt(np.clip(1 - np.clip((-0.2 - v) / 0.3, 0, 1) ** 2, 0, 1)) - 0.19 * smooth(-0.12, 0.12, v)
+    front = np.minimum(half - np.abs(u), np.minimum(v + 0.5, 0.15 - v))
+    heel = np.minimum(0.29 - np.abs(u) - 0.5 * np.clip(v - 0.40, 0, 1), np.minimum(v - 0.23, 0.5 - v - 0.6 * u * u))
+    d = np.maximum(front, heel)
+    deep = np.maximum(0.8 * smooth(-0.01, 0.05, front + wobble), smooth(-0.01, 0.04, heel + wobble))
+    faint = 0.3 * smooth(0, 0.08, np.minimum(0.15 - np.abs(u), 0.2 - np.abs(v - 0.18)) + wobble)
+    inside = np.maximum(deep, faint)
+    rim = np.exp(-((d + 0.035) / 0.035) ** 2) * (1 - faint)
+    height = -inside + 0.35 * rim
+    dx = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 5
+    dy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 5
+    normal = np.dstack([-dx, dy, np.ones_like(dx)])
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    shade = np.clip(0.80 - 0.42 * inside + 0.12 * rim, 0, 1)
+    alpha = np.clip(inside + rim * 0.6, 0, 1) * smooth(0, 0.06, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
+    color = np.dstack([shade * 0.86, shade * 0.92, shade, alpha])
+    for kind, data in (('color', color), ('normal', normal * 0.5 + 0.5)):
+        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_gabor_{kind}.webp', quality=92, method=6)
+    print('footprint_gabor')
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_dani, brick, rug, frost, bark, needles)}
+    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_dani, footprint_gabor, brick, rug, frost, bark, needles)}
     for name in sys.argv[1:] or every:
         every[name]()

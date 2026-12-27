@@ -133,6 +133,7 @@ export class Game {
     world: this.world, audio: this.audio, subtitles: this.subtitles, eye: this.camera.position,
     story: () => this.story.state, sequence: () => this.story.sequence, steady: () => this.settings.reduceFlicker,
     send: (event) => this.story.send(event), finish: (id) => this.story.finish(id), lampOn: (room) => this.switchLamp(room), busy: (on) => this.setBlocking(on),
+    view: this, known: (clue) => (this.story.state.clues as readonly string[]).includes(clue), wind: (level, seconds) => this.director.setWind(level, seconds),
   });
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
   private readonly blackout = new Blackout();
@@ -378,8 +379,9 @@ export class Game {
     if (this.measure.active) { this.measure.cancel(); this.endMeasure(); }
     const { state } = this.story;
     if (isSecond(beat)) {
-      const from = isChapter2(state) ? state : initialChapter2(), later = !['call', 'alone', 'doorbell', 'marci'].includes(beat);
-      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: later, coat: later || from.flags['coat'] === true } });
+      const from = isChapter2(state) ? state : initialChapter2(), later = !['call', 'alone', 'doorbell', 'marci'].includes(beat), over = beat === 'aloneAgain' || beat === 'lamp';
+      this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: later, coat: later || from.flags['coat'] === true, gaborIn: over },
+        clues: [...new Set([...from.clues, ...(later && beat !== 'search' ? ['woodshed', 'well'] as const : []), ...(over ? ['heard', 'papers'] as const : [])])] });
     } else this.story.start({ ...(isChapter2(state) ? initialStory() : state), beat, beatSeconds: 0, armedSeconds: 0 });
     this.syncPrologue();
   }
@@ -438,9 +440,10 @@ export class Game {
     this.syncTakeables();
     this.hud.setVisible(false);
     this.pipeline.setAligning(opening.photo);
-    void this.stage.load().then(async (who) => {
-      if (!who.object.parent) {
-        this.scene.add(who.object);
+    void this.stage.load().then(async () => {
+      const fresh = this.stage.objects.filter((o) => !o.parent);
+      if (fresh.length) {
+        this.scene.add(...fresh);
         await this.pipeline.renderer.compileAsync(this.scene, this.camera);
       }
       opening.ready = true;
@@ -479,10 +482,10 @@ export class Game {
   }
 
   /** A koppanás után a tűz az ablakban is látszik. */
-  private get reflecting(): boolean { return isChapter2(this.story.state) || ['aftermath', 'reflection', 'end'].includes(this.story.state.beat); }
+  private get reflecting(): boolean { return isChapter2(this.story.state) ? !this.stage.garden.active : ['aftermath', 'reflection', 'end'].includes(this.story.state.beat); }
   private get ended(): boolean { return this.story.state.beat === 'end'; }
   /** A záró jelenet és a vége alatt a játékos nem irányít. */
-  private get scripted(): boolean { return this.ended || this.story.sequence === 'reflection'; }
+  private get scripted(): boolean { return this.ended || this.story.sequence === 'reflection' || this.stage.garden.black; }
   /** A záró jelenet pillanata, különben `undefined`. */
   private get closing(): ReflectionPose | undefined {
     return this.story.sequence === 'reflection' ? reflectionPose(this.story.sequenceTime, this.endPose) : undefined;
@@ -500,8 +503,8 @@ export class Game {
   /** Fekete kép és cím az elején meg a végén; a záró jelenet tükörképe és fényképe. */
   private updateScreen(): void {
     const { closing, ended } = this;
-    this.blackout.set(ended || closing?.black ? 1 : Math.max(this.prologue.darkness, this.openingDark));
-    this.blackout.setTitle(ended || closing?.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
+    this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark));
+    this.blackout.setTitle(ended || closing?.title || this.stage.garden.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.wasClosing !== (closing !== undefined)) {
       this.wasClosing = closing !== undefined;
       this.pipeline.setAligning(closing !== undefined);

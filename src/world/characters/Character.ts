@@ -2,7 +2,7 @@ import {
   AnimationMixer, type AnimationAction, type AnimationClip, Bone, Group, LoopOnce, MathUtils, type Mesh, type MeshBasicMaterial, type MeshStandardMaterial,
   type Object3D, type PlaneGeometry, Quaternion, SkinnedMesh, Sphere, Vector3,
 } from 'three';
-import { CHARACTER as C, SNOW_ON_CLOTHES } from '../../config';
+import { CHARACTER as C, FIGURES, SNOW_ON_CLOTHES } from '../../config';
 import { mouthAt, syllables, type Syllable } from '../../audio/mumble';
 import { floorHeight } from '../layout';
 import { OUTSIDE, roomAt } from '../rooms';
@@ -12,7 +12,12 @@ import { markSnowPlaces, snowAfter, snowy } from './snow';
 import { createWalk, type Gaze, gazeAt, type Point, stepWalk, turnBetween, type Walk } from './walk';
 
 export const CLIPS = ['idle', 'look', 'talk', 'talkCalm', 'walk'] as const;
-export type ClipId = (typeof CLIPS)[number];
+export type FigureId = keyof typeof FIGURES;
+/** Ami csak egyik-másik alaknak van meg: futás, illetve kiszállás az autóból (visszafelé beszállás). */
+export const EXTRA_CLIPS = ['run', 'exit'] as const;
+export type ClipId = (typeof CLIPS)[number] | (typeof EXTRA_CLIPS)[number];
+/** Ül vagy épp ki-beszáll: az autó helye és iránya, és a kiszállás hányadik másodpercénél tart. */
+export interface Ride { x: number; y: number; z: number; yaw: number; time: number }
 type BoneId = 'spine' | 'chest' | 'neck' | 'head' | 'eyeR' | 'eyeL' | 'jaw' | 'lidR' | 'lidL' | 'collar' | 'arm' | 'forearm' | 'hand' | 'footL' | 'footR';
 const BONES: Readonly<Record<BoneId, string>> = {
   spine: 'Spine1', chest: 'Spine2', neck: 'Neck', head: 'Head', eyeR: 'REye', eyeL: 'LEye', jaw: 'MJaw', lidR: 'REyeBlinkTop', lidL: 'LEyeBlinkTop',
@@ -25,7 +30,7 @@ const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(), at = new Vector3(), othe
 export class Character {
   readonly object = new Group();
   readonly walk: Walk = createWalk(0, 0, 0);
-  readonly lamp = new CarbideLamp();
+  readonly lamp: CarbideLamp | undefined;
   /** Ide néz; `undefined`: maga elé. */
   lookAt: { x: number; y: number; z: number } | undefined;
   /** Mennyire emeli maga elé a lámpát, 0..1. */
@@ -35,9 +40,9 @@ export class Character {
   /** A megtett lépések: a hang és a lábnyom követi. */
   strides = 0;
   private readonly mixer: AnimationMixer;
-  private readonly actions = {} as Record<ClipId, AnimationAction>;
+  private readonly actions = {} as Record<(typeof CLIPS)[number], AnimationAction> & Partial<Record<(typeof EXTRA_CLIPS)[number], AnimationAction>>;
   /** A mozgások átúsztatásának állása, 0..1. */
-  private readonly blend: Record<ClipId, number> = { idle: 1, look: 0, talk: 0, talkCalm: 0, walk: 0 };
+  private readonly blend: Record<ClipId, number> = { idle: 1, look: 0, talk: 0, talkCalm: 0, walk: 0, run: 0, exit: 0 };
   private readonly bones = {} as Record<BoneId, Bone>;
   private readonly fingers: Bone[] = [];
   /** A lámpát tartó kar nyugalmi állása: beszéd közben ezzel a kézzel nem gesztikulál. */
@@ -61,8 +66,12 @@ export class Character {
   private blink = 0;
   private untilLook: number = C.lookEvery;
   private height = 0;
+  /** Autóban ül: ilyenkor a kiszállás mozdulata tartja, nem a járás. */
+  private ride: Ride | undefined;
 
-  constructor(model: Object3D, clips: readonly AnimationClip[]) {
+  constructor(model: Object3D, clips: readonly AnimationClip[], private readonly self: (typeof FIGURES)[FigureId] = FIGURES.marci) {
+    this.walk.pace = self.pace;
+    if (self.lamp) this.lamp = new CarbideLamp();
     this.object.name = 'character';
     this.object.add(model);
     model.updateMatrixWorld(true);
@@ -86,7 +95,7 @@ export class Character {
       this.bones[id] = bone;
     }
     for (const [name, bone] of known) if (/^R_Finger[1-4]/.test(name)) this.fingers.push(bone);
-    this.materials.push(this.lamp.metal);
+    if (this.lamp) this.materials.push(this.lamp.metal);
     this.light = new RoomLight(this.materials);
 
     // Alapállásban az arc +Z felé néz.
@@ -99,14 +108,26 @@ export class Character {
       const action = this.actions[id] = this.mixer.clipAction(clip);
       if (id === 'look') { action.setLoop(LoopOnce, 1).clampWhenFinished = true; action.setEffectiveWeight(0); } else action.play().setEffectiveWeight(id === 'idle' ? 1 : 0);
     }
+    for (const id of EXTRA_CLIPS) {
+      const clip = clips.find((c) => c.name === id);
+      if (clip) (this.actions[id] = this.mixer.clipAction(clip)).play().setEffectiveWeight(0);
+    }
+    if (this.actions.exit) this.actions.exit.paused = true;
     this.mixer.update(0);
-    for (const bone of [this.bones.collar, this.bones.arm, this.bones.forearm, this.bones.hand, ...this.fingers]) this.rest.push([bone, bone.quaternion.clone()]);
+    if (this.lamp) for (const bone of [this.bones.collar, this.bones.arm, this.bones.forearm, this.bones.hand, ...this.fingers]) this.rest.push([bone, bone.quaternion.clone()]);
     for (const bone of new Set([...Object.values(this.bones), ...this.fingers])) this.posed.push([bone, bone.quaternion.clone()]);
     this.shadow = createSoftShadow();
-    this.object.add(this.shadow, this.lamp.object);
+    this.object.add(this.shadow);
+    if (this.lamp) this.object.add(this.lamp.object);
   }
 
   get speaking(): boolean { return this.speech !== undefined; }
+
+  /** Kint mennyire látszik a lámpája nélkül, 0..1. */
+  set dim(share: number) { this.light.dim = share; }
+
+  /** Közeli kis fény az arcán. */
+  get glow(): RoomLight['glow'] { return this.light.glow; }
 
   /** Mennyire havas a ruhája, 0..1. */
   get snow(): number { return this.snowAmount.value; }
@@ -114,8 +135,25 @@ export class Character {
   /** Kintre havasan érkezik, bentre szárazon. */
   place(x: number, z: number, yaw: number): void {
     this.snowAmount.value = roomAt(x, z) === OUTSIDE ? SNOW_ON_CLOTHES.arrived : 0;
-    Object.assign(this.walk, createWalk(x, z, yaw));
+    this.ride = undefined;
+    Object.assign(this.walk, createWalk(x, z, yaw), { pace: this.self.pace, haste: undefined });
     this.height = floorHeight(x, z);
+  }
+
+  /** Az autóban ül, vagy `time` másodpercnél tart a kiszállásban. */
+  sit(ride: Ride): void {
+    if (!this.ride) this.snowAmount.value = 0;
+    this.ride = ride;
+    Object.assign(this.walk, createWalk(ride.x, ride.z, ride.yaw));
+  }
+
+  /** Kiszállt, a mozdulat végén áll a hóban: innen a saját lábán megy tovább. */
+  stand(x: number, z: number, yaw: number): void {
+    const snow = this.snowAmount.value;
+    this.place(x, z, yaw);
+    this.snowAmount.value = snow;
+    for (const id of [...CLIPS, ...EXTRA_CLIPS]) this.blend[id] = id === 'idle' ? 1 : 0;
+    this.actions.idle.time = 0;
   }
 
   go(...path: Point[]): void { this.walk.path = path; }
@@ -128,10 +166,12 @@ export class Character {
   }
 
   update(dt: number, player: Point, probes: Probes, lit: ReadonlySet<string>): void {
+    if (this.ride) { this.seated(this.ride, dt, probes, lit); return; }
+    this.shadow.visible = true;
     const { walk } = this, { x, z } = walk;
     stepWalk(walk, dt, player, this.lookAt);
     const moved = Math.hypot(walk.x - x, walk.z - z);
-    this.strides += moved / C.stride;
+    this.strides += moved / MathUtils.lerp(this.self.stride, this.self.run?.stride ?? 0, this.running);
     this.snowAmount.value = snowAfter(this.snowAmount.value, roomAt(walk.x, walk.z) === OUTSIDE, dt);
     // A lépcsőn nem ugrik, hanem lép.
     this.height = MathUtils.damp(this.height, floorHeight(walk.x, walk.z), C.stepRate, dt);
@@ -141,6 +181,21 @@ export class Character {
     this.object.updateMatrixWorld(true);
     this.pose(dt);
     this.light.update(dt, walk.x, walk.z, probes, lit);
+  }
+
+  /** Mennyire fut, 0..1. */
+  private get running(): number { return this.actions.run ? MathUtils.smoothstep(this.walk.speed, ...C.runFrom) : 0; }
+
+  private seated(ride: Ride, dt: number, probes: Probes, lit: ReadonlySet<string>): void {
+    this.shadow.visible = false;
+    this.object.position.set(ride.x, ride.y, ride.z);
+    this.object.rotation.y = ride.yaw;
+    for (const id of [...CLIPS, ...EXTRA_CLIPS]) this.actions[id]?.setEffectiveWeight(id === 'exit' ? 1 : 0);
+    if (this.actions.exit) this.actions.exit.time = ride.time;
+    this.mix(dt);
+    this.object.updateMatrixWorld(true);
+    this.pose(dt);
+    this.light.update(dt, ride.x, ride.z, probes, lit);
   }
 
   /** Méréshez: a legnagyobb rándulás milliméterben, 60 képkocka/mp mellett. */
@@ -163,24 +218,31 @@ export class Character {
 
   private animate(dt: number): void {
     if (this.speech && (this.speech.time += dt) > this.speech.end) this.speech = undefined;
-    const { walk, actions } = this, moving = Math.min(1, walk.speed / (C.speed * 0.6)), step = Math.max(moving, walk.turning * C.turnStep);
+    const { walk, actions } = this, moving = Math.min(1, walk.speed / (this.self.pace * 0.6)), step = Math.max(moving, walk.turning * C.turnStep);
     this.untilLook -= dt;
     if (this.untilLook < 0 && step === 0 && !this.speech) {
       this.untilLook = C.lookEvery * (0.7 + 0.6 * Math.random());
       actions.look.reset().play().setEffectiveWeight(0);
     }
     const talk = this.speech ? 1 - moving : 0;
-    const wish: Record<ClipId, number> = { idle: 0, look: actions.look.isRunning() && !this.speech && actions.look.time < actions.look.getClip().duration - C.fade ? 1 - step : 0, talk: 0, talkCalm: 0, walk: step };
+    const wish: Record<ClipId, number> = { idle: 0, look: actions.look.isRunning() && !this.speech && actions.look.time < actions.look.getClip().duration - C.fade ? 1 - step : 0, talk: 0, talkCalm: 0, walk: step * (1 - this.running), run: step * this.running, exit: 0 };
     wish[this.gesture] = talk * (1 - step);
     let sum = 0;
-    for (const id of CLIPS) if (id !== 'idle') {
+    this.actions.exit?.setEffectiveWeight(0);
+    for (const id of [...CLIPS, 'run'] as const) if (id !== 'idle') {
       // Lassan indul és lassan áll meg, különben váltáskor megrándulna.
-      const step = dt / C.fade, blend = this.blend[id] += MathUtils.clamp(wish[id] - this.blend[id], -step, step), weight = MathUtils.smootherstep(blend, 0, 1);
-      actions[id].setEffectiveWeight(weight);
+      const step = (dt / C.fade) * (walk.haste ?? 1), blend = this.blend[id] += MathUtils.clamp(wish[id] - this.blend[id], -step, step), weight = MathUtils.smootherstep(blend, 0, 1);
+      actions[id]?.setEffectiveWeight(weight);
       sum += weight;
     }
     actions.idle.setEffectiveWeight(Math.max(0.001, 1 - sum));
-    actions.walk.setEffectiveTimeScale(walk.speed > 0.05 ? walk.speed / C.clipSpeed : C.turnPace);
+    actions.walk.setEffectiveTimeScale(walk.speed > 0.05 ? walk.speed / this.self.clipSpeed : C.turnPace);
+    if (this.self.run) actions.run?.setEffectiveTimeScale(walk.speed / this.self.run.clipSpeed);
+    this.mix(dt);
+  }
+
+  /** A keverő lép egyet; előtte a ráadott fordulatok lekerülnek. */
+  private mix(dt: number): void {
     for (const [bone, base] of this.posed) bone.quaternion.copy(base);
     this.mixer.update(dt);
     for (const [bone, base] of this.posed) base.copy(bone.quaternion);
@@ -188,16 +250,18 @@ export class Character {
 
   /** A mozgás fölött: hajlott hát, a lámpát tartó kar, tekintet, pislogás, száj. */
   private pose(dt: number): void {
-    const b = this.bones, { yaw } = this.walk;
+    const b = this.bones, { yaw } = this.walk, { stoop } = this.self;
     RIGHT.set(-Math.cos(yaw), 0, Math.sin(yaw));
     this.raised = MathUtils.damp(this.raised, this.lampRaise, C.raiseRate, dt);
     for (const [bone, calm] of this.rest) bone.quaternion.slerp(calm, this.fingers.includes(bone) ? 1 : C.armCalm);
     b.collar.updateWorldMatrix(false, true);
-    this.rotate(b.spine, RIGHT, -C.stoop);
-    this.rotate(b.arm, RIGHT, MathUtils.lerp(C.arm.carry[0], C.arm.raised[0], this.raised));
-    this.rotate(b.forearm, RIGHT, MathUtils.lerp(C.arm.carry[1], C.arm.raised[1], this.raised));
-    this.rotate(b.hand, RIGHT, MathUtils.lerp(C.arm.carry[2], C.arm.raised[2], this.raised));
-    for (const f of this.fingers) f.rotateZ(C.curl);
+    this.rotate(b.spine, RIGHT, -stoop);
+    if (this.lamp) {
+      this.rotate(b.arm, RIGHT, MathUtils.lerp(C.arm.carry[0], C.arm.raised[0], this.raised));
+      this.rotate(b.forearm, RIGHT, MathUtils.lerp(C.arm.carry[1], C.arm.raised[1], this.raised));
+      this.rotate(b.hand, RIGHT, MathUtils.lerp(C.arm.carry[2], C.arm.raised[2], this.raised));
+      for (const f of this.fingers) f.rotateZ(C.curl);
+    }
 
     b.head.getWorldPosition(at);
     at.y += C.eyeAbove;
@@ -208,7 +272,7 @@ export class Character {
     // A felvett mozgás is forgatja a fejet: a hiányzó részt adjuk hozzá, így tényleg a játékosra néz.
     this.hold = MathUtils.damp(this.hold, this.lookAt ? C.gazeHold : 0, C.gazeRate, dt);
     other.copy(this.forward).applyQuaternion(b.head.getWorldQuaternion(turn));
-    const dy = turnBetween(Math.atan2(other.x, other.z), yaw + this.gaze.yaw) * this.hold, dp = (this.gaze.pitch - Math.asin(MathUtils.clamp(other.y, -1, 1))) * this.hold + C.stoop * (1 - this.hold);
+    const dy = turnBetween(Math.atan2(other.x, other.z), yaw + this.gaze.yaw) * this.hold, dp = (this.gaze.pitch - Math.asin(MathUtils.clamp(other.y, -1, 1))) * this.hold + stoop * (1 - this.hold);
     for (const [bone, share] of [[b.neck, 0.4], [b.head, 0.6]] as const) {
       this.rotate(bone, UP, dy * share);
       this.rotate(bone, RIGHT, dp * share);
@@ -225,11 +289,13 @@ export class Character {
     this.rotate(b.jaw, RIGHT, -C.jaw * this.mouth);
 
     // A lámpa a kézben függőlegesen lóg.
-    b.hand.updateWorldMatrix(true, false);
-    this.lamp.object.position.copy(at.set(...C.grip).applyMatrix4(b.hand.matrixWorld));
-    this.object.worldToLocal(this.lamp.object.position);
-    this.lamp.object.rotation.set(Math.sin(this.actions.walk.time * 8.6) * 0.07 * Math.min(1, this.walk.speed), 0, 0);
-    this.lamp.update(dt);
+    if (this.lamp) {
+      b.hand.updateWorldMatrix(true, false);
+      this.lamp.object.position.copy(at.set(...C.grip).applyMatrix4(b.hand.matrixWorld));
+      this.object.worldToLocal(this.lamp.object.position);
+      this.lamp.object.rotation.set(Math.sin(this.actions.walk.time * 8.6) * 0.07 * Math.min(1, this.walk.speed), 0, 0);
+      this.lamp.update(dt);
+    }
 
     b.footL.getWorldPosition(at);
     b.footR.getWorldPosition(other);
@@ -253,6 +319,6 @@ export class Character {
     this.shadow.geometry.dispose();
     this.shadow.material.map?.dispose();
     this.shadow.material.dispose();
-    this.lamp.dispose();
+    this.lamp?.dispose();
   }
 }

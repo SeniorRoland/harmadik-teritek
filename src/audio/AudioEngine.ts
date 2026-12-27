@@ -18,7 +18,7 @@ const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -35,10 +35,14 @@ export class AudioEngine implements SoundOutput {
   private readonly files = new Map<string, Promise<ArrayBuffer | undefined>>();
   private readonly banks = new Map<SoundId, Bank>();
   private readonly groups = new Map<SoundGroup, GainNode>();
+  /** A folyamatos hangok csoportonként ezen át szólnak: beszéd alatt ez halkul el. */
+  private readonly beds = new Map<SoundGroup, GainNode>();
+  /** Mennyire szólnak most a folyamatos hangok; méréshez is. */
+  bedLevel = 1;
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0]]);
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0]]);
   private wait = 0;
   private speech: { source: AudioBufferSourceNode; gain: GainNode; place?: { at: Vector3Like; panner: PannerNode; filter: BiquadFilterNode } } | undefined;
 
@@ -66,6 +70,9 @@ export class AudioEngine implements SoundOutput {
       gain.gain.value = value;
       gain.connect(this.volumes.get(VOLUME_OF[group])!);
       this.groups.set(group, gain);
+      const bed = listener.context.createGain();
+      bed.connect(gain);
+      this.beds.set(group, bed);
     }
     await Promise.all(IDS.map((id) => this.createBank(id, listener)));
     for (const id of RUNNING_LOOPS) for (const v of this.banks.get(id)?.voices ?? []) this.launch(v, LOOP_PLACES[id], 0);
@@ -98,31 +105,50 @@ export class AudioEngine implements SoundOutput {
       this.speech = undefined;
     }
     const samples = isSpoken(text) ? mumble(text, speaker) : undefined;
-    if (!samples?.length) return;
+    if (!samples?.length) { this.duck(false); return; }
+    this.duck(true);
     const buffer = context.createBuffer(1, samples.length, MUMBLE.rate), source = context.createBufferSource(), gain = context.createGain();
     buffer.copyToChannel(samples, 0);
     source.buffer = buffer;
     gain.gain.value = MUMBLE.volume;
     source.connect(gain);
-    this.speech = { source, gain };
+    const speech: NonNullable<AudioEngine['speech']> = this.speech = { source, gain };
+    const { threshold, knee, ratio, attack, release } = MUMBLE.limit, limit = new DynamicsCompressorNode(context, { threshold, knee, ratio, attack, release }), boost = context.createGain();
+    boost.gain.value = MUMBLE.boost;
+    // A lánc végén áll: a térhatás is erősíthet.
+    limit.connect(boost).connect(group);
     if (at) {
       const panner = context.createPanner(), filter = context.createBiquadFilter();
       panner.panningModel = 'HRTF';
       panner.refDistance = MUMBLE.refDistance;
-      gain.gain.value = MUMBLE.volume * MUMBLE.spatialGain;
       filter.type = 'lowpass';
-      gain.connect(filter).connect(panner).connect(group);
-      this.speech.place = { at, panner, filter };
+      gain.connect(filter).connect(panner).connect(limit);
+      speech.place = { at, panner, filter };
       this.placeSpeech();
     } else if (speaker.band) {
       const low = context.createBiquadFilter(), high = context.createBiquadFilter();
       low.type = 'highpass'; low.frequency.value = speaker.band[0];
       high.type = 'lowpass'; high.frequency.value = speaker.band[1];
       gain.gain.value = MUMBLE.volume * MUMBLE.bandGain;
-      gain.connect(low).connect(high).connect(group);
-    } else gain.connect(group);
-    source.onended = () => { gain.disconnect(); };
+      gain.connect(low).connect(high).connect(limit);
+    } else gain.connect(limit);
+    source.onended = () => {
+      gain.disconnect();
+      boost.disconnect();
+      if (this.speech === speech) { this.speech = undefined; this.duck(false); }
+    };
     source.start();
+  }
+
+  /** A folyamatos hangok beszéd alatt visszahúzódnak, utána lassan visszatérnek. */
+  private duck(on: boolean): void {
+    const { context } = this, { level: low, down, hold, up } = MUMBLE.duck, value = on ? low : 1;
+    if (!context || this.bedLevel === value) return;
+    this.bedLevel = value;
+    for (const { gain } of this.beds.values()) {
+      gain.cancelScheduledValues(context.currentTime);
+      gain.setTargetAtTime(value, context.currentTime + (on ? 0 : hold), (on ? down : up) / SETTLE);
+    }
   }
 
   private placeSpeech(): void {
@@ -228,7 +254,7 @@ export class AudioEngine implements SoundOutput {
 
   private async createBank(id: SoundId, listener: AudioListener): Promise<void> {
     const def: SoundDef = SOUNDS[id];
-    const group = this.groups.get(def.group);
+    const group = (def.loop ? this.beds : this.groups).get(def.group);
     const voices = await Promise.all(def.files.map(async (file): Promise<Voice | undefined> => {
       try {
         const data = await this.files.get(file);

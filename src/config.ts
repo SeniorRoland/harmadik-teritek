@@ -553,6 +553,8 @@ export const FOOTPRINTS = {
   soles: {
     /** `pair`: a jobb és a bal láb képe egymás mellett van a textúrában, mert a bal sarok csorba. */
     marci: { size: [0.3, 0.115], texture: 'footprint', pair: true }, dani: { size: [0.262, 0.1], texture: 'footprint_dani', pair: false },
+    /** Városi félcipő: keskeny, sima talp, külön sarok. */
+    gabor: { size: [0.29, 0.1], texture: 'footprint_gabor', pair: false },
   },
   opacity: 0.9, lift: 0.006, spread: 0.1, /** A textúra ennyivel nagyobb a talpnál. */ margin: [1.25, 1.6],
 } as const;
@@ -650,6 +652,70 @@ export const CONVERSATION = { think: 0.45, wheelStep: 40 } as const;
 /** A napló lapozása: ennyi görgetés egy lap, ennyi ideig (mp) és ennyi képpontról úszik be az új oldal. */
 export const NOTEBOOK = { wheelStep: 40, turnTime: 0.18, slide: 18 } as const;
 
+/** A 2. fejezet hókotrója. Az utcán keletről jön, a kapu felé fordulva áll meg, távozáskor kitolat, és nyugatnak megy tovább. */
+export const PLOW = {
+  /** Az út: egyenes a kanyarig, majd ív (Bézier) a megállóig. */
+  from: [62, 34.2], bend: [[20, 34.2], [13, 34.2], [9.1, 35.7], [8.1, 32.9]], to: [-62, 34.2],
+  cruise: 7, turnSpeed: 2.6, backSpeed: 2.1, acceleration: 2.4, brake: 7, pause: 1,
+  /** Akkora helyet hagy a játékosnak; elölről és oldalról. A két kör, amelyen nem lehet átmenni. */
+  clear: { ahead: 5.2, aside: 1.7 }, body: { offset: 1.25, radius: 1.3 },
+  /** Helyük az autó közepéhez képest: oldalra, föl, előre. Forgófény: fordulat másodpercenként, a nyaláb széle (koszinusz), derengés villódzáscsökkentéssel. */
+  head: { x: 0.715, y: 0.865, z: 1.76, power: 430, tilt: -0.05, halo: 1.5, nearer: 0.7 }, beacon: { x: 0, y: 1.96, z: 0.05, power: 150, turns: 0.75, edge: 0.6, still: 0.22, halo: 1.9 },
+  /** A tetőn lévő négy lámpa, a két fényszóróéval azonos fényű üveggel. A hátsó lámpák halványabbak. */
+  roof: { x: [-0.51, -0.18, 0.18, 0.51], y: 2.22, z: -0.62, halo: 0.95 }, lens: 9, tail: [2.6, 0.06, 0.03],
+  /** A sofőr ajtaja: nyitva (fok), és a nyitás gyorsasága. */
+  door: { open: 62, rate: 5 },
+  /** A sofőr mellett ide száll ki; az ajtót kikerülve innen indul. Az autó közepétől balra és előre. */
+  stand: { x: 1.5, z: -0.4 }, round: { x: 2.35, z: -0.1 },
+  /** A műszerfal fénye a sofőr arcán, és a belső világítás nyitott ajtónál. */
+  dash: { x: 0.38, y: 1.2, z: 0.42, color: 0xffa860, driving: 0.4, open: 0.55 },
+  /** Az ablakokra tapadt hó derengése. */
+  frost: [0.07, 0.08, 0.1],
+  /** A motor hangja távol ennyivel magasabb fordulaton. */
+  engine: { idle: 0.92, drive: 1.28 },
+} as const;
+
+/** 8.4: Marci bácsi búcsúja és Gábor. Idő másodpercben, hely méterben. */
+export const GABOR = {
+  /** A két hely megnézése után ennyivel jön a hókotró. */
+  after: 20,
+  /** Marci bácsi ennyi idő múlva oltja el a lámpáját, és indul el. A keresés útvonala, és azon az a pont, ahol elköszön. */
+  lampOut: 4.5, setOff: 5.6, line: [{ x: -7.1, z: 8.4 }, { x: -5.2, z: 10.2 }, { x: -1.5, z: 11.6 }, { x: 5, z: 12.7 }, { x: 8.4, z: 15.8 }, { x: 10.6, z: 18.9 }, { x: 11.7, z: 19.4 }], byeAt: 3,
+  /** Ha Dani a házban van, bemegy hozzá az előszobába. */
+  toHall: [{ x: 6, z: 9.62 }, { x: 6, z: 8.3 }],
+  bye: { meet: 3.2, near: 7, patience: 10 }, heardAfter: 3.5,
+  /** Marci bácsi a kapu keleti, Gábor a nyugati felén megy át; Gábor akkor indul, amikor Marci bácsi ideér. */
+  leave: [{ x: 6.6, z: 19 }, { x: 6.42, z: 24 }, { x: 6.4, z: 27.4 }, { x: 7.4, z: 28.6 }, { x: 58, z: 28.7 }], crossFrom: 19.6,
+  /** Az autó ajtajától a bejáratig, onnan a kandallóig. */
+  /** Kiszállás: az ajtó ennyivel előbb nyílik, ennyi a mozdulat, és ennyi idő múlva csapódik be az ajtó. */
+  exit: { lead: 0.55, time: 3, shut: 0.9, aligned: 0.15 },
+  toDoor: [{ x: 6.35, z: 31.9 }, { x: 5.75, z: 29.8 }, { x: 5.6, z: 27.6 }, { x: 5.6, z: 26 }, { x: 6.1, z: 20 }, { x: 6.2, z: 13.5 }, { x: 6, z: 9.75 }],
+  toFire: [{ x: 6, z: 8.3 }, { x: 5.9, z: 6.55 }, { x: 3.7, z: 6.55 }, { x: 1.85, z: 6.8 }],
+  meet: { yard: 2.8, before: 25, door: 5, patience: 10 }, talk: { near: 4.5, patience: 20 }, ringEvery: 40,
+  /** A dolgozószoba ajtaja, amelyre rá-ránéz, és mennyi ideig. */
+  study: { x: 1.5, y: 1.3, z: 3 }, glance: 2.6, glanceAfter: [1, 3],
+  /** Dani ekkor mondja ki, mit figyelt meg: Gábor már kint jár. */
+  papersFrom: 10.5, stepRate: 1.06, doorVolume: 0.45,
+  /** Kint ennyire látszik a környezet fényében; a motor elhalkulása itt kerül feliratra; a falióra ennyire hallatszik a motor mellett. */
+  dim: 0.35, cabin: 0.8, fadeAt: -25, clock: 0.15,
+} as const;
+
+/** 8.5: a lámpa a kertben. */
+export const GARDEN = {
+  /** Dani ennyivel Gábor után szólal meg; a lámpa legkorábban `after`, a nappali ablaka `callAfter` után hív, és ennyi időnként újra. */
+  aloneLine: 4, after: 45, callAfter: 120, callEvery: 45,
+  /** Az utcán áll, a kerítés túloldalán, szemben a nappali ablakával. Ha Dani `near`-nél közelebb megy, elfut: a kapu nyílása előtt, vagy ha Dani a kapunál van, a másik irányba. */
+  at: { x: -0.4, z: 28.5 }, clear: 14, near: 12, away: { east: [{ x: 58, z: 28.7 }], west: [{ x: -8, z: 28.9 }, { x: -48, z: 28.8 }] }, gateNear: 6, haste: 3.2, fleeing: 0.7,
+  /** A jelenet kezdetétől: a szél elül, a láng meggyullad. Ránézés után ennyi ideig ég. */
+  calm: 3, light: 3, seenFor: 10, unseen: 30, sweep: { time: 3.2, every: 14, from: -2, to: 7, z: 12.2, y: 1.9, intensity: 75, distance: 18 },
+  /** Az eloltás után: a mondat, a fekete kép, a cím és a vége. */
+  line: 2, black: 5, title: 6, end: 11.5,
+  /** Ennyire kell a láng felé nézni (fok), és a láng magassága. */
+  lookDeg: 15, height: 1.45, raise: 1.75, wind: 0.1, snow: 0.22, glare: 0.9, dim: 0.22,
+  /** Az ablaküveg érdessége a jelenet alatt: a kandalló csillanása különben összetéveszthető volna a lánggal. */
+  glass: 0.8,
+} as const;
+
 /** A prológus: idők másodpercben, helyek méterben. Külön helyszín a falutól messze nyugatra, az út +X felé tart. */
 export const PROLOGUE = {
   /** Mikor hangzanak el vezetés közben a bemutató mondatok. */
@@ -701,9 +767,13 @@ export const MUMBLE = {
   waver: 0.07, jitter: 0.0016, question: 0.38,
   second: 0.5, poles: 3, loudness: 0.16, rumbleCut: 0.012,
   /** Lejátszáskor. Megszakításkor ennyi idő alatt hal el. */
-  volume: 1, release: 0.06,
+  volume: 2.4, release: 0.06,
+  /** Csúcskorlátozó: ettől lehet hangos a beszéd torzítás nélkül. A `boost` a korlátozás utáni erősítés. */
+  limit: { threshold: -14, knee: 8, ratio: 12, attack: 0.003, release: 0.15 }, boost: 1.25,
+  /** Beszéd alatt a folyamatos környezeti hangok ennyire halkulnak, és `hold` után lassan térnek vissza. */
+  duck: { level: 0.4, down: 0.15, hold: 0.4, up: 1.2 },
   /** Szereplőnél, akinek a hangja a szájától szól. */
-  refDistance: 1.6, spatialGain: 1.5, /** A telefon sávszűrője ennyit vesz el a hangerőből. */ bandGain: 1.6,
+  refDistance: 2.2, /** A telefon hangja vékony, ezért a fül hangosabbnak hallja. */ bandGain: 0.7,
 } as const;
 /** A szereplők hangja (`mumble.ts`). */
 export const SPEAKERS = {
@@ -724,7 +794,14 @@ export const SNOW_ON_CLOTHES = {
   patch: 38, grain: 160, from: 1.25, to: 0.45, ragged: 0.8, edge: 0.22, flakes: 110, flakeShare: 0.14,
   /** A csizmaszár peremén, ebben a magasságban nem ül meg. */
   bareShin: [0.2, 0.55],
-  materials: ['wool', 'body', 'leather'],
+  materials: ['wool', 'body', 'leather', 'coat'],
+} as const;
+
+/** Szereplőnként a séta: sebesség, a felvett mozgás sebessége, lépéshossz; a hajlott hát; és van-e nála lámpa. */
+export const FIGURES = {
+  /** `run`: ekkora sebességgel fut, a mozgás ennyivel halad, és ekkorákat lép. */
+  marci: { pace: 0.82, clipSpeed: 0.82, stride: 0.6, stoop: 0.1, lamp: true, run: { pace: 4.6, clipSpeed: 4.2, stride: 1.4 } },
+  gabor: { pace: 1.12, clipSpeed: 1.01, stride: 0.64, stoop: 0, lamp: false, run: undefined },
 } as const;
 
 export const CHARACTER = {
@@ -738,6 +815,8 @@ export const CHARACTER = {
   /** Az arc 0,8 m-nél közelebbről nem látszik szemből: elfordítja a fejét. */
   tooClose: 0.8, avoidYaw: 0.75, avoidPitch: -0.25,
   gazeYaw: 1.05, gazePitch: 0.45, gazeGiveUp: 2.2, gazeRate: 4.5, /** Ennyire írja felül a tekintet a felvett fejmozgást. */ gazeHold: 0.85, eyeTurn: 0.3, eyeAbove: 0.1,
+  /** E két sebesség között vált a séta futásra. */
+  runFrom: [1.2, 2.6],
   fade: 0.6, lookEvery: 14, stoop: 0.1,
   blink: { every: [2.2, 5.5], time: 0.17, angle: 0.5 }, jaw: 0.085, mouthRate: 28,
   /** A lámpát tartó jobb kar: felkar, alkar, csukló; lelógatva és felemelve. */
@@ -753,7 +832,7 @@ export const CHARACTER_TRIAL = {
   player: { x: 6.1, z: 5.4 }, door: { x: 6, z: 9.62 }, inside: [{ x: 6, z: 8.3 }, { x: 5.9, z: 6.55 }, { x: 3.7, z: 6.6 }],
   before: 2.5, stare: 3, rest: 9, stepRate: 0.88,
 } as const;
-export const CARBIDE_LAMP = { color: 0xfff0d2, intensity: 1.15, distance: 6, flicker: 0.09, fade: 5, glow: 9 } as const;
+export const CARBIDE_LAMP = { color: 0xfff0d2, intensity: 1.15, distance: 6, flicker: 0.09, fade: 5, glow: 9, /** Fényudvar a láng körül, méterben; csak a kerti jelenetben. */ halo: 1.1 } as const;
 
 /** A ház válasza egy koppanásra: a kamera megrándul, a lámpák elhalványulnak. `decay`: a lecsengés gyorsasága. */
 export const KNOCK_JOLT = { decay: 6.5, rise: 0.02, pitchDeg: 0.75, drop: 0.014, frequency: 58, dim: 0.65 } as const;
@@ -868,6 +947,6 @@ export const AUDIO = {
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
-    carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, ruler: { volume: 0.5 },
+    carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
   },
 } as const;

@@ -1,4 +1,4 @@
-import { CHAPTER2 as C, STORY } from '../../config';
+import { CHAPTER2 as C, GABOR, GARDEN, STORY } from '../../config';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
 import { CLUE_IDS, type StoryState } from '../types';
 import { hintOf } from './clues';
@@ -26,6 +26,9 @@ export function resumeChapter2(saved: Story2State): Story2Result {
   if (state.beat === 'call' && state.beatSeconds === 0) commands.push({ type: 'save' });
   if (state.beat === 'doorbell') { state.beatSeconds = 0; commands.push({ type: 'ring' }); }
   if (state.beat === 'marci' && !state.flags['arrived']) commands.push({ type: 'playSequence', id: 'arrival' });
+  if (state.beat === 'gabor' && !state.flags['gaborIn']) commands.push({ type: 'playSequence', id: 'visit' });
+  if (state.beat === 'gabor' && state.asked.includes('g.end')) commands.push({ type: 'playSequence', id: 'leave' });
+  if (state.beat === 'lamp') commands.push({ type: 'playSequence', id: 'lamp' });
   return { state, commands };
 }
 
@@ -73,6 +76,9 @@ function finished(state: Story2State, id: string): Story2Result {
     return go({ ...withFlag(state, 'calling', false), clues: [...state.clues.filter((c) => c !== 'phoneCall'), 'phoneCall'] }, 'alone');
   }
   if (id === 'arrival' && state.beat === 'marci') return { state: withFlag(state, 'arrived', true), commands: [{ type: 'save' }] };
+  if (id === 'visit' && state.beat === 'gabor') return { state: withFlag(state, 'gaborIn', true), commands: [{ type: 'save' }] };
+  if (id === 'leave' && state.beat === 'gabor') return go(state, 'aloneAgain');
+  if (id === 'lamp' && state.beat === 'lamp') return go(state, 'end');
   return keep(state);
 }
 
@@ -80,6 +86,7 @@ function answered(state: Story2State, id: string): Story2Result {
   const q = questionOf(id);
   if (!q || state.asked.includes(id)) return keep(state);
   const next = { ...(q.sets ? withFlag(state, q.sets, true) : state), asked: [...state.asked, id], idleSeconds: 0 };
+  if (id === 'g.end' && next.beat === 'gabor') return { state: next, commands: [{ type: 'playSequence', id: 'leave' }, { type: 'save' }] };
   return id === 'm.go' && next.beat === 'marci' ? go(next, 'search') : { state: next, commands: [{ type: 'save' }] };
 }
 
@@ -101,6 +108,19 @@ function tick(prev: Story2State, dt: number, talking?: boolean): Story2Result {
     // Csak akkor indul el, amikor a játékos a házban van: így nem a szeme előtt bukkan fel.
     if (!state.flags['approaching'] && state.beatSeconds >= C.approachAt) return { state: withFlag(state, 'approaching', true), commands: [...commands, { type: 'approach' }] };
     if (state.flags['atDoor']) return go(state, 'doorbell', { type: 'ring' });
+  }
+  if (state.beat === 'search' && state.clues.includes('woodshed') && state.clues.includes('well')) {
+    state.armedSeconds += dt;
+    if (state.armedSeconds >= GABOR.after && state.cooldown === 0) return go(state, 'gabor', { type: 'playSequence', id: 'visit' });
+  }
+  if (state.beat === 'aloneAgain') {
+    if (crossed(GARDEN.aloneLine)) commands.push({ type: 'say', textId: 'alone.again' });
+    // A lámpa csak annak gyullad meg, aki láthatja: a nappaliból vagy az udvarról.
+    const sees = state.flags['inLiving'] === true || state.flags['seesGarden'] === true;
+    if (sees && state.beatSeconds >= GARDEN.after && state.cooldown === 0) return go(state, 'lamp', { type: 'playSequence', id: 'lamp' });
+    // Aki máshol jár, azt az ablak reccsenése hívja.
+    const calls = (s: Story2State) => Math.floor((s.beatSeconds - GARDEN.callAfter) / GARDEN.callEvery);
+    if (!sees && state.beatSeconds >= GARDEN.callAfter && calls(state) > calls(prev)) commands.push({ type: 'windowCall' });
   }
   return { state, commands };
 }

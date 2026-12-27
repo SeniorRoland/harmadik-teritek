@@ -498,9 +498,9 @@ Az 1. fejezet fekete képéről nyílik fel a kép: Dani a nappaliban áll, a k�
 
 1. Motorhang az utca felől, sárga forgófény söpör végig a havon. A reflektor a kapun át az udvarra vág.
 2. Marci bácsi eloltja a lámpáját. Elköszön, és a kapuban, a fény szélén elmegy Gábor mellett. **Nem köszönnek egymásnak.**
-3. Gábor végig a fény előtt jön, az arca csak a házban látszik. A nappaliban a tűz elé áll.
+3. A havas szélvédőn át látszik, hogy Gábor a volánnál ül. A fényszórók és a tetőn lévő négy lámpa világít. Kiszáll, becsapja az ajtót, és végig a fény előtt jön, az arca csak a házban látszik. A nappaliban a tűz elé áll.
 4. Kérdések (7. fejezet). Közben kétszer a dolgozószoba ajtajára néz.
-5. Távozik, a motor elhalkul, a forgófény eltűnik. A falióra újra hallatszik.
+5. Távozik, beszáll, a motor elhalkul, a forgófény eltűnik. A falióra újra hallatszik.
 
 ### 8.5 A lámpa a kertben
 
@@ -509,14 +509,17 @@ A fejezet csúcspontja. Itt is a csend a fontos.
 | Idő | Esemény |
 | --- | --- |
 | 0,0 mp | A szél elül, a hóesés gyérül |
-| 3,0 mp | A kert végében meggyullad egy kicsi, fehéres láng. Mögötte alig kivehető alak |
+| 3,0 mp | A kerítés túloldalán, az utcán meggyullad egy kicsi, fehéres láng. Mögötte alig kivehető alak |
 | amikor a játékos ránéz | „Valaki áll a kertben.” |
-| ránézés után 10 mp | A láng elalszik. Ha a játékos 12 m-nél közelebb megy, azonnal |
+| ránézés után 10 mp | A láng elalszik. Ha a játékos 12 m-nél közelebb megy, azonnal, és az alak elfut |
 | +2 mp | „Nem kialudt. Eloltották.” |
 | +5 mp | Vágás feketére, fejezetcím |
 
 - Az irányítás a játékosnál marad. Ha 30 mp-ig nem néz oda, a láng megmozdul, és a fénye átsuhan a nappali ablakán.
-- Az alak nem mozdul, és nem jön közelebb.
+- Amíg ég a láng, az alak nem mozdul, és nem jön közelebb. Ha messziről nézik, az eloltás után elsétál a sötétben. Ha Dani közeledik, gyorsan elfut: a kapu nyílása előtt, vagy ha Dani a kapunál van, a másik irányba.
+- Az átsuhanó fény csak akkor látszik, ha a játékos a nappaliban van. Ha addig sem néz oda, időnként megismétlődik.
+- A jelenet alatt az ablaküveg nem csillan: a kandalló tükörképe összetéveszthető volna a lánggal.
+- Az udvarnak a ház mögötti részéről a kert vége nem látszik, ott a jelenet nem indul el.
 
 ---
 

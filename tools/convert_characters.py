@@ -26,6 +26,10 @@ CLIPS = {
         'idle': ('m_idle_neutral_01', 1), 'look': ('m_idle_look_around_01', 1),
         'talk': ('m_gestic_talk_neutral_01', 1), 'talkCalm': ('m_gestic_talk_relaxed_01', 1), 'walk': ('m_walk_slow_01', 1),
     },
+    'gabor': {
+        'idle': ('m_idle_neutral_02', 1), 'look': ('m_idle_look_around_02', 1),
+        'talk': ('m_gestic_talk_neutral_02', 1), 'talkCalm': ('m_gestic_talk_relaxed_02', 1), 'walk': ('m_walk_neutral_01', 1),
+    },
 }
 
 # Ezek ismétlődnek. A séta felvétele eleve körbeér, a körülnézés egyszer fut le.
@@ -126,6 +130,145 @@ def write_clip(rig, name, frames, every):
     rig.animation_data.action = None
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix()
+
+
+# --- Saját készítésű mozgások. A hely a glTF tengelyein: x balra, y föl, z előre; a talaj 0.
+STAND = (1.5, -0.4)  # az autó közepéhez képest itt áll meg, háttal az ülésnek
+SEAT = (0.38, 0.95, -0.17)
+
+
+def ease(keys, t):
+    """Kulcsok (idő, érték...) között simán halad."""
+    if t <= keys[0][0]:
+        return np.array(keys[0][1:], float)
+    for (a, *p), (b, *q) in zip(keys, keys[1:]):
+        if t <= b:
+            k = (t - a) / (b - a)
+            return np.array(p, float) + (np.array(q, float) - np.array(p, float)) * k * k * (3 - 2 * k)
+    return np.array(keys[-1][1:], float)
+
+
+class Doll:
+    """Egy felvett testhelyzet, amelyet csontonként tovább lehet mozgatni. A világ itt a Blenderé: x balra, −y előre, z föl."""
+
+    def __init__(self, rig, frame):
+        self.parents = {b.name: b.parent.name if b.parent else None for b in rig.data.bones}
+        self.at = {n: v[0].copy() for n, v in frame.items()}
+        self.turn = {n: v[1].copy() for n, v in frame.items()}
+        self.below = {}
+        for n in self.at:
+            up = n
+            while up:
+                self.below.setdefault(up, []).append(n)
+                up = self.parents.get(up)
+
+    def rotate(self, bone, q, pivot=None):
+        pivot = self.at[bone].copy() if pivot is None else pivot
+        for n in self.below[bone]:
+            self.at[n] = pivot + q @ (self.at[n] - pivot)
+            self.turn[n] = (q @ self.turn[n]).normalized()
+
+    def move(self, by):
+        for n in self.at:
+            self.at[n] = self.at[n] + by
+
+    def reach(self, bones, target, pole):
+        """Két csontból álló végtag: a vége a célhoz ér, a hajlata a `pole` felé néz. A végén álló csont iránya nem változik."""
+        a, b, c = bones
+        keep = self.turn[c].copy()
+        upper, lower = (self.at[b] - self.at[a]).length, (self.at[c] - self.at[b]).length
+        to = target - self.at[a]
+        far = min(to.length, (upper + lower) * 0.998)
+        way = to.normalized()
+        side = (pole - way * pole.dot(way)).normalized()
+        along = (upper ** 2 + far ** 2 - lower ** 2) / (2 * far)
+        bend = self.at[a] + way * along + side * math.sqrt(max(0, upper ** 2 - along ** 2))
+        self.rotate(a, (self.at[b] - self.at[a]).rotation_difference(bend - self.at[a]))
+        end = self.at[a] + way * far
+        self.rotate(b, (self.at[c] - self.at[b]).rotation_difference(end - self.at[b]))
+        self.rotate(c, keep @ self.turn[c].inverted())
+
+    def frame(self):
+        return {n: (self.at[n], self.turn[n]) for n in self.at}
+
+
+def limb(side, kind):
+    return [f'Bip01 {side} {n}' for n in (('Thigh', 'Calf', 'Foot') if kind == 'leg' else ('UpperArm', 'Forearm', 'Hand'))]
+
+
+def spot(x, y, z):
+    return Vector((x, -z, y))
+
+
+def about(axis, degrees):
+    return Quaternion(axis, math.radians(degrees))
+
+
+def climb_out(rig, base):
+    """Kiszállás az autóból, visszafelé beszállás. Az autó közepe az origó, a vége az álló helyzet (`base`), balra fordulva."""
+    length, frames = 3.0, []
+    end_y = base['Bip01 Pelvis'][0].z
+    pelvis = [(0, *SEAT), (0.35, *SEAT), (1.15, 0.6, 0.95, -0.24), (1.75, 1.02, 0.83, -0.33), (2.35, 1.42, 0.87, -0.4), (2.9, STAND[0], end_y, STAND[1])]
+    facing = [(0, 0), (0.3, 0), (1.2, 72), (1.8, 90)]
+    lean = [(0, -6), (0.4, 4), (1.15, 26), (1.7, 40), (2.2, 24), (2.9, 0)]
+    # A lábfejek: ülve a padlón, aztán a küszöb fölött ki a hóra. Az utolsó kulcs az álló helyzet.
+    still = Doll(rig, base)
+    still.rotate('Bip01 Pelvis', about((0, 0, 1), 90), Vector())
+    still.move(spot(STAND[0], 0, STAND[1]))
+    ends = {s: still.at[limb(s, 'leg')[2]] for s in 'LR'}
+    feet = {
+        'L': [(0, 0.5, 0.56, 0.36), (0.35, 0.5, 0.56, 0.36), (0.85, 0.86, 0.72, 0.1), (1.45, 1.34, 0.13, -0.18), (1.7, ends['L'].x, ends['L'].z, -ends['L'].y)],
+        'R': [(0, 0.26, 0.56, 0.36), (0.75, 0.3, 0.56, 0.3), (1.35, 0.8, 0.72, -0.2), (1.75, 1.05, 0.62, -0.42), (2.35, ends['R'].x, ends['R'].z, -ends['R'].y)],
+    }
+    hands = {
+        'L': [(0, 0.53, 1.2, 0.3, 1), (0.3, 0.8, 1.12, 0.28, 1), (1.0, 0.93, 1.2, 0.2, 1), (1.6, 1.1, 1.2, 0.18, 0.8), (2.4, 1.4, 1.0, 0.1, 0)],
+        'R': [(0, 0.23, 1.2, 0.3, 1), (0.6, 0.23, 1.2, 0.3, 1), (1.25, 0.7, 0.98, -0.42, 1), (1.8, 0.86, 1.0, -0.45, 0.9), (2.6, 1.3, 0.95, -0.6, 0)],
+    }
+    for i in range(int(length * 30) + 1):
+        t = i / 30
+        d = Doll(rig, base)
+        turn = float(ease(facing, t)[0])
+        d.rotate('Bip01 Pelvis', about((0, 0, 1), turn))
+        d.move(spot(*ease(pelvis, t)) - d.at['Bip01 Pelvis'])
+        ahead = about((0, 0, 1), turn) @ Vector((0, -1, 0))
+        left = about((0, 0, 1), turn) @ Vector((1, 0, 0))
+        bend = float(ease(lean, t)[0])
+        for bone, share in (('Bip01 Spine1', 0.5), ('Bip01 Spine2', 0.35), ('Bip01 Neck', -0.35)):
+            d.rotate(bone, Quaternion(left, math.radians(bend * share)))
+        for s, sign in (('L', 1), ('R', -1)):
+            d.reach(limb(s, 'leg'), spot(*ease(feet[s], t)), ahead + left * 0.12 * sign + Vector((0, 0, 0.5)))
+            *to, hold = ease(hands[s], t)
+            hand = limb(s, 'arm')[2]
+            d.reach(limb(s, 'arm'), d.at[hand].lerp(spot(*to), hold), Vector((0, 0, -1)) - ahead * 0.6 + left * 0.5 * sign)
+        frames.append(d.frame())
+    return frames
+
+
+def sprint(rig, base):
+    """Futás: egy kör két lépés. A `RUN` szerint a talaj ennyit halad hátra közben."""
+    count, frames = 20, []
+    for i in range(count + 1):
+        phase = i / count
+        d = Doll(rig, base)
+        left = Vector((1, 0, 0))
+        d.move(Vector((0, 0, -0.07 + 0.035 * math.cos(4 * math.pi * (phase - 0.42)))))
+        d.rotate('Bip01 Spine1', Quaternion(left, math.radians(14)))
+        d.rotate('Bip01 Neck', Quaternion(left, math.radians(-6)))
+        for s, shift, sign in (('L', 0, 1), ('R', 0.5, -1)):
+            p = (phase + shift) % 1
+            # Talajfogás, elrugaszkodás, a sarok hátul felcsapódik, a térd előrelendül.
+            z, y, tip = ease([(0, 0.42, 0.13, -8), (0.17, -0.02, 0.1, 0), (0.33, -0.5, 0.22, 42), (0.5, -0.52, 0.56, 80), (0.68, 0.02, 0.5, 48), (0.86, 0.5, 0.32, 4), (1, 0.42, 0.13, -8)], p)
+            foot = limb(s, 'leg')[2]
+            d.reach(limb(s, 'leg'), spot(0.075 * sign, y, z), Vector((0.05 * sign, -1, 0.15)))
+            d.rotate(foot, Quaternion(left, math.radians(float(tip))))
+            swing = math.sin(2 * math.pi * (p + 0.12))
+            d.rotate(f'Bip01 {s} UpperArm', Quaternion(left, math.radians(38 * swing + 8)))
+            d.rotate(f'Bip01 {s} Forearm', Quaternion(left, math.radians(-78)))
+        frames.append(d.frame())
+    return frames
+
+
+MADE = {'gabor': {'exit': climb_out}, 'marci': {'run': sprint}}
 
 
 def paint(name, roughness, color=None, image=None, normal=None, alpha=False, vertex=False):
@@ -590,7 +733,8 @@ def preview(rig, folder):
     scene.camera = cam
     rig.animation_data_create()
     shots = [('fej', 'idle', 30, 0, 1.6, 0.85, 50), ('fej2', 'idle', 30, 55, 1.6, 0.85, 50), ('all', 'idle', 30, 25, 0.95, 3.6, 50), ('hat', 'idle', 30, 180, 0.95, 3.6, 50),
-             ('beszed', 'talk', 300, 15, 0.95, 3.6, 50), ('nyugodt', 'talkCalm', 400, -20, 0.95, 3.6, 50), ('seta', 'walk', 10, 90, 0.95, 3.6, 50), ('seta2', 'walk', 24, 45, 0.95, 3.6, 50), ('laba', 'idle', 30, 40, 0.25, 1.4, 50), ('laba2', 'walk', 10, 75, 0.25, 1.6, 50), ('kez', 'idle', 30, 60, 0.85, 1.3, 50)]
+             ('beszed', 'talk', 300, 15, 0.95, 3.6, 50), ('nyugodt', 'talkCalm', 400, -20, 0.95, 3.6, 50), ('seta', 'walk', 10, 90, 0.95, 3.6, 50), ('seta2', 'walk', 24, 45, 0.95, 3.6, 50), ('laba', 'idle', 30, 40, 0.25, 1.4, 50), ('laba2', 'walk', 10, 75, 0.25, 1.6, 50), ('kez', 'idle', 30, 60, 0.85, 1.3, 50),
+             *((f'ki{f}', 'exit', f, 40, 0.95, 5.2, 50) for f in (0, 18, 32, 44, 56, 72, 90)), *((f'fut{f}', 'run', f, 80, 0.95, 4, 50) for f in (0, 3, 7, 10, 13, 17))]
     for shot, clip, frame, turn, height, far, lens in shots:
         if clip not in bpy.data.actions:
             continue
@@ -628,7 +772,13 @@ def convert(name, shots):
             frames = seamless(frames)
         write_clip(rig, clip, frames, every)
         print(f'{clip}: {(len(frames) - 1) / 30:.2f} mp, haladás {travel:.3f} m')
-    dress(rig, mesh, name)
+        if clip == 'idle':
+            base = frames[0]
+    for clip, make in MADE[name].items():
+        frames = make(rig, base)
+        write_clip(rig, clip, frames, 1)
+        print(f'{clip}: {(len(frames) - 1) / 30:.2f} mp, saját')
+    (dress_mayor if name == 'gabor' else dress)(rig, mesh, name)
     if shots:
         preview(rig, shots)
     if look:
@@ -641,7 +791,7 @@ def convert(name, shots):
     print(f'{name}: {sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)} háromszög')
 
 
-def weave():
+def weave(tint):
     """Vastag, sötét szövet: halvány sávolykötés, foltos kopással."""
     size = 512
     y, x = np.mgrid[0:size, 0:size]
@@ -655,7 +805,7 @@ def weave():
     n = n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
     shade = (0.8 + 0.16 * height + 0.07 * spots)[..., None]
     out = []
-    for name, rgb in (('coat_color', shade * np.array(COAT['color'])), ('coat_normal', n)):
+    for name, rgb in (('coat_color', shade * np.array(tint)), ('coat_normal', n)):
         image = bpy.data.images.new(name, size, size)
         image.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1), np.ones((size, size))]).astype(np.float32).ravel())
         image.update()
@@ -667,6 +817,9 @@ def weave():
 # Dani télikabátja, méterben. A `cut` alatt a szoknyarész már nem a pulóver hálóját követi.
 COAT = {'color': (0.24, 0.27, 0.30), 'puff': 0.022, 'cut': 1.03, 'hem': 0.66, 'rows': 6, 'flare': 0.045, 'buttons': (1.41, 1.30, 1.18, 1.06, 0.94), 'tile': 0.22}
 
+# Rácz Gábor drága, térdig érő sötét kabátja.
+LONG_COAT = {**COAT, 'color': (0.075, 0.078, 0.092), 'puff': 0.016, 'hem': 0.52, 'rows': 9, 'flare': 0.05, 'buttons': (1.30, 1.17, 1.04, 0.91), 'top': 1.36, 'tile': 0.14}
+
 
 def strip(mesh, faces):
     drop = {f.index for f in faces}
@@ -677,7 +830,7 @@ def strip(mesh, faces):
     bm.free()
 
 
-def winter_coat(rig, body, name, sleeves):
+def winter_coat(rig, body, name, sleeves, COAT=COAT):
     """A pulóver hálójából: kifelé tolva, combközépig meghosszabbítva, elöl gombolással. A `sleeves` hosszú ujjat ad."""
     coat = bpy.data.objects.new(name, body.data.copy())
     bpy.context.scene.collection.objects.link(coat)
@@ -765,10 +918,10 @@ def winter_coat(rig, body, name, sleeves):
         for g, w in kept[near.find(co)[1]].items():
             v[weights][g] = w
         return v
-    steps, half = 16, 0.034
+    steps, half, top = 16, 0.034, COAT.get('top', 1.445)
     rows = []
     for i in range(steps + 1):
-        z = 1.445 + (COAT['hem'] + 0.004 - 1.445) * i / steps
+        z = top + (COAT['hem'] + 0.004 - top) * i / steps
         y = min(front(x, z) for x in (-half, 0, half))
         rows.append([add(Vector((x, y + d, z))) for x, d in ((-half, 0.012), (-half + 0.003, -0.007), (half - 0.003, -0.007), (half, 0.012))])
     for a, b in zip(rows, rows[1:]):
@@ -795,7 +948,7 @@ def winter_coat(rig, body, name, sleeves):
         f.material_index = 1
     bm.to_mesh(coat.data)
     bm.free()
-    color, normal = weave()
+    color, normal = weave(COAT['color'])
     coat.data.materials.clear()
     cloth = paint('coat', 0.95, image=color, normal=normal)
     # A nyakán és a szegélyén a belseje is látszik.
@@ -804,6 +957,36 @@ def winter_coat(rig, body, name, sleeves):
     coat.data.materials.append(paint('coat_button', 0.5, color=(0.02, 0.018, 0.016)))
     coat.modifiers.new('Armature', 'ARMATURE').object = rig
     return coat
+
+
+def dress_mayor(rig, mesh, name):
+    """Hosszú, sötét télikabát, bőrkesztyű és sötét nadrág az ing és a farmer helyett. A nyakkendője látszik."""
+    folder = f'{ROOT}/{name}'
+    names = {g.index: g.name for g in mesh.vertex_groups}
+    hand = [sum(g.weight for g in v.groups if 'Hand' in names[g.group] or 'Finger' in names[g.group]) for v in mesh.data.vertices]
+    leg = [ramp(0.98 - v.co.z, 0, 0.02) * ramp(v.co.z, 0.07, 0.09) * (hand[v.index] < 0.1) for v in mesh.data.vertices]
+    body = next(i for i, m in enumerate(mesh.data.materials) if m.name.endswith('_body'))
+
+    def edit(px):
+        size = px.shape[0]
+        gray = px[..., :3].mean(axis=2, keepdims=True)
+        for part, tint in ((leg, (0.10, 0.10, 0.115)), (hand, (0.10, 0.075, 0.06))):
+            m = mask(mesh, 'body', size, part)[..., None]
+            px[..., :3] = px[..., :3] * (1 - m) + (0.55 + 0.9 * gray) * np.array(tint) * m
+    def pale(px):
+        # A meleg szobafényben a pirospozsgás bőr vörös volna.
+        gray = px[..., :3].mean(axis=2, keepdims=True)
+        px[..., :3] = (gray + (px[..., :3] - gray) * 0.62) * np.array([1.0, 1.02, 1.03])
+    paints = [paint(m.name.split('_')[-1], 0.6 if m.name.endswith('_head') else 0.8, image=picture(folder, f"*_{m.name.split('_')[-1]}_color", edit if m.name.endswith('_body') else pale),
+                    normal=picture(folder, f"*_{m.name.split('_')[-1]}_normal")) for m in mesh.data.materials]
+    whole = mesh.copy()
+    whole.data = mesh.data.copy()
+    bpy.context.scene.collection.objects.link(whole)
+    strip(whole, [f for f in whole.data.polygons if f.material_index != body])
+    winter_coat(rig, whole, 'coat', True, LONG_COAT)
+    bpy.data.objects.remove(whole)
+    for i, m in enumerate(paints):
+        mesh.data.materials[i] = m
 
 
 def hanging_coat(rig, coat):

@@ -72,8 +72,8 @@ it('zónák: ház, ház mögött, nappali ablaka', () => {
   const zones = new ZoneTracker((zone, inside) => events.push(`${inside ? '+' : '-'}${zone}`));
   for (const [x, z] of [[6, 12], [6, -2], [6, 12], [2.5, 9.8], [6, 7], [2.5, 7.8], [2.5, 5], [6, 12]] as const) zones.update(x, z);
   // Az első vizsgálat arról is szól, hogy a játékos nincs a házban: a történetnek tudnia kell.
-  expect(events.splice(0, 4).sort()).toEqual(['-behindHouse', '-house', '-living', '-livingWindow']);
-  expect(events).toEqual(['+behindHouse', '-behindHouse', '+house', '+living', '+livingWindow', '-livingWindow', '-house', '-living']);
+  expect(events.splice(0, 5).sort()).toEqual(['+gardenView', '-behindHouse', '-house', '-living', '-livingWindow']);
+  expect(events.filter((e) => !e.includes('gardenView'))).toEqual(['+behindHouse', '-behindHouse', '+house', '+living', '+livingWindow', '-livingWindow', '-house', '-living']);
 });
 
 describe('mentett ajtók', () => {

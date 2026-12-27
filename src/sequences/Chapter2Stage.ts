@@ -1,24 +1,30 @@
-import { Vector3 } from 'three';
+import { type Object3D, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
-import { CHAPTER2 as C, CHARACTER, DECOR, DOOR, SPEAKERS } from '../config';
+import { CHAPTER2 as C, CHARACTER, DECOR, GABOR, SPEAKERS } from '../config';
 import { Conversation } from '../interact/Conversation';
 import type { ThingId } from '../world/propLayout';
 import { DIALOGUES, offered } from '../story/chapter2/dialogues';
 import type { PrintOffers } from '../interact/PrintMeasure';
-import { CALL, CALL_END, GREETING, SEARCH } from '../story/chapter2/scenes';
+import { BYE, CALL, CALL_END, GREETING, SEARCH } from '../story/chapter2/scenes';
 import { isChapter2, MEASURED, type Story2Event, type Story2State } from '../story/chapter2/types';
 import type { AnyStory } from '../core/StoryRunner';
 import { Choices } from '../ui/Choices';
 import type { Subtitles } from '../ui/Subtitles';
 import { type Figure, loadFigure } from '../world/characters/loadFigure';
-import { doorInWay, type Point } from '../world/characters/walk';
+import type { Point } from '../world/characters/walk';
 import type { Door } from '../world/Door';
 import { OUTSIDE, roomAt } from '../world/rooms';
+import { CAR_LIGHT } from '../world/streetLight';
 import type { World } from '../world/World';
+import { along, openAhead } from './doorway';
+import { GaborStage } from './GaborStage';
+import { GardenStage } from './GardenStage';
 import { Speech } from './Speech';
 
 /** Marci bácsi útja a fejezetben. */
-type Phase = 'away' | 'toDoor' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toShed' | 'shed' | 'toWell' | 'well';
+type Phase = 'away' | 'toDoor' | 'door' | 'stare' | 'greet' | 'toTable' | 'pour' | 'toPost' | 'post' | 'toShed' | 'shed' | 'toWell' | 'well'
+  /** A búcsú: odamegy a játékoshoz, megvárja, elköszön, elmegy. */
+  | 'toBye' | 'byeWait' | 'bye' | 'leaving' | 'garden';
 type CallPhase = 'none' | 'dial' | 'talk' | 'cut';
 
 export interface Chapter2Host {
@@ -27,6 +33,8 @@ export interface Chapter2Host {
   readonly subtitles: Subtitles;
   /** A játékos szeme. */
   readonly eye: Vector3;
+  /** Merre néz. */
+  readonly view: { readonly yaw: number; readonly pitch: number };
   story(): AnyStory;
   sequence(): string | undefined;
   steady(): boolean;
@@ -34,6 +42,10 @@ export interface Chapter2Host {
   finish(sequence: string): void;
   /** Valaki más nyúl a villanykapcsolóhoz. */
   lampOn(room: string): void;
+  /** Megvan-e már a nyom. */
+  known(clue: string): boolean;
+  /** A szél erőssége, 0..1, ennyi másodperc alatt. */
+  wind(level: number, seconds: number): void;
   /** Hívás vagy párbeszéd kezdődik, illetve ér véget. */
   busy(on: boolean): void;
 }
@@ -45,8 +57,10 @@ const BELL = { x: DECOR.bell.x, y: 2.2, z: DECOR.bell.z - 0.35 } as const;
 
 /** Áll, és lehet hozzá szólni. */
 const WAITS: readonly Phase[] = ['post', 'shed', 'well'];
+/** A keresés közben: innen indul a búcsú. */
+const SEARCHING: readonly Phase[] = ['post', 'toShed', 'shed', 'toWell', 'well'];
 
-/** A 2. fejezet jelenetei: a hívás, a csengő, Marci bácsi érkezése, a beszélgetés vele és a keresés. */
+/** A 2. fejezet jelenetei: a hívás, a csengő, Marci bácsi érkezése, a beszélgetés vele, a keresés és a búcsúja. Gábor és a kerti lámpa külön színpad. */
 export class Chapter2Stage {
   who: Figure | undefined;
   phase: Phase = 'away';
@@ -66,7 +80,11 @@ export class Chapter2Stage {
   /** A keresésnél: a mostani helyről már szólt, és mennyi ideje nincs a közelében a játékos, aki ezt a helyet már megnézte. */
   private commented = false;
   private waited = 0;
-  private loading: Promise<Figure> | undefined;
+  /** A hókotró feltűnése óta eltelt idő. */
+  private visit = 0;
+  readonly gabor: GaborStage;
+  readonly garden: GardenStage;
+  private loading: Promise<void> | undefined;
   private readonly front: Door;
   private readonly table = new Vector3(C.table.x, C.table.y, C.table.z);
   private readonly flame = new Vector3();
@@ -76,6 +94,8 @@ export class Chapter2Stage {
   constructor(private readonly host: Chapter2Host) {
     this.front = host.world.doors.find((d) => d.id === 'front')!;
     this.speech = new Speech(host.subtitles);
+    this.gabor = new GaborStage(host, this.speech);
+    this.garden = new GardenStage(host);
     const choices = new Choices();
     this.conversation = new Conversation(this.speech, {
       known: () => this.state() ?? { clues: [], asked: [] },
@@ -86,17 +106,19 @@ export class Chapter2Stage {
   }
 
   /** A szereplő betöltése; ismételt hívása ártalmatlan. */
-  load(): Promise<Figure> {
-    return this.loading ??= loadFigure('marci').then((who) => {
+  load(): Promise<void> {
+    return this.loading ??= Promise.all([loadFigure('marci'), this.gabor.load()]).then(([who]) => {
       this.who = who;
       const { world } = this.host;
       // Egyszer beáll az ajtóba, hogy az anyagai a végleges árnyalóval forduljanak le.
       who.place(C.door.x, C.door.z, Math.PI);
       who.update(0, this.host.eye, world.probes, world.shownLamps());
       this.arrange();
-      return who;
     });
   }
+
+  /** Ami a jelenetbe kerül, ha betöltött. */
+  get objects(): Object3D[] { return [this.who?.object, this.gabor.who?.object, this.gabor.plow.object].filter((o) => o !== undefined); }
 
   /** Fejezetkezdéskor és betöltéskor: mindenki a helyére áll. A `story.start` előtt hívd. */
   begin(story: Story2State): void {
@@ -107,14 +129,17 @@ export class Chapter2Stage {
     this.rest = [];
     this.sinceWarning = this.lastZ = Infinity;
     this.told = false;
-    this.waited = 0;
+    this.waited = this.visit = 0;
+    this.garden.begin();
+    this.gabor.begin(story);
     const { beat, flags, clues } = story, seen = clues.includes('woodshed');
     // Aki mindkét helyet megnézte, annak már szólt.
     this.commented = seen && clues.includes('well');
-    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? (!flags['coat'] ? 'post' : !seen ? 'toShed' : this.commented ? 'well' : 'toWell') : 'away';
-    this.host.world.props.tea.visible = this.phase === 'post' || beat === 'search';
+    this.phase = beat === 'marci' ? (flags['arrived'] ? 'post' : 'stare') : beat === 'search' ? (!flags['coat'] ? 'post' : !seen ? 'toShed' : this.commented ? 'well' : 'toWell') : beat === 'gabor' && !clues.includes('heard') ? 'well' : 'away';
+    this.host.world.props.tea.visible = this.phase === 'post' || !['call', 'alone', 'doorbell', 'marci'].includes(beat);
     if (this.phase === 'stare' && !this.front.isOpen) this.front.setOpen();
     this.arrange();
+    this.walked(story);
   }
 
   /** A játékos nem mozdulhat: telefonál vagy beszélget. */
@@ -146,13 +171,15 @@ export class Chapter2Stage {
   /** Akivel most beszélni lehet. */
   person(): Point | undefined {
     const s = this.state();
-    if (!s || !this.who || !WAITS.includes(this.phase)) return undefined;
+    const gabor = s && this.gabor.person(s);
+    if (gabor) return gabor;
+    if (!s || s.beat === 'gabor' || !this.who || !WAITS.includes(this.phase)) return undefined;
     return offered(DIALOGUES.marci, s.clues, s.asked).length ? this.who.walk : undefined;
   }
 
   talk(): void {
     this.host.busy(true);
-    this.conversation.open(DIALOGUES.marci);
+    this.conversation.open(this.state()?.beat === 'gabor' ? DIALOGUES.gabor : DIALOGUES.marci);
   }
 
   use(thing: ThingId): void {
@@ -218,6 +245,8 @@ export class Chapter2Stage {
   spoke(text: string, who: string | undefined): boolean {
     const { audio } = this.host;
     if (who === 'operator') audio.speak(text, SPEAKERS.operator);
+    if (who !== 'gabor') this.gabor.who?.speak('', 1);
+    if (who === 'gabor' && this.gabor.who) { this.who?.speak('', 1); this.gabor.spoke(text); return true; }
     if (who !== 'marci' || !this.who) { this.who?.speak('', 1); return who === 'operator'; }
     this.who.speak(text, SPEAKERS.marci.pace);
     audio.speak(text, SPEAKERS.marci, this.who.eye);
@@ -233,7 +262,13 @@ export class Chapter2Stage {
     if (sequence === 'call') this.playCall();
     if (sequence === 'arrival' && this.phase === 'door') this.next('stare');
     if (sequence === 'arrival' && this.phase === 'away') { this.next('stare'); this.arrange(); }
-    if (this.who && this.phase !== 'away') this.playMarci(this.who, dt);
+    const state = this.state();
+    if (!state) return;
+    if (sequence === 'visit' && !state.clues.includes('heard')) this.sayGoodbye(dt);
+    if (sequence === 'lamp' && this.who && this.phase !== 'garden') { this.vanish(); this.phase = 'garden'; this.garden.start(this.who); }
+    if (this.phase === 'garden') { if (this.garden.active) this.garden.update(dt, this.who!); }
+    else if (this.who && this.phase !== 'away') this.playMarci(this.who, dt);
+    this.gabor.update(dt, sequence, this.who && this.phase !== 'away' ? (this.phase === 'leaving' ? this.who.walk.z : -Infinity) : undefined, state);
   }
 
   private state(): Story2State | undefined {
@@ -321,14 +356,32 @@ export class Chapter2Stage {
         // Aki csengetés előtt nyit ajtót, annak sem csenget.
         if (!this.meets(who) && this.front.isOpen && this.state()?.beat === 'alone') host.send({ type: 'visitor:met' });
         break;
-      case 'away': break;
+      case 'toBye':
+        if (this.distance(who) < GABOR.bye.meet && !this.speech.busy) this.goodbye(who); else if (arrived) this.next('byeWait');
+        break;
+      case 'byeWait': {
+        const { eye } = host, indoors = roomAt(eye.x, eye.z) !== OUTSIDE;
+        // Danihoz, ha a házban van, bemegy az előszobába.
+        if (indoors && roomAt(who.walk.x, who.walk.z) === OUTSIDE) this.walk('toBye', GABOR.toHall);
+        else if (!this.speech.busy && (this.distance(who) < GABOR.bye.near || time > GABOR.bye.patience)) this.goodbye(who);
+        break;
+      }
+      case 'bye':
+        if (!this.speech.busy) this.walk('leaving', this.wayOut(who));
+        break;
+      case 'leaving':
+        if (time > GABOR.heardAfter && !this.speech.busy) host.send({ type: 'clue:found', id: 'heard' });
+        if (arrived) { this.vanish(); return; }
+        break;
+      case 'garden': case 'away': break;
     }
-    if (WAITS.includes(this.phase)) this.smell(who, dt);
+    const lamp = who.lamp!;
+    if (WAITS.includes(this.phase) && lamp.burning) this.smell(who, dt);
 
-    who.lamp.steady = host.steady();
-    who.lookAt = this.phase === 'pour' ? this.table : this.phase.startsWith('to') ? undefined : host.eye;
+    lamp.steady = host.steady();
+    who.lookAt = this.phase === 'pour' ? this.table : this.phase.startsWith('to') || this.phase === 'leaving' ? undefined : this.visit > 0 && this.phase !== 'bye' && this.phase !== 'byeWait' ? this.gabor.plow.object.position : host.eye;
     // Csukott ajtó előtt megvárja, amíg kinyílik.
-    who.update(dt, this.openAhead(who) ?? host.eye, world.probes, world.shownLamps());
+    who.update(dt, openAhead(world, who) ?? host.eye, world.probes, world.shownLamps());
     this.shutBehind(who);
     world.bootPrints.update(who.walk.x, who.walk.z, who.strides);
 
@@ -337,7 +390,8 @@ export class Chapter2Stage {
       this.steps = steps;
       audio.play(roomAt(who.walk.x, who.walk.z) === OUTSIDE ? 'npc_snow' : 'npc_wood', { at: who.object.position, rate: C.stepRate });
     }
-    audio.moveLoop('carbide_hiss', who.lamp.object.getWorldPosition(this.flame));
+    audio.moveLoop('carbide_hiss', lamp.object.getWorldPosition(this.flame));
+    CAR_LIGHT.walkers.value[0]!.set(who.walk.x, who.walk.z, who.eye.y - who.object.position.y + 0.12, this.gabor.plow.gone ? 0 : 1);
   }
 
   /** Megvárja a játékost, szól hozzá, és a fáskamrától továbbmegy a kúthoz. Ha a kutat már megnézték, ott marad. */
@@ -374,14 +428,56 @@ export class Chapter2Stage {
     return true;
   }
 
-  /** Kinyitja az útjába eső ajtót; amíg nincs nyitva, annak a helyét adja vissza. */
-  private openAhead(who: Figure): Point | undefined {
-    for (const d of this.host.world.doors) {
-      if (d.locked || !doorInWay(who.walk, d)) continue;
-      if (!d.isOpen) d.toggle();
-      if (d.angle < C.doorOpen * DOOR.openAngleDeg * (Math.PI / 180)) return d;
+  /** A hókotró feltűnt: Marci bácsi eloltja a lámpáját, és odamegy elköszönni. */
+  private sayGoodbye(dt: number): void {
+    const { who, host } = this;
+    if (this.visit === 0) this.gabor.arrive();
+    this.visit += dt;
+    if (!who || !SEARCHING.includes(this.phase)) return;
+    const lamp = who.lamp!;
+    if (this.visit >= GABOR.lampOut && lamp.burning) {
+      lamp.burning = 0;
+      host.audio.play('lamp_out', { at: this.flame });
+      host.audio.setLoop('carbide_hiss', 0, 0.3);
+      who.lampRaise = 0;
     }
-    return undefined;
+    if (this.visit < GABOR.setOff || this.conversation.active || this.speech.busy) return;
+    const { x, z } = who.walk;
+    this.walk('toBye', roomAt(x, z) === OUTSIDE ? along(GABOR.line, who.walk, GABOR.byeAt) : [...along(C.toYard, who.walk), GABOR.line[GABOR.byeAt]]);
+  }
+
+  private goodbye(who: Figure): void {
+    who.go();
+    this.speech.play(BYE);
+    this.next('bye');
+  }
+
+  /** A kapun át haza, bárhol is köszönt el. */
+  private wayOut(who: Figure): Point[] {
+    if (roomAt(who.walk.x, who.walk.z) !== OUTSIDE) return [...[...GABOR.toHall].reverse(), ...GABOR.leave];
+    const { line, byeAt } = GABOR, past = Math.hypot(who.walk.x - line[line.length - 1]!.x, who.walk.z - line[line.length - 1]!.z) < Math.hypot(who.walk.x - line[byeAt]!.x, who.walk.z - line[byeAt]!.z);
+    return [...along(line, who.walk, past ? byeAt + 1 : byeAt), ...GABOR.leave];
+  }
+
+  private distance(who: Figure): number { return Math.hypot(who.walk.x - this.host.eye.x, who.walk.z - this.host.eye.z); }
+
+  /** Eltűnik; a nyomai a hóban maradnak. */
+  private vanish(): void {
+    const { who, host: { world, audio } } = this;
+    this.phase = 'away';
+    CAR_LIGHT.walkers.value[0]!.w = 0;
+    audio.setLoop('carbide_hiss', 0, 0.5);
+    if (!who) return;
+    if (world.figures.includes(who)) world.figures.splice(world.figures.indexOf(who), 1);
+    who.go();
+    who.object.position.y = PARKED;
+  }
+
+  /** Aki a búcsú után tölt be, annál Marci bácsi nyomai végigvezetnek az udvaron. */
+  private walked({ clues }: Story2State): void {
+    if (this.phase !== 'away' || !clues.includes('heard')) return;
+    const { bootPrints } = this.host.world, { line, byeAt, leave } = GABOR;
+    for (const path of [C.fromGate, C.toYard, [last(C.toYard), ...C.toShed], [last(C.toShed), ...C.toWell], [...line.slice(byeAt + 1).reverse(), ...leave]]) bootPrints.trail(path, CHARACTER.stride);
   }
 
   /** Bejövet becsukja maga mögött a bejáratot, ha a játékos is bent van. */
@@ -416,6 +512,11 @@ export class Chapter2Stage {
     if (!on && figures.includes(who)) figures.splice(figures.indexOf(who), 1);
     audio.setLoop('carbide_hiss', on ? 1 : 0, 0.5);
     who.lampRaise = 0;
+    who.dim = 1;
+    who.object.visible = true;
+    who.lamp!.burning = 1;
+    who.lamp!.glare = 0;
+    CAR_LIGHT.walkers.value[0]!.w = 0;
     world.bootPrints.clear();
     if (!on) { who.object.position.y = PARKED; return; }
     if (phase !== 'toDoor') world.bootPrints.trail(C.fromGate, CHARACTER.stride);

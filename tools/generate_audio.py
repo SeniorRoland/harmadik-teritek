@@ -370,7 +370,33 @@ def ruler():
     tap = norm(conv(force, board(.12, [(420, 1, .03), (980, .5, .015), (2300, .3, .008)]))[:len(k)], .6)
     return fade_out(norm(rub, .5) + tap, .2)
 
+def plow():
+    """Hókotró járó dízelmotorja: mély, kerregő alapjárat, zörgő tolólap."""
+    s = 6.5; n = int(s * SR); force = np.zeros(n + SR); at = .01; i = 0
+    while at < s:
+        push(force, at, .004, (1, .7, .95, .62, .88, .74)[i % 6] * rng.uniform(.85, 1.12)); at += (1 / 34) * (1 + rng.normal(0, .015)); i += 1
+    block = norm(conv(force, board(.22, [(38, 1, .07), (68, .9, .06), (115, .7, .04), (210, .5, .025), (430, .35, .012), (1300, .22, .005)], 60))[:n], 1)
+    clatter = norm(conv(force, modes(.08, [(1700, 1, .008), (2600, .7, .006)]))[:n], 1) * slow(s, 5, .1, 1)
+    blade = np.zeros(n + SR)
+    for _ in range(9): push(blade, rng.uniform(.2, s - .4), .002, rng.uniform(.3, 1))
+    rattle = norm(conv(blade, modes(.4, [(310, 1, .09), (720, .7, .06), (1480, .4, .03)], .02))[:n], 1)
+    return loop(block + .16 * clatter + .1 * rattle + .06 * norm(band(noise(s), 150, 900), 1)[:n], 1)
+
+def lamp_light():
+    """Karbidlámpa meggyújtása: két szikra a dörzskeréken, majd a gáz halk lobbanása."""
+    s = 1.4; k = t(s); scrape = sum(a * np.clip((k - at) / .008, 0, 1) * np.exp(-np.clip(k - at, 0, 9) / .03) for at, a in ((.03, .6), (.36, 1)))
+    pop = np.clip((k - .42) / .02, 0, 1) * np.exp(-np.clip(k - .42, 0, 9) / .13)
+    hiss = np.clip((k - .45) / .2, 0, 1) * np.clip((s - k) / .4, 0, 1)
+    return fade_out(.8 * norm(band(noise(s), 2200, 9000), 1) * scrape + norm(band(noise(s), 90, 700), 1) * pop + .18 * norm(band(noise(s), 3200, 9000), 1) * hiss, .1)
+
+def lamp_out():
+    """A láng eloltása: rövid pukkanás, elhaló sziszegés."""
+    s = .9; k = t(s)
+    pop = np.exp(-(((k - .06) / .022) ** 2))
+    return fade_out(norm(band(noise(s), 100, 900), 1) * pop + .3 * norm(band(noise(s), 2500, 8000), 1) * np.clip(k / .02, 0, 1) * np.exp(-k / .16), .1)
+
 SOUNDS = {
+    'plow_loop': (plow, .7), 'lamp_light': (lamp_light, .5), 'lamp_out': (lamp_out, .5),
     'ruler': (ruler, .4),
     'doorbell': (doorbell, .7), 'phone_line': (phone_line, .5), 'phone_cut': (phone_cut, .5), 'carbide_hiss': (carbide_hiss, .4), 'cup_down': (cup_down, .6),
     'engine_loop': (engine, .6), 'wheel_spin': (wheel_spin, .55), 'car_door': (car_door, .8), 'sms_beep': (sms_beep, .5),

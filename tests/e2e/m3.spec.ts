@@ -1,4 +1,5 @@
 import { expect, type Page, test } from './fixtures';
+import { MUMBLE } from '../../src/config';
 import { TEXTS } from '../../src/story/chapter1/texts.hu';
 import { advance, begin, load, press, state, watchErrors, PLAIN } from './helpers';
 
@@ -55,6 +56,18 @@ test.describe('M3: hang és koppanás', () => {
     await page.evaluate(() => document.exitPointerLock());
     await expect.poll(async () => (await meter(page)).running).toBe(false);
     expect(errors).toEqual([]);
+  });
+
+  test('beszéd alatt a környezet visszahúzódik, utána visszatér', async ({ page }) => {
+    await load(page, PLAIN);
+    await press(page, 'Új játék');
+    await ready(page);
+    await page.evaluate(() => (window as any).__game.skipTo('approach'));
+    const beds = () => page.evaluate(() => (window as any).__game.audio().beds as number);
+    await expect.poll(beds, { timeout: 20_000 }).toBe(1);
+    await page.evaluate(() => (window as any).__game.findClue('coat'));
+    await expect.poll(beds).toBe(MUMBLE.duck.level);
+    await expect.poll(beds, { timeout: 30_000 }).toBe(1);
   });
 
   test('a koppanás előtt csend van, utána a rádió néma marad', async ({ page }) => {

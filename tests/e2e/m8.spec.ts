@@ -61,7 +61,7 @@ test('az 1. fejezetben nincs szereplő, és a fájlja sem töltődik le', async 
 
 test.describe('Marci bácsi modellje', () => {
   const glb = readFileSync('public/models/marci.glb'), json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString('utf8'));
-  test('mind az öt mozgás benne van, más nem', () => expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(['idle', 'look', 'talk', 'talkCalm', 'walk']));
+  test('mind az öt mozgás és a futás benne van, más nem', () => expect(json.animations.map((a: { name: string }) => a.name).sort()).toEqual(['idle', 'look', 'run', 'talk', 'talkCalm', 'walk']));
   // A görbe kulcsok érintőit a tömörítés elrontja, attól az alak állás közben is remeg.
   test('a mozgások kulcsai lineárisak', () => {
     const kinds = json.animations.flatMap((x: { samplers: { interpolation?: string }[] }) => x.samplers.map((s) => s.interpolation ?? 'LINEAR'));

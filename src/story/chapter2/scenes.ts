@@ -37,3 +37,16 @@ export const SEARCH = {
   shed: [{ who: 'marci', textId: 'search.marci1', pause: 0.8 }, { who: 'marci', textId: 'search.marci2', pause: 0.5 }],
   well: [{ who: 'marci', textId: 'search.marci3', pause: 1 }, { who: 'dani', textId: 'search.dani', pause: 0.6, thought: true }],
 } as const satisfies Record<string, readonly Line[]>;
+
+const lines = (id: string, who: readonly ('dani' | 'marci' | 'gabor')[], from = 1): Line[] =>
+  who.map((w, i) => ({ who: w, textId: `${id}.${from + i}`, ...(i > 0 && who[i - 1] !== w && { pause: 0.5 }) }));
+
+/** 8.4: Marci bácsi búcsúja. A `clue.heard` utána magától szól. */
+export const BYE: readonly Line[] = lines('bye', ['marci', 'dani', 'marci', 'marci']);
+/** 8.4: Gábor a bejáratnál, majd a tűz előtt. Utána lehet kérdezni. */
+export const HELLO = {
+  door: lines('gabor.hello', ['gabor', 'gabor', 'dani', 'gabor']),
+  fire: lines('gabor.hello', ['dani', 'gabor', 'gabor'], 5),
+} as const satisfies Record<string, readonly Line[]>;
+/** 8.4: a `g.end` után Gábor kérdez. */
+export const ASK: readonly Line[] = lines('gabor.ask', ['gabor', 'dani', 'gabor', 'dani', 'gabor', 'dani', 'gabor', 'gabor', 'gabor']);

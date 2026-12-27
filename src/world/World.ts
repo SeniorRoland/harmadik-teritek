@@ -49,8 +49,8 @@ export class World {
   /** Helyiségenként a tükröződés égő és sötét lámpával. */
   probes: ReadonlyMap<string, { on: Texture; off: Texture }> = new Map();
   readonly switches = new Switches();
-  /** Élő szereplők: a játékos nem mehet át rajtuk. */
-  readonly figures: { readonly walk: { x: number; z: number } }[] = [];
+  /** Élő szereplők és a hókotró: a játékos nem mehet át rajtuk. */
+  readonly figures: { readonly walk: { x: number; z: number }; readonly radius?: number }[] = [];
   private readonly lit = new Set<string>(LIGHTS.litAtStart);
   private past = false;
   private readonly smoke = new Smoke();
@@ -63,6 +63,7 @@ export class World {
   readonly arrival = arrivalPrints();
   /** Marci bácsi nyomai: ugyanaz a csizma, mint a délutáni nyomoké. */
   readonly bootPrints = new WalkPrints('marci', this.printMaterials.marci);
+  readonly gaborPrints = new WalkPrints('gabor', this.printMaterials.gabor);
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
@@ -83,7 +84,7 @@ export class World {
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object,
+      createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object, this.gaborPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
@@ -106,19 +107,19 @@ export class World {
         if (d.angle !== angle) this.shadowsDirty = true;
       }
       player.substep(time / n, input, yaw);
-      for (const f of this.figures) this.keepAway(player.position, f.walk);
+      for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
     this.closeFrontBehind(player.position);
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
     this.ownPrints.update(player.position.x, player.position.z, player.strides);
   }
 
-  private keepAway(p: Vector3, from: { x: number; z: number }): void {
+  private keepAway(p: Vector3, from: { x: number; z: number }, radius: number = CHARACTER.radius): void {
     const dx = p.x - from.x, dz = p.z - from.z, distance = Math.hypot(dx, dz);
-    if (distance >= CHARACTER.radius || distance === 0) return;
+    if (distance >= radius || distance === 0) return;
     scratch.copy(p);
-    p.x += (dx / distance) * (CHARACTER.radius - distance);
-    p.z += (dz / distance) * (CHARACTER.radius - distance);
+    p.x += (dx / distance) * (radius - distance);
+    p.z += (dz / distance) * (radius - distance);
     if (!resolveAll(this.colliders, p)) p.copy(scratch);
   }
 
@@ -142,6 +143,7 @@ export class World {
     this.props.attach(id, model);
   }
 
+  dullGlass(roughness?: number): void { this.house.dullGlass(roughness); }
   fadeFrost(level: number): void { this.house.fadeFrost(level); }
   setFrost(map: Texture): void { this.house.setFrost(map); }
 

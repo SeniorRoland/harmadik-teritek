@@ -20,6 +20,7 @@ const TIMELINES: Readonly<Record<string, Timeline>> = {
   intro: { duration: Infinity, cues: [] },
   /** A 2. fejezet jelenetei: a `Chapter2Stage` viszi végig őket. */
   call: { duration: Infinity, cues: [] }, arrival: { duration: Infinity, cues: [] },
+  visit: { duration: Infinity, cues: [] }, leave: { duration: Infinity, cues: [] }, lamp: { duration: Infinity, cues: [] },
   rumble: {
     duration: RUMBLE.duration,
     cues: [{ at: 0, effect: 'rumble' }, { at: RUMBLE.glassRattle, effect: 'glassRattle' }],

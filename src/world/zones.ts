@@ -1,6 +1,6 @@
-import { HOUSE, PLAYER, REFLECTION, ROOMS, WINDOWS, ZONES } from '../config';
+import { GARDEN, HOUSE, PLAYER, REFLECTION, ROOMS, WINDOWS, YARD, ZONES } from '../config';
 
-export type Zone = 'house' | 'living' | 'livingWindow' | 'behindHouse';
+export type Zone = 'house' | 'living' | 'livingWindow' | 'behindHouse' | 'gardenView';
 
 const living = ROOMS.find((r) => r.id === 'living')!;
 const livingWindow = WINDOWS.find((w) => w.id === 'living')!;
@@ -12,6 +12,9 @@ const TESTS: Readonly<Record<Zone, (x: number, z: number) => boolean>> = {
   livingWindow: (x, z) => x < living.x1 && z > living.z0 && z < living.z1
     && Math.hypot(x - livingWindow.x, z - livingWindow.z) < REFLECTION.triggerDistance,
   behindHouse: (x, z) => x > 0 && x < HOUSE.width && z < -OUT && z > -OUT - ZONES.behindHouseDepth,
+  // Az udvar, ahonnan a kert vége látszik: elég messze a lámpától, és nem a ház mögött.
+  gardenView: (x, z) => x > YARD.bounds.x0 && x < YARD.bounds.x1 && z < YARD.gate.z && (z > HOUSE.depth + OUT || (x < -OUT && z > 0))
+    && Math.hypot(x - GARDEN.at.x, z - GARDEN.at.z) >= GARDEN.clear,
 };
 const NAMES = Object.keys(TESTS) as Zone[];
 

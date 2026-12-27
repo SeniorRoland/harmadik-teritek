@@ -39,6 +39,8 @@ export class SoundDirector {
   private steps = 0;
   private outside: boolean | undefined;
   private seated = false;
+  /** Mennyire fúj a szél, 0..1. */
+  private wind = 1;
   private readonly doors: { door: Door; open: boolean; shut: boolean }[];
 
   constructor(world: World, private readonly player: PlayerController, private readonly out: SoundOutput) {
@@ -139,12 +141,21 @@ export class SoundDirector {
     this.out.play(id, { at: { x: door.x, y: DOOR_HEIGHT, z: door.z } });
   }
 
+  /** A szél erőssége; 0 közelében elül. */
+  setWind(level: number, seconds: number): void {
+    if (level === this.wind) return;
+    this.wind = level;
+    if (this.outside === undefined) return;
+    this.out.setLoop('wind_out', this.outside ? level : 0, seconds);
+    this.out.setLoop('wind_in', this.outside ? 0 : level, seconds);
+  }
+
   private updateWind(outside: boolean): void {
     if (outside === this.outside) return;
     const seconds = this.outside === undefined ? 0 : AUDIO.windFade;
     this.outside = outside;
-    this.out.setLoop('wind_out', outside ? 1 : 0, seconds);
-    this.out.setLoop('wind_in', outside ? 0 : 1, seconds);
+    this.out.setLoop('wind_out', outside ? this.wind : 0, seconds);
+    this.out.setLoop('wind_in', outside ? 0 : this.wind, seconds);
   }
 
   private updateSteps(room: string): void {

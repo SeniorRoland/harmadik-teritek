@@ -37,6 +37,9 @@ export const SOUNDS = {
   phone_cut: { files: one('phone_cut'), group: 'sfx', loop: false, spatial: false },
   carbide_hiss: { files: one('carbide_hiss'), group: 'sfx', loop: true, spatial: true },
   cup_down: { files: one('cup_down'), group: 'sfx', loop: false, spatial: true },
+  plow_loop: { files: one('plow_loop'), group: 'sfx', loop: true, spatial: true, caption: 'caption.plow' },
+  lamp_light: { files: one('lamp_light'), group: 'sfx', loop: false, spatial: true },
+  lamp_out: { files: one('lamp_out'), group: 'sfx', loop: false, spatial: true },
   ruler: { files: one('ruler'), group: 'sfx', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;

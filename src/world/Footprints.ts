@@ -63,7 +63,7 @@ export function createPrintMaterial(sole: SoleId): MeshStandardMaterial {
 }
 /** Talpanként egy anyag: a mintájuk a textúrában van. */
 export type PrintMaterials = Readonly<Record<SoleId, MeshStandardMaterial>>;
-export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial('marci'), dani: createPrintMaterial('dani') });
+export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial('marci'), dani: createPrintMaterial('dani'), gabor: createPrintMaterial('gabor') });
 
 /** A délutáni látogató nyomai: Marci bácsi csizmája. */
 export function createArrivalPrints(prints: readonly Print[], material: MeshStandardMaterial): InstancedMesh {

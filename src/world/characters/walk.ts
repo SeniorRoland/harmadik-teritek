@@ -2,7 +2,7 @@ import { CHAPTER2, CHARACTER as C } from '../../config';
 
 export interface Point { x: number; z: number }
 /** Egy álló vagy járó alak helye. A `yaw` 0 értéke +Z felé néz. */
-export interface Walk { x: number; z: number; yaw: number; speed: number; /** A hátralévő pontok. */ path: Point[]; /** A fordulás sebessége, 0..1. */ turning: number }
+export interface Walk { x: number; z: number; yaw: number; speed: number; /** A hátralévő pontok. */ path: Point[]; /** A fordulás sebessége, 0..1. */ turning: number; /** A séta sebessége, ha eltér a szokásostól. */ pace?: number; /** Ennyiszer gyorsabban indul és fordul a szokásosnál. */ haste?: number }
 
 export const createWalk = (x: number, z: number, yaw: number): Walk => ({ x, z, yaw, speed: 0, path: [], turning: 0 });
 /** A legrövidebb elfordulás, −π…π. */
@@ -10,7 +10,7 @@ export const turnBetween = (from: number, to: number): number => Math.atan2(Math
 export const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.z - from.z);
 
 function turnTo(w: Walk, yaw: number, dt: number): number {
-  const gap = turnBetween(w.yaw, yaw), step = C.turnSpeed * dt;
+  const gap = turnBetween(w.yaw, yaw), step = C.turnSpeed * (w.haste ?? 1) * dt;
   w.yaw += Math.max(-step, Math.min(step, gap));
   return Math.abs(gap) - step;
 }
@@ -20,9 +20,9 @@ function turnTo(w: Walk, yaw: number, dt: number): number {
  * A nagy fordulót helyben teszi meg, a kicsit menet közben.
  */
 export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void {
-  const next = w.path[0];
+  const next = w.path[0], pace = w.pace ?? C.speed, acceleration = C.acceleration * (w.haste ?? 1);
   if (!next) {
-    w.speed = Math.max(0, w.speed - C.acceleration * dt);
+    w.speed = Math.max(0, w.speed - acceleration * dt);
     const far = face ? Math.abs(turnBetween(w.yaw, yawTo(w, face))) : 0;
     // Kis eltérésnél csak a fejét fordítja oda.
     const turn = far > C.faceAngle || (w.turning > 0 && far > C.faceDone);
@@ -34,9 +34,9 @@ export function stepWalk(w: Walk, dt: number, other: Point, face?: Point): void 
   const ox = other.x - w.x, oz = other.z - w.z, ahead = ox * Math.sin(heading) + oz * Math.cos(heading), aside = Math.abs(ox * Math.cos(heading) - oz * Math.sin(heading));
   const blocked = ahead > 0 && ahead < C.stopAhead && aside < C.stopAside && ahead < distance + C.radius;
   // Az utolsó pontnál lassít, a közbensőn átmegy.
-  const last = w.path.length === 1, target = blocked || rest > C.walkAngle ? 0 : last ? Math.min(C.speed, Math.sqrt(2 * C.acceleration * distance)) : C.speed;
+  const last = w.path.length === 1, target = blocked || rest > C.walkAngle ? 0 : last ? Math.min(pace, Math.sqrt(2 * acceleration * distance)) : pace;
   w.turning = rest > C.walkAngle ? 1 : 0;
-  w.speed += Math.max(-C.acceleration * dt, Math.min(C.acceleration * dt, target - w.speed));
+  w.speed += Math.max(-acceleration * dt, Math.min(acceleration * dt, target - w.speed));
   const step = Math.min(distance, w.speed * dt);
   w.x += ((next.x - w.x) / (distance || 1)) * step;
   w.z += ((next.z - w.z) / (distance || 1)) * step;

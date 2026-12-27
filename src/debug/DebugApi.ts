@@ -26,7 +26,11 @@ export interface DebugApi {
   shake(seconds: number): number;
   /** Marci bácsi, ha jelen van. */
   figure(): { x: number; y: number; z: number; yaw: number; speed: number; eyeY: number; phase: string; speaking: boolean } | undefined;
-  audio(): { running: boolean; ready: boolean; left: number; right: number };
+  /** Gábor és a hókotró. */
+  gabor(): { phase: string; x: number; z: number; yaw: number; y: number; speaking: boolean; plow: string; plowX: number; plowZ: number; /** Mennyire áll ki oldalra a sofőr ajtaja; negatív: befelé. */ door: number };
+  /** Ég-e a láng a kert végében. */
+  flame(): boolean;
+  audio(): { running: boolean; ready: boolean; /** A folyamatos hangok ereje: beszéd alatt halkabb. */ beds: number; left: number; right: number };
   look(yaw: number, pitch: number): void;
   teleport(x: number, z: number, yaw: number): void;
   /** Átkapcsolja a helyiség lámpáját. */
@@ -115,7 +119,12 @@ export function installDebug(game: Game): void {
       if (trial || !who || phase === 'away') return trial;
       return { x: who.walk.x, y: who.object.position.y, z: who.walk.z, yaw: who.walk.yaw, speed: who.walk.speed, eyeY: who.eye.y, phase, speaking: who.speaking, snow: who.snow };
     },
-    audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, ...meter(game) }),
+    gabor: () => {
+      const { phase, who, plow } = game.stage.gabor;
+      return { phase, x: who?.walk.x ?? 0, z: who?.walk.z ?? 0, yaw: who?.walk.yaw ?? 0, y: who?.object.position.y ?? 0, speaking: who?.speaking ?? false, plow: plow.phase, plowX: plow.x, plowZ: plow.z, door: plow.swing };
+    },
+    flame: () => game.stage.garden.burning,
+    audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, beds: game.audio.bedLevel, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
     teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
     lamp(room) { game.world.toggleLamp(room); },

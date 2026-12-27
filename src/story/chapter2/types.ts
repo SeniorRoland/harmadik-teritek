@@ -34,7 +34,7 @@ export type Story2Event = CommonEvent
   /** A válasz végén. */
   | { type: 'question:answered'; id: string };
 
-export type Story2Command = Exclude<StoryCommand, { type: 'hintSound' | 'hintNotebook' | 'windowCall' }>
+export type Story2Command = Exclude<StoryCommand, { type: 'hintSound' | 'hintNotebook' }>
   /** Marci bácsi elindul a ház felé. */
   | { type: 'approach' }
   /** Csengetnek. */
