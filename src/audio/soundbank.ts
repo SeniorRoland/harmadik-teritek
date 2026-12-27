@@ -41,6 +41,12 @@ export const SOUNDS = {
   lamp_light: { files: one('lamp_light'), group: 'sfx', loop: false, spatial: true },
   lamp_out: { files: one('lamp_out'), group: 'sfx', loop: false, spatial: true },
   ruler: { files: one('ruler'), group: 'sfx', loop: false, spatial: false },
+  /** A 3. fejezet hangjai: az álarc szelepe, a pincezár és -ajtó, a ruhásszekrény. */
+  mask_in: { files: variants('mask_in', 3), group: 'sfx', loop: false, spatial: true, caption: 'caption.mask' },
+  mask_out: { files: variants('mask_out', 3), group: 'sfx', loop: false, spatial: true },
+  lock_turn: { files: one('lock_turn'), group: 'sfx', loop: false, spatial: true, caption: 'caption.key' },
+  cellar_door: { files: one('cellar_door'), group: 'sfx', loop: false, spatial: true },
+  wardrobe: { files: one('wardrobe'), group: 'sfx', loop: false, spatial: true },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

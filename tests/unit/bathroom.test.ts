@@ -1,4 +1,4 @@
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BATH_MIRROR, BATH_TILES, DECOR, LIGHTMAP, LIGHTS, ROOMS } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
@@ -35,12 +35,19 @@ describe('fürdőszoba', () => {
     expect(b.x0 >= tray.x0 && b.x1 <= tray.x1 + 1e-6 && b.z0 >= tray.z0 && b.z1 <= tray.z1).toBe(true);
     expect(b.y0).toBeGreaterThan(tray.y1);
   });
-  it('a zuhanyzóba nem lehet belépni, a tálcára nem lép fel a játékos', () => {
+  it('a zuhanytálcába be lehet állni, a fal mögé, és ki is lehet jönni', () => {
     const world = new World(), player = new PlayerController(world.colliders), tray = box('showerTray');
     player.teleport(10.2, 3.3);
     for (let i = 0; i < 120; i++) world.update(1 / 60, player, { forward: 1, right: 0, fast: true, crouch: false }, -Math.PI / 2);
+    expect(player.position.x).toBeGreaterThan(tray.x0 + 0.45);
+    expect(player.position.y).toBeCloseTo(tray.y1, 1);
+    // A falhoz is oda lehet húzódni: onnan a mosdó felől nem látszik.
+    for (let i = 0; i < 60; i++) world.update(1 / 60, player, { forward: 1, right: 0, fast: false, crouch: true }, 0);
+    expect(player.position.z).toBeLessThan(tray.z0 + 0.4);
+    const eye = new Vector3(10.3, 1.6, 2.4), chest = new Vector3(player.position.x, player.eyeY - 0.3, player.position.z);
+    expect(world.sees(eye, chest)).toBe(false);
+    for (let i = 0; i < 120; i++) world.update(1 / 60, player, { forward: 1, right: 0, fast: true, crouch: false }, Math.PI / 2);
     expect(player.position.x).toBeLessThan(tray.x0);
-    expect(player.position.y).toBeCloseTo(0);
   });
   it('a falakon csempe van, fölötte vakolat, más szobában nincs csempe', () => {
     const world = new World(), at = (name: string) => (world.object.getObjectByName(name) as Mesh).geometry.getAttribute('position');

@@ -1,12 +1,7 @@
-import { AUDIO, DOORS, HOUSE } from '../config';
-import { roomAt } from '../world/rooms';
+import { AUDIO, HOUSE } from '../config';
+import { DOOR_LINKS as LINKS, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 
-/** Ajtónként a két oldalán lévő helyiség. */
-const LINKS = DOORS.map((d) => {
-  const dx = d.wall === 'z' ? 0.5 : 0, dz = d.wall === 'x' ? 0.5 : 0;
-  return { id: d.id, a: roomAt(d.x - dx, d.z - dz), b: roomAt(d.x + dx, d.z + dz) };
-});
 const reached = new Set<string>();
 
 /** Eljut-e a hang a két helyiség között nyitott (akár résnyire nyitott) ajtókon át. */

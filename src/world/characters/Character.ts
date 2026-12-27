@@ -12,6 +12,8 @@ import { markSnowPlaces, snowAfter, snowy } from './snow';
 import { createWalk, type Gaze, gazeAt, type Point, stepWalk, turnBetween, type Walk } from './walk';
 
 export const CLIPS = ['idle', 'look', 'talk', 'talkCalm', 'walk'] as const;
+/** Aki nem beszél, annak ezek nélkül is megvan mindene. */
+const SPEECH: readonly string[] = ['talk', 'talkCalm'];
 export type FigureId = keyof typeof FIGURES;
 /** Ami csak egyik-másik alaknak van meg: futás, illetve kiszállás az autóból (visszafelé beszállás). */
 export const EXTRA_CLIPS = ['run', 'exit'] as const;
@@ -35,12 +37,14 @@ export class Character {
   lookAt: { x: number; y: number; z: number } | undefined;
   /** Mennyire emeli maga elé a lámpát, 0..1. */
   lampRaise = 0;
+  /** 0..1: a másik szeme elé tartja. */
+  dazzle = 0;
   /** A szemének helye a világban. */
   readonly eye = new Vector3();
   /** A megtett lépések: a hang és a lábnyom követi. */
   strides = 0;
   private readonly mixer: AnimationMixer;
-  private readonly actions = {} as Record<(typeof CLIPS)[number], AnimationAction> & Partial<Record<(typeof EXTRA_CLIPS)[number], AnimationAction>>;
+  private readonly actions = {} as Record<'idle' | 'look' | 'walk', AnimationAction> & Partial<Record<ClipId, AnimationAction>>;
   /** A mozgások átúsztatásának állása, 0..1. */
   private readonly blend: Record<ClipId, number> = { idle: 1, look: 0, talk: 0, talkCalm: 0, walk: 0, run: 0, exit: 0 };
   private readonly bones = {} as Record<BoneId, Bone>;
@@ -59,6 +63,7 @@ export class Character {
   private readonly gaze: Gaze = { yaw: 0, pitch: 0 };
   private readonly wanted: Gaze = { yaw: 0, pitch: 0 };
   private raised = 0;
+  private thrust = 0;
   private speech: { list: Syllable[]; time: number; end: number } | undefined;
   private mouth = 0;
   private gesture: ClipId = 'talkCalm';
@@ -104,6 +109,7 @@ export class Character {
     this.mixer = new AnimationMixer(model);
     for (const id of CLIPS) {
       const clip = clips.find((c) => c.name === id);
+      if (!clip && SPEECH.includes(id)) continue;
       if (!clip) throw new Error(`Hiányzó mozgás: ${id}`);
       const action = this.actions[id] = this.mixer.clipAction(clip);
       if (id === 'look') { action.setLoop(LoopOnce, 1).clampWhenFinished = true; action.setEffectiveWeight(0); } else action.play().setEffectiveWeight(id === 'idle' ? 1 : 0);
@@ -257,9 +263,11 @@ export class Character {
     b.collar.updateWorldMatrix(false, true);
     this.rotate(b.spine, RIGHT, -stoop);
     if (this.lamp) {
-      this.rotate(b.arm, RIGHT, MathUtils.lerp(C.arm.carry[0], C.arm.raised[0], this.raised));
-      this.rotate(b.forearm, RIGHT, MathUtils.lerp(C.arm.carry[1], C.arm.raised[1], this.raised));
-      this.rotate(b.hand, RIGHT, MathUtils.lerp(C.arm.carry[2], C.arm.raised[2], this.raised));
+      this.thrust = MathUtils.damp(this.thrust, this.dazzle, C.dazzleRate, dt);
+      this.rotate(b.arm, RIGHT, this.lift(0));
+      this.rotate(b.arm, UP, C.arm.inward * this.thrust);
+      this.rotate(b.forearm, RIGHT, this.lift(1));
+      this.rotate(b.hand, RIGHT, this.lift(2));
       for (const f of this.fingers) f.rotateZ(C.curl);
     }
 
@@ -302,6 +310,9 @@ export class Character {
     at.add(other).multiplyScalar(0.5);
     this.shadow.position.copy(this.object.worldToLocal(at)).setY(floorHeight(this.walk.x, this.walk.z) - this.height + 0.004);
   }
+
+  /** A lámpát tartó kar szöge: 0 felkar, 1 alkar, 2 kéz. */
+  private lift(i: 0 | 1 | 2): number { return MathUtils.lerp(MathUtils.lerp(C.arm.carry[i], C.arm.raised[i], this.raised), C.arm.dazzle[i], this.thrust); }
 
   /** A csontot a világ egy tengelye körül fordítja el, a gyerekeivel együtt. */
   private rotate(bone: Bone, axis: Vector3, angle: number): void {

@@ -1,3 +1,4 @@
+import { propBoxes } from '../../../src/world/propLayout';
 import { GROUND, PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
 import { PlayerController } from '../../../src/player/PlayerController';
 import { houseLayout } from '../../../src/world/layout';
@@ -28,6 +29,8 @@ function canMove(world: World, x: number, z: number): boolean {
   return false;
 }
 
+const tray = propBoxes().find((b) => b.model === 'showerTray')!.box;
+
 /**
  * 5 percnyi játékidőn át véletlen irányokba rohan, közben ajtókat nyitogat.
  * Hibát dob, ha a játékos falba, zárt helyiségbe vagy a határon túlra jut, illetve ha elakad.
@@ -51,7 +54,9 @@ export function rush(x: number, z: number, seed: number): number {
     if (room && !room.accessible) throw new Error(`Zárt helyiségben: ${at}`);
     const onStreet = p.z > YARD.gate.z && p.z < ridge.south && p.x > walk.x0 && p.x < walk.x1;
     const inYard = p.z <= YARD.gate.z && p.z > b.z0 && p.x > b.x0 && p.x < b.x1;
-    if ((!onStreet && !inYard) || p.y > 1e-6 || p.y < GROUND.level - 1e-6) throw new Error(`Kijutott: ${at}`);
+    // A zuhanytálcára fel lehet lépni, másra a házban nem.
+    const inTray = p.x > tray.x0 && p.x < tray.x1 && p.z > tray.z0 && p.z < tray.z1;
+    if ((!onStreet && !inYard) || p.y > (inTray ? tray.y1 : 0) + 1e-6 || p.y < GROUND.level - 1e-6) throw new Error(`Kijutott: ${at}`);
     if (walls.some((w) => p.x > w.x0 && p.x < w.x1 && p.z > w.z0 && p.z < w.z1)) throw new Error(`Falban: ${at}`);
     if (frames % 60 === 0 && !canMove(world, p.x, p.z)) throw new Error(`Elakadt: ${at}`);
   }

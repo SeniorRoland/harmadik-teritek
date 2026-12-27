@@ -360,7 +360,7 @@ export const DECOR = {
   },
   boiler: { room: 'bath', x: 10.4, y: 1.3, z: 0.2, yaw: 0, radius: 0.21, h: 0.82, out: 0.24, pipe: 0.5 },
   radiator: { room: 'bath', x: 10.02, z: 3.94, yaw: 180, w: 0.62, h: 0.62, d: 0.14, foot: 0.1 },
-  hamper: { room: 'bath', x: 10.66, z: 3.73, yaw: 20, r: 0.17, h: 0.44 },
+  hamper: { room: 'bath', x: 9.76, z: 0.44, yaw: 20, r: 0.17, h: 0.44 },
   brush: { x: 11.68, z: 1.22, yaw: 0 }, cup: { x: 11.71, y: 0.85, z: 2.2, yaw: -90 },
   mat: { x: 10.95, z: 2.0, yaw: 90, w: 0.8, d: 0.5 },
   tree: { room: 'bedroom', x: 11.17, z: 8.2, corner: { x1: 11.785, z1: 8.785 }, radius: 0.56, height: 2.05, stand: 0.3, solid: 0.32, bulbs: 84, balls: 58, sweets: 26, straws: 16, glow: 0.013 },
@@ -802,6 +802,8 @@ export const FIGURES = {
   /** `run`: ekkora sebességgel fut, a mozgás ennyivel halad, és ekkorákat lép. */
   marci: { pace: 0.82, clipSpeed: 0.82, stride: 0.6, stoop: 0.1, lamp: true, run: { pace: 4.6, clipSpeed: 4.2, stride: 1.4 } },
   gabor: { pace: 1.12, clipSpeed: 1.01, stride: 0.64, stoop: 0, lamp: false, run: undefined },
+  /** Az álarcos: egyenes háttal, lassan. */
+  masked: { pace: 0.7, clipSpeed: 0.82, stride: 0.6, stoop: 0, lamp: true, run: undefined },
 } as const;
 
 export const CHARACTER = {
@@ -822,7 +824,7 @@ export const CHARACTER = {
   fade: 0.6, lookEvery: 14, stoop: 0.1,
   blink: { every: [2.2, 5.5], time: 0.17, angle: 0.5 }, jaw: 0.085, mouthRate: 28,
   /** A lámpát tartó jobb kar: felkar, alkar, csukló; lelógatva és felemelve. */
-  arm: { carry: [0.05, 0.25, 0], raised: [0.5, 1.15, -0.1] }, armCalm: 0.9, raiseRate: 2.2, curl: 0.75, grip: [0.09, 0.03, 0],
+  arm: { carry: [0.05, 0.25, 0], raised: [0.5, 1.15, -0.1], /** A másik szeme elé tartja a lámpát, középre fordított karral. */ dazzle: [2.1, 0.35, -0.3], inward: 0.35 }, armCalm: 0.9, raiseRate: 2.2, dazzleRate: 9, curl: 0.75, grip: [0.09, 0.03, 0],
   /** A valódi árnyékát ennyi időnként rajzoljuk újra járás közben és állva, felváltva a tűznél és a lámpánál. */
   shadowInterval: { moving: 0.05, still: 0.2 },
   shadow: { size: 0.95, strength: 0.62 }, lightRate: 4,
@@ -835,6 +837,78 @@ export const CHARACTER_TRIAL = {
   before: 2.5, stare: 3, rest: 9, stepRate: 0.88,
 } as const;
 export const CARBIDE_LAMP = { color: 0xfff0d2, intensity: 1.15, distance: 6, flicker: 0.09, fade: 5, glow: 9, /** Fényudvar a láng körül, méterben; csak a kerti jelenetben. */ halo: 1.1 } as const;
+
+/** 3. fejezet: az álarcos alak esze. Méter, másodperc, m/s. SPEC-3 6.2, 6.3, 8.3. */
+export const HUNTER = {
+  search: 0.7, herd: 1,
+  /** Milyen messziről hallja meg: szabadon, illetve falon vagy csukott ajtón át. */
+  hear: { crouch: [1.5, 0], walk: [4, 2], fast: [8, 5], door: [6, 4], switch: [4, 2] },
+  /** `phone`: égő telefonlámpával ennyiszer messzebbre lát; `notice`: ennyi idő, míg felfogja, amit lát. */
+  sight: { angleDeg: 100, near: 1.3, distance: 5, phone: 2, notice: 0.4 },
+  /** Hallgatózás; az első zaj után ennyivel jön a második, amelyikre már elindul; a táv ekkora részén belül elsőre is. */
+  listen: 4, again: 0.8, loud: 0.4, inspect: 6,
+  /** Terelés: ennyi idő után adja fel, ilyen közelről már egyenesen odamegy, ennyi patthelyzet után is; ekkora közből figyel. */
+  lose: 8, close: 2.2, standoff: 5, keep: 1.4, replan: 0.5, stepAside: 2.5,
+  /** Aki ennyi ideig ilyen közel van, azt kiteszi; `raise`: ekkor emeli a szeme elé a lámpát. */
+  catch: { distance: 1.2, raise: 0.4, time: 1 },
+  /** Ennyivel azelőtt még látta Danit, hogy az elbújt: tudja, hol van. */
+  sawHide: 1.2, guard: 8,
+  watch: 6,
+  /** Ettől kezdve hazaindul, akármi történik; legkésőbb a `limit`-re lent van. */
+  homeAfter: 180, limit: 240,
+  /** A várakozások ennyivel térhetnek el. */
+  spread: 0.15,
+  at: { exit: { x: 6, z: 8.6 }, doorstep: { x: 6, z: 8.15 }, aside: { x: 5.55, z: 7.75 }, wardrobe: { x: 8.72, z: 5.2 }, cellar: { x: 4, z: 0.8 }, },
+  /** A kislány képe a hálóban. */
+  portrait: { x: 11.8, z: 6.85 },
+  /** A körbejárás megállói. `lamp`: lekapcsolja a villanyt, ha ég; `front`: kitárja a bejáratot. */
+  route: [
+    { room: 'hall', at: { x: 5.6, z: 8.3 }, face: { x: 5.25, z: 8.8 }, wait: 1.2, act: 'lamp' },
+    { room: 'living', at: { x: 4.4, z: 5.9 }, face: { x: 4.94, z: 5.85 }, wait: 1.2, act: 'lamp' },
+    { room: 'living', at: { x: 2.6, z: 6.75 }, face: { x: 2.6, z: 5.26 }, wait: 6, act: undefined },
+    { room: 'bedroom', at: { x: 7.6, z: 5.85 }, face: { x: 7.06, z: 5.85 }, wait: 1.2, act: 'lamp' },
+    { room: 'bedroom', at: { x: 8.72, z: 5.2 }, face: { x: 11.8, z: 6.85 }, wait: 8, act: undefined },
+    { room: 'kitchen', at: { x: 6.8, z: 3.35 }, face: { x: 6.68, z: 3.94 }, wait: 1.2, act: 'lamp' },
+    { room: 'bath', at: { x: 9.6, z: 2.65 }, face: { x: 9.06, z: 2.65 }, wait: 1.2, act: 'lamp' },
+    { room: 'bath', at: { x: 10.3, z: 2.4 }, face: { x: 10.5, z: 3.6 }, wait: 3, act: undefined },
+    { room: 'hall', at: { x: 5.55, z: 8.1 }, face: { x: 6, z: 9.6 }, wait: 10, act: 'front' },
+    { room: 'pantry', at: { x: 4.45, z: 0.95 }, face: { x: 4.94, z: 0.84 }, wait: 1.2, act: 'lamp' },
+  ],
+  /** Útkeresés: a rács köze, a test sugara, ennyi helyet hagy szívesen a falnál, és ott ennyivel drágább az út. */
+  grid: { cell: 0.1, radius: 0.27, room: 0.42, narrow: 2, /** Ekkora kör, amelyen Dani nem fér át. */ body: 0.55, /** Ennyi helyet próbál végig, ha félre kell állnia. */ tries: 80 },
+  /** Ennyire hagyja maga mögött az ajtót, mielőtt becsukja. */
+  shutBehind: 1.15,
+} as const;
+
+/** Az álarcos alak teste, lámpája és hangja. */
+export const INTRUDER = {
+  /** A pinceajtó, ahonnan jön; a kulcs hangja után ennyivel nyílik az ajtó, és lép be. */
+  door: { x: 4, y: 1, z: 0.3 }, arrive: { open: 2.6, enter: 6 },
+  earHeight: 1.5, /** A szem alatt ennyivel van a mellkas: ha azt látja, Danit látja. */ chest: 0.3,
+  /** Mennyire tartja maga elé a lámpát járás közben. */
+  carry: 0.55, glow: 1.6, glare: 0.35, /** Vakításkor: ennyire ragyog a lámpa, és a kidobás kezdetétől ennyi ideig tartja fent. */ dazzle: { glare: 2.2, hold: 0.8 },
+  beam: { intensity: 11, distance: 9, angleDeg: 50, penumbra: 0.9, forward: 0.12, drop: -0.35, raised: 0.1, boost: 1.7, turn: 1.05, follow: 5 },
+  sweep: { rate: 1.1, angle: 1 }, shadowInterval: 0.05,
+  /** Ilyen közel van az ajtónyílásban; ennyire tőle engedi el; és ekkora körben nem csukja rá Danira. */
+  through: 0.45, letGo: 2.4, doorway: 0.95,
+  step: { rate: 0.74, limp: 0.02, volume: 1.15 },
+  /** A be- és a kilégzés kezdete közti idő; nyugodtan és Dani láttán; a visszatartott lélegzet után ennyivel szólal meg. */
+  breath: { gap: 1.9, rest: 2.9, rates: { calm: 1, close: 1.14 }, held: 0.6 },
+  captionRange: 6, captionEvery: 25,
+} as const;
+/** Amikor az alak utoléri Danit. Másodpercek a kezdettől; `out`: ekkor kerül a ház elé, `locked`: ennyi ideig zárt az ajtó. */
+export const EVICTION = { white: 0.14, hold: 0.7, fade: 0.6, out: 1.5, dark: 0.9, open: 1.1, locked: 10, at: { x: 6, z: 11 } } as const;
+/** Bújás a háló ruhásszekrényében: a szem a két ajtó közti résnél. */
+export const HIDING = {
+  time: 0.7, inside: { x: 8.9, z: 4.36 }, outside: { x: 8.9, z: 5.2 }, sound: { x: 8.9, y: 1.1, z: 4.65 },
+  eye: { x: 8.9, y: 1.52, z: 4.67 }, lean: 0.045, yaw: 0.75, pitch: 0.4,
+  slit: { ahead: 0.11, gap: 0.05, width: 1.2, height: 2.4, depth: 0.018, color: 0x030202 },
+} as const;
+/** Dani telefonjának lámpája. */
+export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35 } as const;
+/** M13 próbajelenet. A `seed` rögzíti az éjszakát; `undefined`: mindig más. */
+export const HUNT_TRIAL: { player: { x: number; z: number }; before: number; between: number; lamps: readonly string[]; seed: number | undefined } =
+  { player: { x: 5.9, z: 7.4 }, before: 6, between: 18, lamps: ['living', 'hall', 'kitchen', 'bedroom', 'bath'], seed: undefined };
 
 /** A ház válasza egy koppanásra: a kamera megrándul, a lámpák elhalványulnak. `decay`: a lecsengés gyorsasága. */
 export const KNOCK_JOLT = { decay: 6.5, rise: 0.02, pitchDeg: 0.75, drop: 0.014, frequency: 58, dim: 0.65 } as const;
@@ -926,7 +1000,7 @@ export const AUDIO = {
   /** Ebben a magasságban vizsgáljuk a takarást: a bútorok fölött, az ajtók szemöldöke alatt. */
   occlusionHeight: 1.5,
   tileRooms: ['kitchen', 'pantry', 'bath'],
-  windFade: 1.2, groupFade: 0.2,
+  windFade: 1.2, groupFade: 0.2, hush: 0.12,
   crouchStepVolume: 0.45, fastStepVolume: 1.4,
   /** A lépéshangok magassága legfeljebb ennyivel tér el, hogy ne legyenek egyformák. */
   stepRateSpread: 0.06,
@@ -950,5 +1024,6 @@ export const AUDIO = {
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
+    mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
 } as const;

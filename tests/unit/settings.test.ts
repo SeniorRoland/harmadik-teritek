@@ -62,7 +62,7 @@ describe('készítők', () => {
   });
   it('a Microsoft licencszövege elérhető', () => {
     const faces = credits.models.filter((m) => m.author === 'Microsoft');
-    expect(faces.map((m) => [m.license, m.licenseFile])).toEqual(Array(6).fill(['MIT', 'licenses/microsoft-rocketbox.txt']));
+    expect(faces.map((m) => [m.license, m.licenseFile])).toEqual(Array(7).fill(['MIT', 'licenses/microsoft-rocketbox.txt']));
     expect(Object.keys(import.meta.glob('../../public/licenses/*.txt', { query: '?url' }))).toContain('../../public/licenses/microsoft-rocketbox.txt');
   });
   it('a hangok és a felületek is szerepelnek', () => {

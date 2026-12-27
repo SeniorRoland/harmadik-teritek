@@ -29,6 +29,8 @@ export class Door {
   private target: number;
   /** Csukott állás iránya. */
   readonly closedYaw: number;
+  /** Játék közben kulcsra zárták. */
+  bolted = false;
   private placeholder: Mesh | undefined;
   private readonly turn: 1 | -1;
 
@@ -69,7 +71,7 @@ export class Door {
   /** Az ajtónyílás közepe. */
   get x(): number { return this.def.x; }
   get z(): number { return this.def.z; }
-  get locked(): boolean { return this.def.state === 'locked'; }
+  get locked(): boolean { return this.bolted || this.def.state === 'locked'; }
   /** Teljesen nyitva van, vagy éppen nyílik. A résnyire nyitott ajtó még nyitható. */
   get isOpen(): boolean { return this.target === MathUtils.degToRad(DOOR.openAngleDeg); }
 

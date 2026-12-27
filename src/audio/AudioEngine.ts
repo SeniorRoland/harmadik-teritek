@@ -90,9 +90,15 @@ export class AudioEngine implements SoundOutput {
     if (!bank || !voice) return;
     bank.next = (bank.next + 1) % bank.voices.length;
     if (voice.node.isPlaying) voice.node.stop();
+    voice.node.gain.gain.cancelScheduledValues(0);
     voice.node.gain.gain.value = level(id).volume * volume;
     voice.node.setPlaybackRate(rate);
     this.launch(voice, at, delay);
+  }
+
+  /** Hirtelen elhallgat, ami épp szól belőle. */
+  hush(id: SoundId): void {
+    for (const { node } of this.banks.get(id)?.voices ?? []) if (node.isPlaying) this.fade(node.gain.gain, 0, AUDIO.hush);
   }
 
   /** Tompa mormogás a felirathoz. Az előző mondat elhallgat; üres szövegre csak elhallgat. `at`: a szereplő szája, a hang követi. */

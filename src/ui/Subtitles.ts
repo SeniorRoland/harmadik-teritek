@@ -1,6 +1,7 @@
 import './styles.css';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
+import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { partsOf, SubtitleQueue } from './SubtitleQueue';
 
 /** Egy szereplő mondata: a felirat elején a neve áll, a hangja és a szája a `who` szerint mozog. */
@@ -21,7 +22,7 @@ export class Subtitles {
   }
 
   say(textId: string): void {
-    const text = TEXTS[textId] ?? TEXTS2[textId];
+    const text = TEXTS[textId] ?? TEXTS2[textId] ?? TEXTS3[textId];
     if (text) this.sayText(text);
   }
 

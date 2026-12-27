@@ -182,7 +182,7 @@ export class Chapter2Stage {
     this.conversation.open(this.state()?.beat === 'gabor' ? DIALOGUES.gabor : DIALOGUES.marci);
   }
 
-  use(thing: ThingId): void {
+  use(thing: Exclude<ThingId, 'wardrobe'>): void {
     if (thing === 'phone') this.host.send({ type: 'phone:used' });
     else if (thing === 'coat') this.host.send({ type: 'coat:taken' });
     else this.host.send({ type: 'clue:found', id: thing });

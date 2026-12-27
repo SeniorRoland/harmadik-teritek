@@ -26,7 +26,7 @@ const SIMPLIFY = {
 /** A lapot, a tokot és a kilincset a játék név szerint választja szét, ezért nem szabad összevonni őket. */
 const SEPARATE = new Set(['interior_door.glb', 'front_door.glb', 'light_switch.glb', 'wall_lamp.glb', 'snow_plow.glb']);
 /** Csontvázas, mozgó alakok. */
-const CHARACTERS = new Set(['marci.glb', 'gabor.glb', 'dani_body.glb']);
+const CHARACTERS = new Set(['marci.glb', 'gabor.glb', 'masked.glb', 'dani_body.glb']);
 const texture = process.argv.includes('--webp') ? 'webp' : 'ktx2';
 
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => `${a}.glb`);

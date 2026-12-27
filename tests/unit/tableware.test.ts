@@ -9,8 +9,8 @@ const boxes = (id: string) => propBoxes().filter((p) => p.model === id).map((p) 
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
 
 it('a listában szereplő darabszám egyezik a lerakottal', () => {
-  // Dani mellszobra a záró jelenetben (M6) kerül elő. Marci bácsi, Gábor és a hókotró mozog, nem lerakott tárgy.
-  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'daniBody' && m !== 'antalBust' && m !== 'lightSwitch' && m !== 'lamp' && m !== 'wallLamp' && m !== 'marci' && m !== 'gabor' && m !== 'snowPlow' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
+  // Dani mellszobra a záró jelenetben (M6) kerül elő. Marci bácsi, Gábor, az álarcos alak és a hókotró mozog, nem lerakott tárgy.
+  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'daniBody' && m !== 'antalBust' && m !== 'lightSwitch' && m !== 'lamp' && m !== 'wallLamp' && m !== 'marci' && m !== 'masked' && m !== 'gabor' && m !== 'snowPlow' && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
     expect(boxes(id), id).toHaveLength(MODELS[id].count);
   }
   const outer = DOORS.filter(hasFrontModel).length;

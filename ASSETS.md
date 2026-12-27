@@ -10,7 +10,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (53 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
+| `public/audio/*.ogg` (62 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
 | `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
@@ -53,7 +53,7 @@ Utána: `blender -b --factory-startup -P tools/convert_avatars.py`, majd `npm ru
 | Beszéd, nyugodt | [m_gestic_talk_relaxed_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_relaxed_01.max.fbx) | 5,5 |
 | Séta | [m_walk_slow_01.max.fbx](https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Animations/all_animations_max_motextr_xy/m_walk_slow_01.max.fbx) | 1,1 |
 
-Utána: `blender -b --factory-startup -P tools/convert_characters.py -- marci`, majd `npm run assets -- --webp marci`. A karbidlámpa nem fájl, a `src/world/characters/CarbideLamp.ts` építi fel.
+Utána: `blender -b --factory-startup -P tools/convert_characters.py -- marci`, majd `npm run assets -- --webp marci`. A karbidlámpa nem fájl, a `src/world/characters/CarbideLamp.ts` építi fel. Az álarcos alak ugyanezekből a fájlokból készül, nem kell hozzá letölteni semmit: `blender -b --factory-startup -P tools/convert_characters.py -- masked`, majd `npm run assets -- --webp masked`.
 
 **Rácz Gábor (Microsoft Rocketbox, MIT), 2. fejezet.** Ugyanúgy, mint Marci bácsi, egy mappába: `assets-src/models/gabor/`.
 
@@ -102,6 +102,7 @@ A télikabátot és a kesztyűt a `tools/convert_characters.py` teszi rá.
 | `winter_coat.glb` | Dani kabátja a fogason | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_20 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.26 | Dani pulóverének hálójából alakítva, saját szövettel |
 | `antal_bust.glb` | Antal arca a fényképen | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_13 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.25 | Mellszoborrá vágva, leengedett karral, tömörített textúra |
 | `marci.glb` | Marci bácsi (2. fejezet) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_03 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.26 | Öt mozgással és egy saját készítésű futással összeépítve, saját készítésű sapkával, sállal és csizmával, koptatott kabáttal, borostával, tömörített textúra |
+| `masked.glb` | Az álarcos alak (3. fejezet) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_03 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.27 | Marci bácsi fájljaiból: a test, a csontváz és három mozgás onnan való; a gázálarc, a tömlő, a szűrő, a csuklya, a viaszosvászon kabát és a csizma saját készítés, tömörített textúra |
 | `gabor.glb` | Rácz Gábor (2. fejezet) | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Professions/Business_Male_07 | Microsoft | [MIT](public/licenses/microsoft-rocketbox.txt) | 2026.12.26 | Öt mozgással és saját készítésű kiszállással összeépítve, saját készítésű hosszú kabáttal, kesztyűvel és sötét nadrággal, tömörített textúra |
 | `snow_plow.glb` | Hókotró (2. fejezet) | https://sketchfab.com/3d-models/1992-kumatsu-pickup-with-snowplow-cbc0270ba3454167aeb8f9d460942f5e | Andrew Duong | CC BY 4.0 | 2026.12.26 | Feliratok és rendszám nélkül, narancsra festve, nyitható ajtóval, átlátszó havas ablakokkal, saját készítésű fülkebelsővel, világító lámpákkal és forgófénnyel, tömörített textúra |
 | `interior_door.glb` | Belső ajtó | https://sketchfab.com/3d-models/door-wood-afed9756ba974d1395a336124ff326fd | DiggenDigga | CC Attribution | 2026.12.25 15:00 | Egyszerűsített kilincs, 1K WebP textúra, a nyílásra méretezve, animáció nélkül |

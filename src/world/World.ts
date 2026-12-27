@@ -15,7 +15,7 @@ import { LAMP_ROOMS, Lamps } from './Lamps';
 import type { ModelId } from '../core/assetManifest';
 import { floorHeight, houseLayout, isInsideHouse, yardLayout } from './layout';
 import { prologueSolids } from './PrologueSite';
-import { propBoxes, showerBox } from './propLayout';
+import { propBoxes } from './propLayout';
 import { Props } from './Props';
 import { RoomMaterials } from './RoomMaterials';
 import { OUTSIDE, roomAt } from './rooms';
@@ -90,7 +90,7 @@ export class World {
     const h = houseLayout(), y = yardLayout();
     this.solid = new CapsuleCollider(boxesGeometry([
       ...h.walls, h.partition, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
-      ...propBoxes().filter((p) => p.solid).map((p) => p.box), showerBox(), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(),
+      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(),
     ]));
     this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider)];
@@ -107,7 +107,7 @@ export class World {
         if (d.angle !== angle) this.shadowsDirty = true;
       }
       player.substep(time / n, input, yaw);
-      for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
+      if (!player.held) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
     this.closeFrontBehind(player.position);
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
@@ -227,6 +227,17 @@ export class World {
     if (this.walls.raycast(origin, direction, distance) < distance) return true;
     for (const d of this.doors) if (d.collider.raycast(origin, direction, distance) < distance) return true;
     return false;
+  }
+
+  /** Látszik-e egyik pontból a másik: falak, bútorok és ajtólapok takarnak. */
+  sees(from: Vector3, to: Vector3): boolean {
+    direction.copy(to).sub(from);
+    const distance = direction.length();
+    if (distance === 0) return true;
+    direction.divideScalar(distance);
+    origin.copy(from);
+    for (const c of this.colliders) if (c.raycast(origin, direction, distance) < distance) return false;
+    return true;
   }
 
   /** Végigmehet-e egy szereplő a két pont között: a bútorok, az ajtók, a kerítés és az udvar tárgyai is számítanak. A küszöbön nem kerülget senkit. */

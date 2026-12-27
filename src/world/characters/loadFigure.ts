@@ -9,7 +9,7 @@ import { Character, type FigureId, type Ride } from './Character';
 import { createWalk, type Point, stepWalk } from './walk';
 
 /** Amit a jelenetek egy szereplőtől kérnek. */
-export type Figure = Pick<Character, 'object' | 'walk' | 'lookAt' | 'lampRaise' | 'eye' | 'strides' | 'snow' | 'speaking' | 'place' | 'go' | 'speak' | 'update' | 'dim' | 'sit' | 'stand' | 'glow'>
+export type Figure = Pick<Character, 'object' | 'walk' | 'lookAt' | 'lampRaise' | 'dazzle' | 'eye' | 'strides' | 'snow' | 'speaking' | 'place' | 'go' | 'speak' | 'update' | 'dim' | 'sit' | 'stand' | 'glow'>
   & { readonly lamp: Lamp | undefined };
 export type Lamp = Pick<CarbideLamp, 'steady' | 'object' | 'burning' | 'glare' | 'light'>;
 
@@ -24,6 +24,7 @@ export class StandIn implements Figure {
   private ride: Ride | undefined;
   lookAt: Figure['lookAt'];
   lampRaise = 0;
+  dazzle = 0;
   strides = 0;
   readonly snow = 0;
   readonly speaking = false;

@@ -1,4 +1,4 @@
-import { ROOMS } from '../config';
+import { DOORS, ROOMS } from '../config';
 
 export const OUTSIDE = 'outside';
 
@@ -7,3 +7,9 @@ export function roomAt(x: number, z: number): string {
   for (const r of ROOMS) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return r.id;
   return OUTSIDE;
 }
+
+/** Ajtónként a két oldalán lévő helyiség. */
+export const DOOR_LINKS: readonly { id: string; a: string; b: string }[] = DOORS.map((d) => {
+  const dx = d.wall === 'z' ? 0.5 : 0, dz = d.wall === 'x' ? 0.5 : 0;
+  return { id: d.id, a: roomAt(d.x - dx, d.z - dz), b: roomAt(d.x + dx, d.z + dz) };
+});

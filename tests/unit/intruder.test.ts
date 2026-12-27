@@ -1,0 +1,150 @@
+import { Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { DOOR, EVICTION as E, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLAYER } from '../../src/config';
+import { PlayerController } from '../../src/player/PlayerController';
+import { Eviction } from '../../src/sequences/Eviction';
+import { Intruder } from '../../src/sequences/Intruder';
+import { StandIn } from '../../src/world/characters/loadFigure';
+import { World } from '../../src/world/World';
+
+const DT = 1 / 20, STILL = { forward: 0, right: 0, fast: false, crouch: false };
+
+/** Valódi ház, valódi ajtók, az alak helyén doboz. */
+function night(x: number, z: number, hidden = false) {
+  const world = new World(), player = new PlayerController(world.colliders), eye = new Vector3(), played: string[] = [];
+  world.restoreLamps(HUNT_TRIAL.lamps);
+  let caught = 0, isHidden = hidden, input = { ...STILL }, yaw = 0;
+  player.teleport(x, z);
+  player.held = hidden;
+  const who = new StandIn([0.6, 1.8, 0.4], FIGURES.masked);
+  const intruder = new Intruder({
+    world, player, eye, audio: { play: (id) => { played.push(id); }, hush: () => {} }, phone: () => false, hidden: () => isHidden, steady: () => true,
+    switchLamp: (room) => world.toggleLamp(room), breathHeard: () => {}, caught: () => { caught++; player.teleport(E.at.x, E.at.z); },
+  }, who);
+  intruder.enter(1);
+  const step = () => { world.update(DT, player, input, yaw); eye.set(player.position.x, player.eyeY, player.position.z); intruder.update(DT); };
+  return {
+    world, player, intruder, who, played, step, caught: () => caught, hide: (on: boolean) => { isHidden = on; player.held = on; },
+    go: (to: number, more: Partial<typeof STILL>) => { yaw = to; input = { ...STILL, ...more }; },
+    run: (seconds: number, done: () => boolean = () => false) => { let t = 0; for (; t < seconds && !done(); t += DT) step(); return t; },
+  };
+}
+const angle = (n: ReturnType<typeof night>, id: string) => n.world.doors.find((d) => d.id === id)!.angle;
+
+describe('az alak a házban', () => {
+  it('végigjárja, lekapcsolja a villanyokat, becsukja maga után az ajtókat, és lemegy', () => {
+    const n = night(HIDING.inside.x, HIDING.inside.z, true);
+    let front = 0;
+    const time = n.run(H.limit, () => { front = Math.max(front, angle(n, 'front')); return n.intruder.hunter.state === 'gone'; });
+    expect(time).toBeLessThan(H.limit);
+    expect(n.world.litLamps()).toEqual([]);
+    expect(front).toBeCloseTo((DOOR.openAngleDeg * Math.PI) / 180);
+    n.run(2);
+    for (const id of ['hall-living', 'hall-bedroom', 'hall-kitchen', 'bath', 'kitchen-pantry']) expect(angle(n, id), id).toBe(0);
+    expect(n.caught()).toBe(0);
+    expect(n.played.filter((id) => id === 'mask_in').length).toBeGreaterThan(15);
+  });
+  it('aki a nappali sarkában áll, azt kiteszi, és utána lemegy', () => {
+    const n = night(0.9, 4.2);
+    n.run(120, () => n.caught() > 0);
+    expect(n.caught()).toBe(1);
+    n.run(60, () => n.intruder.hunter.state === 'gone');
+    expect(n.intruder.hunter.state).toBe('gone');
+  });
+  it('a gyors lépésre megáll és elhallgat, a guggolva járásra nem', () => {
+    const rush = night(6, 8);
+    rush.go(0, { forward: 1, fast: true });
+    const heard = rush.run(12, () => rush.intruder.hunter.state === 'listen');
+    expect(heard).toBeLessThan(12);
+    const quiet = night(10.5, 7.5);
+    quiet.go(Math.PI / 2, { forward: 1, crouch: true });
+    quiet.run(8, () => quiet.intruder.hunter.state !== 'walk');
+    expect(quiet.intruder.hunter.state).toBe('walk');
+  });
+  it('akárhol áll a játékos, az alak nem akad el', () => {
+    for (const [x, z] of [[6, 6.5], [5.4, 6.5], [6, 4.4], [7.5, 6.5], [6, 3.4], [8.5, 2], [9.6, 2], [5.5, 1.5], [4.5, 1.8], [2.6, 7.2]] as const) {
+      const n = night(x, z);
+      n.run(H.limit, () => n.intruder.hunter.state === 'gone');
+      expect(n.intruder.hunter.state, `${x}, ${z}`).toBe('gone');
+    }
+  }, 40_000);
+  it('a zuhanyzóban elbújtat nem látja meg, a szekrény nélkül is megúszható', () => {
+    const n = night(11.45, 3.38);
+    n.go(0, { crouch: true });
+    n.run(H.limit, () => n.intruder.hunter.state === 'gone' || n.caught() > 0);
+    expect(n.caught()).toBe(0);
+    expect(n.intruder.hunter.state).toBe('gone');
+  });
+  it('akit a zuhanyzóban meglát, azt onnan is kiteszi', () => {
+    const n = night(11.2, 3.5);
+    n.who.place(10.3, 2.9, 1);
+    n.intruder.hunter.leg = H.route.findIndex((s) => s.room === 'bath' && s.act === undefined);
+    n.run(30, () => n.caught() > 0);
+    expect(n.caught()).toBe(1);
+  });
+  it('mielőtt kiteszi, Dani szeme elé emeli a lámpát, és addig meg sem mozdul, amíg elvakítja', () => {
+    const n = night(6, 7.4);
+    n.who.place(6, 6.3, 0);
+    let raisedFor = 0;
+    n.run(10, () => { if (n.who.dazzle > 0) raisedFor += DT; return n.caught() > 0; });
+    expect(n.caught()).toBe(1);
+    expect(raisedFor).toBeGreaterThan(0.4);
+    expect(raisedFor).toBeLessThan(0.9);
+    const { x, z, yaw } = n.who.walk;
+    n.run(0.4);
+    expect(n.who.dazzle).toBe(1);
+    expect(n.who.walk.yaw).toBeCloseTo(yaw, 1);
+    expect(Math.hypot(n.who.walk.x - x, n.who.walk.z - z)).toBeLessThan(0.1);
+    n.run(1);
+    expect(n.who.dazzle).toBe(0);
+  });
+  it('a kikerüléshez nem megy át a játékoson', () => {
+    const n = night(6, 5.5);
+    let nearest = Infinity;
+    n.run(40, () => { nearest = Math.min(nearest, Math.hypot(n.who.walk.x - n.player.position.x, n.who.walk.z - n.player.position.z)); return n.caught() > 0; });
+    expect(nearest).toBeGreaterThan(0.45);
+  });
+});
+
+describe('kidobás', () => {
+  const play = (steady: boolean) => {
+    const e = new Eviction(), events: [string, number][] = [];
+    let white = 0, black = 0, frozen = 0;
+    e.start();
+    for (let t = 0; t < 20; t += DT) { e.update(DT, steady, (id) => events.push([id, t])); white = Math.max(white, e.white); black = Math.max(black, e.black); if (e.frozen) frozen = t; }
+    return { events, white, black, frozen, active: e.active };
+  };
+  it('elvakít, kitesz, becsapja az ajtót, és 10 mp múlva visszanyitja', () => {
+    const { events, white, black, active } = play(false);
+    expect(events.map(([id]) => id)).toEqual(['out', 'slam', 'unlock']);
+    expect(events[2]![1] - events[1]![1]).toBeCloseTo(10, 0);
+    expect(white).toBe(1);
+    expect(black).toBe(1);
+    expect(active).toBe(false);
+  });
+  it('a fehér közvetlenül feketébe megy át, a ház közben nem villan be', () => {
+    const e = new Eviction();
+    e.start();
+    for (let t = 0; t < E.out; t += DT) { e.update(DT, false, () => {}); if (t > E.white + DT) expect(Math.max(e.white, e.black)).toBe(1); }
+    expect(e.white).toBe(0);
+  });
+  it('villódzáscsökkentéssel nincs fehér kép', () => {
+    const { white, black } = play(true);
+    expect(white).toBe(0);
+    expect(black).toBe(1);
+  });
+  it('zárva a bejárat nem nyílik, visszanyitva igen', () => {
+    const door = new World().doors.find((d) => d.id === 'front')!;
+    door.bolted = true;
+    expect(door.toggle()).toBe(false);
+    door.bolted = false;
+    expect(door.toggle()).toBe(true);
+  });
+  it('a szekrényből a szoba felé lehet kilépni', () => {
+    const { player, world } = night(HIDING.outside.x, HIDING.outside.z), from = player.position.clone();
+    player.step(0.2, STILL, 0);
+    expect(player.position.distanceTo(from)).toBeLessThan(0.02);
+    expect(world.solid.overlaps(player.position)).toBe(false);
+    expect(PLAYER.eyeHeight).toBeGreaterThan(HIDING.eye.y);
+  });
+});

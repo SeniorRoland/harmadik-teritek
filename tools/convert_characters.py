@@ -2,6 +2,7 @@
 
 Használat: blender -b --factory-startup -P tools/convert_characters.py -- marci [--preview <mappa>]
 Utána: npm run assets -- --webp marci
+Az álarcos (3. fejezet): -- masked, a marci mappa fájljaiból; az álarca, a csuklyája és a kabátja saját készítés.
 Dani teste belső nézethez: -- dani_body (a dani_bust mappa fájljaiból, fej és mozgás nélkül; a lábát a játék mozgatja),
 és a kabátja: magán a testen, meg külön a fogasra (winter_coat).
 A kész modell origója a talpak között van, az arca +Z felé néz (glTF). Az öltözék saját készítés.
@@ -30,9 +31,14 @@ CLIPS = {
         'idle': ('m_idle_neutral_02', 1), 'look': ('m_idle_look_around_02', 1),
         'talk': ('m_gestic_talk_neutral_02', 1), 'talkCalm': ('m_gestic_talk_relaxed_02', 1), 'walk': ('m_walk_neutral_01', 1),
     },
+    # Soha nem szólal meg, ezért beszéd közbeni mozgása sincs.
+    'masked': {'idle': ('m_idle_neutral_01', 1), 'look': ('m_idle_look_around_01', 1), 'walk': ('m_walk_slow_01', 1)},
 }
 
 # Ezek ismétlődnek. A séta felvétele eleve körbeér, a körülnézés egyszer fut le.
+# Melyik mappában vannak a forrásfájljai, ha nem a sajátjában.
+SOURCE = {'masked': 'marci'}
+
 LOOPS = {'idle', 'talk', 'talkCalm'}
 
 
@@ -673,6 +679,24 @@ def boots(rig, mesh, leather):
     return o
 
 
+def tuck_trousers(rig, mesh):
+    """A nadrág szára a csizmába gyűrve: a boka és a lábszár közepe felé húzzuk."""
+    for side, sign in (('L', 1), ('R', -1)):
+        calf, foot = (rig.data.bones[f'Bip01 {side} {b}'].head_local for b in ('Calf', 'Foot'))
+        for v in mesh.data.vertices:
+            if v.co.x * sign > 0 and v.co.z < 0.40:
+                axis = foot.lerp(calf, ramp(v.co.z, foot.z, calf.z))
+                pull = 0.37 * ramp(0.40 - v.co.z, 0, 0.07) if v.co.z > 0.09 else 0.12
+                v.co.x += (axis.x - v.co.x) * pull
+                v.co.y += (axis.y - v.co.y) * pull
+    # Ami a csizmában eltűnik, az nem kell: így mozgás közben sem lóghat ki.
+    bm = bmesh.new()
+    bm.from_mesh(mesh.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 0 and sum(v.co.z for v in f.verts) / len(f.verts) < 0.295], context='FACES')
+    bm.to_mesh(mesh.data)
+    bm.free()
+
+
 def dress(rig, mesh, name):
     folder = f'{ROOT}/{name}'
     eyes = [rig.data.bones[f'Bip01 {s}Eye'].head_local for s in 'LR']
@@ -696,22 +720,8 @@ def dress(rig, mesh, name):
     # A kész anyagok csak a végén kerülnek fel, mert a festés a régiek nevét nézi.
     for i, m in enumerate(paints):
         mesh.data.materials[i] = m
-    # A nadrág szára a csizmába gyűrve: a boka és a lábszár közepe felé húzzuk.
     boots(rig, mesh, leather)
-    for side, sign in (('L', 1), ('R', -1)):
-        calf, foot = (rig.data.bones[f'Bip01 {side} {b}'].head_local for b in ('Calf', 'Foot'))
-        for v in mesh.data.vertices:
-            if v.co.x * sign > 0 and v.co.z < 0.40:
-                axis = foot.lerp(calf, ramp(v.co.z, foot.z, calf.z))
-                pull = 0.37 * ramp(0.40 - v.co.z, 0, 0.07) if v.co.z > 0.09 else 0.12
-                v.co.x += (axis.x - v.co.x) * pull
-                v.co.y += (axis.y - v.co.y) * pull
-    # Ami a csizmában eltűnik, az nem kell: így mozgás közben sem lóghat ki.
-    bm = bmesh.new()
-    bm.from_mesh(mesh.data)
-    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index == 0 and sum(v.co.z for v in f.verts) / len(f.verts) < 0.295], context='FACES')
-    bm.to_mesh(mesh.data)
-    bm.free()
+    tuck_trousers(rig, mesh)
     beanie(rig, skin, eye, wool)
     scarf(rig, skin, chin, wool)
 
@@ -752,7 +762,7 @@ def preview(rig, folder):
 
 
 def convert(name, shots):
-    folder = f'{ROOT}/{name}'
+    folder = f'{ROOT}/{SOURCE.get(name, name)}'
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.fps = 30
     body = next(f for f in glob.glob(f'{folder}/*.fbx') if '.max.' not in f)
@@ -774,11 +784,11 @@ def convert(name, shots):
         print(f'{clip}: {(len(frames) - 1) / 30:.2f} mp, haladás {travel:.3f} m')
         if clip == 'idle':
             base = frames[0]
-    for clip, make in MADE[name].items():
+    for clip, make in MADE.get(name, {}).items():
         frames = make(rig, base)
         write_clip(rig, clip, frames, 1)
         print(f'{clip}: {(len(frames) - 1) / 30:.2f} mp, saját')
-    (dress_mayor if name == 'gabor' else dress)(rig, mesh, name)
+    {'gabor': dress_mayor, 'masked': dress_masked}.get(name, dress)(rig, mesh, name)
     if shots:
         preview(rig, shots)
     if look:
@@ -786,9 +796,30 @@ def convert(name, shots):
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix()
     bpy.ops.object.select_all(action='SELECT')
-    bpy.ops.export_scene.gltf(filepath=f'{folder}/character.gltf', export_format='GLTF_SEPARATE', export_image_format='AUTO',
+    out = f'{ROOT}/{name}'
+    os.makedirs(out, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=f'{out}/character.gltf', export_format='GLTF_SEPARATE', export_image_format='AUTO',
                               export_animations=True, export_animation_mode='ACTIONS', export_force_sampling=False, export_optimize_animation_size=True, use_selection=False)
     print(f'{name}: {sum(len(p.vertices) - 2 for o in bpy.data.objects if o.type == "MESH" for p in o.data.polygons)} háromszög')
+
+
+def oilcloth(tint):
+    """Viaszosvászon: sima, alig fénylő, puha gyűrődésekkel és kopott foltokkal. Körbeérő minta."""
+    size = 512
+    rng = np.random.default_rng(12)
+    f = np.fft.fftfreq(size) * size
+    far = np.hypot(*np.meshgrid(f, f)) + 1e-6
+
+    def cloud(low, high, power):
+        wave = np.fft.fft2(rng.standard_normal((size, size))) * (far > low) * (far < high) / far ** power
+        out = np.real(np.fft.ifft2(wave))
+        return out / np.abs(out).max()
+    folds = cloud(1, 12, 1.6) + 0.012 * cloud(40, 200, 0.4)
+    dx, dy = ((np.roll(folds, -1, a) - np.roll(folds, 1, a)) * 4 for a in (1, 0))
+    n = np.dstack([-dx, -dy, np.ones_like(dx)])
+    n = n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
+    shade = (0.85 + 0.35 * cloud(1, 9, 1) + 0.16 * cloud(20, 200, 0.5))[..., None]
+    return pictures(shade * np.array(tint), n)
 
 
 def weave(tint):
@@ -804,8 +835,12 @@ def weave(tint):
     n = np.dstack([-dx, -dy, np.ones_like(dx)])
     n = n / np.linalg.norm(n, axis=2, keepdims=True) * 0.5 + 0.5
     shade = (0.8 + 0.16 * height + 0.07 * spots)[..., None]
-    out = []
-    for name, rgb in (('coat_color', shade * np.array(tint)), ('coat_normal', n)):
+    return pictures(shade * np.array(tint), n)
+
+
+def pictures(color, normal):
+    size, out = len(color), []
+    for name, rgb in (('coat_color', color), ('coat_normal', normal)):
         image = bpy.data.images.new(name, size, size)
         image.pixels.foreach_set(np.dstack([np.clip(rgb, 0, 1), np.ones((size, size))]).astype(np.float32).ravel())
         image.update()
@@ -948,7 +983,7 @@ def winter_coat(rig, body, name, sleeves, COAT=COAT):
         f.material_index = 1
     bm.to_mesh(coat.data)
     bm.free()
-    color, normal = weave(COAT['color'])
+    color, normal = COAT.get('cloth', weave)(COAT['color'])
     coat.data.materials.clear()
     cloth = paint('coat', 0.95, image=color, normal=normal)
     # A nyakán és a szegélyén a belseje is látszik.
@@ -987,6 +1022,181 @@ def dress_mayor(rig, mesh, name):
     bpy.data.objects.remove(whole)
     for i, m in enumerate(paints):
         mesh.data.materials[i] = m
+
+
+# Az álarcos viaszosvászon kabátja: hosszú, sötét, fénylő.
+OILSKIN = {**COAT, 'color': (0.062, 0.058, 0.046), 'puff': 0.026, 'hem': 0.40, 'rows': 11, 'flare': 0.075, 'buttons': (1.28, 1.12, 0.96, 0.80), 'top': 1.36, 'tile': 0.6, 'cloth': oilcloth}
+
+
+def hood(rig, eye, chin, cloth):
+    """Csuklya: a fej körül bő, elöl nyitott, alul a vállra terül. Vízszintes metszetek; a nyílás a homlok fölött záródik."""
+    columns = 64
+    back = eye.y + 0.105  # a fej közepe
+    # magasság, oldalsó és hátsó sugár, elülső sugár, a nyílás fél szöge
+    levels = [(1.385, .205, .150, .150, 14), (1.42, .190, .140, .140, 15), (1.455, .160, .128, .130, 18), (1.49, .132, .120, .128, 24)]
+    top = eye.z + 0.145
+    for z, side, rear, front, gap in ((chin.z + .005, .118, .124, .140, 36), (chin.z + .05, .117, .132, .152, 41), (eye.z - .03, .119, .139, .160, 42), (eye.z + .02, .119, .141, .165, 39),
+                                      (eye.z + .06, .114, .138, .166, 31), (eye.z + .09, .103, .128, .158, 18), (eye.z + .115, .084, .110, .138, 0), (eye.z + .133, .054, .078, .100, 0), (top, .012, .016, .022, 0)):
+        levels.append((z, side, rear, front, gap))
+    verts, weights = [], []
+    for row, (z, side, rear, front, gap) in enumerate(levels):
+        for c in range(columns):
+            u = c / (columns - 1)
+            a = math.radians(gap) + u * (2 * math.pi - 2 * math.radians(gap))
+            ahead = math.cos(a)
+            deep = front if ahead > 0 else rear
+            # A pereme vastag, és kicsit kifelé áll; a vállán hosszanti ráncok.
+            lip = 0.010 * math.exp(-min(u, 1 - u) * columns / 1.6)
+            fold = (0.007 if row < 4 else 0.0025) * math.sin(a * 7 + row * 0.5) * min(1, min(u, 1 - u) * 8)
+            p = Vector((math.sin(a) * (side + fold + lip), back - ahead * (deep + fold + lip * 1.5), z - (0.03 * abs(math.sin(a)) if row < 2 else 0)))
+            verts.append(p)
+            head = ramp(z, 1.44, chin.z + 0.02)
+            weights.append({'Bip01 Head': head, 'Bip01 Spine2': 1 - head})
+    uvs = ([(v.x / 0.6, v.z / 0.6) for v in verts], (1e6, 1e6))
+    o = piece(rig, 'hood', verts, grid_faces(columns, len(levels), False), cloth, weights, None, uvs)
+    thick = o.modifiers.new('Vastag', 'SOLIDIFY')
+    thick.thickness, thick.offset = 0.006, -1
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.modifier_move_to_index(modifier='Vastag', index=0)
+    bpy.ops.object.modifier_apply(modifier='Vastag')
+    return o
+
+
+def ring_strip(verts, faces, center, axis, side, up, sections, around):
+    """Forgástest a tengelye mentén: (távolság, sugár) metszetek, a végén lezárva."""
+    start = len(verts)
+    for along, radius in sections:
+        for k in range(around):
+            a = math.tau * k / around
+            verts.append(center + axis * along + (side * math.cos(a) + up * math.sin(a)) * radius)
+    for i in range(len(sections) - 1):
+        for k in range(around):
+            a, b = start + i * around + k, start + i * around + (k + 1) % around
+            faces.append((a, b, b + around, a + around))
+    faces.append(tuple(start + (len(sections) - 1) * around + k for k in range(around)))
+
+
+def rescue_mask(rig, skin, eye, lip, chin, front):
+    """Régi bányászmentő-álarc: gumi arcrész, két kerek üveg fémkeretben, és bordás cső a mellkason lógó szűrőig."""
+    rubber, metal, lens = paint('rubber', 0.42, color=(0.016, 0.016, 0.015)), paint('rim', 0.4, color=(0.16, 0.13, 0.085)), paint('lens', 0.06, color=(0.012, 0.016, 0.015))
+    next(n for n in metal.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Metallic'].default_value = 0.85
+    head = {'Bip01 Head': 1}
+    middle, columns, rows = Vector((0, eye.y + 0.10, 0)), 49, 22
+    low, high = chin.z - 0.028, eye.z + 0.075
+    reach = np.zeros((rows, columns))
+    for r in range(rows):
+        z = low + (high - low) * r / (rows - 1)
+        for c in range(columns):
+            a = math.radians(-125 + 250 * c / (columns - 1))
+            d = Vector((math.sin(a), -math.cos(a), 0))
+            at = middle + Vector((0, 0, max(z, chin.z - 0.008)))
+            hit = skin.ray_cast(at + d * 0.4, -d)
+            reach[r, c] = (hit[0] - at).length if hit[0] else 0.09
+    # Az orr, a száj és a szemgödör eltűnik a sima gumi alatt.
+    raw = reach.copy()
+    for _ in range(26):
+        reach[1:-1] = (reach[:-2] + 2 * reach[1:-1] + reach[2:]) / 4
+        reach[:, 1:-1] = (reach[:, :-2] + 2 * reach[:, 1:-1] + reach[:, 2:]) / 4
+        reach = np.maximum(reach, raw * 0.93)
+    verts, faces = [], []
+    for r in range(rows):
+        z = low + (high - low) * r / (rows - 1)
+        for c in range(columns):
+            a = math.radians(-125 + 250 * c / (columns - 1))
+            edge = min(r, rows - 1 - r) / 2
+            verts.append(middle + Vector((math.sin(a), -math.cos(a), 0)) * (reach[r, c] + 0.009 + 0.004 * (edge < 1)) + Vector((0, 0, z)))
+    piece(rig, 'mask', verts, grid_faces(columns, rows, False), rubber, [head] * len(verts))
+    face = BVHTree.FromPolygons(verts, grid_faces(columns, rows, False))
+
+    rims, rim_faces, glass, glass_faces = [], [], [], []
+    for sign in (1, -1):
+        spot_ = Vector((sign * 0.036, -1, eye.z - 0.002))
+        y = face.ray_cast(spot_, Vector((0, 1, 0)))[0].y
+        axis = Vector((sign * 0.24, -1, -0.03)).normalized()
+        side = axis.cross(Vector((0, 0, 1))).normalized()
+        up = side.cross(axis)
+        base = Vector((spot_.x, y + 0.014, spot_.z))
+        ring_strip(rims, rim_faces, base, axis, side, up, ((0, .034), (.019, .034), (.022, .0325), (.022, .029), (.0185, .028)), 32)
+        ring_strip(glass, glass_faces, base, axis, side, up, ((.0175, .0285), (.0205, .024), (.0225, .016), (.0235, .007)), 32)
+    piece(rig, 'rims', rims, rim_faces, metal, [head] * len(rims))
+    piece(rig, 'lenses', glass, glass_faces, lens, [head] * len(glass))
+
+    # A szájrész, abból a cső le a szűrőhöz.
+    y = face.ray_cast(Vector((0, -1, lip.z)), Vector((0, 1, 0)))[0].y
+    mouth, axis = Vector((0, y + 0.012, lip.z - 0.004)), Vector((0, -1, -0.28)).normalized()
+    side = Vector((1, 0, 0))
+    up = side.cross(axis)
+    snout, snout_faces = [], []
+    ring_strip(snout, snout_faces, mouth, axis, side, up, ((0, .037), (.012, .036), (.022, .029), (.046, .028)), 28)
+    piece(rig, 'snout', snout, snout_faces, rubber, [head] * len(snout))
+    ring, ring_faces = [], []
+    ring_strip(ring, ring_faces, mouth, axis, side, up, ((.026, .029), (.026, .032), (.034, .032), (.034, .029)), 28)
+    piece(rig, 'clamp', ring, ring_faces, metal, [head] * len(ring))
+
+    chest_z = 1.17
+    chest = front(0.0, chest_z)
+    start, end = mouth + axis * 0.044, Vector((0.045, chest - 0.044, chest_z + 0.088))
+    knots = [start, start + Vector((0.004, -0.045, -0.03)), Vector((0.025, min(chest - 0.10, start.y - 0.03), (start.z + end.z) / 2 - 0.01)), end + Vector((0, -0.012, 0.07)), end]
+    steps, around, radius = 150, 18, 0.0165
+
+    def bezier(t):
+        points = knots
+        while len(points) > 1:
+            points = [a.lerp(b, t) for a, b in zip(points, points[1:])]
+        return points[0]
+    verts, faces, weights = [], [], []
+    for i in range(steps + 1):
+        t = i / steps
+        p, along = bezier(t), (bezier(min(1, t + .01)) - bezier(max(0, t - .01))).normalized()
+        side_ = along.cross(Vector((0, 1, 0.2))).normalized()
+        up_ = side_.cross(along)
+        r = radius + 0.0032 * math.sin(i * math.tau / 5)
+        for k in range(around):
+            a = math.tau * k / around
+            verts.append(p + side_ * (math.cos(a) * r) + up_ * (math.sin(a) * r))
+            weights.append({'Bip01 Head': 1 - ramp(t, 0.05, 0.75), 'Bip01 Spine1': ramp(t, 0.05, 0.75)})
+    piece(rig, 'hose', verts, grid_faces(around, steps + 1), rubber, weights)
+    tin, tin_faces = [], []
+    down = Vector((0, 0, -1))
+    ring_strip(tin, tin_faces, Vector((0.045, chest - 0.044, chest_z + 0.092)), down, Vector((1, 0, 0)), Vector((0, 1, 0)),
+               ((-.004, .012), (0, .022), (.002, .046), (.008, .050), (.03, .050), (.033, .053), (.040, .053), (.043, .050), (.13, .050), (.133, .053), (.140, .053), (.143, .050), (.160, .050), (.165, .045)), 32)
+    piece(rig, 'filter', tin, tin_faces, metal, [{'Bip01 Spine1': 1}] * len(tin))
+
+
+def dress_masked(rig, mesh, name):
+    """Álarc, csuklya, hosszú viaszosvászon kabát, kesztyű és csizma. Az arca nincs is benne."""
+    folder = f'{ROOT}/{SOURCE[name]}'
+    names = {g.index: g.name for g in mesh.vertex_groups}
+    eyes = [rig.data.bones[f'Bip01 {s}Eye'].head_local for s in 'LR']
+    eye, lip = (eyes[0] + eyes[1]) / 2, rig.data.bones['Bip01 MBottomLip'].head_local.copy()
+    skin = BVHTree.FromPolygons([v.co for v in mesh.data.vertices], [p.vertices for p in mesh.data.polygons if mesh.data.materials[p.material_index].name.split('_')[-1] != 'opacity'])
+    chin = min((v.co for v in mesh.data.vertices if lip.z - 0.06 < v.co.z < lip.z - 0.02 and abs(v.co.x) < 0.01), key=lambda c: c.y).copy()
+    hand = [sum(g.weight for g in v.groups if 'Hand' in names[g.group] or 'Finger' in names[g.group]) for v in mesh.data.vertices]
+    body = next(i for i, m in enumerate(mesh.data.materials) if m.name.endswith('_body'))
+
+    def edit(px):
+        gray = px[..., :3].mean(axis=2, keepdims=True)
+        px[..., :3] = (0.4 + 0.9 * gray) * np.array((0.075, 0.072, 0.066))
+        m = mask(mesh, 'body', px.shape[0], hand)[..., None]
+        px[..., :3] = px[..., :3] * (1 - m) + (0.5 + 0.8 * gray) * np.array((0.05, 0.04, 0.03)) * m
+    cloth = paint('body', 0.85, image=picture(folder, '*_body_color', edit), normal=picture(folder, '*_body_normal'))
+    strip(mesh, [f for f in mesh.data.polygons if f.material_index != body])
+    coat = winter_coat(rig, mesh, 'coat', True, OILSKIN)
+    oil = coat.data.materials[0]
+    next(n for n in oil.node_tree.nodes if n.type == 'BSDF_PRINCIPLED').inputs['Roughness'].default_value = 0.86
+    # Ami a kabát alatt van, az nem kell. A fej levágása átszámozta a pontokat, ezért a kezet újra ki kell keresni.
+    hand = [sum(g.weight for g in v.groups if 'Hand' in names[g.group] or 'Finger' in names[g.group]) for v in mesh.data.vertices]
+    strip(mesh, [f for f in mesh.data.polygons if max(hand[v] for v in f.vertices) < 0.05 and sum(mesh.data.vertices[v].co.z for v in f.vertices) / len(f.vertices) > 0.62])
+    mesh.data.materials.clear()
+    mesh.data.materials.append(cloth)
+    for p in mesh.data.polygons:
+        p.material_index = 0
+    boots(rig, mesh, paint('leather', 0.5, color=(0.016, 0.013, 0.011)))
+    tuck_trousers(rig, mesh)
+    tree = BVHTree.FromPolygons([v.co for v in coat.data.vertices], [p.vertices for p in coat.data.polygons])
+    rescue_mask(rig, skin, eye, lip, chin, lambda x, z: tree.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))[0].y)
+    hood(rig, eye, chin, oil)
 
 
 def hanging_coat(rig, coat):

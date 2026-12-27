@@ -4,7 +4,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
-a 2. fejezeté: doorbell phone_ carbide_ cup_
+a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -395,7 +395,56 @@ def lamp_out():
     pop = np.exp(-(((k - .06) / .022) ** 2))
     return fade_out(norm(band(noise(s), 100, 900), 1) * pop + .3 * norm(band(noise(s), 2500, 8000), 1) * np.clip(k / .02, 0, 1) * np.exp(-k / .16), .1)
 
+def tube(x):
+    """Gumicső és álarc: a levegő üreges, közeli visszhanggal szól benne."""
+    ir = np.zeros(int(.09 * SR)); ir[0] = 1
+    for i, a in enumerate((.62, -.45, .34, -.24, .16, -.1), 1): ir[int(i * .0031 * SR)] += a
+    return conv(x, ir + .5 * modes(.09, [(165, .012, .03), (410, .01, .02), (930, .006, .012)], .02))[:len(x)]
+
+def flap(s, at, strength):
+    """A szelep gumilapkája: rövid, tompa cuppanás."""
+    force = np.zeros(int(s * SR)); push(force, at, .0022, strength); push(force, at + .019, .0014, strength * .45)
+    return conv(force, modes(.09, [(240, .6, .02), (620, 1, .012), (1450, .5, .006)]))[:int(s * SR)]
+
+def mask_in():
+    """Szelepes belégzés: a szelep kinyílik, a levegő sípolva szűkül a szűrőn át."""
+    s = 1.75 * rng.uniform(.92, 1.08); k = t(s) / s
+    env = np.interp(k, [0, .07, .3, .62, .85, 1], [0, .35, .8, 1, .4, 0]) * slow(s, 14, .8, 1)
+    air = norm(band(noise(s), 520, 2300), 1) + .5 * norm(band(noise(s), 1500, 1750), 1) * np.interp(k, [0, .5, .8, 1], [0, .3, 1, 0])
+    return fade_out(norm(tube(air * env), 1) + .5 * norm(flap(s, .02, 1), 1), .04)
+
+def mask_out():
+    """Kilégzés: mélyebb, hosszabb, a lapka reszket a végén."""
+    s = 2.3 * rng.uniform(.92, 1.08); k = t(s) / s
+    env = np.interp(k, [0, .05, .16, .5, .8, 1], [0, .7, 1, .6, .22, 0])
+    rate = np.interp(k, [0, 1], [34, 17]); buzz = .5 + .5 * np.sin(2 * np.pi * np.cumsum(rate) / SR)
+    air = norm(band(noise(s), 190, 950), 1) * (1 - np.interp(k, [0, .4, 1], [.15, .4, .75]) * buzz)
+    return fade_out(norm(tube(air * env), 1) + .55 * norm(flap(s, .015, 1), 1) + .3 * norm(flap(s, s * .93, 1), 1), .05)
+
+def lock_turn():
+    """Nagy kulcs öreg zárban: bekotor, kétszer fordul."""
+    s = 2.3; iron = [(210, .5, .05), (460, .9, .04), (930, 1, .025), (1750, .6, .014), (3100, .35, .007)]; force = np.zeros(int(s * SR))
+    for at, a in ((.05, .12), (.13, .2), (.21, .1), (.34, .16)): push(force, at, .0008, a)
+    for turn in (.72, 1.55):
+        for i in range(7): push(force, turn - .26 + i * .036 + rng.uniform(-.006, .006), .0007, .1 + .02 * i)
+        push(force, turn, .0018, 1); push(force, turn + .042, .003, .6)
+    return fade_out(small_room(norm(conv(force, board(.3, iron, 40))[:int(s * SR)], 1), .6, .2), .1)
+
+def cellar_door():
+    """Nehéz pinceajtó: mély, hosszú nyikorgás, a végén a falnak koppan."""
+    s = 3.4; slowed = creak(1.5, 1); deep = np.interp(np.arange(int(2.6 * SR)) * len(slowed) / int(2.6 * SR), np.arange(len(slowed)), slowed)
+    force = np.zeros(int(.3 * SR)); push(force, .002, .006, 1)
+    bump = norm(conv(force, board(.5, [(48, 1, .12), (86, .8, .09), (150, .6, .06), (300, .35, .035)])), 1)
+    return fade_out(small_room(mix(s, (0, .5 * latch(.09)), (.18, .8 * deep), (2.7, .7 * bump)), .9, .28, 1800), .2)
+
+def wardrobe():
+    """Szekrényajtó: rövid, vékony nyikordulás, puha koppanás."""
+    force = np.zeros(int(.3 * SR)); push(force, .002, .005, 1)
+    shut = norm(conv(force, board(.25, [(140, .8, .04), (260, 1, .03), (520, .6, .018), (980, .3, .01)])), 1)
+    return fade_out(small_room(mix(1.05, (0, .28 * creak(.5)), (.62, .6 * shut)), .25, .12), .06)
+
 SOUNDS = {
+    'lock_turn': (lock_turn, .7), 'cellar_door': (cellar_door, .75), 'wardrobe': (wardrobe, .45),
     'plow_loop': (plow, .7), 'lamp_light': (lamp_light, .5), 'lamp_out': (lamp_out, .5),
     'ruler': (ruler, .4),
     'doorbell': (doorbell, .7), 'phone_line': (phone_line, .5), 'phone_cut': (phone_cut, .5), 'carbide_hiss': (carbide_hiss, .4), 'cup_down': (cup_down, .6),
@@ -414,6 +463,7 @@ for i in range(1, 7):
     SOUNDS[f'steps_snow_{i}'] = (snow_step, .5)
     SOUNDS[f'steps_wood_{i}'] = (lambda: step('wood'), .5)
     SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
+for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 
 if __name__ == '__main__':

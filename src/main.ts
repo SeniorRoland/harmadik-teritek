@@ -9,6 +9,10 @@ if (trial === 'marci') {
   const { CharacterTrial } = await import('./debug/CharacterTrial');
   game.trial = new CharacterTrial(game);
 }
+if (trial === 'alarcos') {
+  const { HuntTrial } = await import('./debug/HuntTrial');
+  game.trial = new HuntTrial(game);
+}
 if (import.meta.env.DEV && new URLSearchParams(location.search).get('debug') === '1') {
   const { installDebug } = await import('./debug/DebugApi');
   installDebug(game);

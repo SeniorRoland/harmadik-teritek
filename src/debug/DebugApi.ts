@@ -28,6 +28,10 @@ export interface DebugApi {
   shake(seconds: number): number;
   /** Marci bácsi, ha jelen van. */
   figure(): { x: number; y: number; z: number; yaw: number; speed: number; eyeY: number; phase: string; speaking: boolean } | undefined;
+  /** Az álarcos alak (3. fejezet). */
+  hunt(): { state: string; present: boolean; x: number; z: number; yaw: number; time: number; path: number; breathing: boolean; raise: boolean; hiding: boolean; phone: boolean; evicting: boolean; busy: boolean };
+  /** Az alak azonnal a megadott helyen áll. */
+  putIntruder(x: number, z: number, yaw: number): void;
   /** Gábor és a hókotró. */
   gabor(): { phase: string; x: number; z: number; yaw: number; y: number; speaking: boolean; plow: string; plowX: number; plowZ: number; /** Mennyire áll ki oldalra a sofőr ajtaja; negatív: befelé. */ door: number };
   /** Ég-e a láng a kert végében. */
@@ -85,13 +89,15 @@ export function installDebug(game: Game): void {
   if (wanted && wanted in QUALITY) game.setQuality(wanted as QualityLevel);
   const info = game.pipeline.renderer.info;
   info.autoReset = false;
-  let calls = 0, triangles = 0, lastFrames = 0;
+  let calls = 0, triangles = 0, lastFrames = 0, loaded = false;
 
   const panel = document.createElement('pre');
   panel.className = 'debug';
   document.body.append(panel);
 
   const sample = () => {
+    // A betöltés alatti előkészítő rajzolások nem tartoznak egyik képkockához sem.
+    if (!loaded) { loaded = game.loaded; info.reset(); lastFrames = game.frames; return; }
     if (game.frames !== lastFrames) {
       const n = game.frames - lastFrames;
       calls = Math.round(info.render.calls / n);
@@ -117,10 +123,18 @@ export function installDebug(game: Game): void {
     }),
     shake: (seconds) => (game.trial as CharacterTrial | undefined)?.shake(seconds) ?? 0,
     figure: () => {
-      const trial = (game.trial as CharacterTrial | undefined)?.state(), { who, phase } = game.stage;
+      const trial = (game.trial as Partial<CharacterTrial> | undefined)?.state?.(), { who, phase } = game.stage;
       if (trial || !who || phase === 'away') return trial;
       return { x: who.walk.x, y: who.object.position.y, z: who.walk.z, yaw: who.walk.yaw, speed: who.walk.speed, eyeY: who.eye.y, phase, speaking: who.speaking, snow: who.snow };
     },
+    hunt: () => {
+      const { hunt } = game, i = hunt.intruder, w = i?.who.walk;
+      return {
+        state: i?.hunter.state ?? '', present: i?.present ?? false, x: w?.x ?? 0, z: w?.z ?? 0, yaw: w?.yaw ?? 0, time: i?.hunter.time ?? 0, path: w?.path.length ?? 0,
+        breathing: i?.orders?.breathing ?? false, raise: i?.orders?.raise ?? false, hiding: hunt.hiding, phone: hunt.phone.on, evicting: hunt.eviction.active, busy: hunt.busy,
+      };
+    },
+    putIntruder: (x, z, yaw) => { const i = game.hunt.intruder; i?.who.place(x, z, yaw); if (i) i.hunter.sent = false; },
     gabor: () => {
       const { phase, who, plow } = game.stage.gabor;
       return { phase, x: who?.walk.x ?? 0, z: who?.walk.z ?? 0, yaw: who?.walk.yaw ?? 0, y: who?.object.position.y ?? 0, speaking: who?.speaking ?? false, plow: plow.phase, plowX: plow.x, plowZ: plow.z, door: plow.swing };

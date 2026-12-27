@@ -22,6 +22,8 @@ export class PlayerController {
   /** A megtett út lépésekben: futva hosszabb egy lépés. A hang, a fejmozgás és a lábnyom ezt követi. */
   strides = 0;
   readonly velocity = { x: 0, z: 0 };
+  /** Bújik: a helyén marad, és semmi sem tolja el. */
+  held = false;
 
   constructor(private readonly colliders: readonly CapsuleCollider[]) {}
 
@@ -45,6 +47,7 @@ export class PlayerController {
   }
 
   substep(h: number, input: MoveInput, yaw: number): void {
+    if (this.held) return;
     this.accelerate(h, input, yaw);
     const p = this.position;
     before.copy(p);
