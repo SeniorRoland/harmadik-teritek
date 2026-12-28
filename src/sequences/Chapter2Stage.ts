@@ -2,7 +2,7 @@ import { type Object3D, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { CHAPTER2 as C, CHARACTER, DECOR, GABOR, SPEAKERS } from '../config';
 import { Conversation } from '../interact/Conversation';
-import type { ThingId } from '../world/propLayout';
+import type { Thing2, ThingId } from '../world/propLayout';
 import { DIALOGUES, offered } from '../story/chapter2/dialogues';
 import type { PrintOffers } from '../interact/PrintMeasure';
 import { BYE, CALL, CALL_END, GREETING, SEARCH } from '../story/chapter2/scenes';
@@ -142,6 +142,17 @@ export class Chapter2Stage {
     this.walked(story);
   }
 
+  /** A 3. fejezetben egyik szereplő sincs jelen; a termosz és a bögre az asztalon marad. */
+  retire(): void {
+    this.speech.clear();
+    this.conversation.close();
+    this.call = 'none';
+    this.garden.begin();
+    this.gabor.leave();
+    this.vanish();
+    this.host.world.props.tea.visible = true;
+  }
+
   /** A játékos nem mozdulhat: telefonál vagy beszélget. */
   get frozen(): boolean { return this.call !== 'none' || this.conversation.active; }
 
@@ -182,7 +193,7 @@ export class Chapter2Stage {
     this.conversation.open(this.state()?.beat === 'gabor' ? DIALOGUES.gabor : DIALOGUES.marci);
   }
 
-  use(thing: Exclude<ThingId, 'wardrobe'>): void {
+  use(thing: Thing2): void {
     if (thing === 'phone') this.host.send({ type: 'phone:used' });
     else if (thing === 'coat') this.host.send({ type: 'coat:taken' });
     else this.host.send({ type: 'clue:found', id: thing });

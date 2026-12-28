@@ -1,6 +1,6 @@
 import { BackSide, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, SphereGeometry, type Texture, Vector3, type WebGLRenderer } from 'three';
-import { LIGHTS, PROBES, ROOMS } from '../config';
-import { OUTSIDE } from '../world/rooms';
+import { ATTIC, LIGHTS, PROBES, ROOMS } from '../config';
+import { LOFT, OUTSIDE } from '../world/rooms';
 import type { World } from '../world/World';
 
 /** Holdas éjszakai égbolt a kinti tükröződéshez. */
@@ -38,8 +38,21 @@ export function captureProbes(renderer: WebGLRenderer, scene: Scene, world: Worl
   const night = nightSky();
   const sky = pmrem.fromScene(night, PROBES.blur, 0.1, 40, { size: PROBES.size }).texture;
   maps.set(OUTSIDE, { on: sky, off: sky });
+  // A padlásé a 3. fejezet elején készül el; addig ez tartja a helyét, hogy az árnyaló már végleges legyen.
+  maps.set(LOFT, { on: sky, off: sky });
   night.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshBasicMaterial).dispose(); } });
   pmrem.dispose();
   // Csak a felvételek után, hogy egyik szoba tükröződése se kerüljön a másikéba.
   world.probes = maps;
+}
+
+/** A padlás tükröződése a saját, megvilágított teréből. */
+export function captureAttic(renderer: WebGLRenderer, scene: Scene, world: World): void {
+  const pmrem = new PMREMGenerator(renderer), { x, probe } = ATTIC;
+  world.showAttic(true);
+  const map = pmrem.fromScene(scene, PROBES.blur, 0.1, 40, { position: new Vector3(x + probe.x, probe.y, probe.z), size: PROBES.size }).texture;
+  world.showAttic(false);
+  pmrem.dispose();
+  world.probes = new Map(world.probes).set(LOFT, { on: map, off: map });
+  world.setEnvironment(LOFT, map);
 }

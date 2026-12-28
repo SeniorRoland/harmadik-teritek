@@ -84,6 +84,9 @@ def add_light(kind, spec, power):
 
 shell = [add_mesh('shell', s['position'], s['index'], s['color'], s['uv']) for s in data['shell']]
 ground = add_mesh('ground', data['ground']['position'], data['ground']['index'], data['ground']['color'], data['ground']['uv'])
+attic = [add_mesh('attic', s['position'], s['index'], s['color'], s['uv']) for s in data['attic']['shell']]
+for m in data['attic']['meshes']:
+    add_mesh('loft', m['position'], m['index'], (0.16, 0.12, 0.08))
 for b in data['boxes']:
     add_box(b)
 for m in data['meshes']:
@@ -109,7 +112,10 @@ lamp.data.shadow_soft_size = 0.08
 # A karácsonyfa égősora: egy nagyobb, lágy fényforrás a fa közepén.
 tree = add_light('POINT', data['tree'], 4 * math.pi * data['tree']['intensity'])
 tree.data.shadow_soft_size = 0.3
-every_light = [moon, fire, tree, lamp, *bulbs.values()]
+# A padláslyukon felszűrődő derengés.
+glow = add_light('POINT', data['attic']['glow'], 4 * math.pi * data['attic']['glow']['intensity'])
+glow.data.shadow_soft_size = 0.3
+every_light = [glow, moon, fire, tree, lamp, *bulbs.values()]
 
 world = bpy.data.worlds.new('w')
 scene.world = world
@@ -118,11 +124,14 @@ background = world.node_tree.nodes.get('Background') or world.node_tree.nodes.ne
 background.inputs['Color'].default_value = (*linear(data['sky']['color']), 1)
 
 
+size = data['size']
+
+
 def bake(objects, lights, passes, sky):
     for o in every_light:
         o.hide_render = o not in lights
     background.inputs['Strength'].default_value = sky
-    image = bpy.data.images.new('bake', data['size'], data['size'], float_buffer=True, alpha=True)
+    image = bpy.data.images.new('bake', size, size, float_buffer=True, alpha=True)
     image.colorspace_settings.name = 'Non-Color'
     image.generated_color = (0, 0, 0, 0)
     for o in objects:
@@ -137,9 +146,9 @@ def bake(objects, lights, passes, sky):
     start = time.time()
     bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, margin=3, margin_type='EXTEND', use_clear=True)
     print(f'Sütés: {time.time() - start:.0f} s')
-    pixels = np.empty(data['size'] ** 2 * 4, np.float32)
+    pixels = np.empty(size ** 2 * 4, np.float32)
     image.pixels.foreach_get(pixels)
-    return pixels.reshape(data['size'], data['size'], 4)
+    return pixels.reshape(size, size, 4)
 
 
 def denoise(rgb, mask, radius=2, sigma=0.12):
@@ -155,19 +164,19 @@ def denoise(rgb, mask, radius=2, sigma=0.12):
     return np.where(weight[..., None] > 0, total / np.maximum(weight, 1e-6)[..., None], rgb)
 
 
-def save(layers, path):
+def save(layers, path, range_):
     rgb = sum(p[..., :3] for p in layers)
     mask = (layers[0][..., 3] > 0).astype(np.float32)
     rgb = denoise(denoise(rgb, mask), mask)
     lit = rgb[mask > 0]
     print(f'{path}: közép {lit.mean():.4f}, 99% {np.quantile(lit, 0.99):.3f}, legnagyobb {lit.max():.2f}')
-    v = np.clip(rgb / data['range'], 0, 1)
+    v = np.clip(rgb / range_, 0, 1)
     v = np.where(v <= 0.0031308, v * 12.92, 1.055 * v ** (1 / 2.4) - 0.055)
     # Fél lépésnyi zaj, hogy a sötét átmenetek ne legyenek csíkosak.
     v += (np.random.default_rng(1).random(v.shape) - 0.5) / 255
-    out = bpy.data.images.new('out', data['size'], data['size'], alpha=False)
+    out = bpy.data.images.new('out', size, size, alpha=False)
     out.colorspace_settings.name = 'Non-Color'
-    pixels = np.ones((data['size'], data['size'], 4), np.float32)
+    pixels = np.ones((size, size, 4), np.float32)
     pixels[..., :3] = np.clip(v, 0, 1)
     out.pixels.foreach_set(pixels.ravel())
     out.file_format = 'WEBP'
@@ -176,17 +185,20 @@ def save(layers, path):
 
 # Az alapréteg a hold, az ég, a tűz és a karácsonyfa; a lámpák külön rétegek, hogy a játékban kapcsolhatók legyenek.
 everything, sky = {'DIRECT', 'INDIRECT'}, data['sky']['intensity']
-for name, objects in (('house', shell), ('ground', [ground])):
+for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic)):
+    size = data['attic']['size'] if name == 'attic' else data['size']
     # A valós idejű tűz és étkezőlámpa házon belüli közvetlen fényét a játék adja.
     live = {'INDIRECT'} if name == 'house' else everything
     for layer in data['layers'][name]:
-        if data['only'] and layer not in data['only']:
+        if data['only'] and layer not in data['only'] and name not in data['only']:
             continue
-        if layer == 'base':
+        if name == 'attic':
+            passes = [bake(objects, [moon], everything, sky) * data['attic']['gain'], bake(objects, [glow], everything, 0)]
+        elif layer == 'base':
             passes = [bake(objects, [moon], everything, sky), bake(objects, [fire], live, 0), bake(objects, [tree], everything, 0)]
         elif layer == data['lamp']['room']:
             passes = [bake(objects, [lamp], live, 0)]
         else:
             passes = [bake(objects, [bulbs[layer]], everything, 0)]
-        save(passes, f"{data['out']}/lightmap_{name}_{layer}.webp")
+        save(passes, f"{data['out']}/lightmap_{name}_{layer}.webp", data['attic']['range'] if name == 'attic' else data['range'])
 print('Kész')

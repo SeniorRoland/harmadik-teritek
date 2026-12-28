@@ -5,9 +5,10 @@ import { displayExponent, type Settings, SLIDERS, type SliderKey, type SubtitleS
 import type { QualityLevel } from '../render/quality';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
+import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { type ModelCredit, parseCredits } from './credits';
 
-export type StartMode = 'new' | 'continue' | 'chapter2';
+export type StartMode = 'new' | 'continue' | 'chapter2' | 'chapter3';
 type Page = 'main' | 'settings' | 'credits' | 'brightness' | 'confirm';
 
 export interface MenuHost {
@@ -22,7 +23,7 @@ export interface MenuHost {
   changed(): void;
 }
 
-const text = (id: string) => TEXTS[id] ?? TEXTS2[id] ?? '';
+const text = (id: string) => TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id] ?? '';
 const QUALITIES: readonly QualityLevel[] = ['low', 'medium', 'high'];
 const SIZES = Object.keys(SETTINGS.subtitleScale) as SubtitleSize[];
 
@@ -43,6 +44,7 @@ export class Menu {
   private readonly resume = this.button('menu.continue', () => this.start('continue'));
   private readonly fresh = this.button('menu.new', () => this.newGame('new'));
   private readonly second = this.button('menu.chapter2', () => this.newGame('chapter2'));
+  private readonly third = this.button('menu.chapter3', () => this.newGame('chapter3'));
   private readonly quit = this.button('menu.quit', () => this.onQuit());
   private readonly headphones = el('p', { className: 'small', textContent: text('menu.headphones') });
   private readonly pages: Record<Page, HTMLElement>;
@@ -55,11 +57,12 @@ export class Menu {
   constructor(private readonly host: MenuHost) {
     this.resume.hidden = !host.hasSave;
     this.second.hidden = host.reached < 2;
+    this.third.hidden = host.reached < 3;
     this.quit.hidden = true;
-    this.resume.disabled = this.fresh.disabled = this.second.disabled = true;
+    this.resume.disabled = this.fresh.disabled = this.second.disabled = this.third.disabled = true;
     this.pages = {
       main: el('section', {},
-        el('h1', { textContent: text('title.game') }), this.resume, this.fresh, this.second,
+        el('h1', { textContent: text('title.game') }), this.resume, this.fresh, this.second, this.third,
         this.button('menu.settings', () => this.open('settings')), this.button('menu.credits', () => this.open('credits')), this.quit,
         this.bar, this.headphones, this.note),
       settings: this.settingsPage(),
@@ -78,7 +81,7 @@ export class Menu {
   setProgress(done: number): void {
     this.bar.value = done;
     this.bar.hidden = done >= 1;
-    this.resume.disabled = this.fresh.disabled = this.second.disabled = done < 1;
+    this.resume.disabled = this.fresh.disabled = this.second.disabled = this.third.disabled = done < 1;
   }
 
   setVisible(on: boolean): void {
@@ -102,7 +105,7 @@ export class Menu {
     this.note.textContent = '';
     if (!this.started) {
       this.started = true;
-      this.fresh.hidden = this.second.hidden = this.headphones.hidden = true;
+      this.fresh.hidden = this.second.hidden = this.third.hidden = this.headphones.hidden = true;
       this.resume.hidden = this.quit.hidden = false;
       this.root.classList.remove('title');
     }

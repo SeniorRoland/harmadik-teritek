@@ -3,10 +3,10 @@ import {
   PlaneGeometry, Quaternion, Scene, Vector3, type Material,
 } from 'three';
 import { INSPECT, INTERACT, REFLECTION, SMALL_PROPS } from '../config';
-import type { ClueId } from '../story/types';
+import type { EveryClueId } from '../story/chapter3/types';
 
-export type Inspectable = Extract<ClueId, 'photo'>;
-export interface InspectMaterials { photoFront: Material; photoBack: Material; edge: Material }
+export type Inspectable = Extract<EveryClueId, 'photo' | 'girlPhoto'>;
+export interface InspectMaterials { photoFront: Material; photoBack: Material; girlFront: Material; girlBack: Material; edge: Material }
 
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
@@ -30,7 +30,7 @@ export class Inspector {
     const card = (size: readonly [number, number, number], front: Material, back: Material) =>
       new Mesh(new BoxGeometry(...size), [m.edge, m.edge, m.edge, m.edge, front, back]);
     this.meshes = {
-      photo: card(SMALL_PROPS.photo, m.photoFront, m.photoBack),
+      photo: card(SMALL_PROPS.photo, m.photoFront, m.photoBack), girlPhoto: card(SMALL_PROPS.girlPhoto, m.girlFront, m.girlBack),
     };
     const dim = this.dim = new Mesh(new PlaneGeometry(20, 20), new MeshBasicMaterial({
       color: 0x000000, transparent: true, opacity: 1 - INTERACT.backgroundDim, depthTest: false, depthWrite: false,
@@ -48,6 +48,8 @@ export class Inspector {
   get photo(): Mesh { return this.meshes.photo; }
   /** A fénykép előlapjának anyaga: ide kerül a bányászfotó. */
   get photoFront(): Material { return (this.meshes.photo.material as Material[])[4]!; }
+  /** Annuska képe: az eleje a falon lógó képről készül. */
+  get girlFront(): Material { return (this.meshes.girlPhoto.material as Material[])[4]!; }
   get distance(): number { return INTERACT.inspectDistance / this.zoomLevel; }
 
   open(id: Inspectable, camera: Camera): void {
@@ -98,14 +100,14 @@ export class Inspector {
     this.placeMesh();
   }
 
-  /** Egyszer ad igazat: amikor a játékos elolvasta a fénykép hátlapját. */
-  update(dt: number): boolean {
-    if (this.active !== 'photo' || this.read) return false;
-    facing.set(0, 0, 1).applyQuaternion(this.meshes.photo.quaternion);
+  /** Egyszer adja vissza a képet: amikor a játékos elolvasta a hátlapját. */
+  update(dt: number): Inspectable | undefined {
+    if (!this.active || this.read) return undefined;
+    facing.set(0, 0, 1).applyQuaternion(this.meshes[this.active].quaternion);
     const backVisible = facing.z < -Math.cos(MathUtils.degToRad(INSPECT.readAngleDeg));
     this.readSeconds = backVisible ? this.readSeconds + dt : 0;
     this.read = this.readSeconds >= INSPECT.readTime;
-    return this.read;
+    return this.read ? this.active : undefined;
   }
 
   private placeMesh(): void {

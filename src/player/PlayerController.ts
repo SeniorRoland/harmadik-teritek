@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import { PHYSICS, PLAYER } from '../config';
+import { headroom } from '../world/atticLayout';
 import { floorHeight } from '../world/layout';
 import { type CapsuleCollider, resolveAll } from './CapsuleCollider';
 
@@ -60,7 +61,7 @@ export class PlayerController {
     this.velocity.z = (p.z - before.z) / h;
     this.strides += (this.speed * h) / this.strideLength;
 
-    const eye = p.y + (input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight);
+    const eye = p.y + Math.min(input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight, headroom(p.x, p.z));
     this.eyeY = MathUtils.damp(this.eyeY, eye, 1 / PLAYER.eyeSmoothTime, h);
   }
 

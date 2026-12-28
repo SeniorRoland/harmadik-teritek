@@ -1,11 +1,11 @@
 import type { Vector3Like } from 'three';
-import { AUDIO, KNOCK_TIMELINE as T, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES, WINDOWS } from '../config';
+import { ATTIC, AUDIO, KNOCK_TIMELINE as T, PLACEMENTS, PLAYER, REFLECTION, SWITCH, SWITCHES, WINDOWS } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { CarPose, PrologueEffect } from '../sequences/Prologue';
 import type { SequenceEffect } from '../sequences/Sequencer';
 import type { ClueId } from '../story/types';
 import type { Door } from '../world/Door';
-import { OUTSIDE, roomAt } from '../world/rooms';
+import { LOFT, OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import type { SoundGroup, SoundId } from './soundbank';
 
@@ -38,6 +38,7 @@ const HINTS: Readonly<Partial<Record<ClueId, { id: SoundId; at: Vector3Like }>>>
 export class SoundDirector {
   private steps = 0;
   private outside: boolean | undefined;
+  private upstairs = false;
   private seated = false;
   /** Mennyire fúj a szél, 0..1. */
   private wind = 1;
@@ -57,6 +58,7 @@ export class SoundDirector {
     const { x, z } = this.player.position;
     const room = roomAt(x, z);
     this.updateWind(room === OUTSIDE);
+    this.updateLoft(room === LOFT);
     this.updateSteps(room);
     for (const d of this.doors) {
       const open = d.door.isOpen, shut = d.door.angle === 0;
@@ -158,6 +160,14 @@ export class SoundDirector {
     this.out.setLoop('wind_in', outside ? 0 : this.wind, seconds);
   }
 
+  /** A tető alatt a saját szele szól, a falakon átszűrődő halkabb. */
+  private updateLoft(up: boolean): void {
+    if (up === this.upstairs) return;
+    this.upstairs = up;
+    this.out.setLoop('attic_wind', up ? this.wind : 0, AUDIO.windFade);
+    this.out.setLoop('wind_in', this.wind * (up ? ATTIC.windIn : 1), AUDIO.windFade);
+  }
+
   private updateSteps(room: string): void {
     const steps = this.stepCount();
     if (steps === this.steps) return;
@@ -166,7 +176,7 @@ export class SoundDirector {
     const crouched = eyeY - position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
     const volume = crouched ? AUDIO.crouchStepVolume : speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? AUDIO.fastStepVolume : 1;
     const tile = (AUDIO.tileRooms as readonly string[]).includes(room);
-    this.out.play(room === OUTSIDE ? 'steps_snow' : tile ? 'steps_tile' : 'steps_wood', { volume, rate: 1 + (Math.random() * 2 - 1) * AUDIO.stepRateSpread });
+    this.out.play(room === OUTSIDE ? 'steps_snow' : room === LOFT ? 'steps_plank' : tile ? 'steps_tile' : 'steps_wood', { volume, rate: 1 + (Math.random() * 2 - 1) * AUDIO.stepRateSpread });
   }
 
   private stepCount(): number { return Math.floor(this.player.strides); }

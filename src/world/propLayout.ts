@@ -1,4 +1,5 @@
 import { DECOR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
+import { atticTargets, ladderTargets } from './atticLayout';
 import { bathShelfBoards } from './decor/layout';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
@@ -140,10 +141,17 @@ export const familyPhotoBox = (): Box => centered(PLACEMENTS.familyPhoto, turned
 export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(SMALL_PROPS.cellarHook));
 
 /** A 2. fejezet megnézhető tárgyai. */
-export type ThingId = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well' | 'wardrobe';
+export type Thing2 = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
+/** A 3. fejezeté: a szekrény bújóhely, a többi a kislány képe, a létra és a padlás. */
+export type Thing3 = 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope';
+export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 'coat', 'woodshed', 'well'].includes(t);
+export type ThingId = Thing2 | Thing3 | 'wardrobe';
+
+/** Annuska gyerekkori képe a háló falán. */
+export const girlPicture = () => DECOR.pictures.find((p) => p.art === 'girl')!;
 export function thingTargets(): { thing: ThingId; box: Box }[] {
   const of = (model: ModelId) => propBoxes().find((p) => p.model === model)!.box, r = DECOR.cakePlate.radius * 2;
-  const { shed: s, stack, well: w } = YARD_OBJECTS, y = GROUND.level;
+  const { shed: s, stack, well: w } = YARD_OBJECTS, y = GROUND.level, girl = girlPicture();
   return [
     { thing: 'phone' as const, box: of('telephone') }, { thing: 'coat' as const, box: of('winterCoat') }, { thing: 'cup' as const, box: around([of('mug')]) },
     { thing: 'bejgli' as const, box: standing(PLACEMENTS.cakePlate, [r, 0.03, r]) },
@@ -151,6 +159,8 @@ export function thingTargets(): { thing: ThingId; box: Box }[] {
     { thing: 'woodshed' as const, box: { x0: s.x + s.room + 0.1, x1: s.x + s.width - 0.1, y0: y + stack.height, y1: y + s.front - 0.15, z0: s.z, z1: s.z + stack.depth + 0.05 } },
     // A 3. fejezet bújóhelye.
     { thing: 'wardrobe' as const, box: standing({ x: FURNITURE.wardrobe.x, y: 0, z: FURNITURE.wardrobe.z }, FURNITURE.wardrobe.size) },
+    { thing: 'girl' as const, box: centered(girl, [0.04, girl.h + 0.08, girl.w + 0.08]) },
+    ...ladderTargets(), ...atticTargets(),
     { thing: 'well' as const, box: standing({ x: w.x, y: y + 0.3, z: w.z }, [w.size, 1.3, w.size]) },
   ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
 }

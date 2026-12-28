@@ -10,6 +10,8 @@ export class PhoneLight {
   /** A kéz kicsit lemarad a tekintet mögött. */
   private readonly aim = new Vector3();
   private fresh = true;
+  /** 0: Dani előre világít; 1: közelről egy apró tárgyra. */
+  close = 0;
 
   constructor() {
     const { light } = this;
@@ -23,17 +25,18 @@ export class PhoneLight {
 
   /** `present`: a kamera Dani szemében van. */
   update(dt: number, camera: Camera, present: boolean): void {
-    const { light } = this;
+    const { light, close } = this;
     camera.getWorldDirection(ahead);
-    if (this.fresh) this.aim.copy(ahead);
+    // Aki hirtelen hátat fordít, annál a kéz nem marad a túloldalon.
+    if (this.fresh || this.aim.dot(ahead) < 0) this.aim.copy(ahead);
     this.fresh = false;
     this.aim.lerp(ahead, 1 - Math.exp(-P.follow * dt)).normalize();
     side.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    light.position.copy(camera.position).addScaledVector(side, P.hand.right);
-    light.position.y -= P.hand.down;
-    light.target.position.copy(camera.position).addScaledVector(this.aim, P.reach);
+    light.position.copy(camera.position).addScaledVector(side, MathUtils.lerp(P.hand.right, P.close.right, close));
+    light.position.y -= MathUtils.lerp(P.hand.down, P.close.down, close);
+    light.target.position.copy(camera.position).addScaledVector(this.aim, MathUtils.lerp(P.reach, P.close.reach, close));
     light.target.updateMatrixWorld();
-    light.intensity = this.on && present ? P.intensity : 0;
+    light.intensity = this.on && present ? MathUtils.lerp(P.intensity, P.close.intensity, close) : 0;
   }
 
   get lit(): boolean { return this.light.intensity > 0; }

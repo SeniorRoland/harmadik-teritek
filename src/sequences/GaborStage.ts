@@ -81,6 +81,13 @@ export class GaborStage {
     if (was) gaborPrints.trail([...G.toDoor].reverse(), FIGURES.gabor.stride);
   }
 
+  /** A fejezet után: sem ő, sem a hókotró nincs ott. */
+  leave(): void {
+    this.phase = 'away';
+    this.plow.hide();
+    this.arrange();
+  }
+
   /** A hókotró elindul az utcán. */
   arrive(): void {
     this.phase = 'seated';

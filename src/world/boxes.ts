@@ -23,11 +23,16 @@ export function boxesGeometry(boxes: readonly Box[]): BufferGeometry {
   return merged;
 }
 
+/** Az origóban álló, Y mentén fekvő rudat a két pont közé viszi. */
+export function beamMatrix(from: readonly [number, number, number], to: readonly [number, number, number]): Matrix4 {
+  const a = new Vector3(...from), b = new Vector3(...to), dir = b.clone().sub(a);
+  const m = new Matrix4().lookAt(new Vector3(), dir, Math.abs(dir.y) > 0.9 * dir.length() ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationX(Math.PI / 2));
+  return m.setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+}
+
 /** Rúd két pont között, téglalap keresztmetszettel. */
 export function beam(from: readonly [number, number, number], to: readonly [number, number, number], width: number, depth: number): BufferGeometry {
-  const a = new Vector3(...from), b = new Vector3(...to), dir = b.clone().sub(a), g = new BoxGeometry(width, dir.length(), depth);
-  const m = new Matrix4().lookAt(new Vector3(), dir, Math.abs(dir.y) > 0.9 * dir.length() ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationX(Math.PI / 2));
-  return g.applyMatrix4(m).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  return new BoxGeometry(width, Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), depth).applyMatrix4(beamMatrix(from, to));
 }
 
 /** Négyszöglap négy sarokból, kétoldalas anyaghoz. */

@@ -17,13 +17,15 @@ export class Decor {
   private readonly materials = new RoomMaterials();
   /** Ezeken van a közös kép: képek, szőttesek, faerezet. */
   private readonly painted: MeshStandardMaterial[] = [];
+  /** Külön háló, mert a 3. fejezetben levehető a falról. */
+  girl!: Mesh;
 
   constructor(surfaces: Surfaces) {
     this.object.name = 'decor';
     ROOMS.forEach((room, i) => {
-      const kit = new Kit(101 + i), group = new Group();
+      const kit = new Kit(101 + i), loose = new Kit(kit), group = new Group();
       group.name = `decor:${room}`;
-      furnish(kit, room);
+      furnish(kit, loose, room);
       const kits = [kit];
       if (room === D.tree.room) {
         const tree = createChristmasTree(surfaces.indoorNeedles);
@@ -45,6 +47,10 @@ export class Decor {
           (own ? group.getObjectByName('christmasTree')! : group).add(mesh);
         }
       });
+      if (room === 'bedroom') {
+        group.add(this.girl = new Mesh(loose.merged()[0]![1], materials.matte));
+        this.girl.receiveShadow = true;
+      }
       this.object.add(group);
     });
   }
@@ -58,9 +64,9 @@ export class Decor {
   private material(roughness: number): MeshStandardMaterial { return new MeshStandardMaterial({ vertexColors: true, roughness }); }
 }
 
-function furnish(k: Kit, room: RoomId): void {
+function furnish(k: Kit, loose: Kit, room: RoomId): void {
   const here = <T extends { room: string }>(list: readonly T[]): T[] => list.filter((p) => p.room === room);
-  for (const p of here(D.pictures)) picture(k, p);
+  for (const p of here(D.pictures)) picture(p.art === 'girl' ? loose : k, p);
   for (const p of here(D.hangings)) hanging(k, p);
   for (const p of here(D.bookcases)) bookcase(k, p);
   for (const p of here(D.plants)) plant(k, p);

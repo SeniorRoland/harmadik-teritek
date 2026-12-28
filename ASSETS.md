@@ -10,10 +10,11 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (62 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
-| `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
-| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház és az udvar beégetett fénye | – |
+| `public/audio/*.ogg` (76 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
+| `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark,timber,planks,linen,iron,card,leather}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp`, `cobweb.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág; a padláshoz öreg gerenda, deszka, vászon, rozsdás vas, karton, bőr, pókháló. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
+| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház, az udvar és a padlás beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
+| Padlás: gerendák, ládák, ládika rúdlakattal, bőröndök, hordó, bölcső, zsákok, polc, pókhálók | Saját készítés: `src/world/atticPieces.ts`, `src/world/LockBox.ts`, `src/world/atticWebs.ts` | Saját | Futás közben készül, külön fájl nélkül. A félretett székek a `dining_chair.glb` másolatai | – |
 | Udvar: melléképület, pad, kút, tuskó, madáretető, hó a kerítésen | Saját készítés: `src/world/yardObjects.ts` | Saját | Futás közben készül, külön fájl nélkül | – |
 | `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder | – |
 
@@ -123,6 +124,13 @@ A télikabátot és a kesztyűt a `tools/convert_characters.py` teszi rá.
 | `telephone.glb` | Tárcsás telefon | https://sketchfab.com/3d-models/phone-vef-ta-68-c848036e1d5f455797476659dfd12b06 | RomanSTRN | CC Attribution | 2026.12.26 | A tárcsa közepéről a címer és hátulról a vezeték eltávolítva, egyszerűsített háló, tömörített textúra |
 | `thermos.glb` | Termosz (2. fejezet) | https://sketchfab.com/3d-models/thermos-58913c76400144b7a72beb38502dc410 | Konstsntin | CC Attribution | 2026.12.26 | Tömörített textúra |
 | `mug.glb` | Zománcos bögre (2. fejezet) | https://sketchfab.com/3d-models/soviet-enamel-mug-15418a900807467495ea46f574effd20 | Rusty-exe | CC Attribution | 2026.12.26 | Szénporos ujjnyomok az oldalán, méretre igazítva, tömörített textúra |
+| `sewing_machine.glb` | Lábhajtós varrógép (3. fejezet) | https://sketchfab.com/3d-models/singer-15-old-sewing-machine-65e18a7f558c42b28cf090858071b744 | Pepego | CC Attribution | 2026.12.28 | Egyszerűsített háló, méretre igazítva, tömörített textúra |
+| `dress_form.glb` | Próbababa (3. fejezet) | https://sketchfab.com/3d-models/1900-dress-form-6353b94707ae4e799509364efb4480c1 | Aleksei Moskvin | CC Attribution | 2026.12.28 | Méretre igazítva, tömörített textúra |
+| `rocking_horse.glb` | Hintaló (3. fejezet) | https://sketchfab.com/3d-models/wooden-horse-ccd90cdce8da45ba852b8b2d03caeee5 | AlexanderKorn | CC Attribution | 2026.12.28 | Méretre igazítva, tömörített textúra |
+| `gramophone.glb` | Tölcséres gramofon (3. fejezet) | https://sketchfab.com/3d-models/old-gramophone-0da7d387a5f6460c9dfc0a6700b103ec | gorzi | CC Attribution | 2026.12.28 | Méretre igazítva, tömörített textúra |
+| `oil_lamp.glb` | Petróleumlámpa (3. fejezet) | https://sketchfab.com/3d-models/oil-lamp-9fe00ca9f0684de382ba6c55d7718dbd | sara El-sisi | CC Attribution | 2026.12.28 | Méretre igazítva, tömörített textúra |
+| `wicker_basket.glb` | Fonott kosár (3. fejezet) | https://sketchfab.com/3d-models/wicker-basket-03-368da99e678e4f3a993540be3c7ed94e | 3dAssetsForGames | CC Attribution | 2026.12.28 | Méretre igazítva, tömörített textúra |
+| `bicycle.glb` | Régi kerékpár (3. fejezet) | https://sketchfab.com/3d-models/grandpas-old-bicycle-10c188255cbe43f4b85d868589f4ec9d | CG Asset Library | CC Attribution | 2026.12.28 | A beszkennelt talaj és betontömb levágva, új küllők, egyszerűsített háló, méretre igazítva, tömörített textúra |
 
 Az FBX fájlokat Blenderben kell `.glb`-re alakítani.
 
@@ -134,3 +142,11 @@ A játék ezek nélkül is teljes: a felületek saját készítésűek, a tükr�
 | --- | --- | --- | --- |
 | `assets-src/textures` | Fapadló, vakolat, csempe, hó, ajtófa | https://ambientcg.com, https://polyhaven.com | CC0 |
 | `assets-src/hdri` | Éjszakai ég, meleg belső tér | https://polyhaven.com | CC0 |
+
+## Még gyűjthető modellek a padlásra (nem kötelező)
+
+Formátum: glTF, a ZIP kicsomagolva az `assets-src/models/<név>/` mappába. Forrás: Poly Haven (CC0) vagy Sketchfab (CC0 vagy CC BY). Kerülendő: NC és ND jelölés, 100 ezer háromszög fölötti modell. Legyen kopott, 1900–1960 közötti darab.
+
+| Mappa | Mi ez, keresőszó | Hol állna |
+| --- | --- | --- |
+| `pram` | Régi babakocsi (vintage baby carriage, pram) | Az északi eresznél |

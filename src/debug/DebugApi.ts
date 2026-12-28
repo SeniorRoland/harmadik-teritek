@@ -3,7 +3,8 @@ import type { CharacterTrial } from './CharacterTrial';
 import type { MeasurePhase } from '../interact/PrintMeasure';
 import type { AlignPhase } from '../interact/PhotoAlign';
 import { QUALITY, type QualityLevel } from '../render/quality';
-import type { AnyClueId, Beat2Id } from '../story/chapter2/types';
+import type { Beat2Id } from '../story/chapter2/types';
+import { type Beat3Id, type EveryClueId, isChapter3 } from '../story/chapter3/types';
 import { isChapter2 } from '../story/chapter2/types';
 import type { BeatId } from '../story/types';
 
@@ -15,7 +16,7 @@ export interface DebugApi {
     doors: Record<string, number>;
     /** Az égő lámpák helyiségei. */
     lamps: string[];
-    beat: BeatId | Beat2Id; clues: AnyClueId[]; chapter: 1 | 2; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Danin van-e kabát. */ coat: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
+    beat: BeatId | Beat2Id | Beat3Id; clues: EveryClueId[]; chapter: 1 | 2 | 3; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Danin van-e kabát. */ coat: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
     /** A nyommérés szakasza, és a léc távolsága a saroktól, méterben. */
@@ -41,8 +42,10 @@ export interface DebugApi {
   teleport(x: number, z: number, yaw: number): void;
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
-  findClue(id: AnyClueId): void;
-  skipTo(beat: BeatId | Beat2Id): void;
+  findClue(id: EveryClueId): void;
+  skipTo(beat: BeatId | Beat2Id | Beat3Id): void;
+  /** A padlás (3. fejezet): fent van-e a játékos, a zár számjegyei, a napló oldala. */
+  loft(): { up: boolean; frozen: boolean; digits: number[]; page: number; ladder: boolean };
   /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
   advance(seconds: number): void;
   /** PNG-be menti az 1994-es jelenetről készült családi képet. */
@@ -116,8 +119,8 @@ export function installDebug(game: Game): void {
       x: game.player.position.x, z: game.player.position.z, eyeY: game.player.eyeY,
       doors: Object.fromEntries(game.world.doors.map((d) => [d.id, d.angle])),
       lamps: game.world.litLamps(),
-      beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter2(game.story.state) ? 2 : 1,
-      asked: isChapter2(game.story.state) ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, coat: !game.world.props.coat.visible, bootPrints: game.world.bootPrints.count,
+      beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter3(game.story.state) ? 3 : isChapter2(game.story.state) ? 2 : 1,
+      asked: 'asked' in game.story.state ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, coat: !game.world.props.coat.visible, bootPrints: game.world.bootPrints.count,
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score, measuring: game.measure.phase, ruler: game.measure.offset, playSeconds: game.story.state.playSeconds,
     }),
@@ -146,6 +149,7 @@ export function installDebug(game: Game): void {
     lamp(room) { game.world.toggleLamp(room); },
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
+    loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
     async renderFamilyPhoto() {
       const link = document.createElement('a');

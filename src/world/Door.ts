@@ -105,6 +105,8 @@ export class Door {
   }
 
   close(): void { this.target = 0; }
+  /** Átmenet nélkül becsukja. */
+  shut(): void { this.angle = this.target = 0; this.applyAngle(); }
 
   /**
    * Továbbfordítja a lapot. Az útban állót eltolja; ha annak nincs hová mennie,

@@ -133,7 +133,7 @@ test.describe('M11: Gábor és a lámpa', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a láng: Dani meglátja, tizenhárom másodperc múlva eloltják, és vége a fejezetnek', async ({ page }) => {
+  test('a láng: Dani meglátja, tizenhárom másodperc múlva eloltják, és a 3. fejezet következik', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await from(page, 'aloneAgain');
     await page.evaluate(() => (window as any).__game.teleport(2.6, 5.6, 0));
@@ -152,8 +152,8 @@ test.describe('M11: Gábor és a lámpa', () => {
     await hears(page, 'lamp.out');
     await advance(page, GARDEN.title - GARDEN.line);
     await expect(page.locator('body')).toContainText(TEXTS2['title.chapter2']!);
-    await Promise.all([page.waitForEvent('load'), advance(page, GARDEN.end).catch(() => {})]);
-    await expect(page.getByRole('button', { name: 'Új játék' })).toBeVisible({ timeout: 40_000 });
+    // A cím után a 3. fejezet kezdődik.
+    await until(page, `g.state().chapter === 3`, GARDEN.end + 1);
     expect(errors).toEqual([]);
   });
 

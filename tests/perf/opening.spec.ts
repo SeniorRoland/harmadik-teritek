@@ -1,9 +1,9 @@
-import { CHAPTER2 } from '../../src/config';
+import { CHAPTER2, CHAPTER3 } from '../../src/config';
 import { expect, test } from '../e2e/fixtures';
 import { load, press } from '../e2e/helpers';
 
 /** Valós időben: a fekete kép alatt minden elkészül, így a nyitás után nem fordul új árnyaló, és nem áll meg a kép. */
-test('a 2. fejezet eleje nem akad', async ({ page }) => {
+for (const [chapter, beat, start] of [[2, 'call', CHAPTER2.start], [3, 'papers', CHAPTER3.start]] as const) test(`a ${chapter}. fejezet eleje nem akad`, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => {
     const w = window as any, P = WebGL2RenderingContext.prototype as any, link = P.linkProgram;
@@ -12,9 +12,9 @@ test('a 2. fejezet eleje nem akad', async ({ page }) => {
   });
   await load(page, 'medium');
   await press(page, 'Új játék');
-  const { opened, longest, links } = await page.evaluate(async ({ x, z, yawDeg }) => {
+  const { opened, longest, links } = await page.evaluate(async ({ x, z, yawDeg, beat }) => {
     const w = window as any, g = w.__game, start = performance.now(), base = (yawDeg * Math.PI) / 180;
-    g.skipTo('call');
+    g.skipTo(beat);
     g.teleport(x, z, base);
     while (g.state().opening) await new Promise((r) => setTimeout(r, 50));
     const from = performance.now(), before = w.__links;
@@ -30,7 +30,7 @@ test('a 2. fejezet eleje nem akad', async ({ page }) => {
       requestAnimationFrame(tick);
     });
     return { opened: from - start, longest, links: w.__links - before };
-  }, CHAPTER2.start);
+  }, { ...start, beat });
   console.log(`nyitás: ${(opened / 1000).toFixed(1)} s, a leghosszabb kép utána: ${longest.toFixed(0)} ms, új árnyaló: ${links}`);
   expect(links).toBe(0);
   expect(longest).toBeLessThan(250);

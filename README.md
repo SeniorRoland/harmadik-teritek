@@ -13,13 +13,13 @@ npm run dev
 
 Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:5173/?debug=1>
 
-Végigjátszható az egész 1. és 2. fejezet, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
+Végigjátszható az egész 1. és 2. fejezet, valamint a 3. fejezet eleje a napló utolsó lapjáig, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
-Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló (lapozás: A és D vagy görgő), F fénykép (ha már megvan), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést.
+Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, Shift gyors séta, C guggolás, Tab napló (lapozás: A és D vagy görgő), F fénykép (ha már megvan), Q a telefon lámpája (a 3. fejezetben, a padlás első elérésétől), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést. A számzárnál A és D választ tárcsát, W és S vagy a görgő forgatja, az E visszalép.
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható, az M12 csiszolása is kész. Hátravan, hogy külső játékosok is kipróbálják: meg tudják-e mondani, ki járt a házban délután.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható, az M12 csiszolása is kész. Hátravan, hogy külső játékosok is kipróbálják: meg tudják-e mondani, ki járt a házban délután. A 3. fejezetből (`docs/SPEC-3.md`) az M13 és az M14 kész, a következő az M15.
 
 ## Állapot
 
@@ -41,6 +41,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | M11 – Gábor és a lámpa (2. fejezet) | **kész** | Hókotró forgó sárga fénnyel és világító lámpasorral, a havas szélvédőn át látszik a volánnál ülő Gábor. A reflektora a kapun és a kerítésen át árnyékot vet az udvarra. Marci bácsi elköszön, és a kapuban szó nélkül elmegy Gábor mellett. Rácz Gábor saját alak, saját lábnyommal; kiszáll az autóból, köszön, a tűzhöz áll, lehet vele beszélni, közben a dolgozószoba ajtajára pillant, majd az iratokat kéri. Utána csend, végül láng a kerítés túloldalán: ránézésre tizenhárom másodperc múlva eloltják, közeledésre azonnal, és az alak elfut. Fejezetcím, vissza a menübe. Mentésből minden lépés folytatható |
 | M12 – Csiszolás (2. fejezet) | **kész, külső kipróbálás hátravan** | Egy automata játékos végigjátssza a fejezetet: célratörően 11,9, mindent megkérdezve 17,9 perc. Marci bácsi és Gábor négy másodperc várakozás után kikerüli az útjában állót. A hókotró akkor is leparkol, ha Dani a kapunál várja. A súgó a beszélgetéseknél és a kabátnál is segít. A záró láng a nappali ablakából nem vész el a faágak közt. Képkockaidő hat jelenetben, 1080p-ben, közepes minőségen: 95%-ban 8 ms alatt vagy körül |
 | M13 – Az álarcos próbája (3. fejezet) | **kész** | Specifikáció: `docs/SPEC-3.md`. Próbajelenet történet nélkül: az alak feljön a pincéből, lámpával végigjárja a házat, zajra megáll és hallgatózik, Danit lassan a bejárat felé tereli, aki pedig nem tér ki előle, azt a ház elé teszi. A háló szekrényében és a zuhanyfal mögött, a tálcában guggolva el lehet bújni. Kipróbálható a fejlesztői szerveren: `http://localhost:5173/?proba=alarcos`. `Q` a telefon lámpája, `E` a szekrény, `C` a guggolás. A pinceajtó és a székek a történettel együtt, az M15–M16-ban készülnek el |
+| M14 – Fejezetváz és padlás (3. fejezet) | **kész** | A 2. fejezet címe után rögtön a 3. fejezet indul, és ha a játékos egyszer eljutott idáig, a főmenüből is indítható. Az előszoba mennyezetéről lehúzható létra visz a padlásra: vezetett mászás, telefonfény, a deszkák közt felszűrődő lámpafény, saját szél, recsegés és léptek. Fent repedezett, szúette gerendák, pókhálók, a fényben lebegő por, letakart bútorok és évtizedek limlomja (bőröndök, hordó, bölcső, zsákok, szőnyegek, befőttesüvegek, varrógép, próbababa, hintaló, gramofon, kerékpár), Antal sisakja, és a kémény mögött a vasalt ládika, elején hatgyűrűs számzáras lakattal. A kód a kislány képének hátulján van, a hálóban. A ládikában lezárt boríték és Antal lapozható naplója. A régi mentések betöltődnek, a padláson készült mentés is folytatható. Az utolsó lap után egyelőre elsötétül a kép, és a cím után a főmenü jön: a látogató az M15-ben érkezik. Kipróbálás gyorsan: `?debug=1`, majd a konzolban `__game.skipTo('papers')`. Képkockaidő a padláson, 1080p-ben, közepes minőségen: 95%-ban 5 ms körül |
 
 ## Parancsok
 
@@ -50,8 +51,8 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | `npm run build` | Típusellenőrzés és kész build a `dist` mappába |
 | `npm test` | Logikai tesztek |
 | `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala. Windowson a videókártya rajzol; `SOFTWARE_GL=1` mellett a processzor, sokkal lassabban |
-| `npm run test:perf` | Képkockaidő valódi videókártyán, mindkét fejezet jeleneteiben, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
-| `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. három és fél perc). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák. A falu nincs benne: azt futás közben világítják az utcai lámpák |
+| `npm run test:perf` | Képkockaidő valódi videókártyán, a fejezetek jeleneteiben, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
+| `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. három és fél perc; csak a padlás: `npm run bake -- 512 attic`, negyed perc). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák. A falu nincs benne: azt futás közben világítják az utcai lámpák |
 | `python tools/generate_textures.py` | A felületi textúrák előállítása (numpy és Pillow kell hozzá) |
 | `npm run assets` | Modellek tömörítése (`-- --webp`: KTX-Software nélkül) |
 | `blender -b --factory-startup -P tools/convert_plow.py` | A hókotró előkészítése a tömörítés előtt: külön ajtó, havas üveg, lámpák, fülkebelső. A szereplőké: `tools/convert_characters.py` |

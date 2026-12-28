@@ -1,12 +1,15 @@
 import { type SequenceEffect, Sequencer } from '../sequences/Sequencer';
 import { reduceChapter2, resumeChapter2 } from '../story/chapter2/machine';
 import { isChapter2, type Story2Command, type Story2Event, type Story2State } from '../story/chapter2/types';
+import { reduceChapter3, resumeChapter3 } from '../story/chapter3/machine';
+import { isChapter3, type Story3Command, type Story3Event, type Story3State } from '../story/chapter3/types';
 import { initialStory, reduceStory, resumeStory } from '../story/StoryMachine';
 import type { ClueId, StoryCommand, StoryEvent, StoryState } from '../story/types';
 
 /** Bármelyik fejezet állása. */
-export type AnyStory = StoryState | Story2State;
-export type AnyEvent = StoryEvent | Story2Event;
+export type AnyStory = StoryState | Story2State | Story3State;
+export type AnyEvent = StoryEvent | Story2Event | Story3Event;
+type AnyCommand = StoryCommand | Story2Command | Story3Command;
 
 export interface StoryOutput {
   say(textId: string): void;
@@ -29,11 +32,12 @@ export class StoryRunner {
   /** Új játéknál és betöltés után egyszer hívd. */
   start(from: AnyStory): void {
     this.sequencer.active = undefined;
-    this.apply(isChapter2(from) ? resumeChapter2(from) : resumeStory(from));
+    this.apply(isChapter3(from) ? resumeChapter3(from) : isChapter2(from) ? resumeChapter2(from) : resumeStory(from));
   }
 
   send(event: AnyEvent): void {
-    this.apply(isChapter2(this.state) ? reduceChapter2(this.state, event) : reduceStory(this.state, event as StoryEvent));
+    const { state } = this;
+    this.apply(isChapter3(state) ? reduceChapter3(state, event as Story3Event) : isChapter2(state) ? reduceChapter2(state, event as Story2Event) : reduceStory(state, event as StoryEvent));
   }
 
   /** A prológus végén: a játékos megérkezett a falu utcájára. */
@@ -53,12 +57,12 @@ export class StoryRunner {
     this.send({ type: 'tick', dt, talking });
   }
 
-  private apply(result: { state: AnyStory; commands: (StoryCommand | Story2Command)[] }): void {
+  private apply(result: { state: AnyStory; commands: AnyCommand[] }): void {
     this.state = result.state;
     for (const c of result.commands) this.execute(c);
   }
 
-  private execute(command: StoryCommand | Story2Command): void {
+  private execute(command: AnyCommand): void {
     switch (command.type) {
       case 'say': this.out.say(command.textId); break;
       case 'playSequence': this.sequencer.play(command.id); break;

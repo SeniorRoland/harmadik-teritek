@@ -238,13 +238,12 @@ async function play(page: Page, all: boolean, quality: string): Promise<number> 
   await w.until('g.flame()');
   await w.look([GARDEN.at.x, 1.1, GARDEN.at.z]);
   await see('10-lang');
-  // A legvégén az oldal visszatölti a menüt, ezért az utolsó idő a fekete képig számít.
+  // A cím után a 3. fejezet kezdődik, ezért az utolsó idő a fekete képig számít.
   await w.until('!g.flame()');
   await advance(page, GARDEN.title + 1);
   await expect(page.locator('.blackout')).toContainText(TEXTS2['title.chapter2']!);
   await w.finish();
-  await advance(page, GARDEN.end);
-  await expect(page.getByRole('button', { name: 'Új játék' })).toBeVisible({ timeout: 40_000 });
+  await w.until('g.state().chapter === 3', GARDEN.end + 1);
   expect(errors).toEqual([]);
   const minutes = Object.values(w.times).reduce((a, b) => a + b, 0) / 60;
   console.log(`${all ? 'alapos' : 'célratörő'}: ${minutes.toFixed(1)} perc`, JSON.stringify(Object.fromEntries(Object.entries(w.times).map(([k, v]) => [k, Math.round(v)]))), all ? JSON.stringify(worst) : '');

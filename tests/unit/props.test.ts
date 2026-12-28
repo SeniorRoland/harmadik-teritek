@@ -98,7 +98,7 @@ describe('tárgyvizsgálat', () => {
     const plain = new MeshBasicMaterial();
     const camera = new PerspectiveCamera();
     camera.position.set(1, 1.7, 2);
-    return { i: new Inspector({ photoFront: plain, photoBack: plain, edge: plain }), camera };
+    return { i: new Inspector({ photoFront: plain, photoBack: plain, girlFront: plain, girlBack: plain, edge: plain }), camera };
   };
   it('0,35 m-re kerül, a görgő 0,8 és 2,0 között közelít', () => {
     const { i, camera } = setup();
@@ -112,11 +112,11 @@ describe('tárgyvizsgálat', () => {
   it('a hátlap csak megfordítva, rövid idő után számít elolvasottnak', () => {
     const { i, camera } = setup();
     i.open('photo', camera);
-    expect(i.update(5)).toBe(false);
+    expect(i.update(5)).toBeUndefined();
     i.rotate(Math.PI / INSPECT.dragSpeed, 0);
-    expect(i.update(INSPECT.readTime / 2)).toBe(false);
-    expect(i.update(INSPECT.readTime)).toBe(true);
-    expect(i.update(1)).toBe(false);
+    expect(i.update(INSPECT.readTime / 2)).toBeUndefined();
+    expect(i.update(INSPECT.readTime)).toBe('photo');
+    expect(i.update(1)).toBeUndefined();
   });
   it('újranyitáskor az előlap látszik', () => {
     const { i, camera } = setup();
@@ -125,6 +125,6 @@ describe('tárgyvizsgálat', () => {
     i.close();
     expect(i.active).toBeUndefined();
     i.open('photo', camera);
-    expect(i.update(5)).toBe(false);
+    expect(i.update(5)).toBeUndefined();
   });
 });

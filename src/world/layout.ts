@@ -1,4 +1,4 @@
-import { BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
+import { ATTIC, BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
@@ -164,6 +164,7 @@ const STEP_BOX: Box = {
 export function floorHeight(x: number, z: number): number {
   const o = HOUSE.outerWall / 2;
   if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
+  if (x > ATTIC.x - o && x < ATTIC.x + HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
   const b = STEP_BOX;
   return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.y1 : GROUND.level;
 }

@@ -132,7 +132,7 @@ it('fellobbanáskor a tűz fénye erősebb', () => {
 
 it('a jelenetben a kézben tartott fénykép a kamera előtt van, sötétítés nélkül, és el is tűnik', () => {
   const m = new MeshBasicMaterial();
-  const inspector = new Inspector({ photoFront: m, photoBack: m, edge: m }), camera = new PerspectiveCamera();
+  const inspector = new Inspector({ photoFront: m, photoBack: m, girlFront: m, girlBack: m, edge: m }), camera = new PerspectiveCamera();
   camera.position.set(1, 2, 3);
   inspector.hold(camera, 1, 1);
   const photo = inspector.photo;

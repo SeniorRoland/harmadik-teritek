@@ -1,11 +1,13 @@
-import { DOORS, ROOMS } from '../config';
+import { ATTIC, DOORS, HOUSE, ROOMS } from '../config';
 
 export const OUTSIDE = 'outside';
+/** A 3. fejezet eltolt helyen álló padlása. */
+export const LOFT = 'attic';
 
 /** A helyiség azonosítója, vagy `outside`. */
 export function roomAt(x: number, z: number): string {
   for (const r of ROOMS) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return r.id;
-  return OUTSIDE;
+  return x > ATTIC.x && x < ATTIC.x + HOUSE.width && z > 0 && z < HOUSE.depth ? LOFT : OUTSIDE;
 }
 
 /** Ajtónként a két oldalán lévő helyiség. */

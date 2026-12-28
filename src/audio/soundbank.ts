@@ -47,6 +47,14 @@ export const SOUNDS = {
   lock_turn: { files: one('lock_turn'), group: 'sfx', loop: false, spatial: true, caption: 'caption.key' },
   cellar_door: { files: one('cellar_door'), group: 'sfx', loop: false, spatial: true },
   wardrobe: { files: one('wardrobe'), group: 'sfx', loop: false, spatial: true },
+  /** A padlásfeljáró, a doboz zárja, a napló lapja, és ami a tető alatt hallatszik. */
+  ladder: { files: one('ladder'), group: 'sfx', loop: false, spatial: true },
+  dial_click: { files: one('dial_click'), group: 'sfx', loop: false, spatial: true },
+  box_open: { files: one('box_open'), group: 'sfx', loop: false, spatial: true },
+  page: { files: variants('page', 3), group: 'sfx', loop: false, spatial: false },
+  attic_wind: { files: one('attic_wind'), group: 'ambient', loop: true, spatial: false },
+  roof_creak: { files: variants('roof_creak', 3), group: 'ambient', loop: false, spatial: true },
+  steps_plank: { files: variants('steps_plank', 4), group: 'sfx', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

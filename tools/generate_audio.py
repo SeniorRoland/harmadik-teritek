@@ -4,7 +4,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
-a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe
+a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -443,7 +443,58 @@ def wardrobe():
     shut = norm(conv(force, board(.25, [(140, .8, .04), (260, 1, .03), (520, .6, .018), (980, .3, .01)])), 1)
     return fade_out(small_room(mix(1.05, (0, .28 * creak(.5)), (.62, .6 * shut)), .25, .12), .06)
 
+def ladder():
+    """Padláslétra: a lap nyikorogva lefordul, a tagok kicsúsznak, a vége a padlóra koppan."""
+    s = 2.7; slide = np.zeros(int(s * SR)); k = t(s)
+    rub = band(noise(s), 240, 2400)[:len(k)] * np.clip((k - .95) / .08, 0, 1) * np.clip((1.78 - k) / .06, 0, 1) * slow(s, 9, .35, 1)[:len(k)]
+    for at in (1.22, 1.5, 1.76): push(slide, at, .002, rng.uniform(.4, .7))
+    push(slide, 1.86, .004, 1); push(slide, 1.95, .005, .35); push(slide, .86, .005, .5)
+    knocks = norm(conv(slide, board(.4, [(105, .7, .06), (190, 1, .05), (340, .8, .035), (720, .5, .018), (1500, .25, .008)]))[:len(k)], 1)
+    return fade_out(small_room(mix(s, (0, .3 * latch(.06)), (.06, .5 * creak(.85))) + .11 * norm(rub, 1) + .9 * knocks, .45, .14)[:len(k)], .2)
+
+def dial_click():
+    """Számtárcsa egy fogat fordul: apró, száraz rézkattanás."""
+    force = np.zeros(int(.16 * SR)); push(force, .003, .0005, 1); push(force, .019, .0007, .45)
+    return fade_out(norm(conv(force, board(.09, [(880, .5, .012), (1700, 1, .009), (3100, .8, .006), (5200, .35, .004)], 40))[:len(force)], 1), .03)
+
+def box_open():
+    """A zár nyelve hátraugrik, a bádogfedél halkan nyikordul, és a zsanéron megáll."""
+    s = 1.5; force = np.zeros(int(s * SR)); push(force, .01, .0011, 1); push(force, .052, .0016, .5); push(force, 1.12, .004, .4)
+    tin = norm(conv(force, board(.35, [(230, .5, .05), (480, .9, .045), (1050, 1, .03), (2100, .5, .015), (3600, .25, .008)], 50))[:len(force)], 1)
+    return fade_out(small_room(tin + mix(s, (.24, .22 * creak(.8)))[:len(force)], .25, .1)[:len(force)], .2)
+
+def page():
+    """Papírlap fordul: suhogás, a közepén megroppan, a végén elfekszik."""
+    s = .62; k = t(s); env = np.interp(k, [0, .05, .16, .27, .36, .46, s], [0, .55, .3, 1, .4, .5, 0])
+    air = band(noise(s), 900, 6500) * env * slow(s, 28, .35, 1)[:len(k)]
+    crackle = np.zeros(len(k))
+    for _ in range(26): push(crackle, rng.uniform(.03, .48), .0004, rng.exponential(.5))
+    return fade_out(norm(air, .8) + .5 * norm(band(crackle, 1200, 7000), 1), .1)
+
+def attic_wind():
+    """Szél a cserép alatt: mély morajlás, a réseken fütyülő áramlat."""
+    s = 21.5; low = band(noise(s), 45, 240) * slow(s, .5, .3, 1)
+    gusts = slow(s, .45, 0, 1) ** 2; x = norm(low, 1)
+    for f, a in ((365, .3), (505, .22), (760, .1)): x += a * norm(band(band(noise(s), f * .93, f * 1.07), f * .95, f * 1.05), 1) * gusts * slow(s, .8, .3, 1)
+    return loop(x + .1 * norm(band(noise(s), 900, 3200), 1) * gusts)
+
+def roof_creak():
+    """A gerendák a szélben: lassú, mély, szaggatott reccsenés."""
+    s = rng.uniform(1.1, 1.9); n = int(s * SR); force = np.zeros(n + SR); at = .03
+    while at < s * .7:
+        push(force, at, .0016, rng.uniform(.25, 1) * np.sin(np.pi * at / (s * .75))); at += 1 / rng.uniform(22, 60) * (1 + abs(rng.normal(0, .5)))
+    return fade_out(small_room(norm(conv(force, board(.4, [(75, .6, .08), (140, 1, .06), (260, .9, .045), (480, .6, .025), (900, .3, .012)]))[:n], 1), .5, .16), .2)
+
+def plank_step():
+    """Lépés a padlás laza deszkáin: üregesebb a szobáénál, és meg-megnyikordul."""
+    s = .55; force = np.zeros(int(s * SR)); roll = rng.uniform(.08, .11)
+    push(force, .004, .003, 1); push(force, .004 + roll, .006, rng.uniform(.45, .65)); push(force, .03 + roll, .003, rng.uniform(.1, .25))
+    hollow = norm(conv(force, board(.4, [(68, .7, .08), (112, 1, .065), (190, .85, .05), (330, .6, .032), (620, .4, .018), (1200, .2, .008)]))[:len(force)], 1)
+    squeak = mix(s, (.07, creak(.22)))[:len(force)]
+    return fade_out(small_room(hollow + rng.uniform(.03, .2) * squeak, .28, .1)[:len(force)], .08)
+
 SOUNDS = {
+    'ladder': (ladder, .65), 'dial_click': (dial_click, .4), 'box_open': (box_open, .55), 'attic_wind': (attic_wind, .5),
     'lock_turn': (lock_turn, .7), 'cellar_door': (cellar_door, .75), 'wardrobe': (wardrobe, .45),
     'plow_loop': (plow, .7), 'lamp_light': (lamp_light, .5), 'lamp_out': (lamp_out, .5),
     'ruler': (ruler, .4),
@@ -463,6 +514,8 @@ for i in range(1, 7):
     SOUNDS[f'steps_snow_{i}'] = (snow_step, .5)
     SOUNDS[f'steps_wood_{i}'] = (lambda: step('wood'), .5)
     SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
+for i in range(1, 4): SOUNDS[f'page_{i}'], SOUNDS[f'roof_creak_{i}'] = (page, .35), (roof_creak, .5)
+for i in range(1, 5): SOUNDS[f'steps_plank_{i}'] = (plank_step, .5)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 

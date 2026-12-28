@@ -27,11 +27,11 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     try { return await load(); } catch { missing.push(file); return undefined; }
   };
   const texture = (file: string) => attempt(file, () => textures.loadAsync(url(file)));
-  const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>() };
+  const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>(), attic: new Map<string, Texture>() };
   const faces: LoadedAssets['faces'] = {};
   let body: Object3D | undefined;
 
-  const jobs: Promise<void>[] = world.props.placeholders().map(async (id) => {
+  const jobs: Promise<void>[] = [...world.props.placeholders(), ...world.attic.placeholders()].map(async (id) => {
     const { file } = MODELS[id];
     const model: Object3D | undefined = (await attempt(file, () => gltf.loadAsync(url(file))))?.scene;
     if (model) world.attachProp(id, model);
@@ -66,6 +66,10 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const map = await texture('textures/needles.webp');
     if (map) world.surfaces.setNeedles(map);
   })());
+  jobs.push((async () => {
+    const map = await texture('textures/cobweb.webp');
+    if (map) world.attic.setWebs(map);
+  })());
   for (const id of SURFACE_IDS) jobs.push((async () => {
     const [color, normal, rough] = await Promise.all(['color', 'normal', 'rough'].map((k) => texture(`textures/${id}_${k}.webp`)));
     if (color && normal && rough) world.surfaces.apply(id, { color, normal, rough });
@@ -80,7 +84,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     material.setValues({ map: color, normalMap: normal, color: 0xffffff });
     material.needsUpdate = true;
   })());
-  for (const name of ['house', 'ground'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
+  for (const name of ['house', 'ground', 'attic'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
     const map = await texture(`textures/lightmap_${name}_${layer}.webp`);
     if (!map) return;
     map.colorSpace = SRGBColorSpace;

@@ -245,7 +245,7 @@ export const TABLECLOTH = { thickness: 0.003, inset: 0.12, drop: 0.16 } as const
 
 /** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
 export const SMALL_PROPS = {
-  photo: [0.13, 0.09, 0.002], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
+  photo: [0.13, 0.09, 0.002], girlPhoto: [0.135, 0.18, 0.008], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
 } as const;
 
 /** Saját geometriájú bútorok a hálóban, dél felé nézve. A hely az aljuk közepe. */
@@ -464,13 +464,13 @@ export const FOG = {
 } as const;
 
 /** Hány méter fér egy felületi textúrára. */
-export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, walltile: 1.2, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8 } as const;
+export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, walltile: 1.2, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8, timber: 1.2, planks: 2, linen: 0.7, iron: 0.4, card: 0.6, leather: 0.4 } as const;
 
 /** Beégetett fény (tools/bake_lightmaps.py). A `range` a képen tárolható legnagyobb érték. */
 export const LIGHTMAP = {
   size: 2048, padding: 4, range: 2, groundMargin: 3,
   /** Alapréteg (hold, ég, tűz) és lámpánként egy: `textures/lightmap_<név>_<réteg>.webp`. Az udvarra csak az ablakos szobák világítanak ki. */
-  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry', 'bath'], ground: ['base', 'living', 'bedroom'] },
+  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry', 'bath'], ground: ['base', 'living', 'bedroom'], attic: ['base'] },
   /** Derengés a sötét helyiségekben, a térkép egységében. */
   fill: [0.0105, 0.0112, 0.014],
 } as const;
@@ -641,6 +641,86 @@ export const CHAPTER2 = {
   /** Beszélni ilyen közelről lehet vele; a karbid szaga ennyi idő után tűnik fel. */
   talkRange: 2.6, figure: { radius: 0.34, height: 1.85 }, smell: { distance: 1.5, time: 3 },
   stepRate: 0.88,
+} as const;
+
+/**
+ * A padlás (docs/SPEC-3.md 3.2). A ház alaprajzával azonos méretű, de `x` méterrel odébb áll, a látótávon túl: a játékos sötétben kerül át.
+ * A helyek a ház alaprajza szerint értendők; a `half` a gerinctől az ereszig mért távolság.
+ */
+export const ATTIC = {
+  x: 200, ridge: 2.6, half: 4.7,
+  /** Eddig lehet a gerinctől kétoldalt elmenni; a szelemen alatt és az eresz felé Dani magától összehúzza magát. */
+  limit: 2.35, clearance: 0.22, purlin: { off: 1.8, size: 0.14, from: 1.4, headroom: 1.24 }, minEye: 0.9,
+  /** A bárdolt gerendák egyenetlensége, méterben; a pókhálók átlátszósága és lengése. */
+  worn: 0.008, webs: { opacity: 0.75, sway: 0.012 },
+  rafter: { every: 0.92, width: 0.09, depth: 0.13 }, collar: { y: 2.02, height: 0.12 }, posts: [3.9, 8.1],
+  hatch: { x0: 5.65, x1: 6.35, z0: 4.5, z1: 5.6 },
+  chimney: { x0: 0.3, x1: 1.0, z0: 6.45, z1: 7.15 }, smoker: { x0: 1.0, x1: 2.0, z0: 5.3, z1: 7.15, height: 1.5 },
+  window: { z: 4.5, y: 1.35, width: 0.56, height: 0.66 },
+  /** Lebegő por: szemcsék egy `box` méteres kockában a néző körül; és a pára, amelyben látszik a fény útja. */
+  motes: { count: 3600, box: 5, size: 0.0032, level: 0.15, drift: 0.32 }, haze: { steps: 6, reach: 7, density: 0.0011, moon: 24, hall: 3 },
+  /** Letöltött modellek: a hely, a fordulat, és hogy neki lehet-e menni; a `tone` sötétíti, a `lean` oldalra dönti, a `matte` elveszi a fényét. A próbababa az ablak előtt áll, a feljárótól nézve sötét alaknak látszik. */
+  models: {
+    sewingMachine: { x: 11.66, y: 0, z: 4.5, yaw: -90, solid: true }, dressForm: { x: 9.7, y: 0, z: 3.95, yaw: -70, solid: true, tone: 0.2, matte: true },
+    rockingHorse: { x: 8.65, y: 0, z: 2.62, yaw: -68, solid: true }, gramophone: { x: 9.72, y: 0, z: 6.3, yaw: 205, solid: true },
+    oilLamp: { x: 3.56, y: 0.504, z: 6.42, yaw: 40, solid: false }, wickerBasket: { x: 5.98, y: 0, z: 2.5, yaw: 25, solid: true },
+    bicycle: { x: 1.87, y: 0, z: 2.72, yaw: 90, solid: true, lean: 7, tone: 0.4, matte: true },
+  },
+  /** Limlom a két eresz alatt és az oromfalaknál: a hely és a fordulat. A `size` annak kell, aminek neki lehet menni. */
+  clutter: {
+    barrel: { x: 2.1, z: 1.95, yaw: 0 }, casesWest: { x: 0.5, z: 2.75, yaw: 82, size: [0.55, 0.7, 0.75] }, frames: { x: 0.08, z: 3.62, yaw: 90, size: [0.35, 0.8, 0.8] },
+    chairs: { x: 7.05, z: 2.4, size: [1.3, 0.8, 0.6] }, tub: { x: 9.45, z: 2.2, yaw: 20, size: [0.6, 0.4, 0.6] }, cradle: { x: 10.5, z: 2.55, yaw: -14, size: [0.95, 0.7, 0.55] },
+    sacks: { x: 11.45, z: 2.45, yaw: 0, size: [0.8, 0.7, 0.9] }, carpets: { x: 7.4, z: 1.6, yaw: 3 },
+    boards: { x: 5.3, z: 7.45, yaw: -2 }, casesEast: { x: 4.75, z: 6.75, yaw: 170, size: [0.75, 0.6, 0.5] }, sash: { x: 6.1, z: 7.0, yaw: 180 },
+    shelf: { x: 11.8, z: 5.95, yaw: -90, size: [0.4, 1.05, 1.15] }, skis: { x: 8.32, z: 6.42, yaw: 0 }, rope: { x: 3.9, z: 6.2, yaw: 180 }, papers: { x: 2.25, z: 6.6, yaw: 12, size: [0.42, 0.45, 0.4] },
+  },
+  trunk: { x: 3.25, z: 6.5, size: [0.92, 0.5, 0.5], yaw: 0 }, helmet: { x: 3.15, y: 0.5, z: 6.47 },
+  chair: { x: 3.4, z: 2.75, yaw: 12 }, cabinet: { x: 8.95, z: 6.4, yaw: 174 }, sled: { x: 7.4, z: 6.35, yaw: 14 }, carton: { x: 10.35, z: 6.3, yaw: -20 }, crates: { x: 5.1, z: 2.55, yaw: 5 },
+  /** A doboz egy ládán áll a kémény mögött, a számzárja a gerinc felé néz. */
+  box: { x: 0.52, z: 6.2, stand: 0.46, size: [0.42, 0.2, 0.28] },
+  /** Letaposott sáv a porban: a feljárótól a dobozig. */
+  path: [[5.7, 5.0], [3.2, 4.6], [1.5, 4.55], [0.7, 4.75], [0.52, 5.5]], pathWidth: 0.34,
+  /** A deszkák osztása (a padló textúrája szerint) és a rés szélessége. */
+  plank: 1 / 6, gap: 0.007, glow: { color: 0xffb46a, level: 2.2, hall: 0.5 },
+  /** Egész halvány derengés a padláslyuk felől, hogy a sötétben is lehessen tájékozódni. */
+  spill: { x: 5.6, y: 0.75, z: 4.6, color: 0xe8dccc, intensity: 2.4 },
+  /** A sütött képe sötétebb, ezért finomabb a lépcsője; a hold és az ég itt erősebb. */
+  lightmap: 1024, lightRange: 0.6, nightGain: 14, environment: 2.2, probe: { x: 6.6, y: 1.4, z: 4.3 },
+  /** A levegő a tető alatt: sötét, alig ködös. */
+  air: { color: 0x05070a, density: 0.012 }, moon: { color: 0x6d7f9f, level: 0.5 },
+  /** A tető recsegése, másodpercenként, és a szél ereje fent. */
+  creak: { min: 9, max: 24 }, windIn: 0.35,
+} as const;
+
+/** A padlásfeljáró az előszoba mennyezetén: az északi szélénél fordul le, és a létrája a padlóig csúszik. */
+export const LADDER = {
+  angleDeg: 65, section: 1.06, reach: 3.02, width: 0.42, rungs: 0.27, thickness: 0.02, cord: { x: 6.24, z: 5.45, length: 0.62 },
+  /** A panel lefordul, aztán csúsznak ki a fokok; másodperc. */
+  drop: 0.9, slide: 0.9, foot: { x: 6, z: 6.25 }, clear: 0.55,
+  /** A mászás: odalép, elindul, sötétben fordul át, és fent feláll. A kamera ezt követi. */
+  climb: { time: 3, black: [0.38, 0.46, 0.54, 0.68], step: 0.5, up: 0.88, in: 1.2, bob: 0.03, steps: 4 },
+  top: { x: 5.3, z: 4.55, yawDeg: 90 }, solid: { x0: 5.77, x1: 6.23, z0: 5.0, z1: 5.8, height: 2 },
+  hint: 9,
+} as const;
+
+/** A doboz zárja: közelkép, tárcsák. A tárcsák párban állnak: év, hónap, nap. */
+export const LOCK = {
+  start: [0, 0, 0, 0, 0, 0], camera: { back: 0.235, up: 0.165, pitchDeg: -32, verticalFovDeg: 42 }, blendTime: 0.55, wheelStep: 40,
+  /** Rúdlakat: hat számgyűrű egymás mellett, párban. A `y` a lakat közepe a ládika aljától, az `out` a távolsága az elejétől. */
+  dial: { radius: 0.0185, width: 0.0135, pitch: 0.0156, pair: 0.0075, y: 0.088, out: 0.029 }, spin: 14,
+  /** Nyitáskor előbb a lakat pattan le (`fall` másodperc), aztán emelkedik a fedél (`lift`). */
+  fall: 0.42, lift: 1.1, shackle: 38, askew: 9, lid: { open: 104 }, opened: 2.4,
+} as const;
+
+/** A napló lapjai: ennyi ideig nézve számítanak elolvasottnak; a fénykép villanása. */
+export const DIARY_UI = { read: 1.6, last: 3, flash: 0.45 } as const;
+
+/** A 3. fejezet ideje (docs/SPEC-3.md 4. fejezet), másodpercben, és a kezdőhelye: az előszobában, a bezárt bejáratnál. */
+export const CHAPTER3 = {
+  start: { x: 6, z: 7.9, yawDeg: 180 }, startLine: 2.2,
+  hintSay: 90, hintNotebook: 180,
+  /** Az utolsó lap után ennyivel jön a látogató. A saját mérföldkövéig itt ér véget a fejezet: elsötétül, cím, főmenü. */
+  intruderAfter: 12, end: { fade: 2.5, title: 3.4, leave: 8.5 },
 } as const;
 
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
@@ -905,7 +985,9 @@ export const HIDING = {
   slit: { ahead: 0.11, gap: 0.05, width: 1.2, height: 2.4, depth: 0.018, color: 0x030202 },
 } as const;
 /** Dani telefonjának lámpája. */
-export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35 } as const;
+export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35,
+  /** Közelképnél a kéz a zár fölé emeli a telefont, és arra irányítja. */
+  close: { reach: 0.32, right: 0.1, down: -0.08, intensity: 0.95 } } as const;
 /** M13 próbajelenet. A `seed` rögzíti az éjszakát; `undefined`: mindig más. */
 export const HUNT_TRIAL: { player: { x: number; z: number }; before: number; between: number; lamps: readonly string[]; seed: number | undefined } =
   { player: { x: 5.9, z: 7.4 }, before: 6, between: 18, lamps: ['living', 'hall', 'kitchen', 'bedroom', 'bath'], seed: undefined };
@@ -1020,6 +1102,7 @@ export const AUDIO = {
     door_locked: { volume: 0.7, refDistance: 1.2 }, light_switch: { volume: 0.6, refDistance: 0.8 },
     rumble: { volume: 1, refDistance: 6 }, glass_rattle: { volume: 0.7, refDistance: 1.5 },
     knock_pipe: { volume: 0.72, refDistance: 7 }, knock_boom: { volume: 0.36, refDistance: 7 }, ice_crack: { volume: 0.9, refDistance: 3 },
+    ladder: { volume: 0.8, refDistance: 2 }, dial_click: { volume: 0.7, refDistance: 0.6 }, box_open: { volume: 0.7, refDistance: 0.8 }, page: { volume: 0.5 }, attic_wind: { volume: 0.45 }, roof_creak: { volume: 0.6, refDistance: 2 }, steps_plank: { volume: 0.4 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },

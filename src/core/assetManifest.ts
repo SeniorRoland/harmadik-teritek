@@ -56,6 +56,14 @@ export const MODELS = {
   marci: { file: 'models/marci.glb', size: [0.6, 1.8, 0.36], count: 1 },
   /** Rácz Gábor, télikabátban, mozgásokkal. */
   gabor: { file: 'models/gabor.glb', size: [0.6, 1.8, 0.36], count: 1 },
+  /** A padlás limlomja (3. fejezet). A helyüket az `ATTIC.models` adja. */
+  sewingMachine: { file: 'models/sewing_machine.glb', size: [0.92, 1.09, 0.53], count: 1 },
+  dressForm: { file: 'models/dress_form.glb', size: [0.39, 1.45, 0.45], count: 1 },
+  rockingHorse: { file: 'models/rocking_horse.glb', size: [0.95, 0.71, 0.27], count: 1 },
+  gramophone: { file: 'models/gramophone.glb', size: [0.42, 0.51, 0.39], count: 1 },
+  oilLamp: { file: 'models/oil_lamp.glb', size: [0.17, 0.43, 0.17], count: 1 },
+  wickerBasket: { file: 'models/wicker_basket.glb', size: [0.42, 0.28, 0.42], count: 1 },
+  bicycle: { file: 'models/bicycle.glb', size: [0.49, 1, 1.82], count: 1 },
   /** Az álarcos alak (3. fejezet): Marci bácsi csontváza és mozgása, saját készítésű álarccal, csuklyával és kabáttal. */
   masked: { file: 'models/masked.glb', size: [0.6, 1.8, 0.4], count: 1 },
   /** A polgármester hókotrója, a tolólappal együtt. A részei (`door`, `glass`, `lens`, `tail`, `cab`, `dash`) a tools/convert_plow.py-ból jönnek, a fényeit a `world/Plow.ts` adja. */

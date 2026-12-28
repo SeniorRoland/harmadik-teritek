@@ -1,7 +1,7 @@
 // A modellek igazítása tömörítés előtt: felesleges részek, formátum, irány. Az optimize-assets.mjs hívja.
 import { getBounds, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { metalRough, prune, simplifyPrimitive, unweld, weld } from '@gltf-transform/functions';
+import { flatten, join, metalRough, prune, simplifyPrimitive, unweld, weld } from '@gltf-transform/functions';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp'; // a @gltf-transform/cli hozza magával
 
@@ -15,12 +15,12 @@ function drop(doc, pattern) {
 /** Az összefüggő darabok háromszögei: a közös helyű csúcsok egy darabhoz tartoznak. */
 function pieces(position) {
   const parent = new Map(), key = (i) => position.getElement(i, []).map((v) => v.toFixed(4)).join();
-  const root = (k) => { while (parent.get(k) !== k) k = parent.get(k); return k; };
+  const root = (k) => { while (parent.get(k) !== k) { parent.set(k, parent.get(parent.get(k))); k = parent.get(k); } return k; };
   const corners = Array.from({ length: position.getCount() }, (_, i) => key(i));
   for (const k of corners) parent.set(k, k);
   for (let i = 0; i < corners.length; i += 3) for (const k of [1, 2]) parent.set(root(corners[i + k]), root(corners[i]));
   const out = new Map();
-  for (let i = 0; i < corners.length; i += 3) { const r = root(corners[i]); out.set(r, [...out.get(r) ?? [], i, i + 1, i + 2]); }
+  for (let i = 0; i < corners.length; i += 3) { const r = root(corners[i]); if (!out.has(r)) out.set(r, []); out.get(r).push(i, i + 1, i + 2); }
   return [...out.values()];
 }
 
@@ -32,7 +32,49 @@ async function paint(doc, svg, material = doc.getRoot().listMaterials()[0]) {
   map.setImage(await image.composite([{ input: over }]).png().toBuffer()).setMimeType('image/png');
 }
 
+/** A beszkennelt kerékpár két kereke: középpont (z, y), a kerék síkjának x helye a tengelynél és a dőlése. */
+const WHEELS = [[1.547, -1.597, 3.397, 0.145], [0.262, -1.609, 3.39, 0.115]];
+
 const STEPS = {
+  /** A szkennelt betonlap, a fű, a pedál alatti betontömb és a lebegő küllődarabok lekerülnek; a küllők helyére újak jönnek. */
+  'bicycle.glb': async (doc) => {
+    await doc.transform(flatten(), join(), unweld());
+    const meshes = doc.getRoot().listNodes().filter((n) => n.getMesh());
+    if (meshes.length !== 1 || meshes[0].getMesh().listPrimitives().length !== 1) throw new Error('Egyetlen hálót vártam.');
+    const [node] = meshes, [p] = node.getMesh().listPrimitives(), position = p.getAttribute('POSITION'), m = node.getWorldMatrix(), v = [];
+    const at = (i) => { position.getElement(i, v); return [0, 1, 2].map((k) => m[k] * v[0] + m[4 + k] * v[1] + m[8 + k] * v[2] + m[12 + k]); };
+    const tyre = ([x, y, z]) => y > -1.973 && WHEELS.some(([cz, cy, cx, tilt]) => Math.abs(Math.hypot(z - cz, y - cy) - 0.36) < 0.03 && Math.abs(x - cx - tilt * (y - cy)) < 0.036);
+    const keep = [];
+    for (const piece of pieces(position)) {
+      if (piece.length < 900) continue;
+      for (let i = 0; i < piece.length; i += 3) if ([0, 1, 2].every((k) => { const q = at(piece[i + k]); return q[1] > -1.848 || tyre(q); })) keep.push(piece[i], piece[i + 1], piece[i + 2]);
+    }
+    p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint32Array(keep)).setBuffer(doc.getRoot().listBuffers()[0]));
+    // Itt egyszerűsödik, mert a vékony küllőket az általános egyszerűsítés eltüntetné.
+    await doc.transform(weld());
+    await MeshoptSimplifier.ready;
+    simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: 0.06, error: 0.002 });
+    const material = p.getMaterial();
+    material.setExtension('KHR_materials_specular', null).setMetallicFactor(0).setRoughnessFactor(0.7);
+    const points = [], normals = [];
+    for (const [cz, cy, cx, tilt] of WHEELS) for (let s = 0; s < 36; s++) {
+      const a = (s / 36) * Math.PI * 2, b = a + (s % 4 < 2 ? 0.9 : -0.9), side = s % 2 ? 0.03 : -0.03;
+      const end = (angle, radius, off) => { const y = Math.sin(angle) * radius; return [cx + tilt * y + off, cy + y, cz + Math.cos(angle) * radius]; };
+      const from = end(b, 0.02, side), to = end(a, 0.338, 0), t = 0.0011;
+      const along = to.map((c, k) => c - from[k]), size = Math.hypot(...along), cross = ([a1, a2, a3], [b1, b2, b3]) => [a2 * b3 - a3 * b2, a3 * b1 - a1 * b3, a1 * b2 - a2 * b1];
+      const e = cross(along.map((c) => c / size), [1, 0, 0]), u = e.map((c) => c / Math.hypot(...e)), w = cross(along.map((c) => c / size), u);
+      const ring = [0, 1, 2].map((k) => { const g = (k / 3) * Math.PI * 2; return u.map((c, h) => c * Math.cos(g) + w[h] * Math.sin(g)); });
+      for (let k = 0; k < 3; k++) {
+        const [n, q] = [ring[k], ring[(k + 1) % 3]], put = (o, d) => { points.push(o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t); normals.push(...d); };
+        put(from, n); put(to, n); put(to, q); put(from, n); put(to, q); put(from, q);
+      }
+    }
+    const buffer = doc.getRoot().listBuffers()[0], accessor = (array) => doc.createAccessor().setType('VEC3').setArray(new Float32Array(array)).setBuffer(buffer);
+    const steel = doc.createMaterial('spokes').setBaseColorFactor([0.23, 0.22, 0.2, 1]).setMetallicFactor(0.6).setRoughnessFactor(0.55).setDoubleSided(true);
+    const spokes = doc.createPrimitive().setAttribute('POSITION', accessor(points)).setAttribute('NORMAL', accessor(normals)).setMaterial(steel);
+    doc.getRoot().listScenes()[0].addChild(doc.createNode('spokes').setMesh(doc.createMesh('spokes').addPrimitive(spokes)));
+    await doc.transform(weld());
+  },
   /** Előtte: tools/convert_plow.py. A feliratok és a rendszám lekerülnek, a piros festés közútkezelői narancs lesz. */
   'snow_plow.glb': async (doc) => {
     const red = [[0.817, 0.32, 0.066, 0.078], [0.803, 0.515, 0.078, 0.103], [0.327, 0.5, 0.042, 0.13], [0.438, 0.086, 0.013, 0.034], [0.26, 0.15, 0.015, 0.034]];

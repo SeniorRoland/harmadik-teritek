@@ -1,0 +1,163 @@
+import { describe, expect, it } from 'vitest';
+import { CHAPTER3 as C } from '../../src/config';
+import { parseSave } from '../../src/core/Save';
+import { StoryRunner } from '../../src/core/StoryRunner';
+import { TEXTS } from '../../src/story/chapter1/texts.hu';
+import { initialChapter2 } from '../../src/story/chapter2/machine';
+import { TEXTS2 } from '../../src/story/chapter2/texts.hu';
+import { BOX_CODE, DialLock } from '../../src/story/chapter3/box';
+import { clueLog3 } from '../../src/story/chapter3/clues';
+import { DIARY, RIBBON } from '../../src/story/chapter3/diary';
+import { initialChapter3, reduceChapter3, resumeChapter3 } from '../../src/story/chapter3/machine';
+import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
+import { CLUE3_IDS, type Clue3Id, type Story3Command, type Story3Event, type Story3State } from '../../src/story/chapter3/types';
+import { initialStory } from '../../src/story/StoryMachine';
+
+function runner(from: Story3State = initialChapter3()) {
+  const first = resumeChapter3(from), log: Story3Command[] = [...first.commands];
+  const r = {
+    state: first.state, log,
+    send(...events: Story3Event[]) { for (const e of events) { const x = reduceChapter3(r.state, e); r.state = x.state; log.push(...x.commands); } return r; },
+    find(...ids: Clue3Id[]) { return r.send(...ids.map((id) => ({ type: 'clue:found', id }) as const)); },
+    wait(s: number) { for (let i = 0; i < s * 10; i++) r.send({ type: 'tick', dt: 0.1 }); return r; },
+    said: () => log.flatMap((c) => (c.type === 'say' ? [c.textId] : [])),
+    saves: () => log.filter((c) => c.type === 'save').length,
+  };
+  return r;
+}
+const attic = () => runner().send({ type: 'ladder:pulled' }, { type: 'attic:entered' });
+const opened = () => attic().find('girlPhoto').send({ type: 'box:seen' }, { type: 'box:opened' });
+
+describe('3. fejezet: lépések', () => {
+  it('a 2. fejezet nyomaival és beszélgetéseivel indul, a menüből a kötelező nyomokkal, jelzők nélkül', () => {
+    const before = { ...initialChapter2(), clues: ['table', 'cup'] as const, asked: ['m.when'], playSeconds: 900 };
+    expect(initialChapter3({ ...before, clues: [...before.clues] })).toMatchObject({ clues: ['table', 'cup'], asked: ['m.when'], playSeconds: 900, flags: {} });
+    const fresh = initialChapter3();
+    expect(fresh.clues).toEqual(['table', 'photo', 'backDoor', 'familyPhoto', 'phoneCall', 'woodshed', 'well', 'heard', 'papers']);
+    expect(fresh.flags).toEqual({});
+  });
+  it('Dani bezárja az ajtót, és a papírokat keresi; betöltés után nem mondja el újra', () => {
+    const r = runner().wait(C.startLine + 1);
+    expect(r.said()).toEqual(['papers.start', 'papers.think']);
+    expect(runner(r.state).wait(5).said()).toEqual([]);
+  });
+  it('a padláson a telefon lámpája jelzőt kap, és csak egyszer szól az első mondat', () => {
+    const r = attic();
+    expect(r.state).toMatchObject({ beat: 'attic', flags: { ladder: true, phone: true } });
+    r.send({ type: 'attic:entered' });
+    expect(r.said()).toEqual(['attic.first']);
+  });
+  it('a kislány képe a padlás előtt is megfordítható', () => {
+    const r = runner().find('girlPhoto');
+    expect(r.state.clues.at(-1)).toBe('girlPhoto');
+    expect(r.state.beat).toBe('papers');
+  });
+  it('a doboz a kép nélkül is kinyílik, ha valaki kitalálja a számokat', () => expect(attic().send({ type: 'box:opened' }).state.beat).toBe('diary'));
+  it('a zárról egyszer beszél', () => expect(attic().send({ type: 'box:seen' }, { type: 'box:seen' }).said()).toEqual(['attic.first', 'box.locked']));
+  it('minden lépésváltás és minden nyom ment', () => {
+    const r = attic(), before = r.saves();
+    r.find('girlPhoto', 'girlPhoto', 'helmet').send({ type: 'box:opened' });
+    expect(r.saves()).toBe(before + 3);
+  });
+  it('elakadásnál a lépés szerinti súgó szól', () => {
+    expect(runner().wait(C.hintSay + 1).said()).toContain('hint.attic');
+    expect(attic().wait(C.hintSay + 1).said()).toContain('hint.box');
+    expect(opened().wait(C.hintSay + 1).said()).toContain('hint.diary');
+  });
+});
+
+describe('3. fejezet: a látogató', () => {
+  it('nem jön, amíg az utolsó lapot nem olvasták el', () => {
+    expect(opened().wait(300).state.beat).toBe('diary');
+    expect(opened().find('diary').wait(300).state.beat).toBe('diary');
+  });
+  it('az utolsó lap után 12 másodperccel jön', () => {
+    const r = opened().find('diary', 'confession').wait(C.intruderAfter - 1);
+    expect(r.state.beat).toBe('diary');
+    expect(r.wait(2).state.beat).toBe('intruder');
+  });
+  it('akkor is jön, ha az idei lapokat átlapozta', () => {
+    expect(opened().find('confession').wait(C.intruderAfter + 1).state.beat).toBe('intruder');
+  });
+  it('nyitott napló mellett nem jön, a bezárása után is hagy időt', () => {
+    const r = opened().send({ type: 'ui:blocking', on: true }).find('diary', 'confession').wait(60);
+    expect(r.state.beat).toBe('diary');
+    r.send({ type: 'ui:blocking', on: false }).wait(C.intruderAfter - 1);
+    expect(r.state.beat).toBe('diary');
+  });
+});
+
+describe('számzár', () => {
+  const orders = [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [3, 0, 5, 1, 4, 2]];
+  it.each(orders.map((o) => [o]))('bármilyen sorrendben csak a helyes számokra nyílik: %j', (order) => {
+    const lock = new DialLock([5, 5, 5, 5, 5, 5]);
+    for (const i of order) {
+      while (lock.selected !== i) lock.move(Math.sign(i - lock.selected));
+      while (lock.digits[i] !== BOX_CODE[i]) { expect(lock.open).toBe(false); lock.turn(1); }
+    }
+    expect(lock.digits).toEqual(BOX_CODE);
+    expect(lock.open).toBe(true);
+  });
+  it('a két szélen megáll, körbefordul, és nyitva már nem mozdul', () => {
+    const lock = new DialLock([8, 8, 0, 3, 1, 0]);
+    expect(lock.move(-1)).toBe(false);
+    for (let i = 0; i < 5; i++) expect(lock.move(1)).toBe(true);
+    expect(lock.move(1)).toBe(false);
+    expect(lock.turn(-1)).toBe(true);
+    expect(lock).toMatchObject({ open: true, digits: [8, 8, 0, 3, 1, 9] });
+    expect(lock.turn(1)).toBe(false);
+  });
+});
+
+describe('a kopogásnapló', () => {
+  const entries = DIARY.flatMap((s) => [...s.left, ...s.right]);
+  it('39 karácsony, évente egy, az írás egyre bizonytalanabb', () => {
+    const years = entries.filter((e) => /^\d{4}$/.test(e.date));
+    expect(years.map((e) => Number(e.date))).toEqual(Array.from({ length: 39 }, (_, i) => 1987 + i));
+    expect(years.every((e) => TEXTS3[e.textId!]!.endsWith('Csend.'))).toBe(true);
+    for (let i = 1; i < years.length; i++) expect(years[i]!.shake).toBeGreaterThan(years[i - 1]!.shake);
+  });
+  it('a szalagnál, októbernél nyílik, és onnan egyet lapozva jön az utolsó lap', () => {
+    expect(DIARY[RIBBON]!.left[0]!.date).toBe('2026. X. 19.');
+    expect(DIARY[RIBBON]!.clue).toBe('diary');
+    expect(RIBBON).toBe(DIARY.length - 2);
+    expect(DIARY.at(-1)!.clue).toBe('confession');
+  });
+  it('a mai bejegyzés csak a dátum', () => {
+    const today = entries.filter((e) => e.date === '2026. XII. 24.');
+    expect(today).toHaveLength(1);
+    expect(today[0]!.textId).toBeUndefined();
+  });
+  it('Dani a róla szóló bejegyzésnél szól közbe', () => expect(DIARY.find((s) => s.remark === 'dani')!.right.some((e) => e.date === '2023') || DIARY.find((s) => s.remark === 'dani')!.left.some((e) => e.date === '2023')).toBe(true));
+});
+
+describe('3. fejezet: napló, szövegek, mentés', () => {
+  it('minden nyomnak van mondata és feljegyzése, és minden hivatkozott szöveg létezik', () => {
+    for (const id of CLUE3_IDS) for (const kind of ['say', 'note']) expect(TEXTS3[`clue.${id}.${kind}`], `${id}.${kind}`).toBeTruthy();
+    const log = clueLog3({ ...opened().find('diary', 'confession', 'helmet', 'envelope').state, idleSeconds: 999 });
+    for (const id of [...log.notes, ...log.questions]) expect(TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id], id).toBeTruthy();
+    for (const s of DIARY) for (const e of [...s.left, ...s.right]) if (e.textId) expect(TEXTS3[e.textId], e.textId).toBeTruthy();
+  });
+  it('az új kérdések a nyomukkal nyílnak, a súgó a naplóban is ott van', () => {
+    expect(clueLog3(runner().state).questions).toContain('question.whoKnocked');
+    const { questions } = clueLog3(opened().find('diary').state);
+    expect(questions).toEqual(expect.arrayContaining(['question.annuska', 'question.whoKnocks']));
+    expect(questions).not.toContain('question.whoKnocked');
+    expect(clueLog3({ ...attic().state, idleSeconds: C.hintNotebook }).hint).toBe('hint.box');
+  });
+  const world = { player: { x: 6, y: 0, z: 7, yaw: 0, pitch: 0 }, openDoors: [], savedAt: 'x' };
+  it('a 3. fejezet állása visszajön, és a két régi mentésforma is', () => {
+    const third = { version: 3, chapter: 3, story: { ...opened().state }, ...world };
+    for (const save of [third, { version: 2, chapter: 2, story: initialChapter2(), ...world }, { version: 1, chapter: 1, story: initialStory(), ...world }])
+      expect(parseSave(JSON.stringify(save))).toEqual(JSON.parse(JSON.stringify(save)));
+    for (const wrong of [{ version: 2 }, { chapter: 2 }, { story: { ...third.story, beat: 'lamp' } }, { story: { ...third.story, clues: ['nincs'] } }, { story: { ...third.story, asked: ['nincs'] } }])
+      expect(parseSave(JSON.stringify({ ...third, ...wrong }))).toBeNull();
+  });
+  it('a történetfuttató a 3. fejezetet is viszi', () => {
+    const said: string[] = [], story = new StoryRunner({ say: (id) => said.push(id), save() {}, effect() {}, setRadio() {}, hintSound() {} });
+    story.start(initialChapter3());
+    story.send({ type: 'attic:entered' });
+    expect(story.state.beat).toBe('attic');
+    expect(said).toEqual(['attic.first']);
+  });
+});

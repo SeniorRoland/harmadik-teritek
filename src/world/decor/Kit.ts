@@ -26,7 +26,8 @@ export class Kit {
   private readonly parts = new Map<KitKind, BufferGeometry[]>();
   readonly rnd: () => number;
 
-  constructor(seed: number) { this.rnd = seeded(seed); }
+  /** Szám: saját véletlen; másik készlet: azéval közös, így annak a sorrendje sem változik. */
+  constructor(seed: number | Kit) { this.rnd = typeof seed === 'number' ? seeded(seed) : seed.rnd; }
 
   /** Innentől minden ide kerül: a helyi +Z a falból kifelé, az X a fal mentén. */
   at({ x, y = 0, z, yaw }: Spot): this {

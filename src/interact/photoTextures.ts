@@ -1,6 +1,8 @@
-import { CanvasTexture, MeshStandardMaterial, SRGBColorSpace } from 'three';
-import { SMALL_PROPS } from '../config';
+import { CanvasTexture, type Material, MeshStandardMaterial, SRGBColorSpace, type Texture } from 'three';
+import { ART, SMALL_PROPS } from '../config';
 import { TEXTS } from '../story/chapter1/texts.hu';
+import { TEXTS3 } from '../story/chapter3/texts.hu';
+import { handwriting } from '../world/LockBox';
 import type { InspectMaterials } from './Inspector';
 
 const PIXELS = 1024;
@@ -45,6 +47,28 @@ export function createInspectMaterials(): InspectMaterials {
       const lines = (TEXTS['clue.photo.back'] ?? '').split(/(?<=\d\.) (?=\D+$)/);
       lines.forEach((line, i) => g.fillText(line, w * 0.1, h * (0.42 + i * 0.22), w * 0.8));
     }),
+    // Üveg nélküli keret; a képet a `paintGirl` teszi bele, amikor a falon lévő elkészült.
+    girlFront: paint(SMALL_PROPS.girlPhoto, (g, w, h) => { rect(g, '#8a6a48', 0, 0, w, h); }),
+    // A keret hátlapja: kartonlap, rajta papír, két szög tartja.
+    girlBack: paint(SMALL_PROPS.girlPhoto, (g, w, h) => {
+      rect(g, '#6b4f35', 0, 0, w, h);
+      rect(g, '#a58d68', w * 0.07, h * 0.05, w * 0.86, h * 0.9);
+      rect(g, '#d3c7a8', w * 0.12, h * 0.3, w * 0.76, h * 0.36);
+      for (const x of [0.2, 0.8]) for (const y of [0.1, 0.9]) { g.fillStyle = '#4b4338'; g.beginPath(); g.arc(w * x, h * y, w * 0.014, 0, Math.PI * 2); g.fill(); }
+      handwriting(g, TEXTS3['photo.girl']!.split('\n'), w * 0.17, h * 0.45, w * 0.082, w * 0.68);
+    }),
     edge: new MeshStandardMaterial({ color: 0x5a4d40, roughness: 0.8 }),
   };
+}
+
+/** A falon lévő kép kerül a kézbe vett keretbe is. */
+export function paintGirl(front: Material, art: Texture): void {
+  const { map } = front as MeshStandardMaterial;
+  if (!map) return;
+  const canvas = map.image as HTMLCanvasElement, g = canvas.getContext('2d')!, [x, y, w, h] = ART.girl, { width: W, height: H } = canvas, m = W * 0.075;
+  g.fillStyle = '#8a6a48'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#5d4229'; g.fillRect(m * 0.8, m * 0.8, W - m * 1.6, H - m * 1.6);
+  g.fillStyle = '#d8d0bc'; g.fillRect(m, m, W - 2 * m, H - 2 * m);
+  g.drawImage(art.image as HTMLCanvasElement, x, y, w, h, m * 1.9, m * 1.9, W - m * 3.8, H - m * 3.8);
+  map.needsUpdate = true;
 }
