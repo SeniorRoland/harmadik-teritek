@@ -48,7 +48,7 @@ Ez a teljes igazság. A játékos csak darabokban és rossz sorrendben ismeri me
 
 ### 2026: mi borította fel a csendet
 
-- **Október:** Ottó meghal. Pált többé semmi nem köti. A kutatótárón át bejár Antal pincéjébe, és éjszakánként kopog a falon. Antal azt hiszi, Imre az.
+- **Október:** Ottó meghal. Pált többé semmi nem köti. A kutatótárón át bejár Antal pincéjébe, és éjszakánként a táróból kopog a csövön. Antal azt hiszi, Imre az.
 - **November:** Gábor megtalálja apja széfjében a papírokat. Cége december 27-én kezdené elárasztani a bányát, és ezzel minden bizonyíték víz alá kerülne.
 - **December közepe:** Antal eldönti, hogy idén mindent elmond Daninak. Az üzenetet napokig halogatja, végül szenteste délután küldi el.
 
@@ -102,14 +102,15 @@ Már a falu utcáján jár, amikor a kapunál meglátja az egyetlen, befelé tar
 
 ### 3. A kopogó ház (19:45)
 
-- Dani bezárja a bejárati ajtót, és Antal papírjait kezdi keresni. A fényt a telefonja lámpája adja.
+- Dani bezárja a bejárati ajtót, és Antal papírjait kezdi keresni. Előbb a földszinten néz körül: Gábor harmadik levelét találja, rajta Antal válaszával („Nem.”), egy novemberi hallásvizsgálatot ép eredménnyel, és egy naptárat, amelyben október közepétől három kis vonás áll a napok mellett. A padláson a fényt a telefonja lámpája adja.
 - A padláson van Antal zárt doboza. A kód az a nap, amikor Antalék hazavitték Annát: **1988. március 19.** Anna gyerekkori képének hátulja adja meg: „Annuska hazajött.”
 - A dobozban van a **kopogásnapló**. 1987-től 2025-ig 39 karácsony, mindegyik mellett ugyanaz a szó: „Csend.” A negyvenedik az idei: ott a dátum, mellette semmi. Október óta viszont: „Ma megint kopogott. Hárommal kezdi, mint akkor.” Az utolsó lapon Antal vallomása áll az 1986-os estéről.
 - Ugyanitt van egy lezárt boríték: „Annának, csak neki.” Ez az örökbefogadási irat. Dani nem bontja fel, a játékos legfeljebb sejti, mi van benne.
 - Olvasás közben lent kulcs fordul a pinceajtóban. A lámpás alak bejut a házba. Régi mentőálarcot visel, hallani a szelepes légzését, és egyenes háttal jár: Marci bácsi görnyedése is a szerepéhez tartozott. A padlás deszkái között látszik, ahogy a fénye végigvonul a szobákon.
-- A játékosnak bújnia kell. Az alak nem támad, hanem lekapcsolja a villanyokat, **becsukja az ajtókat**, és a kijárat felé tereli Danit. Ha utoléri, kiteszi a hóba, aztán visszanyitja a zárat. Közben felállítja a feldőlt széket, és Antal helyére tolja. A csizmájáról fekete szénpor marad a padlón, a pinceajtótól végig a házon.
-- Az alak a pincén át távozik, és nyitva hagyja az addig zárt pinceajtót. A lépcső a ház mögötti alacsony, falazott pincelejáróban vezet le. Lent egy régi cső megy a hegybe, és friss sárnyom vezet a befőttespolchoz: Antal a saját lábán ment le, valakivel. A nyom elmosódott, ezért nem mérhető. A polc mögött kibontott téglafal és sötét táró.
-- A táróban vasrács zárja el az utat. A kulcsa a rajta lévő tábla szerint az akna lámpakamrájában van.
+- A játékosnak bújnia kell. Az alak nem támad, hanem lekapcsolja a villanyokat, **becsukja az ajtókat**, és a kijárat felé tereli Danit. Ha utoléri, kiteszi a hóba, aztán visszanyitja a zárat. Közben felállítja a feldőlt széket, és Antal helyére tolja, hosszan áll Anna gyerekkori képe előtt, és kitárja a bejáratot. A csizmájáról fekete szénpor marad a padlón, a pinceajtótól végig a házon.
+- Az alak a pincén át távozik, és nyitva hagyja az addig zárt pinceajtót. A lépcső a ház mögötti alacsony, falazott pincelejáróban vezet le. Lent egy régi cső megy a hegybe, és friss sárnyom vezet a befőttespolchoz: Antal a saját lábán ment le, valakivel. A nyom elmosódott, ezért nem mérhető. A cső mellett Antal hallgatózóhelye: sámli, pokróc, és harmincnyolc krétavonás, az 1988 óta itt töltött karácsonyok. A polc mögött kibontott téglafal és sötét táró.
+- A táró egyik fülkéjében az alak szokott megpihenni: karbidos doboz, egy kendőben bejglimorzsa, és a csövön friss ütésnyomok. Október óta innen kopogott Antalnak.
+- Beljebb vasrács zárja el az utat. A kulcsa a rajta lévő tábla szerint az akna lámpakamrájában van.
 - Dani gyaníthatja, hogy Marci bácsi az alak, de bizonyítani nem tudja.
 - **Fejezetzárás:** a rács túloldalán ott hever Antal szemüvege. Dani beszól a sötétbe, és három koppanás felel, közelebbről, mint eddig bármikor.
 

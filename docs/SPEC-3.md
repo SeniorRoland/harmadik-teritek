@@ -469,3 +469,159 @@ Ezeket te töltöd le. A pontos fájllistát a mérföldkő elején adom meg, fo
 | 3 | Mi történik, ha az alak utoléri Danit? | Kiteszi a ház elé, a fejezet megy tovább |
 | 4 | Kiderül-e az örökbefogadás? | Nem. Lezárt boríték, a játékos legfeljebb sejti |
 | 5 | Mennyire gyanús Marci bácsi? | Gyanítható, de nem bizonyítható |
+---
+
+## 14. Bővítés: hosszabb fejezet
+
+Állapot: **jóváhagyva** · 2026-12-28, a szövegekkel együtt. Kód még nincs belőle. Ahol eltér a fenti fejezetektől, ez a rész az irányadó.
+
+**Cél:** az alapos végigjátszás automatával mérve 10,5 percről legalább 15 percre nőjön. Aki csak a kötelezőt teszi, annak kb. 10–11 perc. A látogatás (8.2–8.4) hossza nem változik.
+
+| # | Bővítés | Lépés | Becsült idő | Kötelező |
+| --- | --- | --- | --- | --- |
+| 1 | Papírok keresése | `papers` | +2,5 perc | három leletből kettő |
+| 2 | Az álarcos útja | `open` | +1,5 perc | – |
+| 3 | Papa hallgatózóhelye | `cellar` | +1 perc | – (a cső nyoma igen, mint eddig) |
+| 4 | Oldalfülke | `tunnel` | +2 perc | – |
+
+### 14.1 Papírok keresése
+
+Dani kimondja, hogy ő akarja előbb látni a papírokat, de a padlás még nem jut eszébe. Három helyen kereshet, bármilyen sorrendben:
+
+| Id | Hol | Mit lát a játékos | Mit jelent |
+| --- | --- | --- | --- |
+| `letter` | Nappali, a komód (4,7; 3,6) | Gábor harmadik levele Papának, rajta Papa kézírásával: „Nem.” | Gábornak a papírok sürgősek, és Papa háromszor utasította el |
+| `hearing` | Háló, Papa éjjeliszekrénye (10,5; 4,3) | Novemberi hallásvizsgálat, ép eredménnyel | Papa nem képzelődött |
+| `calendar` | Konyha, falinaptár | Októbertől három kis ceruzavonás a napok mellett, a 24.-nél: „Dani?” | Csak a napló után kap értelmet: az éjszakai kopogások |
+
+- A levél és a lelet kézbe vehető, mint a boríték. A naptárat a falon lehet megnézni.
+- Két lelet után, amikor Dani épp nem beszél, elhangzik a padlásról szóló mondat, és a feljáró lehúzható.
+- Aki előbb nyúl a zsinórhoz, annak Dani megmondja, mit tegyen (`papers.notYet`). A zsinór tehát sosem hat hibásnak.
+- A kimaradt lelet később is megtalálható, a látogatás alatt nem.
+- Mellékhaszon: a játékos bejárja a nappalit, a hálót és a konyhát, mielőtt bujkálnia kellene bennük.
+
+### 14.2 Az álarcos útja
+
+Az `open` lépéstől a szénporos nyomok három helyen árulják el, mit csinált az alak:
+
+| Id | Hol | Mit jelent |
+| --- | --- | --- |
+| `chairUp` | Papa széke (megvan) | Tudja, hol ül Papa |
+| `coalGirl` | Háló, a nyomok a kislány képe előtt | Sokáig állt a kép előtt |
+| `coalFront` | Előszoba, a nyomok a bejáratnál | Kitárta az ajtót: Danit akarta kiküldeni |
+
+- Mindhárom után Dani összefoglalja, mit gondol, és a naplóba új kérdés kerül.
+- Ha az alak körútja félbeszakadt, a hiányzó nyomok akkor kerülnek a helyükre, amikor Dani nem látja. A szék ugyanígy működik.
+- A pinceajtó közben végig nyitva áll, tehát aki nem akar nyomozni, rögtön lemehet.
+
+### 14.3 Papa hallgatózóhelye
+
+A pincei cső alatt sámli áll, rajta összehajtott pokróc. A falon **harmincnyolc krétavonás**: az 1988 és 2025 közti karácsonyok. (1987-ben Papa még a gátnál ült, a napló szerint a ház csak 1988-tól az övék.)
+
+- `stool`: a sámli és a vonások megnézhetők.
+- A cső megnézése után a cső új művelete: **Hallgatózik**. A kép 8 mp-re a csőhöz hajol, minden más hang elhalkul. Csak mély, távoli zúgás hallatszik. Koppanás nincs: az első a zárójelenetben szól.
+- Bármikor félbehagyható, és többször is megtehető. A `pipe.listen` második mondata csak akkor hangzik el, ha Dani már látta a vonásokat.
+
+### 14.4 Oldalfülke a táróban
+
+A táró nyugati falában, a kibontott faltól kb. 7,6 m-re, két ácsolat között 1,3 m széles, 1,5 m mély kivájt fülke nyílik, a víz kezdete előtt. Valaki itt szokott megpihenni.
+
+| Id | Mit lát a játékos | Mit jelent |
+| --- | --- | --- |
+| `carbideTin` | Karbidos doboz, mellette frissen kiöntött mész | Az alak lámpája karbiddal ég, akárcsak Marci bácsié |
+| `crumbs` | Kockás kendő, benne bejglimorzsa | A bejgli, amely sosem ért el Papához |
+| `dents` | A fülkével szemben a csövön friss, fényes ütésnyomok | Október óta innen kopogtak Papának |
+
+- **Bizonyíték továbbra sincs.** Dani csak kérdez, nevet nem mond ki biztosra.
+- Ha a játékos a 2. fejezetben megtalálta a `carbide`, illetve a `bejgli` nyomot, Dani hosszabb mondatot mond. Enélkül az általános változat szól.
+- A `dents` nem oldja meg a rejtélyt, hanem fordít rajta: Papának innen kopogtak, a záró három koppanás viszont a rácson túlról jön.
+- A `STORY.md` ehhez igazodik: októbertől a táróból, a csövön kopogtak.
+
+### 14.5 Új szövegek
+
+**Átrendezés:** a `papers.think` két bekezdése kettéválik, a szavai nem változnak. Az első a fejezet elején hangzik el, a második („Amit Papa fontosnak tartott…”) `papers.attic` néven, két lelet után.
+
+**Keresés**
+
+| Id | Szöveg |
+| --- | --- |
+| `papers.search` | Idelent kezdem. A komódban, az éjjeliszekrényében és a konyhában szokta tartani a hivatalos dolgait. |
+| `papers.notYet` | Előbb idelent nézek körül, hátha nem is kell felmásznom érte. |
+| `letter.text` | Tisztelt Antal bácsi!\nHarmadszor kérem, hogy a Borbála-akna Önnél lévő iratait és térképeit adja át az önkormányzatnak. A bányát december 27-én elárasztjuk, utána ezek a papírok már senkinek sem kellenek.\nTisztelettel: Rácz Gábor polgármester\n2026. december 10. |
+| `letter.reply` | Nem. |
+| `clue.letter.say` | Ez Gábor harmadik levele, és Papa ennyit írt rá: „Nem.”\nHa utána már senkinek sem kellenek ezek a papírok, akkor neki miért ennyire sürgős? |
+| `clue.letter.note` | Gábor három levélben is elkérte Papától a bánya iratait. Papa a harmadikra csak annyit írt: „Nem.” December 27-én elárasztják a bányát. |
+| `hearing.text` | Hallásvizsgálat · 2026. november 9.\nKeresztes Antal, 80 éves\nHallása korához képest kiváló. Fülzúgásra utaló jel nincs. |
+| `clue.hearing.say` | Papa novemberben megvizsgáltatta a fülét, és semmi baja nem volt.\nNyolcvanévesen csak az megy el ilyen vizsgálatra, aki hall valamit, és nem hisz magának. |
+| `clue.hearing.note` | Papa novemberben hallásvizsgálaton járt. Kiválóan hall, tehát nem képzelődik. |
+| `clue.calendar.say` | Október közepétől három apró vonás van a napok mellett, novembertől már minden napnál.\nA mai naphoz pedig azt írta: „Dani?” Kérdőjellel. |
+| `clue.calendar.note` | Papa a konyhai naptárban október közepétől három kis vonással jelölt meg napokat. Nem tudom, mit számolt. |
+| `calendar.after` | Három vonás, három koppanás. Papa minden éjszakát feljegyzett, amikor kopogtak neki. |
+
+A `calendar.after` akkor szól a `clue.calendar.say` helyett, ha a napló már megvolt. A naplóban ilyenkor a jegyzet második mondata helyén is ez áll.
+
+**Az álarcos útja**
+
+| Id | Szöveg |
+| --- | --- |
+| `clue.coalGirl.say` | Itt megállt, és sokáig állhatott egy helyben, mert vastagon lepereg a por.\nAnyu képét nézte. Miért érdekli őt egy kislány fényképe? |
+| `clue.coalGirl.note` | Az álarcos hosszan állt anyu gyerekkori képe előtt. Nem vitte el, és nem is nyúlt hozzá. |
+| `clue.coalFront.say` | Idáig jött, kitárta a bejáratot, aztán megfordult.\nNem menekült, hanem nekem mutatta meg, merre menjek. |
+| `clue.coalFront.note` | Az álarcos kinyitotta a bejáratot, de nem ment ki rajta. Azt akarta, hogy én menjek el. |
+| `route.conclude` | Egyetlen fiókot sem húzott ki, és semmit nem vitt el. Úgy járt itt, mint aki ismeri a házat.\nNem keresett semmit. Engem akart kiküldeni innen. |
+| `question.whyOut` | Miért akar az álarcos mindenáron kiküldeni a házból? |
+
+**Pince**
+
+| Id | Szöveg |
+| --- | --- |
+| `action.listen` | Hallgatózik |
+| `clue.stool.say` | Papa itt ült, a cső mellett, a hidegben. Harmincnyolc krétavonás van a falon.\nMinden karácsonykor lejött ide, amíg mi odafent azt hittük, hogy már alszik. |
+| `clue.stool.note` | A pincében, a cső mellett van Papa hallgatózóhelye. Harmincnyolc krétavonás jelzi a falon a karácsonyokat, amelyeket itt töltött. |
+| `pipe.listen` | Semmi. Csak a hegy zúg benne, nagyon mélyen.\nEzt hallgatta Papa harmincnyolc karácsonyon át. |
+
+**Táró**
+
+| Id | Szöveg |
+| --- | --- |
+| `niche.see` | Itt valaki kényelembe helyezte magát. Nem először jár erre. |
+| `clue.carbideTin.say` | Karbid van a dobozban, és a kiöntött mész mellette még nedves. Ma este töltötték újra a lámpát. |
+| `carbideTin.marci` | Ugyanaz a szag, mint Marci bácsi kabátján. Persze az ő lámpája nem az egyetlen a faluban… vagy mégis? |
+| `clue.carbideTin.note` | A táró fülkéjében karbidos doboz áll, mellette friss mész. Az álarcos itt tölti újra a lámpáját. |
+| `clue.crumbs.say` | Kockás kendő, tele morzsával. Mákos bejgli volt benne, és nem is olyan régen. |
+| `crumbs.marci` | Marci bácsi azt mondta, bejglit hozott Papának. A konyhában egy morzsát sem találtam belőle, itt viszont igen. |
+| `clue.crumbs.note` | A táró fülkéjében egy kendőben bejglimorzsa van. Valaki itt evett, mostanában. |
+| `clue.dents.say` | A csövet itt ütötték meg, újra meg újra, a fém még fényes a nyomában.\nInnen kopogtak Papának, éjszakáról éjszakára. |
+| `clue.dents.note` | A táróban friss ütésnyomok vannak a csövön. Október óta innen kopoghatott valaki Papának. |
+
+**Súgó**
+
+| Id | Szöveg |
+| --- | --- |
+| `hint.papers` | Papa a hivatalos dolgait a komódban, az éjjeliszekrényében és a konyhában tartotta. Ott kell körülnéznem. |
+| `hint.forward` | Ez a táró vezet valahová. Végig kell mennem rajta, és a végén jól körül kell néznem. |
+
+A `hint.papers` két leletig szól, utána a meglévő `hint.attic`. A `hint.forward` a `tunnel` lépésé, amelyhez eddig nem volt súgó. A `…marci` mondatok a hozzájuk tartozó `say` után hangzanak el.
+
+### 14.6 Technikai terv
+
+- **Új modell nem kell.** A levél, a lelet, a naptár, a sámli, a pokróc, a doboz és a kendő saját geometria és rajzolt textúra. A komód és az éjjeliszekrény a helyén marad, a fiókjuk nem mozog: a papír a tetejükön, a holmik alól kilógva fekszik.
+- **Lépések:** nem jön új lépés, csak új nyomok. A meglévő mentések érvényesek: aki már a padláson járt, annál a keresés nem kötelező.
+- **Fülke:** a táró falhálója, ütközése és `roomAt` területe bővül. A pince fénytérképét újra kell számolni (`256 cellar`).
+- **Hang:** egy új saját hang, a cső zúgása (`pipe_hum`).
+- **Keret:** a táró most 98–117 hívás, a fülke bőven belefér. A nappali és a konyha a látogatás alatt már most túllépi a keretet, ezért az ottani új tárgyak összevonva, legfeljebb egy-egy hívással készülnek.
+
+### 14.7 Mérföldkövek
+
+| Mérföldkő | Tartalom | Kész, ha |
+| --- | --- | --- |
+| **M18** A házban | 14.1, 14.2, `hint.papers` | A keresés és az útvonal végigjátszható, a régi mentések betöltődnek |
+| **M19** A föld alatt | 14.3, 14.4, `hint.forward` | Az alapos automata végigjátszás legalább 15 perc, a kötelező nem akad el |
+
+**Tesztek**
+
+- Két lelet előtt a létra nem húzható le, bármelyik kettő után igen.
+- A `coalGirl` és a `coalFront` akkor is elérhető, ha az alak körútja kiutasítással ért véget.
+- Hallgatózás közben és után nem szól koppanás a zárójelenetig.
+- A `…marci` mondatok csak a 2. fejezet megfelelő nyomával hangzanak el.
+- 5 perc véletlen rohanás a fülkével együtt sem jut ki és nem akad el.
