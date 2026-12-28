@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
 import { CAR_LIGHT, STREET_LIGHT_GLSL } from './streetLight';
-import { GROUND, HOUSE, ROOF, SNOWFALL } from '../config';
+import { CELLAR, GROUND, HOUSE, ROOF, SNOWFALL } from '../config';
 
 /** Hóesés a kamera körüli dobozban. A mozgást a videókártya számolja, a házban nem látszik. */
 export class Snowfall {
@@ -32,6 +32,8 @@ export class Snowfall {
           p.z += cos(time * (0.5 + seed) + seed * 70.0) * ${drift.toFixed(3)};
           vec3 world = eye + mod(p - eye, ${box.toFixed(1)}) - ${(box / 2).toFixed(1)};
           bool inside = all(greaterThan(world, houseMin)) && all(lessThan(world, houseMax));
+          // A pincelejáró is ház: a teteje alatt nem esik.
+          inside = inside || (world.x > ${CELLAR.hut.x0.toFixed(2)} && world.x < ${CELLAR.hut.x1.toFixed(2)} && world.z > ${CELLAR.hut.z0.toFixed(2)} && world.z < 0.0 && world.y < ${CELLAR.hut.low.toFixed(2)} + (world.z - ${CELLAR.hut.z0.toFixed(2)}) * ${((CELLAR.hut.high - CELLAR.hut.low) / -CELLAR.hut.z0).toFixed(4)});
           // Az autó utasterében sem esik: a doboz a saját terében egység méretű.
           vec3 seat = abs((cabin * vec4(world, 1.0)).xyz);
           inside = inside || (cabin[3][3] > 0.5 && max(seat.x, max(seat.y, seat.z)) < 1.0);

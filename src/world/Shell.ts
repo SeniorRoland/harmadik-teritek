@@ -1,6 +1,6 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, type MeshStandardMaterial, type Side } from 'three';
 import { ATTIC, AUDIO, BATH_TILES, HOUSE, LIGHTMAP, ROOMS } from '../config';
-import { type Box, houseLayout, roomInterior } from './layout';
+import { type Box, cellarDoorway, houseLayout, roomInterior } from './layout';
 import { packCharts } from './lightmapUv';
 import type { Surfaces } from './surfaces';
 
@@ -70,7 +70,9 @@ function floorBoxes(tiled: boolean): Box[] {
 
 /** A padlásfeljáró nyílása a mennyezetben. A lap a fénytérképen egyben marad, így a nyílástól a sütött kép nem változik. */
 const HOLE: Box = { ...ATTIC.hatch, y0: HOUSE.ceiling, y1: ATTIC.rise };
-const pierced = (f: Face): Face[] => (f.normal[1] === -1 ? cut(f, HOLE).rest : [f]);
+const DOORWAY = cellarDoorway();
+/** A pinceajtó mögött a vastag fal két lapja nyílik ki. */
+const pierced = (f: Face): Face[] => (f.normal[1] === -1 ? cut(f, HOLE).rest : f.normal[2] !== 0 ? cut(f, DOORWAY).rest : [f]);
 /** A pont távolsága a lap első sarkától az egyik éle mentén. */
 const along = (p: readonly number[], f: Face, to: 1 | 3): number => {
   const a = f.corners[0]!, b = f.corners[to]!, length = f.size[to === 1 ? 0 : 1];

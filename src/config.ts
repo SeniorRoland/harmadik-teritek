@@ -467,13 +467,13 @@ export const FOG = {
 } as const;
 
 /** Hány méter fér egy felületi textúrára. */
-export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, walltile: 1.2, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8, timber: 1.2, planks: 2, linen: 0.7, iron: 0.4, card: 0.6, leather: 0.4 } as const;
+export const SURFACES = { floor: 2, plaster: 2.5, tile: 1.6, walltile: 1.2, snow: 3, wood: 1, brick: 1, rug: 1, bark: 0.8, timber: 1.2, planks: 2, linen: 0.7, iron: 0.4, card: 0.6, leather: 0.4, rock: 1.6, mud: 1.6 } as const;
 
 /** Beégetett fény (tools/bake_lightmaps.py). A `range` a képen tárolható legnagyobb érték. */
 export const LIGHTMAP = {
   size: 2048, padding: 4, range: 2, groundMargin: 3,
   /** Alapréteg (hold, ég, tűz) és lámpánként egy: `textures/lightmap_<név>_<réteg>.webp`. Az udvarra csak az ablakos szobák világítanak ki. */
-  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry', 'bath'], ground: ['base', 'living', 'bedroom'], attic: ['base'] },
+  layers: { house: ['base', 'living', 'kitchen', 'hall', 'bedroom', 'pantry', 'bath'], ground: ['base', 'living', 'bedroom'], attic: ['base'], cellar: ['base'] },
   /** Derengés a sötét helyiségekben, a térkép egységében. */
   fill: [0.0105, 0.0112, 0.014],
 } as const;
@@ -729,6 +729,51 @@ export const LOCK = {
   fall: 0.42, lift: 1.1, shackle: 38, askew: 9, lid: { open: 104 }, opened: 2.4,
 } as const;
 
+/**
+ * A pince és a táró (docs/SPEC-3.md 3.3), a valódi helyén: a ház mögötti lejáró, a téglalépcső, a boltozatos pince a ház alatt, és a dél felé induló táró.
+ * A ház koordinátáiban, a magasság a ház padlójától; a táró hossza (`s`) a kibontott faltól mérve.
+ */
+export const CELLAR = {
+  /** Ami ennél mélyebben van, az a föld alatt van: a hó szintje fölötte marad. */
+  under: -0.45,
+  /** A lejáró külső mérete, a falvastagsága, és a teteje a háznál és a végén. */
+  hut: { x0: 3.3, x1: 4.7, z0: -3.7, wall: 0.2, high: 2.28, low: 0.92, roof: 0.09, snow: 0.17, over: 0.13 },
+  /** Az első kar észak felé visz le a pihenőig, a második dél felé, a ház alá. */
+  stairs: { rise: 0.2, run: 0.25, first: 12, second: 5, from: -0.45 }, landing: { z0: -4.25, ceiling: -0.55 },
+  passage: { x0: 4.75, x1: 5.65, height: 1.9, bend: -1.9 },
+  room: { x0: 2.2, x1: 6.2, z0: 0.35, z1: 3.85, spring: 1.35, crown: 2.42 }, wall: 0.25,
+  /** A kibontott fal: a nyílás, amelyen át lehet férni; a küszöbén egy sor tégla maradt. */
+  hole: { x0: 2.78, x1: 3.82, height: 1.9, sill: 0.083, course: 1 / 12 },
+  shelf: { x: 4.62, z: 3.3, yaw: -157, size: [1.1, 1.72, 0.32] }, potatoes: { x: 2.66, z: 1.15, yaw: 90, size: [0.95, 0.55, 0.62] }, coal: { x: 5.76, z: 2.35, yaw: -90, size: [0.95, 0.6, 0.66] }, crock: { x: 2.56, z: 2.35, radius: 0.21, height: 0.5 },
+  /** A sűrítettlevegő-cső: itt jön ki a falból, eddig nyúlik be; a táróban a keleti oldalon fut tovább. */
+  pipe: { x: 5.62, y: -2.25, z: 3.85, reach: 0.42, radius: 0.045, enters: 1.4, height: 1.32, off: 0.67 },
+  clearance: 0.16, probe: { x: 4.2, y: -1.9, z: 2 }, lightmap: 1024, lightRange: 0.6, environment: 1.6,
+  /** A telefon visszaverődő fénye, és milyen gyorsan fogy a távolsággal. */ bounce: { level: 0.17, fall: 0.13 },
+  /** Sütött derengés: a kamra lámpája a nyitott ajtón át, és alig láthatóan a pincében. */
+  glow: { x: 4, y: 1.95, z: 0.75, color: 0xffb46a, intensity: 2.6 }, spill: { x: 4.2, y: -1.7, z: 2, color: 0xb9c6dc, intensity: 0.05 }, /** Ennyi marad a lépcső fényéből, ha a kamrában nem ég a lámpa. */ unlit: 0.05,
+  /** Lent sötét, nedves levegő van; a szem e két magasság közt lép át bele. */
+  air: { color: 0x030405, density: 0.03, between: [0.65, -0.5] },
+} as const;
+
+/** A kutatótáró: egyenes, ív nyugat felé, egyenes. A `length` a rácsig tart, a `dark` addig, ameddig a sötét még meg van építve. */
+export const TUNNEL = {
+  x: 3.3, straight: 10.5, radius: 5, bendDeg: 48, length: 30, dark: 42, slope: 0.03, half: 0.92, height: 2.06,
+  /** Eddig lehet a középvonaltól oldalra menni: ott állnak az ácsolat oszlopai. */
+  clear: 0.68, sets: { from: 1.1, every: 1.445, post: 0.15, lean: 0.07 }, rails: { from: 5.2, gauge: 0.46, off: -0.12, every: 0.72 },
+  /** A vájat egyenetlensége, a háló lépése, és egész halvány derengés, hogy a szem a sötétben se vakon tapogatózzon. */
+  rough: 0.15, step: 0.25, fill: 0.004, /** A táró nedves kőzete sötét: ennyivel világosabb, hogy a telefon fényénél kivehető legyen. */ lift: 2.1,
+  /** Víz a járatfenéken: innen eddig, ekkora sávban. */
+  water: { from: 8.5, to: 41, half: 0.86, lift: 0.014 },
+  /** Nyomok a sárban: Papáé éles, csak befelé; a másiké elmosódott, többször oda-vissza. A `look` szakaszon nézhetők meg. */
+  prints: { from: 0.75, stride: 0.62, look: [1.6, 4.6], lift: 0.012, max: 260, antal: { size: [0.3, 0.112], texture: 'footprint_antal', off: 0.36 }, stranger: { size: [0.31, 0.125], texture: 'footprint_mud', offs: [-0.36, 0.16, -0.46, 0.02] } },
+  /** A tábla az utolsó ácsolaton, a rács előtt. */
+  sign: { s: 28.45, off: -0.66, y: 1.36, size: [0.42, 0.27], paint: 0x8c8c8c }, lock: { off: 0.44, y: 1.02 }, bars: 0.115,
+  /** A szemüveg a rácson túl, a sínek mellett. */
+  glasses: { beyond: 2, off: 0.3, yaw: 158, /** A megcsillanás ereje. */ glint: 5 },
+  /** Aki idáig ért, és még nem nézte meg a csövet, illetve a nyomokat, annak maguktól tűnnek fel. */
+  notice: { pipe: 2.2, prints: 5.2 },
+} as const;
+
 /** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
 export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 
@@ -740,9 +785,14 @@ export const CHAPTER3 = {
   intruderAfter: 12,
   /** SPEC-3 8.2, a jelenet kezdetétől: eláll a szél, kulcs fordul (`turn`), Dani megszólal, és a szél halkabban tér vissza. */
   visit: { turn: 1.5, key: 9, below: 14.5, hall: 18, steps: 6.3, wind: { stop: 0.4, back: 3.4, fade: 4, during: 0.45, after: 0.3 } },
-  /** Ilyen közelről látja meg a nyitott pinceajtót, illetve ér oda. A pince mérföldkövéig ott ér véget a fejezet: elsötétül, cím, főmenü. */
-  cellar: { x: 4, z: 0.1, seen: 3.2, reached: 0.95 },
-  end: { fade: 2.5, title: 3.4, leave: 8.5 },
+  /** Ilyen közelről látja meg a nyitott pinceajtót; a kibontott falat pedig innen. */
+  cellar: { x: 4, z: 0.1, seen: 3.2, wall: 2.6 },
+  /** SPEC-3 8.6, a szemüvegre nézéstől: a kiáltás, a három koppanás és a vágás. A `near` a rácstól mért távolság, a `angleDeg` a tekintet eltérése. */
+  glasses: { near: 2.1, angleDeg: 11, call: 4, knock: 13, end: 16, /** A csillanás a tekintet e két szöge közt erősödik fel, legfeljebb ilyen messziről. */ glint: [26, 7], reach: 7 },
+  /** Hibakereséshez: a pincés lépések kezdőhelye; a táróban a kibontott faltól mért távolság. */
+  below: { cellar: { x: 5.2, z: 0.2, yawDeg: 140 }, tunnel: 1.2, glasses: 27.6 },
+  /** A végén nincs elsötétülés, hanem vágás. */
+  end: { title: 1.1, leave: 6.5 },
 } as const;
 
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
@@ -1127,6 +1177,10 @@ export const AUDIO = {
   humFade: 0.25,
   crackle: { steps: 22, min: 0.05, max: 1.1 },
   hintVolume: 0.5,
+  /** A pincében a ház tompán, halkan szól, a táróban sehogy; a szélből ennyi marad a pincében. A visszhang: késés, ismétlés, és mennyi hallatszik belőle. */
+  cellar: { cutoff: 420, gain: 0.5, wind: 0.3 }, echo: { delay: 0.31, repeat: 0.52, cutoff: 1500, cellar: 0.16, tunnel: 0.6, fade: 0.4 },
+  /** Csepegés: ennyi időnként, a játékostól eddig. */
+  drip: { min: 0.8, max: 3.4, reach: 9, soft: 0.5, spread: 0.17 }, /** A táró levegője ennyivel a játékos előtt szól; a pincében a kibontott falból. */ airAhead: 4,
   /** Hangerő, és térbeli hangnál az a távolság, amelyen belül nem halkul. */
   /** A prológus motorhangja: alapjárat és teljes gáz közti hangmagasság, és a szél ereje az utastérben. */
   engine: { idle: 0.75, full: 1.9, quiet: 0.45, fade: 0.12, cabinWind: 0.35 },
@@ -1144,6 +1198,7 @@ export const AUDIO = {
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
+    drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
     mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
 } as const;

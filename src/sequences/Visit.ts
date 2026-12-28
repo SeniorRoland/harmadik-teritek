@@ -2,7 +2,7 @@ import { type Vector3, Vector3 as Vec } from 'three';
 import { CHAPTER3 as C, HUNT_TRIAL } from '../config';
 import type { AnyStory } from '../core/StoryRunner';
 import type { PlayerController } from '../player/PlayerController';
-import { isChapter3, isHunted, type Story3Event } from '../story/chapter3/types';
+import { isAfterVisit, isChapter3, isHunted, type Story3Event } from '../story/chapter3/types';
 import type { Door } from '../world/Door';
 import { OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
@@ -16,7 +16,6 @@ export interface VisitHost {
   story(): AnyStory;
   send(event: Story3Event): void;
   say(textId: string): void;
-  talking(): boolean;
   wind(level: number, seconds: number): void;
   lampOff(room: string): void;
 }
@@ -55,14 +54,13 @@ export class Visit {
       if (story.beat === 'intruder' && now >= V.hall && him?.present && roomAt(him.who.walk.x, him.who.walk.z) !== 'pantry') host.send({ type: 'intruder:hall' });
       return;
     }
-    if (story.beat !== 'open') return;
+    if (!isAfterVisit(story)) return;
     host.wind(C.visit.wind.after, C.visit.wind.fade);
     const { chair } = world.props, { x, y, z } = player.position, { cellar } = C, away = Math.hypot(x - cellar.x, z - cellar.z);
     // Ha a körbejárás elmaradt, a széket akkor igazította meg, amikor Dani nem látta.
     if (!chair.up && roomAt(x, z, y) !== 'living' && !world.sees(eye, world.props.chair.object.position)) { chair.set(true); world.shadowsDirty = true; }
-    if (world.inAttic) return;
+    if (story.beat !== 'open' || world.inAttic || world.underground) return;
     if (away < cellar.seen && !story.flags['cellarSeen'] && world.sees(eye, CELLAR)) host.send({ type: 'cellar:seen' });
-    if (away < cellar.reached && story.flags['cellarSeen'] && !host.talking()) host.send({ type: 'cellar:reached' });
   }
 
   private tellPlace(): void {

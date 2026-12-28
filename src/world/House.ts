@@ -1,6 +1,6 @@
-import { BackSide, type BufferGeometry, DoubleSide, FrontSide, Group, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, type Texture } from 'three';
+import { BackSide, type BufferGeometry, DoubleSide, FrontSide, Group, type Material, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { DOOR, DOOR_FRAME, DOORS, FROST, HOUSE, LIGHTMAP, STRUCTURE, WINDOW_MODEL, WINDOWS } from '../config';
+import { DOOR_FRAME, DOORS, FROST, HOUSE, LIGHTMAP, WINDOW_MODEL, WINDOWS } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { boxesGeometry } from './boxes';
 import { Door } from './Door';
@@ -15,14 +15,6 @@ import type { Surfaces } from './surfaces';
 
 /** Falak, padló, mennyezet, ablakok, ajtók és tető. A modellek megérkezéséig egyszerű ajtó- és ablakformák állnak a helyükön. */
 const GLASS_ROUGHNESS = 0.05;
-
-/** A pinceajtó mögötti sötét: csak nyitott ajtónál látszik, az ajtólap különben takarja. */
-function cellarDark(): Mesh {
-  const { x, z, width, height } = DOORS.find((d) => d.id === 'cellar')!, back = z - DOOR.thickness / 2 - STRUCTURE.nicheClearance;
-  const dark = new Mesh(new PlaneGeometry(width, height).translate(x, height / 2, back + STRUCTURE.nicheClearance / 2), new MeshBasicMaterial({ color: 0x000000, fog: false }));
-  dark.name = 'cellarDark';
-  return dark;
-}
 
 export class House {
   readonly object = new Group();
@@ -57,7 +49,6 @@ export class House {
     }
     this.doors = DOORS.map((d) => new Door(d, wood, isOuterDoor(d) ? outdoorWood : undefined));
     for (const d of this.doors) this.object.add(d.object);
-    this.object.add(cellarDark());
   }
 
   get shellMeshes(): readonly Object3D[] { return this.shell.meshes; }

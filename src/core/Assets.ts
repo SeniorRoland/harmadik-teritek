@@ -1,7 +1,7 @@
 import { LinearFilter, NoColorSpace, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { COAL_PRINTS, FOOTPRINTS, LIGHTMAP, type SoleId } from '../config';
+import { COAL_PRINTS, FOOTPRINTS, LIGHTMAP, type SoleId, TUNNEL } from '../config';
 import { SURFACE_IDS } from '../world/surfaces';
 import type { World } from '../world/World';
 import { MODELS, OPENING_IDS } from './assetManifest';
@@ -27,7 +27,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     try { return await load(); } catch { missing.push(file); return undefined; }
   };
   const texture = (file: string) => attempt(file, () => textures.loadAsync(url(file)));
-  const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>(), attic: new Map<string, Texture>() };
+  const lightmaps = { house: new Map<string, Texture>(), ground: new Map<string, Texture>(), attic: new Map<string, Texture>(), cellar: new Map<string, Texture>() };
   const faces: LoadedAssets['faces'] = {};
   let body: Object3D | undefined;
 
@@ -84,6 +84,10 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     material.setValues({ map: color, normalMap: normal, color: 0xffffff });
     material.needsUpdate = true;
   })());
+  for (const sole of ['antal', 'stranger'] as const) jobs.push((async () => {
+    const { texture: name } = TUNNEL.prints[sole], [color, normal] = await Promise.all([texture(`textures/${name}_color.webp`), texture(`textures/${name}_normal.webp`)]);
+    if (color && normal) world.cellar.setPrint(sole, color, normal);
+  })());
   jobs.push((async () => {
     const map = await texture(`textures/${COAL_PRINTS.texture}.webp`);
     if (!map) return;
@@ -92,7 +96,7 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     world.coalPrints.material.map = map;
     world.coalPrints.material.needsUpdate = true;
   })());
-  for (const name of ['house', 'ground', 'attic'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
+  for (const name of ['house', 'ground', 'attic', 'cellar'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
     const map = await texture(`textures/lightmap_${name}_${layer}.webp`);
     if (!map) return;
     map.colorSpace = SRGBColorSpace;

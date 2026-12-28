@@ -1,5 +1,5 @@
 // A ház és az udvar beégetett fénye Blenderrel, fej nélkül.
-// Használat: node tools/bake_lightmaps.mjs [mintaszám [réteg...]]   pl. 256 kitchen hall: csak ezek a rétegek; 256 attic: csak a padlás
+// Használat: node tools/bake_lightmaps.mjs [mintaszám [réteg...]]   pl. 256 kitchen hall: csak ezek a rétegek; 256 attic, 256 cellar: csak a padlás, illetve a pince
 // A Blender helye a BLENDER környezeti változóval adható meg.
 // Akkor kell újra futtatni, ha változik az alaprajz, a bútorok helye vagy a config LIGHTS része.
 import { spawnSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const samples = process.argv[2] ?? '256';
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true }, cacheDir: join(tmpdir(), 'harmadik-bake-vite'), logLevel: 'error' });
 const load = (file) => vite.ssrLoadModule(file);
-const { ATTIC, DOOR, DOORS, GROUND, HOUSE, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
+const { ATTIC, CELLAR, DOOR, DOORS, GROUND, HOUSE, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
 const { createShell } = await load('/src/world/Shell.ts');
 const { Surfaces } = await load('/src/world/surfaces.ts');
 const { yardLayout } = await load('/src/world/layout.ts');
@@ -54,6 +54,19 @@ loft.traverse((o) => {
   else attic.meshes.push({ position: attribute(g, 'position'), index });
 });
 
+// A pince ugyanígy, a másik oldalon. A kamrából a nyitott ajtón át süt le a fény, ezért a felső vége nyitott.
+const { Cellar } = await load('/src/world/Cellar.ts');
+const cellar = { shell: [], meshes: [] };
+const deep = new Cellar(new Surfaces()).object;
+deep.position.set(-APART, 0, 0);
+deep.updateMatrixWorld(true);
+deep.traverse((o) => {
+  if (!o.isMesh) return;
+  const g = o.geometry.clone().applyMatrix4(o.matrixWorld), index = g.index ? Array.from(g.index.array) : null;
+  if (g.getAttribute('uv1')) cellar.shell.push({ position: attribute(g, 'position'), uv: attribute(g, 'uv1'), index, color: [0.2, 0.13, 0.1] });
+  else cellar.meshes.push({ position: attribute(g, 'position'), index });
+});
+
 // A padlásfeljáró csukva van: a mennyezet nyílását a lapja takarja.
 const boxes = [...bakeOccluders(), { ...ATTIC.hatch, y0: HOUSE.ceiling, y1: ATTIC.rise }];
 for (const d of DOORS) if (d.state !== 'ajar') {
@@ -78,6 +91,7 @@ writeFileSync(input, JSON.stringify({
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, tree, moon, sky,
   attic: { ...attic, size: ATTIC.lightmap, range: ATTIC.lightRange, gain: ATTIC.nightGain, glow: { ...ATTIC.spill, x: APART + ATTIC.spill.x } },
+  cellar: { ...cellar, size: CELLAR.lightmap, range: CELLAR.lightRange, glow: { ...CELLAR.glow, x: CELLAR.glow.x - APART }, spill: { ...CELLAR.spill, x: CELLAR.spill.x - APART } },
   layers: LIGHTMAP.layers, out: resolve('public/textures'),
 }));
 await vite.close();

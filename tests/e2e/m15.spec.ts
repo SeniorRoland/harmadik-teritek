@@ -23,7 +23,7 @@ async function begin(page: Page): Promise<string[]> {
   return errors;
 }
 
-test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szék, a nyitott pinceajtó és a cím', async ({ page }) => {
+test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szék, és a nyitott pinceajtón át a lejáró', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = await begin(page);
   await stand(page, 0.6, 5.5, south, 0, true);
@@ -52,7 +52,7 @@ test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szé
   await use(page, 'Megnéz');
   expect((await now(page)).clues).toContain('chairUp');
 
-  // Folytatáskor is nyitva áll a pinceajtó, és ott ér véget a fejezet.
+  // Folytatáskor is nyitva áll a pinceajtó, és lemenve a pincében folytatódik a fejezet.
   await load(page, PLAIN);
   await press(page, 'Folytatás');
   await opened(page);
@@ -61,12 +61,9 @@ test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szé
   await stand(page, 4.3, 2.4, 0, 0);
   await expect(page.getByText(TEXTS3['open.door']!)).toBeVisible();
   await page.evaluate(() => (window as any).__game.teleport(4, 0.9, 0));
-  await until(page, async () => (await beat(page)) === 'end', 0.5);
-  await advance(page, CHAPTER3.end.title + 0.3);
-  await expect(page.getByText(TEXTS3['title.chapter3']!)).toBeVisible();
-  await Promise.all([page.waitForEvent('load'), page.evaluate((s) => (window as any).__game.advance(s), CHAPTER3.end.leave).catch(() => undefined)]);
-  await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 60_000 });
-  await expect(page.getByRole('button', { name: TEXTS3['menu.chapter3']! })).toBeVisible();
+  await page.keyboard.down('KeyW');
+  await until(page, async () => (await page.evaluate(() => (window as any).__game.below())).room === 'cellar', 0.2);
+  await page.keyboard.up('KeyW');
   expect(errors).toEqual([]);
 });
 

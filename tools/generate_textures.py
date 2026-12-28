@@ -387,6 +387,73 @@ def footprint_gabor():
     print('footprint_gabor')
 
 
+def rock():
+    """Vágott kőzet a táróban: réteges homokkő, éles törésekkel, vájatnyomokkal."""
+    bend = 0.05 * noise(3, octaves=3)
+    strata = noise(3, 26, 4)
+    cells = np.abs(noise(9, 14, 3) - 0.5) * 2
+    cracks = (1 - smooth(0.0, 0.03, cells + 0.02 * noise(40, octaves=2))) * smooth(0.45, 0.7, noise(5, octaves=3))
+    chips = np.floor(noise(12, 18, 3) * 7 + bend * 20) / 7
+    grain = noise(128, octaves=3, gain=0.7)
+    height = np.clip(0.45 * chips + 0.3 * strata + 0.14 * grain + 0.2 * noise(5, octaves=4) - 0.4 * cracks, 0, 1)
+    tone = 0.55 * strata + 0.45 * noise(6, octaves=5)
+    color = mix((0.17, 0.155, 0.14), (0.40, 0.365, 0.325), tone)
+    color = mix(color, (0.30, 0.20, 0.12), smooth(0.62, 0.85, noise(4, octaves=5)) * 0.55)
+    color *= (0.72 + 0.4 * height + 0.2 * (grain - 0.5))[..., None]
+    save('rock', color * (1 - 0.35 * cracks)[..., None], height, 0.78 + 0.18 * grain - 0.12 * smooth(0.6, 0.8, noise(4)), 26)
+
+
+def mud():
+    """Agyagos járatfenék: tömör, nyirkos, kavicsos."""
+    lumps, fine, wet = noise(10, octaves=5), noise(110, octaves=3, gain=0.65), noise(4, octaves=4)
+    stones = smooth(0.80, 0.87, noise(60, octaves=2))
+    height = np.clip(0.6 * lumps + 0.16 * fine + 0.4 * stones, 0, 1)
+    color = mix((0.125, 0.095, 0.07), (0.30, 0.24, 0.18), 0.5 * lumps + 0.5 * fine)
+    color = mix(color, (0.33, 0.31, 0.28), stones * 0.7) * (0.75 + 0.35 * wet)[..., None]
+    save('mud', color, height, 0.5 + 0.35 * wet + 0.12 * fine, 16)
+
+
+def footprint_antal():
+    """Papa csizmája a sárban: éles perem, sűrű, keresztben futó bordák."""
+    mud_print('footprint_antal', 0.02, 11, 0)
+
+
+def footprint_mud():
+    """A másik ember nyoma: a sár visszafolyt, a szélei elmosódtak, minta nem látszik benne."""
+    mud_print('footprint_mud', 0.13, 0, 9)
+
+
+def mud_print(name, wobble, bars, blur):
+    from PIL import ImageFilter
+    n, rough, grain, pair = 256, noise(9, octaves=4)[::4, ::4], noise(64, octaves=3)[::4, ::4], []
+    y, x = np.mgrid[0:n, 0:n] / n
+    for left in (False, True):
+        u, v = (x - 0.5) * 1.6 * (-1 if left else 1), (y - 0.5) * 1.25
+        half = 0.37 + 0.09 * smooth(0.1, -0.28, v) - 0.12 * np.exp(-((v - 0.1) / 0.13) ** 2)
+        d = half * np.sqrt(np.clip(1 - (np.abs(v) / 0.5) ** 4, 0, 1)) - np.abs(u + 0.05 * np.sin(v * 3)) + wobble * (rough - 0.5) * 2
+        inside, rim = smooth(-0.02, 0.05, d), np.exp(-((d + 0.05) / 0.045) ** 2)
+        tread = np.zeros_like(d)
+        if bars:
+            tread = smooth(0.25, 0.6, 0.5 + 0.5 * np.sin(v * 2 * np.pi * bars)) * smooth(0.03, 0.09, d) * smooth(0.02, 0.05, np.abs(u))
+            # A sarok külön áll.
+            tread *= 1 - np.exp(-((v - 0.17) / 0.028) ** 2)
+        height = -inside + 0.45 * rim * (0.6 + 0.8 * grain) + 0.4 * tread + 0.12 * (grain - 0.5)
+        if blur:
+            soft = Image.fromarray((np.clip(height * 0.4 + 0.5, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur))
+            height = (np.asarray(soft) / 255.0 - 0.5) / 0.4
+        dx, dy = [(np.roll(height, -1, a) - np.roll(height, 1, a)) * (7 if bars else 9) for a in (1, 0)]
+        normal = np.dstack([-dx, dy, np.ones_like(dx)])
+        normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+        shade = np.clip(0.21 + 0.11 * height + 0.05 * (grain - 0.5), 0.03, 1)
+        edge = smooth(0, 0.08, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
+        alpha = np.clip(np.maximum(-height, 0) * 1.5 + rim * 0.75 + inside * (0.9 if bars else 0.45), 0, 1 if bars else 0.8) * edge
+        pair.append((np.dstack([shade, shade * 0.8, shade * 0.62, alpha]), normal * 0.5 + 0.5))
+    for i, kind in enumerate(('color', 'normal')):
+        data = np.concatenate([p[i] for p in pair], axis=1)
+        Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'{name}_{kind}.webp', quality=92, method=6)
+    print(name)
+
+
 def dots(count, low, high):
     """Szétszórt kerek foltok (szúlyukak, szegek), 0..1; varratmentes."""
     out = np.zeros((N, N))
@@ -540,6 +607,6 @@ def cobweb():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_coal, footprint_dani, footprint_gabor, brick, rug, frost, bark, needles, timber, planks, linen, iron, card, leather, cobweb)}
+    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_coal, footprint_dani, footprint_gabor, brick, rug, frost, bark, needles, timber, planks, linen, iron, card, leather, cobweb, rock, mud, footprint_antal, footprint_mud)}
     for name in sys.argv[1:] or every:
         every[name]()

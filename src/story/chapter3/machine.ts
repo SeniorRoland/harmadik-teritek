@@ -22,6 +22,8 @@ export function resumeChapter3(saved: Story3State): Story3Result {
   // Aki a látogatás közben lépett ki, annál a kulcs hangjától kezdődik újra.
   if (isHunted(state)) { state.beat = 'intruder'; state.beatSeconds = 0; state.flags['thrownOut'] = state.flags['lockedSaid'] = false; }
   const commands: Story3Command[] = [{ type: 'setRadio', on: false }];
+  // A zárójelenet az elejéről indul.
+  if (state.beat === 'glasses') { state.beatSeconds = 0; commands.push({ type: 'say', textId: 'glasses.see' }); }
   if (state.beat === 'papers' && state.beatSeconds === 0) commands.push({ type: 'save' });
   return { state, commands };
 }
@@ -55,7 +57,13 @@ function reduce(state: Story3State, event: Story3Event): Story3Result {
       const { state: next, commands } = once(state, 'cellarSeen', 'open.door');
       return { state: next, commands: [...commands, { type: 'say', textId: 'open.warning' }] };
     }
-    case 'cellar:reached': return state.beat === 'open' ? go(state, 'end') : keep(state);
+    case 'cellar:entered': return state.beat === 'open' ? go(state, 'cellar') : keep(state);
+    case 'cellar:wall': return state.beat === 'cellar' ? once(state, 'wallSeen', 'cellar.wall') : keep(state);
+    case 'tunnel:entered': return state.beat === 'open' || state.beat === 'cellar' ? go(state, 'tunnel') : keep(state);
+    // A tábla nélkül Dani nem tudná, merre tovább: előbb azt veszi észre.
+    case 'glasses:seen':
+      if (state.beat !== 'tunnel') return keep(state);
+      return state.clues.includes('sign') ? go({ ...state, clues: [...state.clues, 'glasses'] }, 'glasses', { type: 'say', textId: 'glasses.see' }) : foundClue(state, 'sign');
     case 'sequence:done': return keep(state);
     case 'tick': return tick(state, event.dt, event.talking);
   }
@@ -68,8 +76,9 @@ function once(state: Story3State, flag: string, textId?: string): Story3Result {
 }
 
 function foundClue(state: Story3State, id: EveryClueId): Story3Result {
-  if (isHunted(state) || state.beat === 'end' || state.clues.includes(id)) return keep(state);
-  return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, commands: [{ type: 'say', textId: `clue.${id}.say` }, { type: 'save' }] };
+  if (isHunted(state) || state.beat === 'glasses' || state.beat === 'end' || state.clues.includes(id)) return keep(state);
+  const lines = id === 'twoPrints' ? [`clue.${id}.say`, 'twoPrints.measure'] : [`clue.${id}.say`];
+  return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, commands: [...lines.map((textId) => ({ type: 'say', textId }) as const), { type: 'save' }] };
 }
 
 function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
@@ -82,6 +91,10 @@ function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
       else if (!state.flags['lockedSaid']) { state.flags = { ...state.flags, lockedSaid: true }; commands.push({ type: 'say', textId: 'intruder.locked' }); }
     }
     return { state, commands };
+  }
+  if (state.beat === 'glasses') {
+    if (prev.beatSeconds < C.glasses.call && state.beatSeconds >= C.glasses.call) commands.push({ type: 'say', textId: 'glasses.call' });
+    return state.beatSeconds >= C.glasses.end ? go(state, 'end', ...commands) : { state, commands };
   }
   if (state.beat === 'hunt' || state.beat === 'end') return { state, commands };
   if (state.beat === 'papers' && prev.beatSeconds < C.startLine && state.beatSeconds >= C.startLine) commands.push({ type: 'say', textId: 'papers.start' }, { type: 'say', textId: 'papers.think' });

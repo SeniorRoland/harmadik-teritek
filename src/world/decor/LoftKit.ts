@@ -7,7 +7,7 @@ import type { SurfaceId } from '../surfaces';
 import type { Spot } from './Kit';
 
 /** A padlás anyagai: mind ismétlődő, méterben mért textúra. A `gloss` sima színű üveg, zománc és festék. */
-export type LoftKind = Extract<SurfaceId, 'timber' | 'planks' | 'linen' | 'iron' | 'card' | 'leather' | 'brick' | 'rug'> | 'gloss';
+export type LoftKind = Extract<SurfaceId, 'timber' | 'planks' | 'linen' | 'iron' | 'card' | 'leather' | 'brick' | 'rug' | 'rock'> | 'gloss';
 type P3 = readonly [number, number, number];
 
 const tint = new Color();

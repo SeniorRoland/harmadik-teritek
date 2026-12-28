@@ -10,12 +10,13 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (76 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
-| `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark,timber,planks,linen,iron,card,leather}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp`, `cobweb.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág; a padláshoz öreg gerenda, deszka, vászon, rozsdás vas, karton, bőr, pókháló. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
-| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház, az udvar és a padlás beégetett fénye | – |
+| `public/audio/*.ogg` (93 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
+| `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark,timber,planks,linen,iron,card,leather,rock,mud}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp`, `cobweb.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág; a padláshoz öreg gerenda, deszka, vászon, rozsdás vas, karton, bőr, pókháló; a pincéhez kőzet, sár és sáros lábnyomok. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
+| `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház, az udvar, a padlás és a pince beégetett fénye | – |
 | Berendezés: könyvek, képek, szőttesek, növények, élelmiszerek, karácsonyfa | Saját készítés: `src/world/decor/*`, `src/render/wallArt.ts` | Saját | Futás közben készül, külön fájl nélkül. Antal két arcképe az `antal_bust.glb` modellből | Saját készítés: berendezés, festmények, szőttesek, fényképek, karácsonyfa |
 | Padlás: gerendák, ládák, ládika rúdlakattal, bőröndök, hordó, bölcső, zsákok, polc, pókhálók | Saját készítés: `src/world/atticPieces.ts`, `src/world/LockBox.ts`, `src/world/atticWebs.ts` | Saját | Futás közben készül, külön fájl nélkül. A félretett székek a `dining_chair.glb` másolatai | – |
-| Udvar: melléképület, pad, kút, tuskó, madáretető, hó a kerítésen | Saját készítés: `src/world/yardObjects.ts` | Saját | Futás közben készül, külön fájl nélkül | – |
+| Pince és táró: lépcső, boltozat, befőttespolc, ládák, sűrítettlevegő-cső, kibontott fal, ácsolat, sínek, víz, tábla, rács lakattal, Antal szemüvege | Saját készítés: `src/world/Cellar.ts`, `src/world/cellar*.ts`, `src/world/tunnelShell.ts`, `src/world/glasses.ts` | Saját | Futás közben készül, külön fájl nélkül | – |
+| Udvar: melléképület, pad, kút, tuskó, madáretető, pincelejáró, hó a kerítésen | Saját készítés: `src/world/yardObjects.ts` | Saját | Futás közben készül, külön fájl nélkül | – |
 | `public/basis/*` | A `three` 0.187.0 csomagból (Basis Universal) | Apache 2.0 | KTX2-dekóder | – |
 
 ## Beszerzendő modellek

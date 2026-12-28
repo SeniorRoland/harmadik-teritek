@@ -85,6 +85,9 @@ def add_light(kind, spec, power):
 shell = [add_mesh('shell', s['position'], s['index'], s['color'], s['uv']) for s in data['shell']]
 ground = add_mesh('ground', data['ground']['position'], data['ground']['index'], data['ground']['color'], data['ground']['uv'])
 attic = [add_mesh('attic', s['position'], s['index'], s['color'], s['uv']) for s in data['attic']['shell']]
+cellar = [add_mesh('cellar', s['position'], s['index'], s['color'], s['uv']) for s in data['cellar']['shell']]
+for m in data['cellar']['meshes']:
+    add_mesh('jars', m['position'], m['index'], (0.12, 0.09, 0.06))
 for m in data['attic']['meshes']:
     add_mesh('loft', m['position'], m['index'], (0.16, 0.12, 0.08))
 for b in data['boxes']:
@@ -115,7 +118,12 @@ tree.data.shadow_soft_size = 0.3
 # A padláslyukon felszűrődő derengés.
 glow = add_light('POINT', data['attic']['glow'], 4 * math.pi * data['attic']['glow']['intensity'])
 glow.data.shadow_soft_size = 0.3
-every_light = [glow, moon, fire, tree, lamp, *bulbs.values()]
+# A kamra lámpája a nyitott pinceajtón át, és a pince egész halvány derengése.
+stairs = add_light('POINT', data['cellar']['glow'], 4 * math.pi * data['cellar']['glow']['intensity'])
+stairs.data.shadow_soft_size = 0.15
+dim = add_light('POINT', data['cellar']['spill'], 4 * math.pi * data['cellar']['spill']['intensity'])
+dim.data.shadow_soft_size = 0.5
+every_light = [stairs, dim, glow, moon, fire, tree, lamp, *bulbs.values()]
 
 world = bpy.data.worlds.new('w')
 scene.world = world
@@ -185,8 +193,9 @@ def save(layers, path, range_):
 
 # Az alapréteg a hold, az ég, a tűz és a karácsonyfa; a lámpák külön rétegek, hogy a játékban kapcsolhatók legyenek.
 everything, sky = {'DIRECT', 'INDIRECT'}, data['sky']['intensity']
-for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic)):
-    size = data['attic']['size'] if name == 'attic' else data['size']
+for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic), ('cellar', cellar)):
+    own = data.get(name) if name in ('attic', 'cellar') else data
+    size = own['size']
     # A valós idejű tűz és étkezőlámpa házon belüli közvetlen fényét a játék adja.
     live = {'INDIRECT'} if name == 'house' else everything
     for layer in data['layers'][name]:
@@ -194,11 +203,13 @@ for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic)):
             continue
         if name == 'attic':
             passes = [bake(objects, [moon], everything, sky) * data['attic']['gain'], bake(objects, [glow], everything, 0)]
+        elif name == 'cellar':
+            passes = [bake(objects, [stairs], everything, 0), bake(objects, [dim], everything, 0)]
         elif layer == 'base':
             passes = [bake(objects, [moon], everything, sky), bake(objects, [fire], live, 0), bake(objects, [tree], everything, 0)]
         elif layer == data['lamp']['room']:
             passes = [bake(objects, [lamp], live, 0)]
         else:
             passes = [bake(objects, [bulbs[layer]], everything, 0)]
-        save(passes, f"{data['out']}/lightmap_{name}_{layer}.webp", data['attic']['range'] if name == 'attic' else data['range'])
+        save(passes, f"{data['out']}/lightmap_{name}_{layer}.webp", own['range'])
 print('Kész')

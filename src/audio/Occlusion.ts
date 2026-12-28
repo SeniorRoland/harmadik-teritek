@@ -1,6 +1,7 @@
 import type { Vector3Like } from 'three';
 import { AUDIO, HOUSE } from '../config';
-import { DOOR_LINKS as LINKS, aloft, LOFT, roomAt } from '../world/rooms';
+import { sunken } from '../world/cellarPlan';
+import { CELLAR_ROOM, DOOR_LINKS as LINKS, aloft, isUnderground, LOFT, OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 
 const reached = new Set<string>();
@@ -27,6 +28,27 @@ export const silentOutside = (x: number, z: number, sourceX: number, sourceZ: nu
 
 /** A padláson állva a házban szóló hang: a deszkák alól, tompán hallatszik. */
 export const fromBelow = (from: Vector3Like, at: Vector3Like): boolean => roomAt(from.x, from.z, from.y) === LOFT && !aloft(at.y) && indoors(at.x, at.z);
+
+/** Hogyan hallatszik egy hang a játékosnál: a szűrő határfrekvenciája, és mennyi jut át belőle. */
+export interface Heard { cutoff: number; gain: number }
+const heard: Heard = { cutoff: 0, gain: 1 };
+/** Padlás és pince is lehet a hallgató helye. A visszaadott objektum újrahasznosul. */
+export function hearing(world: World, from: Vector3Like, at: Vector3Like): Heard {
+  const room = roomAt(from.x, from.z, from.y);
+  heard.gain = 1;
+  if (isUnderground(room)) {
+    // Lent minden hang a helyéről szól. A ház tompán hallatszik le, a kibontott falon túl már sehogy.
+    heard.cutoff = AUDIO.clearCutoff;
+    if (sunken(at.y)) return heard;
+    const { cutoff, gain } = AUDIO.cellar;
+    heard.cutoff = sunken(from.y) ? cutoff : AUDIO.openDoorCutoff;
+    heard.gain = room === CELLAR_ROOM ? gain : 0;
+    return heard;
+  }
+  heard.cutoff = fromBelow(from, at) ? AUDIO.loftCutoff : cutoffBetween(world, from.x, from.z, at.x, at.z);
+  if (room === OUTSIDE && silentOutside(from.x, from.z, at.x, at.z)) heard.gain = 0;
+  return heard;
+}
 
 /**
  * Az aluláteresztő szűrő határfrekvenciája. Egy szinten belül csak alaprajzban számol: a padló alatti

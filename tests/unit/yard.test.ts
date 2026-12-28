@@ -1,6 +1,7 @@
 import { BackSide, DoubleSide, FrontSide, Mesh, type MeshStandardMaterial, type Object3D, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { GROUND, HOUSE, LIGHTS, PLAYER, TREE, TREES, YARD, YARD_OBJECTS } from '../../src/config';
+import { CELLAR, GROUND, HOUSE, LIGHTS, PLAYER, TREE, TREES, YARD, YARD_OBJECTS } from '../../src/config';
+import { hutRoof } from '../../src/world/cellarPlan';
 import { firePosition } from '../../src/world/Fire';
 import type { Box } from '../../src/world/layout';
 import { yardLayout, yardSolids } from '../../src/world/layout';
@@ -72,8 +73,10 @@ describe('nagyapa udvara', () => {
     expect(top('yard:snow').max.y).toBeGreaterThan(top('yard:wood').max.y);
   });
   it('a kút betonból van, a kereke és a gyűrűje kívülről és belülről is látszik', () => {
-    expect(named('yard:brick')).toBeUndefined();
-    const { x, z, yaw, radius, height } = YARD_OBJECTS.well;
+    const { x, z, yaw, radius, height } = YARD_OBJECTS.well, bricks = named('yard:brick').geometry;
+    // Tégla csak a pincelejárón van, a ház mögött.
+    bricks.computeBoundingBox();
+    expect(bricks.boundingBox!.max.z).toBeLessThan(0);
     const local = (a: number, b: number, c: number) => new Vector3(a, b, c).applyAxisAngle(new Vector3(0, 1, 0), (yaw * Math.PI) / 180).add(new Vector3(x, GROUND.level, z));
     // Az egyoldalas anyag hátlapját a sugár sem találja el, ahogy a szem sem.
     const sees = (name: string, from: Vector3, to: Vector3) => new Raycaster(from, to.clone().sub(from).normalize(), 0, from.distanceTo(to)).intersectObject(named(name), false).length > 0;
@@ -88,9 +91,15 @@ describe('nagyapa udvara', () => {
     expect(sees('yard:plaster', local(0, y, 0), local(0, y, 1))).toBe(true);
     expect(sees('yard:plaster', local(0, y, 1), local(0, y, 0))).toBe(true);
   });
+  it('a pincelejáróba nem lóg be hó, a tetején viszont van', () => {
+    const { x0, x1, z0, wall } = CELLAR.hut, p = named('yard:snow').geometry.getAttribute('position'), roof: number[] = [];
+    for (let i = 0; i < p.count; i++) if (p.getX(i) > x0 + wall + 0.01 && p.getX(i) < x1 - wall - 0.01 && p.getZ(i) > z0 + wall + 0.01 && p.getZ(i) < -0.2) roof.push(p.getY(i) - hutRoof(p.getZ(i)));
+    expect(roof.length).toBeGreaterThan(0);
+    expect(Math.min(...roof)).toBeGreaterThan(-0.05);
+  });
   it('az új tárgyak rajzolása olcsó', () => {
     let triangles = 0;
-    for (const name of ['fence-snow', 'yard:snow', 'yard:wood', 'yard:plaster']) { const g = named(name).geometry; triangles += (g.index ?? g.getAttribute('position')).count / 3; }
+    for (const name of ['fence-snow', 'yard:snow', 'yard:wood', 'yard:plaster', 'yard:brick']) { const g = named(name).geometry; triangles += (g.index ?? g.getAttribute('position')).count / 3; }
     expect(triangles).toBeLessThan(45_000);
   });
 });

@@ -119,16 +119,38 @@ describe('3. fejezet: az éjszaka', () => {
     expect(again.said()).toEqual(['intruder.key', 'hunt.thrownOut']);
   });
   it('a látogatás előtt az alak eseményei nem visznek tovább', () => {
-    expect(opened().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }, { type: 'cellar:reached' }).state.beat).toBe('diary');
+    expect(opened().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }, { type: 'cellar:entered' }, { type: 'tunnel:entered' }, { type: 'glasses:seen' }).state.beat).toBe('diary');
   });
-  it('utána a szék megtalálható, a súgó a pincébe küld, és a nyitott ajtónál ér véget', () => {
+  it('utána a szék megtalálható, a súgó a pincébe küld, és a rácsnál ér véget', () => {
     const r = visit().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }).find('chairUp');
     expect(r.state.clues).toContain('chairUp');
     expect(clueLog3({ ...r.state, idleSeconds: C.hintNotebook })).toMatchObject({ hint: 'hint.cellar' });
     expect(clueLog3(r.state).questions).toContain('question.whoMask');
     r.send({ type: 'cellar:seen' }, { type: 'cellar:seen' });
     expect(r.said().slice(-2)).toEqual(['open.door', 'open.warning']);
-    expect(r.send({ type: 'cellar:reached' }).state.beat).toBe('end');
+    expect(r.send({ type: 'cellar:entered' }).state.beat).toBe('cellar');
+    expect(clueLog3({ ...r.state, idleSeconds: C.hintNotebook })).toMatchObject({ hint: 'hint.tunnel' });
+    r.send({ type: 'cellar:wall' }, { type: 'cellar:wall' });
+    expect(r.said().filter((t) => t === 'cellar.wall')).toHaveLength(1);
+    r.find('pipe').send({ type: 'tunnel:entered' }).find('twoPrints');
+    expect(r.said().slice(-3)).toEqual(['clue.pipe.say', 'clue.twoPrints.say', 'twoPrints.measure']);
+    // A tábla előbb kerül sorra, mint a szemüveg.
+    r.send({ type: 'glasses:seen' });
+    expect(r.state).toMatchObject({ beat: 'tunnel' });
+    expect(r.said().at(-1)).toBe('clue.sign.say');
+    r.send({ type: 'glasses:seen' });
+    expect(r.state.beat).toBe('glasses');
+    expect(r.state.clues.slice(-4)).toEqual(['pipe', 'twoPrints', 'sign', 'glasses']);
+    r.wait(C.glasses.call + 0.5);
+    expect(r.said().slice(-2)).toEqual(['glasses.see', 'glasses.call']);
+    expect(r.wait(C.glasses.end - C.glasses.call - 1).state.beat).toBe('glasses');
+    expect(r.wait(1).state.beat).toBe('end');
+  });
+  it('a zárójelenet közben kilépve az elejéről indul újra; minden új nyomnak van naplóbejegyzése', () => {
+    const r = visit().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }, { type: 'tunnel:entered' }).find('sign').send({ type: 'glasses:seen' }).wait(10), again = runner(r.state);
+    expect(again.state).toMatchObject({ beat: 'glasses', beatSeconds: 0 });
+    expect(again.wait(C.glasses.call + 0.5).said()).toEqual(['glasses.see', 'glasses.call']);
+    for (const id of ['pipe', 'twoPrints', 'sign', 'glasses']) expect(TEXTS3[`clue.${id}.note`]).toBeTruthy();
   });
 });
 
@@ -182,7 +204,8 @@ describe('a kopogásnapló', () => {
 
 describe('3. fejezet: napló, szövegek, mentés', () => {
   it('minden nyomnak van mondata és feljegyzése, és minden hivatkozott szöveg létezik', () => {
-    for (const id of CLUE3_IDS) for (const kind of ['say', 'note']) expect(TEXTS3[`clue.${id}.${kind}`], `${id}.${kind}`).toBeTruthy();
+    // A szemüvegről a zárójelenet beszél.
+    for (const id of CLUE3_IDS) for (const key of [id === 'glasses' ? 'glasses.see' : `clue.${id}.say`, `clue.${id}.note`]) expect(TEXTS3[key], key).toBeTruthy();
     const log = clueLog3({ ...opened().find('diary', 'confession', 'helmet', 'envelope').state, idleSeconds: 999 });
     for (const id of [...log.notes, ...log.questions]) expect(TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id], id).toBeTruthy();
     for (const s of DIARY) for (const e of [...s.left, ...s.right]) if (e.textId) expect(TEXTS3[e.textId], e.textId).toBeTruthy();

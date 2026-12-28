@@ -2,6 +2,7 @@ import './styles.css';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
+import { ALOUD3 } from '../story/chapter3/types';
 import { partsOf, SubtitleQueue } from './SubtitleQueue';
 
 /** Egy szereplő mondata: a felirat elején a neve áll, a hangja és a szája a `who` szerint mozog. */
@@ -10,12 +11,13 @@ export interface SpokenLine { who: string; name: string; text: string }
 export class Subtitles {
   private readonly lines = new Map<string, SpokenLine>();
   private readonly thoughts = new Set<string>();
+  private readonly aloud = new Set<string>();
   private readonly queue = new SubtitleQueue();
   private readonly root = document.createElement('p');
   private shown = '';
 
-  /** `onShow`: akkor szól, amikor a felirat ténylegesen megjelenik; üres szöveg, amikor eltűnik. */
-  constructor(private readonly onShow: (text: string, who?: string) => void = () => {}) {
+  /** `onShow`: akkor szól, amikor a felirat ténylegesen megjelenik; üres szöveg, amikor eltűnik. `aloud`: Dani hangosan mondja. */
+  constructor(private readonly onShow: (text: string, who?: string, aloud?: boolean) => void = () => {}) {
     this.root.className = 'subtitle';
     this.root.setAttribute('role', 'status');
     document.querySelector('#ui')?.append(this.root);
@@ -23,7 +25,9 @@ export class Subtitles {
 
   say(textId: string): void {
     const text = TEXTS[textId] ?? TEXTS2[textId] ?? TEXTS3[textId];
-    if (text) this.sayText(text);
+    if (!text) return;
+    if (ALOUD3.has(textId)) for (const part of partsOf(text)) this.aloud.add(part);
+    this.sayText(text);
   }
 
   /** Új nyomnál a korábbi nyomok még ki nem írt mondatai elmaradnak: a naplóban úgyis ott vannak, itt csak torlódnának. */
@@ -58,7 +62,7 @@ export class Subtitles {
     this.root.textContent = this.shown;
     this.root.classList.toggle('thought', this.thoughts.has(this.shown));
     const line = this.lines.get(this.shown);
-    this.onShow(line?.text ?? this.shown, line?.who);
+    this.onShow(line?.text ?? this.shown, line?.who, this.aloud.has(this.shown));
   }
 
   clear(): void { this.queue.clear(); this.update(0); }

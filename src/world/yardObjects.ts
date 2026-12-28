@@ -1,7 +1,8 @@
 import { type BufferAttribute, BoxGeometry, BufferGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, SphereGeometry, TorusGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FENCE_SNOW as F, GROUND, LIGHTS, PICKET, YARD_OBJECTS as O } from '../config';
+import { CELLAR, FENCE_SNOW as F, GROUND, HOUSE, LIGHTS, PICKET, YARD_OBJECTS as O } from '../config';
 import { boxesGeometry, metricUv } from './boxes';
+import { hutRoof } from './cellarPlan';
 import type { Box } from './layout';
 import { seeded } from './random';
 import { Buckets } from './villageHouse';
@@ -197,6 +198,33 @@ function feeder(b: Buckets): void {
   }
 }
 
+/** A hófúvásnak az a része, amely a lejáróba lógna, elmarad. */
+function outsideHut(g: BufferGeometry): BufferGeometry {
+  const { x0, x1, z0, wall } = CELLAR.hut, p = g.getAttribute('position'), all = g.index!.array, kept: number[] = [], within = (i: number) => p.getX(i) > x0 + wall && p.getX(i) < x1 - wall && p.getZ(i) > z0 + wall;
+  for (let i = 0; i < all.length; i += 3) if (![0, 1, 2].some((k) => within(all[i + k]!))) kept.push(all[i]!, all[i + 1]!, all[i + 2]!);
+  g.setIndex(kept);
+  return g;
+}
+
+/** A pincelejáró a ház mögött: alacsony téglafalak, deszkatető, rajta vastag hó. A világ koordinátáiban. */
+function hut(b: Buckets): void {
+  const { x0, x1, z0, wall, roof, snow, over } = CELLAR.hut, z1 = -HOUSE.outerWall / 2, y = GROUND.level - 0.05, t = wall - 0.01, mid = (x0 + x1) / 2;
+  const side = new Shape();
+  for (const [z, h] of [[z1, y], [z0, y], [z0, hutRoof(z0)], [z1, hutRoof(z1)]] as const) if (side.curves.length || side.currentPoint.x) side.lineTo(-z, h); else side.moveTo(-z, h);
+  // A kihúzott alakzat síkja a ház falára merőleges.
+  for (const x of [x0, x1 - t]) b.add('brick', new ExtrudeGeometry(side, { depth: t, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x, 0, 0), 0xa89488);
+  b.box('brick', [{ x0, x1, y0: y, y1: hutRoof(z0 + t), z0, z1: z0 + t }], 0xa89488);
+  const drop = hutRoof(z1) - hutRoof(z0), run = z1 - z0, angle = Math.atan2(drop, run), long = Math.hypot(run, drop) + over, w = (x1 - x0) / 2 + over, tilt = new Matrix4().makeRotationX(-angle).setPosition(mid, hutRoof((z0 + z1) / 2), (z0 + z1) / 2);
+  const boards = 9;
+  for (let i = 0; i < boards; i++) b.add('wood', new BoxGeometry((2 * w) / boards - 0.006, roof, long).translate(-w + ((i + 0.5) * 2 * w) / boards, roof / 2 + 0.004, -over / 2).applyMatrix4(tilt), WOOD[i % 4]);
+  b.add('snow', mound({ x0: -w + 0.015, x1: w - 0.015, y0: roof, y1: roof + snow, z0: -long / 2 - over / 2 + 0.02, z1: long / 2 - over / 2 }, 14, 22).applyMatrix4(tilt));
+  // Hófúvás a falak tövében.
+  const level = GROUND.level - 0.02, drift = (box: Box) => b.add('snow', outsideHut(mound(box, 2)));
+  drift({ x0: x0 - 0.65, x1: x0 + 0.5, y0: level, y1: level + 0.34, z0: z0 - 0.3, z1: z1 + 0.2 });
+  drift({ x0: x1 - 0.45, x1: x1 + 0.55, y0: level, y1: level + 0.26, z0: z0 - 0.2, z1: z1 + 0.2 });
+  drift({ x0: x0 - 0.4, x1: x1 + 0.4, y0: level, y1: level + 0.38, z0: z0 - 0.6, z1: z0 + 0.45 });
+}
+
 /** Az udvar tárgyai felületenként egy hálóban. */
 export function yardObjects(): Buckets {
   const b = new Buckets(), rnd = seeded(97);
@@ -207,9 +235,10 @@ export function yardObjects(): Buckets {
   at(O.block); block(b, rnd);
   at(O.feeder); feeder(b);
   b.place.identity();
+  hut(b);
   return b;
 }
-export const YARD_BUCKETS = ['wood', 'snow', 'plaster'] as const;
+export const YARD_BUCKETS = ['wood', 'snow', 'plaster', 'brick'] as const;
 /** A tárgyak hava egy nyílt, árnyéktalan pont fényét kapja: a mellettük lévő talajon más tárgyak árnyéka is ott van. */
 export const openSnow = (): [number, number] => [...O.openSnow];
 /** Álló lapok árnyalása a csúcsszínben: a hold felé nézők világosak, a többi és a fásszín belseje sötétebb. */

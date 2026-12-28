@@ -341,6 +341,8 @@ A résen át a lámpa fénye közeledik. Az alak pontosan a szekrény előtt ál
 
 A pinceajtó nyitva, a kamrában ég a villany, a többi helyiségben nem. Lent a telefon fénye az egyetlen fény. A cső megérintésekor semmi nem hallatszik. A kibontott falon átlépve a szél és a ház hangja elmarad, csak víz csepeg.
 
+A csövet, a két pár lábnyomot és a táblát meg lehet nézni; aki elmegy mellettük, annak Dani magától szóvá teszi, a táblát még a szemüveg előtt. A lépcsőn Dani előveszi a telefonját, ha addig ki volt kapcsolva. A zárójelenet közben kilépve a jelenet az elejéről indul újra. Dani gondolatai lent sem visszhangoznak, csak az, amit hangosan mond (`glasses.call`).
+
 ### 8.6 A szemüveg
 
 | Idő | Esemény |
@@ -396,9 +398,9 @@ Ezeket te töltöd le. A pontos fájllistát a mérföldkő elején adom meg, fo
 | `ladder_hatch.glb` | Lehúzható padláslétra | nem, el tudom készíteni magam |
 | `lock_box.glb` | Fa vagy fém iratdoboz | nem, el tudom készíteni magam |
 | `trunk.glb`, `dust_furniture.glb` | Utazóláda, letakart bútor a padlásra | hasznos |
-| `jars.glb` | Befőttesüvegek | hasznos |
-| `mine_props.glb` | Csille, sín, ácsolat | hasznos |
-| `glasses.glb` | Régi, vastag keretes szemüveg | igen, közelről látszik |
+| `jars.glb` | Befőttesüvegek | nem, saját készítésű |
+| `mine_props.glb` | Csille, sín, ácsolat | nem, saját készítésű (csille nélkül) |
+| `glasses.glb` | Régi, vastag keretes szemüveg | nem, saját készítésű |
 | mozgás | Lassú járás, lehajlás, körülnézés | Microsoft Rocketbox (MIT), ugyanahhoz a csontvázhoz |
 
 ---

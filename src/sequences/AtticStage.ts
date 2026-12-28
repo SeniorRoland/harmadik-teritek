@@ -5,12 +5,12 @@ import { ATTIC, CHAPTER3, HOUSE, LADDER as L, LOCK } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { DiarySaying } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
-import { isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
+import { isAfterVisit, isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
 import { Diary } from '../ui/Diary';
 import { lockBox } from '../world/atticLayout';
 import type { PhoneLight } from '../world/PhoneLight';
 import type { Thing3, ThingId } from '../world/propLayout';
-import { aloft, LOFT, roomAt } from '../world/rooms';
+import { aloft, isUnderground, LOFT, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import { Floor } from '../world/characters/navigate';
 import { climbPath } from './climbPath';
@@ -93,7 +93,7 @@ export class AtticStage {
 
   /** Fejezetkezdéskor és betöltéskor; utána hívd a `story.start`-ot. */
   begin({ beat, flags }: Story3State): void {
-    const { world, phone } = this.host, after = beat === 'open' || beat === 'end', open = beat !== 'papers' && beat !== 'attic', doors = world.doors, front = doors.find((d) => d.id === 'front')!, cellar = doors.find((d) => d.id === 'cellar')!;
+    const { world, phone } = this.host, after = isAfterVisit({ beat }), open = beat !== 'papers' && beat !== 'attic', doors = world.doors, front = doors.find((d) => d.id === 'front')!, cellar = doors.find((d) => d.id === 'cellar')!;
     this.climbing = this.opened = -1;
     this.near = this.blend = this.hintLeft = this.wheel = 0;
     this.atBox = false;
@@ -110,7 +110,8 @@ export class AtticStage {
     if (after) retrace(world.coalPrints, new Floor()); else world.coalPrints.clear();
     world.shadowsDirty = true;
     this.syncPlace();
-    phone.on = this.upstairs;
+    const { x, y, z } = this.host.player.position;
+    phone.on = this.upstairs || isUnderground(roomAt(x, z, y));
   }
 
   /** A fejezeten kívül minden a régi helyén van. */
@@ -140,11 +141,11 @@ export class AtticStage {
       if (hunted) return things;
       if (!s.clues.includes('helmet')) things.add('helmet');
       if (s.beat === 'attic') things.add('box');
-      if (s.beat === 'diary' || s.beat === 'open') things.add('diary').add('envelope');
+      if (s.beat === 'diary' || isAfterVisit(s)) things.add('diary').add('envelope');
       return things;
     }
     if (!hunted) things.add('phone').add('girl');
-    if (s.beat === 'open' && world.props.chair.up && !s.clues.includes('chairUp')) things.add('chairUp');
+    if (isAfterVisit(s) && world.props.chair.up && !s.clues.includes('chairUp')) things.add('chairUp');
     if (ladder.ready) things.add('climb'); else if (!ladder.moving) things.add('ladder');
     return things;
   }
@@ -376,10 +377,10 @@ export class AtticStage {
     return this.hintLeft > 0 && this.climbing < 0 && !this.diary.isOpen ? PHONE_KEY : undefined;
   }
 
-  /** A fejezet vége: mennyire fekete a kép, látszik-e a cím, és vége van-e. */
+  /** A fejezet vége vágás: rögtön fekete a kép. Látszik-e már a cím, és vége van-e. */
   get ending(): { dark: number; title: boolean; over: boolean } | undefined {
-    const s = this.state(), { fade, title, leave } = CHAPTER3.end;
-    return s?.beat === 'end' ? { dark: smooth(0, fade, s.beatSeconds), title: s.beatSeconds >= title, over: s.beatSeconds >= leave } : undefined;
+    const s = this.state(), { title, leave } = CHAPTER3.end;
+    return s?.beat === 'end' ? { dark: 1, title: s.beatSeconds >= title, over: s.beatSeconds >= leave } : undefined;
   }
 
   /** Ami csak a padláson látszik: a fejezet elején, a fekete kép alatt kell előkészíteni. */

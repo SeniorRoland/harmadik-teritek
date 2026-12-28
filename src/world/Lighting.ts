@@ -1,8 +1,9 @@
-import { AmbientLight, Color, DirectionalLight, Fog, Group, HemisphereLight, type Light, MathUtils, type Scene } from 'three';
-import { ATTIC, FOG, LIGHTS } from '../config';
+import { AmbientLight, Color, DirectionalLight, Fog, Group, HemisphereLight, type Light, MathUtils, type Scene, type Vector3Like } from 'three';
+import { ATTIC, CELLAR, FOG, LIGHTS } from '../config';
+import { below } from './cellarPlan';
 import '../render/atmosphere';
 
-const WINTER = new Color(FOG.color), INDOOR = new Color(ATTIC.air.color);
+const WINTER = new Color(FOG.color), INDOOR = new Color(ATTIC.air.color), DEEP = new Color(CELLAR.air.color);
 
 /** Éjszakai háttér és köd. A pótfény addig él, amíg a fénytérkép meg nem érkezik (SPEC 9.1). */
 export class Lighting {
@@ -23,11 +24,11 @@ export class Lighting {
 
   update(dt: number): void { this.air.far += dt; }
 
-  /** A padláson sötét, tiszta levegő van a téli köd helyett. `y`: a szem magassága; a mászás közben fokozatosan vált át. */
-  setHeight(y: number): void {
-    const { air, sky } = this, [low, high] = ATTIC.air.between, k = MathUtils.smoothstep(y, low, high);
-    air.near = MathUtils.lerp(FOG.density, ATTIC.air.density, k);
-    air.color.lerpColors(WINTER, INDOOR, k);
+  /** A padláson sötét, tiszta, a pincében sötét, nedves levegő van a téli köd helyett. A szem helye szerint; mászás és lépcsőzés közben fokozatosan vált át. */
+  setPlace({ x, y, z }: Vector3Like): void {
+    const { air, sky } = this, deep = below(x, z, y), own = deep ? CELLAR.air : ATTIC.air, [from, to] = own.between, t = MathUtils.clamp((y - from) / (to - from), 0, 1), k = t * t * (3 - 2 * t);
+    air.near = MathUtils.lerp(FOG.density, own.density, k);
+    air.color.lerpColors(WINTER, deep ? DEEP : INDOOR, k);
     sky.copy(air.color);
   }
 

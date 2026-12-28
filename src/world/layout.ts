@@ -1,4 +1,5 @@
-import { ATTIC, BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS } from '../config';
+import { ATTIC, BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS, CELLAR } from '../config';
+import { below, cellarFloor } from './cellarPlan';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
@@ -97,6 +98,17 @@ export function houseLayout(): HouseLayout {
   };
 }
 
+/** A pinceajtó nyílása a külső falban. A fénytérkép miatt a falak lapjai tömörek maradnak: a látványból és az ütközésből ez vágja ki. */
+export function cellarDoorway(): Box {
+  const door = DOORS.find((d) => d.id === 'cellar')!;
+  return { x0: door.x - door.width / 2, x1: door.x + door.width / 2, y0: 0, y1: door.height, z0: -HOUSE.outerWall / 2, z1: door.z - DOOR.thickness / 2 - STRUCTURE.nicheClearance };
+}
+/** A falak az ütközéshez: a pinceajtó mögött szabad az út a lépcsőre. */
+export function solidWalls(): Box[] {
+  const w = cellarDoorway();
+  return houseLayout().walls.map((b) => (b.x0 === w.x0 && b.x1 === w.x1 && b.y0 === 0 && b.z1 === w.z1 ? { ...b, y0: w.y1 } : b));
+}
+
 /** Az udvar tárgyai, amelyeknek neki lehet menni. */
 export function yardSolids(): { id: string; box: Box }[] {
   const { shed: s, stack, bench, well, block, feeder } = YARD_OBJECTS, y0 = GROUND.level;
@@ -117,7 +129,7 @@ export function yardSolids(): { id: string; box: Box }[] {
 
 export function yardLayout(): YardLayout {
   const { bounds: b, gate, groundMargin: m } = YARD;
-  const o = HOUSE.outerWall / 2, { level } = GROUND, p = o + GROUND.plinth.out;
+  const o = HOUSE.outerWall / 2, { level } = GROUND, { hut } = CELLAR, p = o + GROUND.plinth.out;
   const ground = (x0: number, x1: number, z0: number, z1: number): Box => ({ x0, x1, z0, z1, y0: level - STRUCTURE.slab, y1: level });
   const barrier = (axis: 'x' | 'z', from: number, to: number, at: number, height: number, thickness: number) =>
     box(axis, from - thickness / 2, to + thickness / 2, at - thickness / 2, at + thickness / 2, level, level + height);
@@ -146,7 +158,9 @@ export function yardLayout(): YardLayout {
   return {
     // A ház alatt nincs talaj, így a padlóval nem esik egy síkba.
     ground: [
-      ground(b.x0 - m, b.x1 + m, b.z0 - m, -o), ground(b.x0 - m, b.x1 + m, HOUSE.depth + o, b.z1 + m),
+      // A pincelejáró helyén nyílás van.
+      ground(b.x0 - m, hut.x0, b.z0 - m, -o), ground(hut.x1, b.x1 + m, b.z0 - m, -o), ground(hut.x0, hut.x1, b.z0 - m, hut.z0),
+      ground(b.x0 - m, b.x1 + m, HOUSE.depth + o, b.z1 + m),
       ground(b.x0 - m, -o, -o, HOUSE.depth + o), ground(HOUSE.width + o, b.x1 + m, -o, HOUSE.depth + o),
     ],
     plinth: { x0: -p, x1: HOUSE.width + p, z0: -p, z1: HOUSE.depth + p, y0: level - STRUCTURE.slab, y1: -0.004 },
@@ -160,9 +174,10 @@ const STEP_BOX: Box = {
   z0: HOUSE.depth + HOUSE.outerWall / 2, z1: HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth,
 };
 
-/** A járható felület magassága azon a szinten, ahol az `y` van: padló, padlás, lépcső vagy hó. */
+/** A járható felület magassága azon a szinten, ahol az `y` van: padló, padlás, pince, lépcső vagy hó. */
 export function floorHeight(x: number, z: number, y = 0): number {
   const o = HOUSE.outerWall / 2;
+  if (below(x, z, y)) return cellarFloor(x, z);
   if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return y > HOUSE.ceiling ? ATTIC.rise : 0;
   const b = STEP_BOX;
   return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.y1 : GROUND.level;

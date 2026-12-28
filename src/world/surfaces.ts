@@ -4,7 +4,7 @@ import { litByStreet, snowOnTop } from './streetLight';
 
 export type SurfaceId = keyof typeof SURFACES;
 export const SURFACE_IDS = Object.keys(SURFACES) as SurfaceId[];
-const PLAIN: Readonly<Record<SurfaceId, number>> = { floor: 0x4a3524, plaster: 0xb5a98f, tile: 0x6b4a3a, walltile: 0xcfc6b0, snow: 0xc4ccd8, wood: 0x6d6e60, brick: 0x7a4030, rug: 0x5a2f28, bark: 0x4a4038, timber: 0x54483a, planks: 0x463c32, linen: 0xa39c8c, iron: 0x4b4340, card: 0x9a8c74, leather: 0x6a5240 };
+const PLAIN: Readonly<Record<SurfaceId, number>> = { floor: 0x4a3524, plaster: 0xb5a98f, tile: 0x6b4a3a, walltile: 0xcfc6b0, snow: 0xc4ccd8, wood: 0x6d6e60, brick: 0x7a4030, rug: 0x5a2f28, bark: 0x4a4038, timber: 0x54483a, planks: 0x463c32, linen: 0xa39c8c, iron: 0x4b4340, card: 0x9a8c74, leather: 0x6a5240, rock: 0x4c4843, mud: 0x3a2f26 };
 
 function withGlow(material: MeshStandardMaterial): MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {

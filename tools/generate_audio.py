@@ -4,7 +4,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
-a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank
+a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air steps_stone steps_mud
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -485,6 +485,46 @@ def roof_creak():
         push(force, at, .0016, rng.uniform(.25, 1) * np.sin(np.pi * at / (s * .75))); at += 1 / rng.uniform(22, 60) * (1 + abs(rng.normal(0, .5)))
     return fade_out(small_room(norm(conv(force, board(.4, [(75, .6, .08), (140, 1, .06), (260, .9, .045), (480, .6, .025), (900, .3, .012)]))[:n], 1), .5, .16), .2)
 
+def drip():
+    """Vízcsepp álló vízbe: rövid koccanás, utána a buborék felfelé csúszó hangja."""
+    s = .9; k = t(s); f = rng.uniform(700, 1500); rise = rng.uniform(.25, .7)
+    x = np.zeros(int(s * SR)); push(x, .004, .0007, .6)
+    x = band(x, 900, 9000) * 6
+    i = int(rng.uniform(.012, .03) * SR); q = k[:len(x) - i]
+    x[i:] += np.sin(2 * np.pi * f * (q + rise * q ** 2 * 6)) * np.exp(-q / rng.uniform(.02, .045)) * np.minimum(q / .002, 1)
+    if rng.random() < .6:
+        j = i + int(rng.uniform(.05, .12) * SR); q = k[:len(x) - j]
+        x[j:] += .35 * np.sin(2 * np.pi * f * 1.6 * q) * np.exp(-q / .02) * np.minimum(q / .002, 1)
+    return fade_out(small_room(x, .8, .35, 4200)[:int(1.5 * SR)], .3)
+
+def tunnel_air():
+    """A táró levegője: mély, lassan hullámzó zúgás, amelyben egy-egy sáv alig hallhatóan felerősödik."""
+    s = 23.5; x = norm(band(noise(s), 30, 130), 1) * slow(s, .3, .55, 1)
+    for f, a in ((92, .5), (147, .3), (236, .16)): x += a * norm(band(band(noise(s), f * .96, f * 1.04), f * .97, f * 1.03), 1) * slow(s, .25, 0, 1) ** 2
+    return loop(x + .05 * norm(band(noise(s), 500, 1800), 1) * slow(s, .4, .3, 1))
+
+def grit(x, count, first, last, low, high):
+    """Apró kavicsok a talp alatt."""
+    for _ in range(count): push(x, rng.uniform(first, last), .0005, rng.uniform(low, high) * rng.choice((-1, 1)))
+    return x
+
+def stone_step():
+    """Csizma téglán: tompa, rövid ütés, kevés csikorgással."""
+    s = .5; force = np.zeros(int(s * SR)); push(force, .01, rng.uniform(.007, .01), 1); push(force, rng.uniform(.085, .12), .013, rng.uniform(.35, .55))
+    body = conv(force, board(.12, [(110, .9, .02), (240, 1, .014), (600, .5, .009), (1500, .25, .005), (3600, .1, .003)]))[:len(force)]
+    sand = band(grit(np.zeros(len(force)), 60, .01, .17, .05, .3), 1800, 7500)
+    return fade_out(small_room(norm(body, 1) + .16 * norm(sand, 1), .55, .22, 2400), .15)
+
+def mud_step():
+    """Csizma nyirkos sárban: puha ütés, aztán a cuppanás, ahogy a talp elválik."""
+    s = .62; force = np.zeros(int(s * SR)); push(force, .015, .022, 1)
+    body = norm(conv(force, board(.1, [(65, 1, .035), (130, .8, .024), (300, .35, .012)]))[:len(force)], 1)
+    press = band(noise(s), 250, 1700) * np.interp(t(s), [0, .02, .06, .16, .22, s], [0, .25, .7, .3, 0, 0]) * slow(s, 60, .1, 1)
+    at = rng.uniform(.25, .31); q = np.maximum(t(s) - at, 0); wide = rng.uniform(.03, .05)
+    suck = np.sin(2 * np.pi * (170 * q + rng.uniform(1100, 2000) * q ** 2)) * np.minimum(q / .006, 1) * np.exp(-q / wide) * (t(s) > at)
+    pops = band(grit(np.zeros(len(force)), 26, .03, at + .06, .1, .8), 500, 3200)
+    return fade_out(small_room(body + .45 * norm(press, 1) + .22 * suck * slow(s, 90, .3, 1) + .16 * norm(pops, 1), .5, .16, 1800), .15)
+
 def plank_step():
     """Lépés a padlás laza deszkáin: üregesebb a szobáénál, és meg-megnyikordul."""
     s = .55; force = np.zeros(int(s * SR)); roll = rng.uniform(.08, .11)
@@ -513,9 +553,11 @@ for i in range(1, 4): SOUNDS[f'knock_boom_{i}'] = (lambda i=i: knock_boom(i), .9
 for i in range(1, 7):
     SOUNDS[f'steps_snow_{i}'] = (snow_step, .5)
     SOUNDS[f'steps_wood_{i}'] = (lambda: step('wood'), .5)
+    SOUNDS[f'steps_stone_{i}'], SOUNDS[f'steps_mud_{i}'] = (stone_step, .5), (mud_step, .5)
     SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
 for i in range(1, 4): SOUNDS[f'page_{i}'], SOUNDS[f'roof_creak_{i}'] = (page, .35), (roof_creak, .5)
-for i in range(1, 5): SOUNDS[f'steps_plank_{i}'] = (plank_step, .5)
+for i in range(1, 5): SOUNDS[f'steps_plank_{i}'], SOUNDS[f'drip_{i}'] = (plank_step, .5), (drip, .5)
+SOUNDS['tunnel_air'] = (tunnel_air, .5)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 

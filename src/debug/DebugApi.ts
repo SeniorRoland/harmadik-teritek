@@ -8,6 +8,8 @@ import type { Beat2Id } from '../story/chapter2/types';
 import { type Beat3Id, type EveryClueId, isChapter3 } from '../story/chapter3/types';
 import { isChapter2 } from '../story/chapter2/types';
 import type { BeatId } from '../story/types';
+import { alongTunnel } from '../world/cellarPlan';
+import { roomAt } from '../world/rooms';
 
 export interface DebugApi {
   state(): {
@@ -40,8 +42,10 @@ export interface DebugApi {
   flame(): boolean;
   audio(): { running: boolean; ready: boolean; /** A folyamatos hangok ereje: beszéd alatt halkabb. */ beds: number; left: number; right: number };
   look(yaw: number, pitch: number): void;
-  /** `up`: a padlásra. */
-  teleport(x: number, z: number, yaw: number, up?: boolean): void;
+  /** `up`: a padlásra; számként a talp magassága, a pincéhez. */
+  teleport(x: number, z: number, yaw: number, up?: boolean | number): void;
+  /** A pince és a táró: melyikben van a játékos, a talpa magassága, a táróban megtett út, és ég-e a telefon lámpája. */
+  below(): { room: string; y: number; s: number; phone: boolean; glint: number };
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
   findClue(id: EveryClueId): void;
@@ -147,7 +151,8 @@ export function installDebug(game: Game): void {
     flame: () => game.stage.garden.burning,
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, beds: game.audio.bedLevel, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
-    teleport(x, z, yaw, up = false) { game.player.teleport(x, z, up ? ATTIC.rise : 0); game.yaw = yaw; game.pitch = 0; },
+    teleport(x, z, yaw, up = false) { game.player.teleport(x, z, up === true ? ATTIC.rise : Number(up)); game.yaw = yaw; game.pitch = 0; },
+    below: () => { const { x, y, z } = game.player.position; return { room: roomAt(x, z, y), y, s: alongTunnel(x, z).s, phone: game.hunt.phone.on, glint: game.world.cellar.glasses.lens.emissiveIntensity }; },
     lamp(room) { game.world.toggleLamp(room); },
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },

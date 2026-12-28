@@ -1,4 +1,4 @@
-/** Végleges szövegek (docs/SPEC-3.md 7. fejezet). Ne írd át, és ne adj hozzá újat egyeztetés nélkül. A többi szöveg a saját mérföldkövével kerül ide. */
+/** Végleges szövegek (docs/SPEC-3.md 7. fejezet). Ne írd át, és ne adj hozzá újat egyeztetés nélkül. */
 export const TEXTS3: Readonly<Record<string, string>> = {
   'papers.start': 'Bezártam a bejárati ajtót, és kétszer is ráfordítottam a kulcsot. Ma éjjel ide már senki nem jön be.',
   'papers.think': 'Gábornak nagyon kellenek Papa papírjai. Akkor előbb én nézem meg, mi van bennük.\nAmit Papa fontosnak tartott, azt mindig a padlásra vitte. Gyerekkoromban oda nem mehettem fel.',
@@ -49,10 +49,25 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'open.door': 'Nyitva hagyta maga mögött a pinceajtót. Vagy nagyon sietett, vagy azt akarja, hogy utánamenjek.',
   'open.warning': '„Bármit hallasz az éjjel, ne menj le.” Marci bácsi pontosan ettől akart távol tartani.',
 
+  // A pince és a táró.
+  'cellar.wall': 'A befőttek mögött valaki kibontotta a falat. A téglák mind a pince felé dőltek.\nVagyis nem innen bontották ki, hanem a túloldalról.',
+  'clue.pipe.say': 'Ez a régi cső a falon át egyenesen a hegybe vezet, és jéghideg.\nEzen jött fel hozzám a kopogás. Nem a ház alól szólt, hanem sokkal messzebbről.',
+  'clue.pipe.note': 'A pincéből egy régi cső vezet a hegy belsejébe. A kopogás ezen át hallatszik fel a házba, valahonnan nagyon messziről.',
+  'clue.twoPrints.say': 'Az egyik nyom Papa csizmájáé, és csak lefelé vezet. Mellette egy másik ember járt, többször is.\nPapát nem vonszolták. A saját lábán ment le, valakivel, akiben megbízott.',
+  'twoPrints.measure': 'A sárban elmosódtak a szélei. Ezt a nyomot nem tudom rendesen megmérni.',
+  'clue.twoPrints.note': 'Papa valakivel együtt ment le a táróba, a saját lábán. Ezért nem vezetett kifelé nyom a hóban.',
+  'clue.sign.say': 'A rácsot lakat zárja, és meg se mozdul, hiába rángatom.\nA tábla szerint a kulcsát a Borbála-aknánál, a lámpakamrában őrzik.',
+  'clue.sign.note': 'A tárót vasrács zárja el. A tábla szerint a kulcsa a Borbála-akna lámpakamrájában van.',
+  'sign.text': 'KULCS:\nBORBÁLA-AKNA,\nLÁMPAKAMRA',
+  'glasses.see': 'Valami megcsillant a rács mögött. Az ott… az Papa szemüvege.',
+  'glasses.call': 'Papa! Papa, hallasz engem? Dani vagyok!',
+  'clue.glasses.note': 'Papa szemüvege a rács túloldalán hever a földön. Erre ment tovább, pedig nélküle alig lát valamit.',
+
   'hint.attic': 'A padlásfeljáró az előszobában van. Csak le kell húznom a létrát.',
   'hint.box': 'Egy dátumot kell találnom. Papa a régi képek hátuljára mindig ráírta, mikor készültek.',
   'hint.diary': 'Papa naplóját még nem olvastam végig. Az utolsó lapokon is írt valamit.',
   'hint.cellar': 'A pinceajtó nyitva maradt a kamrában. Ha meg akarom találni Papát, le kell mennem.',
+  'hint.tunnel': 'A befőttespolc mögött kibontották a falat. Arra tovább lehet menni.',
   'question.whoMask': 'Ki az az álarcos, és hogyan kerül a pincénkbe?',
   'question.whoKnocks': 'Ki kopog a hegyből, negyven év csend után?',
   'question.annuska': 'Honnan jött haza anyu 1988 tavaszán?',
@@ -65,6 +80,7 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'caption.key': '[Kulcs fordul a zárban]',
   'caption.steps': '[Léptek a földszinten]',
   'caption.mask': '[Szelepes légzés]',
+  'caption.knockNear': '[Három koppanás, közelről]',
   'action.hide': 'Elbújik',
   'action.leave': 'Kijön',
 };

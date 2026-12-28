@@ -1,11 +1,13 @@
 import { type Camera, Group, type Object3D, type PerspectiveCamera, type SpotLight, type Texture, Vector3 } from 'three';
-import { ATTIC, CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
+import { ATTIC, CELLAR, CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
 import { Attic } from './Attic';
 import { atticSolids } from './atticLayout';
 import { boxesGeometry } from './boxes';
+import { Cellar } from './Cellar';
+import { cellarCollision } from './cellarLayout';
 import { Decor } from './Decor';
 import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
@@ -16,13 +18,14 @@ import { House } from './House';
 import { Ladder } from './Ladder';
 import { LAMP_ROOMS, Lamps } from './Lamps';
 import type { ModelId } from '../core/assetManifest';
-import { floorHeight, houseLayout, isInsideHouse, yardLayout } from './layout';
+import { floorHeight, houseLayout, isInsideHouse, solidWalls, yardLayout } from './layout';
 import { prologueSolids } from './PrologueSite';
 import { propBoxes } from './propLayout';
 import { Props } from './Props';
 import { RoomMaterials } from './RoomMaterials';
-import { HatchCull, seesHatch } from './hatchView';
-import { aloft, LOFT, OUTSIDE, roomAt } from './rooms';
+import { CELLAR_DOOR, HatchCull, seesHatch } from './hatchView';
+import { below, inShaft, sunken } from './cellarPlan';
+import { aloft, CELLAR_ROOM, isUnderground, LOFT, OUTSIDE, roomAt, TUNNEL_ROOM } from './rooms';
 import { Smoke } from './Smoke';
 import { Snowfall } from './Snowfall';
 import { Steam } from './Steam';
@@ -73,8 +76,12 @@ export class World {
   /** A 3. fejezet padlása a födém fölött: csak akkor látszik, ha a játékos fent van, vagy a nyitott feljárón át fellát. */
   readonly attic = new Attic(this.surfaces);
   readonly ladder = new Ladder();
+  /** A 3. fejezet pincéje és tárója: csak lentről és a nyitott pinceajtón át látszik. */
+  readonly cellar = new Cellar(this.surfaces);
   /** A játékos a padláson van. */
   inAttic = false;
+  /** A játékos a pincelépcsőn, a pincében vagy a táróban van. */
+  underground = false;
   private readonly cull = new HatchCull();
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
@@ -85,6 +92,7 @@ export class World {
   /** Csak a falak és az üveg: a bútor nem fogja fel a hangot. */
   private readonly walls: CapsuleCollider;
   private readonly front: Door | undefined;
+  private readonly cellarDoor: Door;
   /** Betöltés után is igaz, hogy a félbehagyott becsukódás befejeződjön. */
   private wasOutside = true;
 
@@ -92,21 +100,23 @@ export class World {
     const house = this.house = new House(this.surfaces);
     this.doors = house.doors;
     this.front = house.doors.find((d) => d.id === 'front');
+    this.cellarDoor = house.doors.find((d) => d.id === 'cellar')!;
     this.props.present.add(this.steam.object);
     this.indoors = new Set([house.object, this.props.object, this.switches.object, this.cabinets.object, this.decor.object, this.ladder.object, this.coalPrints.mesh.object]);
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      this.attic.object, this.ladder.object,
+      this.attic.object, this.ladder.object, this.cellar.object, this.cellar.tunnel,
       createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object, this.gaborPrints.mesh.object, this.coalPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
-    this.solid = new CapsuleCollider(boxesGeometry([
-      ...h.walls, h.partition, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
+    const walls = solidWalls();
+    this.solid = new CapsuleCollider(cellarCollision(boxesGeometry([
+      ...walls, h.partition, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
       ...propBoxes().filter((p) => p.solid && !p.lying).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(), ...atticSolids(),
-    ]));
-    this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
+    ])));
+    this.walls = new CapsuleCollider(boxesGeometry([...walls, ...h.glass]));
     this.colliders = [this.solid, ...house.doors.map((d) => d.collider), this.ladder.collider, ...this.props.chair.colliders];
     this.furniture.track('hall', ...this.ladder.materials);
     this.syncLamps();
@@ -123,12 +133,14 @@ export class World {
       }
       player.substep(time / n, input, yaw);
       // Aki a másik szinten van, az nem áll az útban.
-      if (!player.held && !aloft(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
+      if (!player.held && !aloft(player.position.y) && !sunken(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
     this.closeFrontBehind(player.position);
     if (this.ladder.update(time) || this.props.chair.update(time)) this.shadowsDirty = true;
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
-    this.ownPrints.update(player.position.x, player.position.z, player.strides);
+    const { x, y, z } = player.position;
+    this.underground = isUnderground(roomAt(x, z, y));
+    if (!this.underground) this.ownPrints.update(x, z, player.strides);
   }
 
   private keepAway(p: Vector3, from: { x: number; z: number }, radius: number = CHARACTER.radius): void {
@@ -151,25 +163,35 @@ export class World {
 
   /** Képkockánként, a kamera beállítása után: a két szint közül az látszik, amelyiken a szem van, és a nyitott nyíláson át a másik is. */
   viewLevels(camera: PerspectiveCamera): void {
-    const { position } = camera, up = aloft(position.y) && isInsideHouse(position.x, position.z, 0), through = this.ladder.open && seesHatch(camera);
-    this.showLevels(!up || through, up || through, !up);
+    const { position } = camera, { x, y, z } = position, up = aloft(y) && isInsideHouse(x, z, 0), through = this.ladder.open && seesHatch(camera);
+    const shaft = inShaft(x, z), deep = sunken(y) && !shaft;
+    // A nyitott pinceajtón csak a kamrából és a konyhából lehet belátni.
+    const room = roomAt(x, z, y), facing = room === 'pantry' || room === 'kitchen';
+    // A pihenőről még felnézve látszik a nyitott ajtó, a fordulón túl már nem.
+    const cellar = shaft || deep || (facing && this.cellarDoor.angle > 0), house = !deep || x < CELLAR.hut.x1 && z < 0;
+    // A lejáróból az udvar nem látszik.
+    this.showLevels((!up && house) || through, up || through, !up && house && !shaft && !deep, cellar, sunken(y));
     this.attic.air.object.visible = position.y > ATTIC.rise;
-    if (up && through) this.cull.update(position, this.fittings); else this.cull.off();
+    if (up && through) this.cull.update(position, this.fittings);
+    else if (house && z < CELLAR.stairs.from - CELLAR.stairs.run) this.cull.update(position, this.fittings, CELLAR_DOOR);
+    else this.cull.off();
   }
 
   /** Igaz, ha a ház minden árnyékvetője látszik: csak ekkor készülhet jó árnyék a benti fényekhez. */
   wholeHouse = true;
 
   /** Melyik szint látszik. Az udvar a padlásról sosem. A fények maradnak, mert a számukkal minden árnyaló változna. */
-  showLevels(house: boolean, attic: boolean, outdoors = true): void {
+  showLevels(house: boolean, attic: boolean, outdoors = true, cellar = false, tunnel = false): void {
     this.attic.object.visible = attic;
+    this.cellar.object.visible = cellar;
+    this.cellar.tunnel.visible = tunnel;
     // A padlás belseje ugyanott van, ahol a tető alja.
     this.house.roof.visible = !attic;
     this.wholeHouse = house && outdoors;
     if (this.wholeHouse) this.cull.off();
     const { fire, lamps } = this;
     for (const o of this.object.children) {
-      if (o === this.attic.object || o === fire.object || o === lamps.object) continue;
+      if (o === this.attic.object || o === this.cellar.object || o === this.cellar.tunnel || o === fire.object || o === lamps.object) continue;
       const on = house && (outdoors || this.indoors.has(o));
       if (!on && !this.hidden.has(o)) { this.hidden.set(o, o.visible); o.visible = false; } else if (on && this.hidden.has(o)) { o.visible = this.hidden.get(o)!; this.hidden.delete(o); }
     }
@@ -228,6 +250,7 @@ export class World {
     this.lamps.show(shown);
     this.switches.show(shown);
     this.attic.showBelow(shown);
+    this.cellar.showBelow(shown.has('pantry'));
     this.lampsDirty = true;
   }
 
@@ -237,6 +260,8 @@ export class World {
   /** A helyiségben lévő tárgyak környezeti tükröződése. */
   setEnvironment(room: string, map: Texture): void {
     if (room === LOFT) { this.attic.setEnvironment(map); return; }
+    if (room === TUNNEL_ROOM) { this.cellar.setEnvironment(map, true); return; }
+    if (room === CELLAR_ROOM) this.cellar.setEnvironment(map, false);
     this.props.setEnvironment(room, map);
     this.house.setEnvironment(room, map);
     this.switches.setEnvironment(room, map);
@@ -315,7 +340,7 @@ export class World {
   private inDoorway(p: { x: number; z: number }): boolean { return this.front !== undefined && Math.hypot(p.x - this.front.x, p.z - this.front.z) < DOOR.figureClearance; }
 
   private closeFrontBehind(p: Vector3): void {
-    if (aloft(p.y)) return;
+    if (aloft(p.y) || below(p.x, p.z, p.y)) return;
     if (p.x < 0 || p.x > HOUSE.width || p.z < 0 || p.z > HOUSE.depth) this.wasOutside = true;
     else if (this.wasOutside && isInsideHouse(p.x, p.z, DOOR.frontAutoCloseDepth) && !this.figures.some((f) => this.inDoorway(f.walk))) {
       this.wasOutside = false;

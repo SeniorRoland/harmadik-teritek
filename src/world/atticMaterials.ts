@@ -18,11 +18,11 @@ export function dusty<M extends MeshStandardMaterial>(material: M, amount = 0.6)
 }
 
 /** A padlás anyagai: a ház textúráiból és a saját öreg felületeiből, porral. */
-export function loftMaterial(surfaces: Surfaces, kind: LoftKind): MeshStandardMaterial {
+export function loftMaterial(surfaces: Surfaces, kind: LoftKind, dust?: number): MeshStandardMaterial {
   const known = (SURFACE_IDS as readonly string[]).includes(kind);
   const material = known ? surfaces.variant(kind as SurfaceId) : new MeshStandardMaterial({ roughness: 0.3 });
   material.vertexColors = true;
   if (kind === 'iron') material.metalness = 0.35;
   if (kind === 'linen') material.side = DoubleSide;
-  return dusty(material);
+  return dusty(material, dust);
 }

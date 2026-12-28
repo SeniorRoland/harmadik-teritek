@@ -1,6 +1,7 @@
 import { BackSide, Color, Float32BufferAttribute, Mesh, MeshBasicMaterial, PMREMGenerator, Scene, SphereGeometry, type Texture, Vector3, type WebGLRenderer } from 'three';
-import { ATTIC, LIGHTS, PROBES, ROOMS } from '../config';
-import { LOFT, OUTSIDE } from '../world/rooms';
+import { ATTIC, CELLAR, LIGHTS, PROBES, ROOMS, TUNNEL } from '../config';
+import { CELLAR_ROOM, LOFT, OUTSIDE, TUNNEL_ROOM } from '../world/rooms';
+import { tunnelAt, tunnelFloor } from '../world/cellarPlan';
 import type { World } from '../world/World';
 
 /** Holdas éjszakai égbolt a kinti tükröződéshez. */
@@ -39,19 +40,23 @@ export function captureProbes(renderer: WebGLRenderer, scene: Scene, world: Worl
   const sky = pmrem.fromScene(night, PROBES.blur, 0.1, 40, { size: PROBES.size }).texture;
   maps.set(OUTSIDE, { on: sky, off: sky });
   // A padlásé a 3. fejezet elején készül el; addig ez tartja a helyét, hogy az árnyaló már végleges legyen.
-  maps.set(LOFT, { on: sky, off: sky });
+  for (const room of [LOFT, CELLAR_ROOM, TUNNEL_ROOM]) maps.set(room, { on: sky, off: sky });
   night.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshBasicMaterial).dispose(); } });
   pmrem.dispose();
   // Csak a felvételek után, hogy egyik szoba tükröződése se kerüljön a másikéba.
   world.probes = maps;
 }
 
-/** A padlás tükröződése a saját, megvilágított teréből. */
-export function captureAttic(renderer: WebGLRenderer, scene: Scene, world: World): void {
+/** A padlás, a pince és a táró tükröződése a saját, megvilágított terükből. */
+export function captureLevels(renderer: WebGLRenderer, scene: Scene, world: World): void {
   const pmrem = new PMREMGenerator(renderer), { rise, probe } = ATTIC;
   world.showLevels(false, true);
   const map = pmrem.fromScene(scene, PROBES.blur, 0.1, 40, { position: new Vector3(probe.x, rise + probe.y, probe.z), size: PROBES.size }).texture;
+  world.showLevels(false, false, false, true, true);
+  const { probe: { x, y, z } } = CELLAR, deep = tunnelAt(TUNNEL.length / 2), at = (px: number, py: number, pz: number) => pmrem.fromScene(scene, PROBES.blur, 0.1, 40, { position: new Vector3(px, py, pz), size: PROBES.size }).texture;
+  const cellar = at(x, y, z), tunnel = at(deep.x, tunnelFloor(TUNNEL.length / 2) + 1.2, deep.z);
   pmrem.dispose();
-  world.probes = new Map(world.probes).set(LOFT, { on: map, off: map });
-  world.setEnvironment(LOFT, map);
+  const maps = new Map(world.probes);
+  for (const [room, m] of [[LOFT, map], [CELLAR_ROOM, cellar], [TUNNEL_ROOM, tunnel]] as const) { maps.set(room, { on: m, off: m }); world.setEnvironment(room, m); }
+  world.probes = maps;
 }

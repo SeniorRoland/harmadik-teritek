@@ -55,6 +55,13 @@ export const SOUNDS = {
   attic_wind: { files: one('attic_wind'), group: 'ambient', loop: true, spatial: false },
   roof_creak: { files: variants('roof_creak', 3), group: 'ambient', loop: false, spatial: true },
   steps_plank: { files: variants('steps_plank', 4), group: 'sfx', loop: false, spatial: false },
+  /** A pince és a táró: csepegés, a táró levegője, lépések, és a három koppanás közelről. */
+  drip: { files: variants('drip', 4), group: 'sfx', loop: false, spatial: true },
+  tunnel_air: { files: one('tunnel_air'), group: 'ambient', loop: true, spatial: true },
+  steps_stone: { files: variants('steps_stone', 6), group: 'sfx', loop: false, spatial: false },
+  steps_mud: { files: variants('steps_mud', 6), group: 'sfx', loop: false, spatial: false },
+  knock_near: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'caption.knockNear' },
+  boom_near: { files: variants('knock_boom', 3), group: 'sfx', loop: false, spatial: true },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 
