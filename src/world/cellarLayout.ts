@@ -69,11 +69,11 @@ export function cellarCollision(house: BufferGeometry): BufferGeometry {
 
 /** A pince és a táró célfelületei. */
 export function cellarTargets(): { thing: 'pipe' | 'twoPrints' | 'sign'; box: Box }[] {
-  const { pipe } = C, { sign, prints: { look } } = T, at = tunnelAt(sign.s, sign.off), y = tunnelFloor(sign.s) + sign.y, [w, h] = sign.size, reach = 0.09;
+  const { pipe } = C, { sign, prints: { look, high } } = T, at = tunnelAt(sign.s, sign.off), y = tunnelFloor(sign.s) + sign.y, [w, h] = sign.size, reach = 0.09;
   const c = Math.abs(Math.cos(at.yaw)) * w * 0.5 + 0.03, s = Math.abs(Math.sin(at.yaw)) * w * 0.5 + 0.03;
   return [
     { thing: 'pipe', box: { x0: pipe.x - reach, x1: pipe.x + reach, y0: pipe.y - 0.16, y1: pipe.y + 0.2, z0: pipe.z - pipe.reach - 0.1, z1: pipe.z } },
-    { thing: 'twoPrints', box: { x0: T.x - T.clear, x1: T.x + T.clear, y0: tunnelFloor(look[1]), y1: tunnelFloor(look[0]) + 0.01, z0: R.z1 + look[0], z1: R.z1 + look[1] } },
+    { thing: 'twoPrints', box: { x0: T.x - T.clear, x1: T.x + T.clear, y0: tunnelFloor(look[1]), y1: tunnelFloor(look[0]) + high, z0: R.z1 + look[0], z1: R.z1 + look[1] } },
     { thing: 'sign', box: { x0: at.x - c, x1: at.x + c, y0: y - h / 2, y1: y + h / 2, z0: at.z - s, z1: at.z + s } },
   ];
 }

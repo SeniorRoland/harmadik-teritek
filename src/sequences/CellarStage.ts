@@ -9,6 +9,7 @@ import type { PhoneLight } from '../world/PhoneLight';
 import type { ThingId } from '../world/propLayout';
 import { CELLAR_ROOM, roomAt, TUNNEL_ROOM } from '../world/rooms';
 import type { World } from '../world/World';
+import type { KeyHint } from './AtticStage';
 
 export interface CellarHost {
   readonly world: World;
@@ -22,6 +23,8 @@ export interface CellarHost {
   say(textId: string): void;
   talking(): boolean;
 }
+/** A telefon gombja, ha Dani a sötétben maradt. */
+const PHONE_KEY: KeyHint = [['Q', 'action.lampOn']];
 type Below = 'pipe' | 'twoPrints' | 'sign';
 
 const { hole } = CELLAR, { glasses: G } = CHAPTER3;
@@ -37,6 +40,8 @@ export class CellarStage {
   private readonly drop = { x: 0, y: 0, z: 0 };
   private nextDrip = 0;
   private wasBelow = false;
+  /** Mióta van lent lekapcsolt telefonnal, másodperc. */
+  private dark = 0;
   /** A zárójelenet órája az előző képkockában. */
   private clock = 0;
 
@@ -50,10 +55,13 @@ export class CellarStage {
   /** Fejezetkezdéskor és betöltéskor. */
   begin(): void {
     this.wasBelow = sunken(this.host.player.position.y);
-    this.clock = 0;
+    this.clock = this.dark = 0;
     this.nextDrip = AUDIO.drip.min;
     this.host.world.cellar.glint(0);
   }
+
+  /** A táró végén csak a telefon fényében látszik, amit meg kell találni: aki lekapcsolta, annak a gomb segít. */
+  get keys(): KeyHint | undefined { return this.dark > CHAPTER3.darkHint ? PHONE_KEY : undefined; }
 
   targets(): ReadonlySet<ThingId> {
     const { things } = this, s = this.state();
@@ -67,11 +75,12 @@ export class CellarStage {
 
   update(dt: number): void {
     const s = this.state();
-    if (!s) return;
+    if (!s) { this.dark = 0; return; }
     const { host } = this, { player: { position: p }, phone, world, eye } = host, deep = sunken(p.y);
     // A lépcsőn lefelé Dani előveszi a telefonját.
     if (deep && !this.wasBelow && !phone.on && s.flags['phone']) { phone.on = true; host.audio.play('light_switch', { at: eye, volume: PHONE_LIGHT.clickVolume }); }
     this.wasBelow = deep;
+    this.dark = deep && !phone.on && s.beat !== 'glasses' && s.beat !== 'end' ? this.dark + dt : 0;
     world.cellar.setPhone(phone.on);
     if (!deep || s.beat === 'end') return;
 

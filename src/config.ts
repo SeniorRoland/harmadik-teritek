@@ -765,7 +765,7 @@ export const TUNNEL = {
   /** Víz a járatfenéken: innen eddig, ekkora sávban. */
   water: { from: 8.5, to: 41, half: 0.86, lift: 0.014 },
   /** Nyomok a sárban: Papáé éles, csak befelé; a másiké elmosódott, többször oda-vissza. A `look` szakaszon nézhetők meg. */
-  prints: { from: 0.75, stride: 0.62, look: [1.6, 4.6], lift: 0.012, max: 260, antal: { size: [0.3, 0.112], texture: 'footprint_antal', off: 0.36 }, stranger: { size: [0.31, 0.125], texture: 'footprint_mud', offs: [-0.36, 0.16, -0.46, 0.02] } },
+  prints: { from: 0.75, stride: 0.62, look: [1.6, 4.6], /** Ennyivel a talaj fölött ér véget a célfelület: állva, előrenézve is elérhető. */ high: 0.35, lift: 0.012, max: 260, antal: { size: [0.3, 0.112], texture: 'footprint_antal', off: 0.36 }, stranger: { size: [0.31, 0.125], texture: 'footprint_mud', offs: [-0.36, 0.16, -0.46, 0.02] } },
   /** A tábla az utolsó ácsolaton, a rács előtt. */
   sign: { s: 28.45, off: -0.66, y: 1.36, size: [0.42, 0.27], paint: 0x8c8c8c }, lock: { off: 0.44, y: 1.02 }, bars: 0.115,
   /** A szemüveg a rácson túl, a sínek mellett. */
@@ -783,6 +783,8 @@ export const CHAPTER3 = {
   hintSay: 90, hintNotebook: 180,
   /** Az utolsó lap után ennyivel jön a látogató. */
   intruderAfter: 12,
+  /** Ennyi teljes sötétben töltött idő után jelenik meg a képernyő szélén a telefon gombja a pincében és a táróban. */
+  darkHint: 6,
   /** SPEC-3 8.2, a jelenet kezdetétől: eláll a szél, kulcs fordul (`turn`), Dani megszólal, és a szél halkabban tér vissza. */
   visit: { turn: 1.5, key: 9, below: 14.5, hall: 18, steps: 6.3, wind: { stop: 0.4, back: 3.4, fade: 4, during: 0.45, after: 0.3 } },
   /** Ilyen közelről látja meg a nyitott pinceajtót; a kibontott falat pedig innen. */

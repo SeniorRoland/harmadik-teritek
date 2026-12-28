@@ -1,6 +1,7 @@
 import { Box3, BoxGeometry, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ATTIC as A, HOUSE, INTERACT, LADDER, LOCK, PLAYER, ROOMS } from '../../src/config';
+import { Interactor } from '../../src/interact/Interactor';
 import { Attic } from '../../src/world/Attic';
 import { atticSolids, atticTargets, boxStand, headroom, ladderTargets, LOFT_MODELS, lockBox, loftModelBox, roofAt } from '../../src/world/atticLayout';
 import { LOFT, roomAt } from '../../src/world/rooms';
@@ -135,4 +136,13 @@ describe('a doboz tárcsái', () => {
     }
     for (const a of facing) expect(a).toBeCloseTo(facing[0]!, 1);
   });
+});
+
+it('a lehúzott létra és a konyhaajtó közé állva is az ajtó nyílik, nem a létra', () => {
+  const world = new World(), interactor = new Interactor(world), free = LADDER.solid.z0 - PLAYER.capsuleRadius;
+  for (let z = 4.35; z <= free; z += 0.05) for (const x of [5.8, 6, 6.2]) {
+    const target = interactor.pick({ x, y: 1.62, z }, 0, -0.2, [], { things: new Set(['climb'] as const), person: undefined, prints: undefined });
+    expect(target?.door?.id, `${x}; ${z.toFixed(2)}`).toBe('hall-kitchen');
+  }
+  expect(interactor.pick({ x: 6, y: 1.62, z: 6.75 }, 0, 0.4, [], { things: new Set(['climb'] as const), person: undefined, prints: undefined })?.thing).toBe('climb');
 });

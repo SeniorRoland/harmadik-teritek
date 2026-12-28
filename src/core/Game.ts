@@ -392,7 +392,7 @@ export class Game {
   }
 
   /** Elavult árnyékok, amelyek még nem készültek el. */
-  private readonly stale = { fire: false, lamp: false };
+  private readonly stale = { fire: false, lamp: false, phone: false };
 
   /** Csak azok az árnyékok készülnek újra, amelyeknél mozdult valami: mindegyik a jelenet egy-egy kirajzolása. */
   private pickShadows(): void {
@@ -411,8 +411,11 @@ export class Game {
     fireShadow.autoUpdate = fireNow;
     lampShadow.autoUpdate = lampNow;
     if (beam) { beam.autoUpdate = beamNow; intruder!.beamMoved = false; }
-    phone.light.shadow.autoUpdate = phone.lit || (intruder !== undefined && !phone.light.shadow.map);
-    shadowMap.needsUpdate = fireNow || lampNow || beamNow || phone.light.shadow.autoUpdate;
+    // A telefoné is kihagy egy képkockát, ha az alak lámpájáé készül, de kettőt egymás után soha.
+    const { shadow: phoneShadow } = phone.light, wait = beamNow && phone.lit && phoneShadow.map !== null && !stale.phone;
+    stale.phone = wait;
+    phoneShadow.autoUpdate = !wait && (phone.lit || (intruder !== undefined && !phoneShadow.map));
+    shadowMap.needsUpdate = fireNow || lampNow || beamNow || phoneShadow.autoUpdate;
   }
 
   /** Egy képkockányi játékidő. Nyitott napló mellett áll az idő. */
@@ -640,7 +643,7 @@ export class Game {
     const { closing, ended } = this;
     const { white } = this.hunt.eviction;
     this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.ending?.dark ?? 0, white), white);
-    this.hud.setKeys(this.opening || this.scripted ? undefined : this.loft.keys);
+    this.hud.setKeys(this.opening || this.scripted ? undefined : this.loft.keys ?? this.deep.keys);
     this.blackout.setTitle(this.loft.ending?.title ? TEXTS3['title.chapter3'] : ended || closing?.title || this.stage.garden.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.wasClosing !== (closing !== undefined)) {
       this.wasClosing = closing !== undefined;

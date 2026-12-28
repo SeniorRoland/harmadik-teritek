@@ -71,8 +71,8 @@ export function ladderTargets(): { thing: 'ladder' | 'climb'; box: Box }[] {
   return [
     { thing: 'ladder', box: { ...hatch, y0: y - 0.1, y1: y - 0.01 } },
     { thing: 'ladder', box: { x0: cord.x - 0.08, x1: cord.x + 0.08, z0: cord.z - 0.08, z1: cord.z + 0.08, y0: y - cord.length - 0.08, y1: y } },
-    // A létra ferdén áll: két darab követi.
+    // A létra ferdén áll: két darab követi. A konyhaajtó előtt állva a szem nem eshet bele, különben az ajtó helyett mindig a létrát találná.
     { thing: 'climb', box: { x0: solid.x0, x1: solid.x1, y0: 0, y1: 1.35, z0: 5.15, z1: 5.85 } },
-    { thing: 'climb', box: { x0: solid.x0, x1: solid.x1, y0: 1.35, y1: 2.7, z0: 4.55, z1: 5.3 } },
+    { thing: 'climb', box: { x0: solid.x0, x1: solid.x1, y0: 1.35, y1: 2.7, z0: solid.z0 - PLAYER.capsuleRadius + 0.03, z1: 5.3 } },
   ];
 }

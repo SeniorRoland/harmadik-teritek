@@ -1,7 +1,8 @@
 import { propBoxes } from '../../../src/world/propLayout';
 import { GROUND, PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
 import { PlayerController } from '../../../src/player/PlayerController';
-import { houseLayout } from '../../../src/world/layout';
+import { floorHeight, houseLayout } from '../../../src/world/layout';
+import { roomAt } from '../../../src/world/rooms';
 import { World } from '../../../src/world/World';
 
 const DT = 1 / 60;
@@ -17,10 +18,10 @@ const random = (seed: number) => () => {
 };
 
 /** Van-e olyan irány, amerre fél másodpercen belül 0,3 m-t haladni lehet. */
-function canMove(world: World, x: number, z: number): boolean {
+function canMove(world: World, x: number, z: number, y = 0): boolean {
   const probe = new PlayerController(world.colliders);
   for (let a = 0; a < 16; a++) {
-    probe.teleport(x, z);
+    probe.teleport(x, z, y);
     for (let i = 0; i < 30; i++) {
       probe.step(DT, RUN, (a * Math.PI) / 8);
       if (Math.hypot(probe.position.x - x, probe.position.z - z) > 0.3) return true;
@@ -61,4 +62,22 @@ export function rush(x: number, z: number, seed: number): number {
     if (frames % 60 === 0 && !canMove(world, p.x, p.z)) throw new Error(`Elakadt: ${at}`);
   }
   return frames;
+}
+
+/** Ugyanez a padláson, a pincében és a táróban, nyitott pinceajtóval: `inside` mondja meg, hol lehet. Visszaadja, mely helyiségekben járt. */
+export function rushBelow(start: { x: number; y: number; z: number }, seed: number, inside: (room: string) => boolean): Set<string> {
+  const world = new World(), player = new PlayerController(world.colliders), rnd = random(seed), p = player.position, seen = new Set<string>();
+  world.doors.find((d) => d.id === 'cellar')!.setOpen();
+  player.teleport(start.x, start.z, start.y);
+  let yaw = 0, left = 0;
+  for (let t = 0, frames = 0; t < 300; t += DT, frames++) {
+    if ((left -= DT) <= 0) { left = 0.3 + rnd() * 2.5; yaw = rnd() * Math.PI * 2; }
+    world.update(DT, player, { ...RUN, right: rnd() < 0.2 ? 1 : 0 }, yaw);
+    const at = `t=${t.toFixed(2)} x=${p.x} y=${p.y} z=${p.z}`, room = roomAt(p.x, p.z, p.y);
+    seen.add(room);
+    if (!inside(room)) throw new Error(`Kijutott (${room}): ${at}`);
+    if (Math.abs(p.y - floorHeight(p.x, p.z, p.y)) > 0.35) throw new Error(`Nem a padlón áll: ${at}`);
+    if (frames % 60 === 0 && !canMove(world, p.x, p.z, p.y)) throw new Error(`Elakadt: ${at}`);
+  }
+  return seen;
 }

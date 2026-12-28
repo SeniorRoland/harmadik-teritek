@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELLAR as C, DOORS, GROUND, PHYSICS, PLAYER, TUNNEL as T } from '../../src/config';
+import { Interactor } from '../../src/interact/Interactor';
 import { PlayerController } from '../../src/player/PlayerController';
 import { alongTunnel, cellarFloor, FLOOR_Y, LANDING_Y, LANDING_Z, tunnelAt, tunnelFloor, vaultAt } from '../../src/world/cellarPlan';
 import { floorHeight } from '../../src/world/layout';
@@ -87,4 +88,11 @@ describe('pince és táró: járás', () => {
     player.teleport(2.6, -2);
     expect(walk(player, [{ x: 2.6, z: -4.6 }, { x: 5.4, z: -4.6 }, { x: 5.4, z: -1 }], () => expect(player.position.y).toBeCloseTo(GROUND.level))).toBe(true);
   });
+});
+
+it('a sárnyomok állva, másfél méterről is megnézhetők', () => {
+  const interactor = new Interactor(world), from = tunnelAt(1), at = tunnelAt(2.6);
+  const eye = { x: from.x, y: tunnelFloor(1) + PLAYER.eyeHeight, z: from.z }, dx = at.x - eye.x, dz = at.z - eye.z;
+  const target = interactor.pick(eye, Math.atan2(-dx, -dz), Math.atan2(tunnelFloor(2.6) - eye.y, Math.hypot(dx, dz)), [], { things: new Set(['twoPrints'] as const), person: undefined, prints: undefined });
+  expect(target?.thing).toBe('twoPrints');
 });

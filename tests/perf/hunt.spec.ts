@@ -2,6 +2,9 @@ import { expect, test } from '../e2e/fixtures';
 import { advance, press, watchErrors } from '../e2e/helpers';
 import { BUDGET } from '../e2e/views';
 
+/** A két mozgó, árnyékos lámpával a ház túllépi a 400 hívásos keretet; ennél több viszont ne legyen. */
+const CEILING = { calls: 600, triangles: 1_600_000 } as const;
+
 /** Az álarcos alak a házban, bekapcsolt telefonnal: hová áll a játékos, hová néz, és hol van az alak. */
 const SCENES = {
   eloszoba: { me: [6, 8.3], yaw: 0, him: [6, 4.7, 0] },
@@ -40,7 +43,9 @@ test('képkockaidő és rajzolási hívások, amíg az alak a házban jár, köz
       return { p95: at95(times), calls: at95(calls), triangles: at95(triangles), state: g.hunt().state };
     }, [me, yaw, him] as const);
     console.log(`${name} (${r.state}): 95% ${r.p95.toFixed(1)} ms, ${r.calls} hívás, ${r.triangles} háromszög`);
-    expect(r.p95, name).toBeLessThan(BUDGET.frameMs);
+    expect.soft(r.p95, name).toBeLessThan(BUDGET.frameMs);
+    expect.soft(r.calls, name).toBeLessThanOrEqual(CEILING.calls);
+    expect.soft(r.triangles, name).toBeLessThanOrEqual(CEILING.triangles);
   }
   expect(errors).toEqual([]);
 });
