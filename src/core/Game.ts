@@ -162,7 +162,7 @@ export class Game {
   readonly loft = new AtticStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone, view: this,
     story: () => this.story.state, send: (event) => this.story.send(event), busy: (on) => this.setBlocking(on), talking: () => this.subtitles.busy, steady: () => this.settings.reduceFlicker,
-    ladderTaken: () => this.hunt.intruder?.onLadder ?? false, inspectGirl: () => this.openInspector('girlPhoto'),
+    ladderTaken: () => this.hunt.intruder?.onLadder ?? false, inspect: (id) => this.openInspector(id), release: () => { if (this.inspector.active) this.closeInspector(); }, say: (id) => this.subtitles.say(id),
     moved: (up) => { this.world.inAttic = up; this.village.object.visible = !up && !this.plain; },
   });
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
@@ -737,7 +737,9 @@ export class Game {
   }
 
   private look(dx: number, dy: number): void {
-    if (this.notebook.isOpen || this.scripted || this.loft.frozen) return;
+    if (this.notebook.isOpen || this.scripted) return;
+    if (this.loft.diary.isOpen) { this.loft.diary.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
+    if (this.loft.frozen) return;
     if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
@@ -764,7 +766,8 @@ export class Game {
     if (this.notebook.isOpen) {
       if (code === 'Tab' || code === 'KeyE') this.closeNotebook(); else this.notebook.press(code);
     } else if (this.inspector.active) {
-      if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
+      if (this.loft.holding) this.loft.press(code);
+      else if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
     } else if (this.align.active) {
       if (code === 'KeyE' && this.align.close()) this.endAlign();
     } else if (this.measure.active) {

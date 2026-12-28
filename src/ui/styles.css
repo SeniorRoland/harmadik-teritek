@@ -119,7 +119,16 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
   font: clamp(0.8rem, 2.25vh, 1.12rem)/1.55 'Segoe Script', 'Bradley Hand', cursive;
 }
 .diary ul { padding: 1.8rem 2.2rem 3rem; gap: 0.95em; }
+.diary li { width: fit-content; }
 .diary li span { display: inline-block; }
+.diary li:is(.hot, .saying) { color: #8a2a1c; }
+.diary .turn { justify-self: start; }
+.diary .turn:last-child { justify-self: end; }
+.diary .turn.hot { color: #8a2a1c; }
+/* A napló saját mutatója: nyíl, és kéz ott, ahol van mit kiválasztani. */
+.diary .pager span:nth-child(2) { translate: -2rem 0; }
+.diary .pointer { position: absolute; z-index: 1; left: 0; top: 0; width: 1.9rem; height: 1.9rem; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 1v24l6-6 4 10 5-2-4-10h9z' fill='%23fff8e6' stroke='%23201810' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat 0 0 / contain; filter: drop-shadow(0 0.1rem 0.15rem rgb(0 0 0 / 0.45)); }
+.diary .pointer.hand { margin: -0.1rem 0 0 -0.7rem; width: 2.2rem; height: 2.2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M10 3.5a2.2 2.2 0 0 1 4.4 0V13l1-.6a2.1 2.1 0 0 1 3 1l1.2-.4a2.1 2.1 0 0 1 2.7 1.3l1-.2a2.1 2.1 0 0 1 2.5 2V22c0 5-3.200 8-8 8-4 0-6-1.600-7.800-4.600L5.600 19c-1.300-2.300 1.400-4 3-2.200L10 18.500z' fill='%23fff8e6' stroke='%23201810' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M14.400 13v5M18.400 13.500V18M22.300 14.500V18' stroke='%23201810' stroke-width='1.500' stroke-linecap='round'/%3E%3C/svg%3E"); }
 .diary li b { margin-right: 0.35em; font-weight: 700; }
 .diary .cover { margin: 30% 8% 0; font-size: 1.25em; text-align: center; }
 .diary.ribbon::after { content: ''; position: absolute; left: 50%; top: 0; width: 0.9rem; height: calc(100% + 1.4rem); translate: 0.6rem 0; background: linear-gradient(90deg, #5f1717, #8d2525 40%, #6a1a1a); box-shadow: 0 0 0.4rem rgb(0 0 0 / 0.4); opacity: 0.92; }

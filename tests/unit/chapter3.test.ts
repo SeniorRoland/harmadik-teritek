@@ -164,16 +164,20 @@ describe('a kopogásnapló', () => {
   });
   it('a szalagnál, októbernél nyílik, és onnan egyet lapozva jön az utolsó lap', () => {
     expect(DIARY[RIBBON]!.left[0]!.date).toBe('2026. X. 19.');
-    expect(DIARY[RIBBON]!.clue).toBe('diary');
+    expect(DIARY[RIBBON]!.left.map((e) => e.says)).toEqual(['diary', 'diary', 'diary']);
     expect(RIBBON).toBe(DIARY.length - 2);
-    expect(DIARY.at(-1)!.clue).toBe('confession');
+    expect(DIARY.at(-1)!.right[0]!.says).toBe('confession');
   });
   it('a mai bejegyzés csak a dátum', () => {
     const today = entries.filter((e) => e.date === '2026. XII. 24.');
     expect(today).toHaveLength(1);
     expect(today[0]!.textId).toBeUndefined();
   });
-  it('Dani a róla szóló bejegyzésnél szól közbe', () => expect(DIARY.find((s) => s.remark === 'dani')!.right.some((e) => e.date === '2023') || DIARY.find((s) => s.remark === 'dani')!.left.some((e) => e.date === '2023')).toBe(true));
+  it('Dani a róla szóló bejegyzésnél önmagáról beszél, a puszta „Csend.” soroknál nincs mondanivalója', () => {
+    expect(entries.find((e) => e.date === '2023')!.says).toBe('dani');
+    expect(entries.filter((e) => e.textId === 'diary.year').every((e) => e.says === undefined)).toBe(true);
+    for (const e of entries) if (e.says) expect(TEXTS3[`diary.${e.says}`] ?? TEXTS3[`clue.${e.says}.say`], e.says).toBeTruthy();
+  });
 });
 
 describe('3. fejezet: napló, szövegek, mentés', () => {

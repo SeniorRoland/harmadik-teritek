@@ -68,6 +68,8 @@ export const INSPECT = {
   dragSpeed: 0.008, wheelSpeed: 0.0012,
   /** A fénykép hátlapja akkor elolvasott, ha ennyire szemből és ennyi ideig látszik. */
   readAngleDeg: 40, readTime: 0.8,
+  /** A becsukott napló és a boríték így fekszik a kézben: fokban, Y és Z körül. */
+  tilt: { diary: [-16, 4], envelope: [5, -3] },
 } as const;
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -246,6 +248,7 @@ export const TABLECLOTH = { thickness: 0.003, inset: 0.12, drop: 0.16 } as const
 /** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
 export const SMALL_PROPS = {
   photo: [0.13, 0.09, 0.002], girlPhoto: [0.135, 0.18, 0.008], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
+  envelope: [0.17, 0.115, 0.002], diary: [0.144, 0.2, 0.023],
 } as const;
 
 /** Saját geometriájú bútorok a hálóban, dél felé nézve. A hely az aljuk közepe. */
@@ -726,8 +729,8 @@ export const LOCK = {
   fall: 0.42, lift: 1.1, shackle: 38, askew: 9, lid: { open: 104 }, opened: 2.4,
 } as const;
 
-/** A napló lapjai: ennyi ideig nézve számítanak elolvasottnak; a fénykép villanása. */
-export const DIARY_UI = { read: 1.6, last: 3, flash: 0.45 } as const;
+/** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
+export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 
 /** A 3. fejezet ideje (docs/SPEC-3.md 4. fejezet), másodpercben, és a kezdőhelye: az előszobában, a bezárt bejáratnál. */
 export const CHAPTER3 = {
@@ -1011,7 +1014,7 @@ export const HIDING = {
   time: 0.7, inside: { x: 8.9, z: 4.36 }, outside: { x: 8.9, z: 5.2 }, sound: { x: 8.9, y: 1.1, z: 4.65 },
   eye: { x: 8.9, y: 1.52, z: 4.67 }, lean: 0.045, yaw: 0.65, pitch: 0.4,
   /** A szekrény belseje a szem körül: két ajtólap, köztük a rés (`gap`), és zárt oldalak. `behind`: a hátlap ennyivel van a szem mögött. */
-  closet: { ahead: 0.15, gap: 0.042, half: 0.61, y0: 0.1, y1: 1.94, board: 0.02, behind: 0.012, color: 0x9c8a78, /** A lapok fényessége: a rés éle a kinti fénytől világosabb. */ shade: { door: 1, side: 0.55, edge: 2.2 } },
+  closet: { ahead: 0.15, gap: 0.042, half: 0.61, y0: 0.1, y1: 1.94, board: 0.02, behind: 0.012, color: 0x6c5e50, /** Ha a hálóban nem ég a lámpa, ennyi marad a fényéből. */ unlit: 0.4, /** A lapok fényessége: a rés éle a kinti fénytől világosabb. */ shade: { door: 1, side: 0.55, edge: 2.2 } },
 } as const;
 /** Papa feldőlt széke: az alak felállítja, és Papa helyére, az asztalfőhöz tolja. `at`: a talppont útja, `t`: a mozdulat hányadánál. */
 export const FALLEN_CHAIR = {

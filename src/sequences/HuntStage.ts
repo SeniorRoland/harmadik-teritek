@@ -107,6 +107,7 @@ export class HuntStage {
       if (this.step >= HIDING.time) this.step = -1;
     }
     if (this.inside) {
+      this.closet.material.color.set(HIDING.closet.color).multiplyScalar(host.world.isLit('bedroom') ? 1 : HIDING.closet.unlit);
       const { view } = host, turn = Math.atan2(Math.sin(view.yaw - Math.PI), Math.cos(view.yaw - Math.PI));
       view.yaw = Math.PI + MathUtils.clamp(turn, -HIDING.yaw, HIDING.yaw);
       view.pitch = MathUtils.clamp(view.pitch, -HIDING.pitch, HIDING.pitch);

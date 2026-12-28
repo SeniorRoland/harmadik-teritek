@@ -1,4 +1,4 @@
-import { ATTIC, CHAPTER3, DIARY_UI, GARDEN, LADDER, LOCK } from '../../src/config';
+import { ATTIC, CHAPTER3, GARDEN, LADDER, LOCK } from '../../src/config';
 import { BOX_CODE } from '../../src/story/chapter3/box';
 import { DIARY, RIBBON } from '../../src/story/chapter3/diary';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
@@ -13,6 +13,18 @@ const use = async (page: Page, word: string) => { await expect(page.locator('.cr
 /** Előretartott gombbal, falnak ütközve jár. */
 const walk = async (page: Page, seconds: number) => { await page.keyboard.down('KeyW'); await advance(page, seconds); await page.keyboard.up('KeyW'); };
 const south = Math.PI;
+/** A napló saját mutatóját a szövegére viszi. */
+async function point(page: Page, textId: string): Promise<void> {
+  const text = TEXTS3[textId]!.split(' ').slice(0, 4).join('');
+  for (let i = 0; i < 4; i++) {
+    const [dx, dy] = await page.evaluate((words) => {
+      const li = [...document.querySelectorAll('.diary li')].find((e) => e.textContent!.replaceAll(' ', '').includes(words))!.getBoundingClientRect(), at = document.querySelector('.diary')!.getBoundingClientRect(), m = new DOMMatrix(getComputedStyle(document.querySelector('.diary .pointer')!).transform);
+      return [li.left + li.width / 2 - at.left - m.e, li.top + li.height / 2 - at.top - m.f];
+    }, text);
+    await page.evaluate(([x, y]) => dispatchEvent(new MouseEvent('mousemove', { movementX: x, movementY: y })), [dx!, dy!] as const);
+  }
+}
+const talked = (page: Page) => expect.poll(async () => { await advance(page, 1); return page.locator('.diary .saying').count(); }, { timeout: 30_000 }).toBe(0);
 
 async function climb(page: Page): Promise<void> {
   await stand(page, 6, 6.8, 0, 0.55);
@@ -94,18 +106,47 @@ test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a látogató érke
   await openBox(page);
   expect(await now(page)).toMatchObject({ beat: 'diary' });
 
-  // A naplót a szalagnál nyitja ki, és az utolsó lapig lapoz.
+  // A borítékot addig tartja a kezében, amíg beszél róla; közben nem lehet letenni.
+  await stand(page, 0.5, 5.4, south + 0.2, -0.95, true);
+  await use(page, 'Megnéz');
+  expect((await loft(page)).holding).toBe('envelope');
+  await page.keyboard.press('KeyE');
+  await advance(page, 1);
+  expect((await loft(page)).holding).toBe('envelope');
+  await expect.poll(async () => { await advance(page, 1); return (await loft(page)).holding; }, { timeout: 30_000 }).toBeUndefined();
+  expect((await now(page)).clues).toContain('envelope');
+
+  // A naplót becsukva veszi a kezébe, és a szalagnál nyitja ki.
   await stand(page, 0.5, 5.4, south - 0.15, -0.95, true);
   await use(page, 'Megnéz');
-  expect((await loft(page)).page).toBe(RIBBON);
-  await advance(page, DIARY_UI.read + 0.2);
-  // Továbblapoz, amíg Dani még az előző mondatát mondja: a nyom akkor sem vész el.
-  while ((await loft(page)).page < DIARY.length - 1) await page.keyboard.press('KeyD');
-  await expect.poll(async () => { await advance(page, 1); return (await now(page)).clues.includes('confession'); }, { timeout: 30_000 }).toBe(true);
-  expect((await now(page)).clues).toContain('diary');
-  expect((await now(page)).beat).toBe('diary');
+  expect(await loft(page)).toMatchObject({ holding: 'diary', page: -1 });
   await page.keyboard.press('KeyE');
-  expect((await loft(page)).page).toBe(-1);
+  expect((await loft(page)).page).toBe(RIBBON);
+  await advance(page, 0.5);
+  // Magától nem beszél: a kiválasztott szövegről igen, és amíg mondja, nem lapozhat tovább.
+  expect((await now(page)).clues).not.toContain('diary');
+  await expect(page.locator('.diary .hand')).toHaveCount(0);
+  await point(page, 'diary.dec20');
+  await expect(page.locator('.diary .hand')).toHaveCount(0);
+  await point(page, 'diary.oct20');
+  await expect(page.locator('.diary .hand')).toHaveCount(1);
+  await page.keyboard.press('KeyE');
+  await advance(page, 0.2);
+  expect((await now(page)).clues).toContain('diary');
+  await page.keyboard.press('KeyD');
+  expect((await loft(page)).page).toBe(RIBBON);
+  await talked(page);
+  await page.keyboard.press('KeyD');
+  expect((await loft(page)).page).toBe(DIARY.length - 1);
+  await page.waitForTimeout(300);
+  await point(page, 'diary.last');
+  await page.evaluate(() => dispatchEvent(new MouseEvent('mousedown', { button: 0 })));
+  await advance(page, 0.2);
+  expect((await now(page)).clues).toContain('confession');
+  await talked(page);
+  expect((await now(page)).beat).toBe('diary');
+  await page.keyboard.press('Tab');
+  expect(await loft(page)).toMatchObject({ page: -1, frozen: false });
 
   // Az utolsó lap után jön a látogató; onnan az m15.spec.ts folytatja.
   await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('intruder');
@@ -155,8 +196,9 @@ test('M14: a mentés a padláson folytatódik, nyitott dobozzal; a zárból és 
   expect((await now(page)).x).toBeCloseTo(x, 1);
   await stand(page, 0.5, 5.4, south - 0.15, -0.95, true);
   await use(page, 'Megnéz');
-  expect((await loft(page)).page).toBe(RIBBON);
   await page.keyboard.press('KeyE');
+  expect((await loft(page)).page).toBe(RIBBON);
+  await page.keyboard.press('Tab');
   await nextFrame(page);
   expect((await loft(page)).page).toBe(-1);
   expect(errors).toEqual([]);

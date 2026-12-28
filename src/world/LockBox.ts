@@ -1,5 +1,5 @@
 import { type BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3 } from 'three';
-import { ATTIC, LOCK as L } from '../config';
+import { ATTIC, LOCK as L, SMALL_PROPS } from '../config';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { lockBox as B } from './atticLayout';
 import { shade } from './decor/Kit';
@@ -26,6 +26,13 @@ export function handwriting(g: CanvasRenderingContext2D, lines: readonly string[
   g.fillStyle = '#2b3350';
   g.font = `${size}px ${HAND}`;
   lines.forEach((line, i) => g.fillText(line, x, y + i * size * 1.5, width));
+}
+
+/** A leragasztott boríték eleje, rajta a címzés. A lap 1024 képpont széles. */
+export function letterFace(g: CanvasRenderingContext2D): void {
+  g.fillStyle = '#d9cfb8'; g.fillRect(0, 0, 1024, 693);
+  g.strokeStyle = 'rgb(120 100 70 / 0.5)'; g.lineWidth = 4; g.strokeRect(6, 6, 1012, 681);
+  handwriting(g, TEXTS3['envelope.label']!.split('\n'), 290, 330, 92, 660);
 }
 
 /** Fekvő henger a tíz számjeggyel. A −Z felé néz; a számjegyek a −X felé olvashatók, mert a játékos dél felé nézi. */
@@ -59,6 +66,7 @@ export class LockBox {
   private readonly paper = new MeshStandardMaterial({ color: 0x9c9080, roughness: 0.9 });
   private readonly letter = new MeshStandardMaterial({ color: 0xb4a894, roughness: 0.85 });
   private readonly diary = new Group();
+  private readonly envelope: Mesh;
   /** Ennyi másodperc telt el a nyitás óta. */
   private since = 0;
 
@@ -166,7 +174,7 @@ export class LockBox {
     put(diary, book);
     diary.position.set(-0.1, 0.06, z);
     diary.rotation.y = 0.08;
-    const envelope = new Mesh(new PlaneGeometry(0.17, 0.115).rotateX(-Math.PI / 2).rotateY(Math.PI), this.letter);
+    const [EW, EH] = SMALL_PROPS.envelope, envelope = this.envelope = new Mesh(new PlaneGeometry(EW, EH).rotateX(-Math.PI / 2).rotateY(Math.PI), this.letter);
     envelope.position.set(0.1, 0.072, z);
     envelope.rotation.y = -0.1;
     envelope.receiveShadow = true;
@@ -204,11 +212,7 @@ export class LockBox {
       g.fillStyle = 'rgb(90 60 25 / 0.16)';
       for (const [x, y, r] of [[930, 60, 120], [120, 290, 90], [600, 310, 60]] as const) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
     });
-    this.letter.map = sheet(1024, 693, (g) => {
-      g.fillStyle = '#d9cfb8'; g.fillRect(0, 0, 1024, 693);
-      g.strokeStyle = 'rgb(120 100 70 / 0.5)'; g.lineWidth = 4; g.strokeRect(6, 6, 1012, 681);
-      handwriting(g, TEXTS3['envelope.label']!.split('\n'), 290, 330, 92, 660);
-    });
+    this.letter.map = sheet(1024, 693, letterFace);
     for (const m of this.materials) m.needsUpdate = true;
   }
 
@@ -251,4 +255,5 @@ export class LockBox {
 
   /** A napló Dani kezében van. */
   holdDiary(on: boolean): void { this.diary.visible = !on; }
+  holdLetter(on: boolean): void { this.envelope.visible = !on; }
 }

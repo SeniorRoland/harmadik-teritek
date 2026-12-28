@@ -47,7 +47,7 @@ export interface DebugApi {
   findClue(id: EveryClueId): void;
   skipTo(beat: BeatId | Beat2Id | Beat3Id): void;
   /** A padlás (3. fejezet): fent van-e a játékos, a zár számjegyei, a napló oldala. */
-  loft(): { up: boolean; frozen: boolean; digits: number[]; page: number; ladder: boolean };
+  loft(): { up: boolean; frozen: boolean; digits: number[]; /** A kézben tartott tárgy. */ holding: string | undefined; page: number; ladder: boolean };
   /** Ennyi játékidőt játszik le azonnal, kirajzolás nélkül. */
   advance(seconds: number): void;
   /** PNG-be menti az 1994-es jelenetről készült családi képet. */
@@ -151,7 +151,7 @@ export function installDebug(game: Game): void {
     lamp(room) { game.world.toggleLamp(room); },
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
-    loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),
+    loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], holding: game.inspector.active, page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
     async renderFamilyPhoto() {
       const link = document.createElement('a');

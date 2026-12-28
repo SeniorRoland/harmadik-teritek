@@ -182,7 +182,11 @@ Négy állapot van: **jár** (végigmegy az útvonalán), **figyel** (megáll, a
 
 ### 6.6 A napló
 
-A meglévő napló lapozását használja, saját kinézettel: kockás füzet, kézírás. A 39 bejegyzés végiglapozható, de elég az utolsó két laphoz eljutni; a füzet ott nyílik ki, ahol a szalag jelöli, októbernél.
+Kockás füzet, kézírás. Dani előbb becsukva veszi a kezébe, ekkor forgatható; E-re nyílik ki, Tab-ra kerül vissza a ládikába. A 39 bejegyzés végiglapozható, de elég az utolsó két laphoz eljutni; a füzet ott nyílik ki, ahol a szalag jelöli, októbernél.
+
+A nyitott naplóban az egér saját mutatót mozgat. Amelyik bejegyzésről Daninak van mondanivalója, ott a mutató kézzé változik, és a szöveg kiemelődik. Kattintásra vagy E-re Dani elmondja a hozzá tartozó szöveget, magától nem beszél. Amíg beszél, nem lehet lapozni. Bejegyzések és szövegek: 1987, 1988, 1994 → `diary.silence`; 2023 → `diary.dani`; október 19-től december 11-ig → `clue.diary`; az utolsó lap → `clue.confession`.
+
+A boríték is kézbe vehető: Dani addig tartja maga elé, amíg elmondja, mi van ráírva, aztán magától visszateszi.
 
 ---
 

@@ -1,11 +1,11 @@
 import { MathUtils, type Object3D } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { AnyStory } from '../core/StoryRunner';
-import { ATTIC, CHAPTER3, DIARY_UI, HOUSE, LADDER as L, LOCK } from '../config';
+import { ATTIC, CHAPTER3, HOUSE, LADDER as L, LOCK } from '../config';
 import type { PlayerController } from '../player/PlayerController';
-import { DIARY } from '../story/chapter3/diary';
+import type { DiarySaying } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
-import { type Clue3Id, isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
+import { isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
 import { Diary } from '../ui/Diary';
 import { lockBox } from '../world/atticLayout';
 import type { PhoneLight } from '../world/PhoneLight';
@@ -29,8 +29,10 @@ export interface AtticHost {
   steady(): boolean;
   /** Az alak a létrán van: Dani nem mehet le. */
   ladderTaken(): boolean;
-  /** Kézbe veszi a kislány képét. */
-  inspectGirl(): void;
+  /** Kézbe vesz egy tárgyat, illetve leteszi, ami nála van. */
+  inspect(id: 'girlPhoto' | 'envelope' | 'diary'): void;
+  release(): void;
+  say(textId: string): void;
   /** A játékos átkerült a ház és a padlás között. */
   moved(upstairs: boolean): void;
 }
@@ -38,6 +40,7 @@ export interface AtticHost {
 /** Billentyűk a képernyő szélén: a gomb betűje, és mellette egy szó vagy jel. */
 export type KeyHint = readonly (readonly [key: string, word: string])[];
 const LOCK_KEYS: KeyHint = [['A', '◀\uFE0E'], ['D', '▶\uFE0E'], ['W', '▲\uFE0E'], ['S', '▼\uFE0E'], ['E', 'menu.back']];
+const BOOK_KEYS: KeyHint = [['E', 'action.open'], ['Tab', 'menu.back']];
 const PHONE_KEY: KeyHint = [['Q', 'action.lampOff']];
 
 const smooth = (from: number, to: number, v: number) => MathUtils.smoothstep(v, from, to);
@@ -56,10 +59,11 @@ export class AtticStage {
   private atBox = false;
   private opened = -1;
   private wheel = 0;
-  /** Mióta nézi ezt az oldalpárt. */
-  private reading = 0;
-  /** Elolvasott lap nyoma, amelyről Dani még nem beszélt, mert épp mást mondott. */
-  private readonly unsaid = new Set<Clue3Id>();
+  /** Ami Dani kezében van: a becsukott napló vagy a boríték. */
+  private held: 'diary' | 'envelope' | undefined;
+  /** Amiről Dani beszél. Ha épp mást mondott, előbb azt fejezi be; `said`: már ezt mondja. */
+  private saying: DiarySaying | 'envelope' | undefined;
+  private said = false;
   private hintLeft = 0;
   private nextCreak = 0;
   private upstairs = false;
@@ -81,6 +85,7 @@ export class AtticStage {
   get active(): boolean { return this.state() !== undefined; }
   /** A játékos nem járhat: mászik, a zárnál van, vagy olvas. */
   get frozen(): boolean { return this.climbing >= 0 || this.atBox || this.near > 0 || this.diary.isOpen; }
+  get holding(): boolean { return this.held !== undefined; }
   get climbs(): boolean { return this.climbing >= 0; }
   /** Dani teste nem látszik. */
   get bodyless(): boolean { return this.climbing >= 0 || this.near > 0; }
@@ -92,11 +97,10 @@ export class AtticStage {
     this.climbing = this.opened = -1;
     this.near = this.blend = this.hintLeft = this.wheel = 0;
     this.atBox = false;
-    this.diary.close();
-    this.unsaid.clear();
+    this.saying = undefined;
+    this.letGo();
     this.lock = new DialLock(open ? BOX_CODE : LOCK.start);
     world.attic.box.set(this.lock.digits, open);
-    world.attic.box.holdDiary(false);
     world.ladder.set(flags['ladder'] === true);
     // Dani a látogatás után kulcsra zárta; az álarcos után nyitva áll a pinceajtó, és a szék a helyén.
     front.shut();
@@ -112,7 +116,8 @@ export class AtticStage {
   /** A fejezeten kívül minden a régi helyén van. */
   leave(): void {
     const { world, phone } = this.host;
-    this.diary.close();
+    this.saying = undefined;
+    this.letGo();
     this.climbing = -1;
     this.near = this.blend = phone.close = 0;
     this.atBox = phone.on = false;
@@ -135,7 +140,7 @@ export class AtticStage {
       if (hunted) return things;
       if (!s.clues.includes('helmet')) things.add('helmet');
       if (s.beat === 'attic') things.add('box');
-      if (s.beat === 'diary' || s.beat === 'open') { things.add('diary'); if (!s.clues.includes('envelope')) things.add('envelope'); }
+      if (s.beat === 'diary' || s.beat === 'open') things.add('diary').add('envelope');
       return things;
     }
     if (!hunted) things.add('phone').add('girl');
@@ -147,7 +152,7 @@ export class AtticStage {
   use(thing: Thing3): void {
     const { host } = this, { world, audio } = host;
     switch (thing) {
-      case 'girl': host.inspectGirl(); break;
+      case 'girl': host.inspect('girlPhoto'); break;
       case 'ladder':
         world.ladder.pull();
         audio.play('ladder', { at: LADDER_AT });
@@ -163,21 +168,29 @@ export class AtticStage {
         host.send({ type: 'box:seen' });
         host.busy(true);
         break;
-      case 'diary':
-        this.diary.open();
-        this.reading = 0;
-        world.attic.box.holdDiary(true);
-        audio.play('page');
-        host.busy(true);
+      case 'diary': case 'envelope':
+        this.held = thing;
+        host.inspect(thing);
+        world.attic.box.holdDiary(thing === 'diary');
+        world.attic.box.holdLetter(thing === 'envelope');
+        audio.play('page', { volume: 0.5 });
+        if (thing === 'envelope') this.tell('envelope');
         break;
-      case 'helmet': case 'envelope': case 'chairUp': host.send({ type: 'clue:found', id: thing }); break;
+      case 'helmet': case 'chairUp': host.send({ type: 'clue:found', id: thing }); break;
     }
   }
 
   press(code: string): void {
     const leave = code === 'KeyE' || code === 'Tab', { diary, host } = this;
+    // A borítékot addig tartja, amíg beszél róla.
+    if (this.held === 'envelope') return;
+    if (this.held === 'diary') {
+      if (code === 'KeyE') this.openDiary(); else if (code === 'Tab') this.putBack();
+      return;
+    }
     if (diary.isOpen) {
-      if (leave) this.closeDiary();
+      if (code === 'Tab') this.putBack();
+      else if (code === 'KeyE' || code === 'Mouse0') this.choose(code === 'Mouse0');
       else if (code === 'KeyD' || code === 'ArrowRight') this.leaf(1);
       else if (code === 'KeyA' || code === 'ArrowLeft') this.leaf(-1);
       return;
@@ -213,17 +226,46 @@ export class AtticStage {
   }
 
   private leaf(by: number): void {
-    if (!this.diary.turn(by)) return;
-    this.reading = 0;
+    if (this.saying || !this.diary.turn(by)) return;
     this.host.audio.play('page');
   }
 
-  private closeDiary(): void {
-    this.diary.close();
-    this.host.world.attic.box.holdDiary(false);
-    this.host.audio.play('page', { volume: 0.7 });
-    this.host.busy(false);
+  private openDiary(): void {
+    const { host } = this;
+    this.held = undefined;
+    host.release();
+    host.busy(true);
+    this.diary.open();
+    if (this.saying && this.saying !== 'envelope') this.diary.speaking(this.saying);
+    host.audio.play('page');
   }
+
+  /** A mutató alatti bejegyzésről beszél, vagy kattintásra lapoz. */
+  private choose(click: boolean): void {
+    const spot = this.diary.pick();
+    if (spot === 'back' || spot === 'next') { if (click) this.leaf(spot === 'next' ? 1 : -1); return; }
+    if (!spot || this.saying) return;
+    this.diary.speaking(spot);
+    this.tell(spot);
+  }
+
+  /** Ami nála van, visszakerül a ládikába. */
+  private putBack(): void {
+    const { host, diary } = this, wasOpen = diary.isOpen;
+    this.letGo();
+    host.audio.play('page', { volume: 0.5 });
+    if (wasOpen) host.busy(false);
+  }
+
+  private letGo(): void {
+    const { box } = this.host.world.attic;
+    this.diary.close();
+    if (this.held) { this.held = undefined; this.host.release(); }
+    box.holdDiary(false);
+    box.holdLetter(false);
+  }
+
+  private tell(what: DiarySaying | 'envelope'): void { this.saying = what; this.said = false; }
 
   update(dt: number): void {
     const s = this.state(), { host } = this, { world, audio } = host;
@@ -240,33 +282,31 @@ export class AtticStage {
         audio.play('roof_creak', { at: { x: 1 + Math.random() * (HOUSE.width - 2), y: ATTIC.rise + 2, z: HOUSE.depth / 2 + (Math.random() - 0.5) * 4 }, volume: 0.6 + Math.random() * 0.4 });
       }
     }
-    if (this.diary.isOpen) this.read(dt, s);
     this.speak(s);
     this.hintLeft = Math.max(0, this.hintLeft - dt);
     this.syncPlace();
   }
 
-  /** Amit elég ideig nézett, arról Dani beszél. */
-  private read(dt: number, s: Story3State): void {
-    const { host, diary } = this, { remark, clue } = DIARY[diary.page]!;
-    this.reading += dt;
-    const needed = clue === 'confession' ? DIARY_UI.last : DIARY_UI.read;
-    if (s.beat !== 'diary' || this.reading < needed) return;
-    if (clue && !s.clues.includes(clue)) {
-      if (clue === 'confession' && !this.unsaid.has(clue)) {
+  /** Egyszerre egy dologról beszél: megvárja az előző mondatát, és közben nem lehet lapozni. Ha végzett a borítékkal, visszateszi. */
+  private speak(s: Story3State): void {
+    const { host, saying: what, diary } = this;
+    if (!what || host.talking()) return;
+    if (this.said) {
+      this.saying = undefined;
+      if (what === 'envelope') this.putBack(); else diary.speaking(undefined);
+      return;
+    }
+    this.said = true;
+    if (what === 'silence' || what === 'dani') {
+      if (s.beat === 'diary' && !s.flags[what]) host.send({ type: 'diary:remark', id: what }); else host.say(`diary.${what}`);
+    } else if (s.clues.includes(what)) host.say(`clue.${what}.say`);
+    else {
+      if (what === 'confession') {
         if (!host.steady()) diary.photograph();
         host.audio.play('light_switch', { at: CLICK, volume: 0.6, rate: 1.5 });
       }
-      this.unsaid.add(clue);
-    } else if (remark && !s.flags[remark] && !host.talking()) host.send({ type: 'diary:remark', id: remark });
-  }
-
-  /** Egyszerre egy nyomról beszél, akkor is, ha a játékos közben továbblapozott. */
-  private speak(s: Story3State): void {
-    if (this.unsaid.size === 0 || this.host.talking()) return;
-    const [clue] = this.unsaid;
-    this.unsaid.delete(clue!);
-    if (!s.clues.includes(clue!)) this.host.send({ type: 'clue:found', id: clue! });
+      host.send({ type: 'clue:found', id: what });
+    }
   }
 
   /** A kamera a zárhoz megy, vagy vissza. */
@@ -332,6 +372,7 @@ export class AtticStage {
   /** Ami most a képernyő szélén áll. */
   get keys(): KeyHint | undefined {
     if (this.atBox && !this.lock.open) return LOCK_KEYS;
+    if (this.held) return this.held === 'diary' ? BOOK_KEYS : undefined;
     return this.hintLeft > 0 && this.climbing < 0 && !this.diary.isOpen ? PHONE_KEY : undefined;
   }
 
