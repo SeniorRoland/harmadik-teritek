@@ -278,11 +278,29 @@ def frost():
 def footprint():
     """Bordázott csizmanyom a hóban, feltúrt peremmel. Balra a jobb láb, jobbra a bal: annak a sarkából hiányzik egy darab."""
     wobble = noise(16, octaves=3)[::4, ::4] * 0.03
-    pair = [boot(wobble, False), boot(wobble, True)]
+    pair = [boot(wobble, False)[:2], boot(wobble, True)[:2]]
     for i, kind in enumerate(('color', 'normal')):
         data = np.concatenate([p[i] for p in pair], axis=1)
         Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / f'footprint_{kind}.webp', quality=92, method=6)
     print('footprint')
+
+
+def footprint_coal():
+    """Ugyanaz a csizma szénporral a padlón: a bordák és a talp széle hagy sűrű nyomot, köztük ritkább a por."""
+    wobble = noise(16, octaves=3)[::4, ::4] * 0.03
+    grain = noise(64, octaves=3)[::4, ::4]
+    sides = []
+    for left in (False, True):
+        _, _, d, inside, ribs = boot(wobble, left)
+        edge = np.exp(-((d - 0.035) / 0.03) ** 2)
+        dust = inside * (0.66 + 0.34 * np.maximum(ribs, edge)) * (0.84 + 0.3 * smooth(0.3, 0.6, grain))
+        halo = 0.16 * smooth(-0.13, 0.02, d) * smooth(0.35, 0.65, grain)
+        sides.append(np.maximum(dust, halo))
+    alpha = np.concatenate(sides, axis=1)
+    # A szín az anyagé: itt csak a por sűrűsége számít.
+    data = np.dstack([np.ones_like(alpha)] * 3 + [alpha])
+    Image.fromarray((np.clip(data, 0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / 'footprint_coal.webp', quality=92, method=6)
+    print('footprint_coal')
 
 
 def boot(wobble, left):
@@ -307,7 +325,7 @@ def boot(wobble, left):
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     shade = np.clip(0.80 - 0.42 * inside + 0.16 * ribs + 0.12 * rim, 0, 1)
     alpha = np.clip(inside + rim * 0.6, 0, 1) * smooth(0, 0.06, np.minimum(np.minimum(x, 1 - x), np.minimum(y, 1 - y)))
-    return np.dstack([shade * 0.86, shade * 0.92, shade, alpha]), normal * 0.5 + 0.5
+    return np.dstack([shade * 0.86, shade * 0.92, shade, alpha]), normal * 0.5 + 0.5, d, inside, ribs
 
 
 def footprint_dani():
@@ -522,6 +540,6 @@ def cobweb():
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     # Név szerint is futtatható: python tools/generate_textures.py brick frost
-    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_dani, footprint_gabor, brick, rug, frost, bark, needles, timber, planks, linen, iron, card, leather, cobweb)}
+    every = {f.__name__: f for f in (floor, plaster, tile, walltile, snow, wood, footprint, footprint_coal, footprint_dani, footprint_gabor, brick, rug, frost, bark, needles, timber, planks, linen, iron, card, leather, cobweb)}
     for name in sys.argv[1:] or every:
         every[name]()

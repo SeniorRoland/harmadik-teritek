@@ -1,10 +1,10 @@
-import { ATTIC, LADDER } from '../../src/config';
+import { LADDER } from '../../src/config';
 import { expect, test } from '../e2e/fixtures';
 import { advance, load, press, watchErrors } from '../e2e/helpers';
 import { BUDGET } from '../e2e/views';
 
 /** Hová áll és hová néz a játékos a padláson, bekapcsolt telefonnal. */
-const SCENES = { nyugat: [10.8, 4.5, Math.PI / 2, -0.05], kelet: [2.6, 4.5, -Math.PI / 2, -0.05], doboz: [0.5, 5.4, Math.PI, -0.9] } as const;
+const SCENES = { nyugat: [10.8, 4.5, Math.PI / 2, -0.05], kelet: [2.6, 4.5, -Math.PI / 2, -0.05], doboz: [0.5, 5.4, Math.PI, -0.9], 'nyílás': [5.2, 4.6, -1.35, -0.95] } as const;
 
 test('a padlás képkockaideje, és hogy a felmászás nem akad, közepes minőségen', async ({ page }) => {
   test.setTimeout(120_000);
@@ -36,7 +36,7 @@ test('a padlás képkockaideje, és hogy a felmászás nem akad, közepes minős
   for (const [name, [x, z, yaw, pitch]] of Object.entries(SCENES)) {
     const r = await page.evaluate(async ([at, z, turn, tilt]) => {
       const g = (window as any).__game;
-      g.teleport(at, z, turn);
+      g.teleport(at, z, turn, true);
       g.look(turn, tilt);
       const gl = document.querySelector<HTMLCanvasElement>('#view')!.getContext('webgl2')!, pixel = new Uint8Array(4), times: number[] = [];
       let last = 0;
@@ -46,7 +46,7 @@ test('a padlás képkockaideje, és hogy a felmászás nem akad, közepes minős
       });
       const { calls, triangles } = g.state();
       return { p95: times.slice(30).sort((a, b) => a - b)[Math.floor((times.length - 30) * 0.95)]!, calls, triangles };
-    }, [ATTIC.x + x, z, yaw, pitch] as const);
+    }, [x, z, yaw, pitch] as const);
     console.log(`${name}: 95% ${r.p95.toFixed(1)} ms, ${r.calls} hívás, ${r.triangles} háromszög`);
     expect(r.p95, name).toBeLessThan(BUDGET.frameMs);
     expect(r.calls, name).toBeLessThanOrEqual(BUDGET.calls);
@@ -70,7 +70,7 @@ test('az álarcos a padlásról nézve: a fény a deszkák közt, és ahogy ben�
   await press(page, 'Új játék');
   await page.evaluate(() => (window as any).__game.skipTo('intruder'));
   await expect.poll(() => page.evaluate(() => (window as any).__game.state().opening), { timeout: 60_000 }).toBe(false);
-  await page.evaluate((x) => { const g = (window as any).__game; g.teleport(x + 3.2, 4.6, -1.4); g.look(-1.4, -0.3); }, ATTIC.x);
+  await page.evaluate(() => { const g = (window as any).__game; g.teleport(3.2, 4.6, -1.4, true); g.look(-1.4, -0.3); });
   const before = await page.evaluate(() => (window as any).__links);
   const measure = (frames: number) => page.evaluate(async (frames) => {
     const gl = document.querySelector<HTMLCanvasElement>('#view')!.getContext('webgl2')!, pixel = new Uint8Array(4), times: number[] = [], calls: number[] = [];

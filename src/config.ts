@@ -573,6 +573,8 @@ export const MEASURE = {
   ruler: { size: [0.4, 0.034, 0.003], beside: 0.105, color: 0xe9e7df, /** A hold fénye a fehér lécen: a hó fényét a fénytérkép adja, a lécét ez. */ glow: 0x8fa3c4, glowLevel: 0.22, ink: '#23211f', pixelsPerCm: 48, digits: { small: 0.6, large: 1.05 } }, ghost: 0.155,
 } as const;
 export type SoleId = keyof typeof FOOTPRINTS.soles;
+/** Az álarcos szénporos nyomai a házban: ugyanaz a csizma, mint a hóban. A talpáról `over` lépés alatt kopik le a por `worn`-ig. */
+export const COAL_PRINTS = { sole: 'marci', texture: 'footprint_coal', color: 0x0a0908, max: 700, opacity: 1, worn: 0.68, over: 60, /** A szőnyegek fölött. */ lift: 0.016, /** Az első lépés a pinceajtó küszöbén. */ from: { x: 4, z: -0.25 } } as const;
 
 /** Hó a kerítésen: sapka a léceken és az oszlopokon, csík a tartókon, hófúvás a tövében. */
 export const FENCE_SNOW = {
@@ -644,11 +646,11 @@ export const CHAPTER2 = {
 } as const;
 
 /**
- * A padlás (docs/SPEC-3.md 3.2). A ház alaprajzával azonos méretű, de `x` méterrel odébb áll, a látótávon túl: a játékos sötétben kerül át.
- * A helyek a ház alaprajza szerint értendők; a `half` a gerinctől az ereszig mért távolság.
+ * A padlás (docs/SPEC-3.md 3.2). A ház alaprajzával azonos méretű, és a födém fölött, a tető alatt áll; a nyíláson át a két szint egymásra lát.
+ * A helyek a ház alaprajza szerint, a magasságok a padlás padlójától értendők; a `half` a gerinctől az ereszig mért távolság.
  */
 export const ATTIC = {
-  x: 200, ridge: 2.6, half: 4.7,
+  ridge: 2.6, half: 4.7,
   /** Eddig lehet a gerinctől kétoldalt elmenni; a szelemen alatt és az eresz felé Dani magától összehúzza magát. */
   limit: 2.35, clearance: 0.22, purlin: { off: 1.8, size: 0.14, from: 1.4, headroom: 1.24 }, minEye: 0.9,
   /** A bárdolt gerendák egyenetlensége, méterben; a pókhálók átlátszósága és lengése. */
@@ -681,17 +683,21 @@ export const ATTIC = {
   /** Letaposott sáv a porban: a feljárótól a dobozig. */
   path: [[5.7, 5.0], [3.2, 4.6], [1.5, 4.55], [0.7, 4.75], [0.52, 5.5]], pathWidth: 0.34,
   /** A deszkák osztása (a padló textúrája szerint) és a rés szélessége. */
-  plank: 1 / 6, gap: 0.007, glow: { color: 0xffb46a, level: 2.2, hall: 0.5 },
+  plank: 1 / 6, gap: 0.007, glow: { color: 0xffb46a, level: 2.2 },
   /** Az álarcos lámpája lentről: a rések fénye, a kör sugara, az előrevetülő kéve hossza, a pára; `from`: a belépése után ennyi idő alatt jelenik meg. */
   lampBelow: { color: 0xf3f1ea, level: 9, radius: 0.75, reach: 2.4, haze: 2.2, from: [2.2, 5] },
-  /** A padlás padlója ennyivel van a ház padlója fölött. */
-  rise: 2.95,
+  /** A padlás padlója ennyivel van a ház padlója fölött: a födém teteje. */
+  rise: HOUSE.ceiling + STRUCTURE.slab,
+  /** Lentről az előszobától ennyire távolodva már nem lehet a nyíláson át belátni a padlásra. */
+  sight: 1.1,
+  /** A régi mentésekben a padlás ennyivel odébb állt. */
+  oldShift: 200,
   /** Egész halvány derengés a padláslyuk felől, hogy a sötétben is lehessen tájékozódni. */
   spill: { x: 5.6, y: 0.75, z: 4.6, color: 0xe8dccc, intensity: 2.4 },
   /** A sütött képe sötétebb, ezért finomabb a lépcsője; a hold és az ég itt erősebb. */
   lightmap: 1024, lightRange: 0.6, nightGain: 14, environment: 2.2, probe: { x: 6.6, y: 1.4, z: 4.3 },
   /** A levegő a tető alatt: sötét, alig ködös. */
-  air: { color: 0x05070a, density: 0.012 }, moon: { color: 0x6d7f9f, level: 0.5 },
+  air: { color: 0x05070a, density: 0.012, /** A szem ilyen magasságai közt vált át a két szint levegője. */ between: [2.6, 3.3] }, moon: { color: 0x6d7f9f, level: 0.5 },
   /** A tető recsegése, másodpercenként, és a szél ereje fent. */
   creak: { min: 9, max: 24 }, windIn: 0.35,
 } as const;
@@ -701,8 +707,12 @@ export const LADDER = {
   angleDeg: 65, section: 1.06, reach: 3.02, width: 0.42, rungs: 0.27, thickness: 0.02, cord: { x: 6.24, z: 5.45, length: 0.62 },
   /** A panel lefordul, aztán csúsznak ki a fokok; másodperc. */
   drop: 0.9, slide: 0.9, foot: { x: 6, z: 6.25 }, clear: 0.55,
-  /** A mászás: odalép, elindul, sötétben fordul át, és fent feláll. A kamera ezt követi. */
-  climb: { time: 3, black: [0.38, 0.46, 0.54, 0.68], step: 0.5, up: 0.88, in: 1.2, bob: 0.03, steps: 4 },
+  /**
+   * A mászás: odalép, a fokokon végigmegy, és fent lelép a deszkára. A szem a létrától mindig ugyanolyan messze van.
+   * `reach`: az út eleje és vége, amíg a játékos szeméből a létrához, majd onnan vissza jut. `from`, `to`: a szem helye a létra alján és tetején.
+   * `aside`: az emelkedésnek ettől a részétől lép oldalra. `look`: hová néz lent és fent, fokban.
+   */
+  climb: { time: 4.4, reach: 0.16, from: 5.86, to: 4.48, aside: 0.72, bob: 0.025, steps: 5, look: { up: [24, 6], down: [-4, -52] } },
   top: { x: 5.3, z: 4.55, yawDeg: 90 }, solid: { x0: 5.77, x1: 6.23, z0: 5.0, z1: 5.8, height: 2 },
   hint: 9,
 } as const;
@@ -959,7 +969,7 @@ export const HUNTER = {
     { room: 'hall', at: { x: 5.6, z: 8.3 }, face: { x: 5.25, z: 8.8 }, wait: 1.2, act: 'lamp' },
     { room: 'living', at: { x: 4.4, z: 5.9 }, face: { x: 4.94, z: 5.85 }, wait: 1.2, act: 'lamp' },
     { room: 'living', at: { x: 2.6, z: 6.75 }, face: { x: 2.6, z: 5.26 }, wait: 6, act: undefined },
-    { room: 'living', at: { x: 1.6, z: 6.78 }, face: { x: 1.5, z: 5.6 }, wait: 5, act: 'chair' },
+    { room: 'living', at: { x: 1.3, z: 6.05 }, face: { x: 1.3, z: 5.15 }, wait: 5, act: 'chair' },
     { room: 'bedroom', at: { x: 7.6, z: 5.85 }, face: { x: 7.06, z: 5.85 }, wait: 1.2, act: 'lamp' },
     { room: 'bedroom', at: { x: 8.72, z: 5.2 }, face: { x: 11.8, z: 6.85 }, wait: 8, act: undefined },
     { room: 'kitchen', at: { x: 6.8, z: 3.35 }, face: { x: 6.68, z: 3.94 }, wait: 1.2, act: 'lamp' },
@@ -990,7 +1000,7 @@ export const INTRUDER = {
   breath: { gap: 1.9, rest: 2.9, rates: { calm: 1, close: 1.14 }, held: 0.6 },
   captionRange: 6, captionEvery: 25,
   /** A létrán, benézéskor: a teste ennyit emelkedik, eddig megy a nyílás alá, és ekkora szögben fordul körbe (a törzse csak `body` részben). */
-  climb: { rise: 1.95, rungs: 7, z: 5.2, turn: 2.6, body: 0.6 },
+  climb: { rise: 1.95, rungs: 7, z: 5.2, settle: 0.2, turn: 2.6, body: 0.6 },
   /** Ennyivel hajol le a székért, radiánban. */
   bow: 0.75,
 } as const;
@@ -999,13 +1009,14 @@ export const EVICTION = { white: 0.14, hold: 0.7, fade: 0.6, out: 1.5, dark: 0.9
 /** Bújás a háló ruhásszekrényében: a szem a két ajtó közti résnél. */
 export const HIDING = {
   time: 0.7, inside: { x: 8.9, z: 4.36 }, outside: { x: 8.9, z: 5.2 }, sound: { x: 8.9, y: 1.1, z: 4.65 },
-  eye: { x: 8.9, y: 1.52, z: 4.67 }, lean: 0.045, yaw: 0.75, pitch: 0.4,
-  slit: { ahead: 0.11, gap: 0.05, width: 1.2, height: 2.4, depth: 0.018, color: 0x030202 },
+  eye: { x: 8.9, y: 1.52, z: 4.67 }, lean: 0.045, yaw: 0.65, pitch: 0.4,
+  /** A szekrény belseje a szem körül: két ajtólap, köztük a rés (`gap`), és zárt oldalak. `behind`: a hátlap ennyivel van a szem mögött. */
+  closet: { ahead: 0.15, gap: 0.042, half: 0.61, y0: 0.1, y1: 1.94, board: 0.02, behind: 0.012, color: 0x9c8a78, /** A lapok fényessége: a rés éle a kinti fénytől világosabb. */ shade: { door: 1, side: 0.55, edge: 2.2 } },
 } as const;
-/** Papa feldőlt széke: az alak felállítja, és a harmadik terítékhez tolja. `at`: a talppont útja, `t`: a mozdulat hányadánál. */
+/** Papa feldőlt széke: az alak felállítja, és Papa helyére, az asztalfőhöz tolja. `at`: a talppont útja, `t`: a mozdulat hányadánál. */
 export const FALLEN_CHAIR = {
-  time: 3.4, upright: 0.42, yaw: 180,
-  slide: [{ t: 0, x: 1.2, z: 5.55 }, { t: 0.45, x: 1.25, z: 5.85 }, { t: 0.78, x: 2.1, z: 6.12 }, { t: 1, x: 2.1, z: 5.85 }],
+  time: 3.4, upright: 0.42, yaw: 90,
+  slide: [{ t: 0, x: 1.3, z: 5.3 }, { t: 0.45, x: 1.24, z: 5.26 }, { t: 0.78, x: 1.18, z: 5 }, { t: 1, x: 1.4, z: 5 }],
 } as const;
 /** Dani telefonjának lámpája. */
 export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35,

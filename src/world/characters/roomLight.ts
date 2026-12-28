@@ -18,8 +18,8 @@ export class RoomLight {
     for (const m of materials) litByBulbAt(m, this.bulb);
   }
 
-  update(dt: number, x: number, z: number, probes: Probes, lit: ReadonlySet<string>): void {
-    const room = roomAt(x, z), at = probes.get(room);
+  update(dt: number, x: number, y: number, z: number, probes: Probes, lit: ReadonlySet<string>): void {
+    const room = roomAt(x, z, y), at = probes.get(room);
     if (at) {
       const map = lit.has(room) ? at.on : at.off, intensity = room === OUTSIDE ? C.outsideLight * this.dim : room === LIGHTS.lamp.room ? PROBES.propIntensity : PROBES.ceilingLampIntensity;
       for (const m of this.materials) {

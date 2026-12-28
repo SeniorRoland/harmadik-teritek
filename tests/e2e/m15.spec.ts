@@ -6,7 +6,7 @@ import { advance, load, PLAIN, press, state, watchErrors } from './helpers';
 const now = (page: Page) => state(page) as Promise<any>;
 const hunt = (page: Page) => page.evaluate(() => (window as any).__game.hunt());
 const opened = (page: Page) => expect.poll(async () => { await advance(page, 0.2); return (await now(page)).opening; }, { timeout: 60_000 }).toBe(false);
-const stand = (page: Page, x: number, z: number, yaw: number, pitch: number) => page.evaluate(([a, b, c, d]) => { const g = (window as any).__game; g.teleport(a, b, c); g.look(c, d); g.advance(0.2); }, [x, z, yaw, pitch] as const);
+const stand = (page: Page, x: number, z: number, yaw: number, pitch: number, up = false) => page.evaluate(([a, b, c, d, e]) => { const g = (window as any).__game; g.teleport(a, b, c, e); g.look(c, d); g.advance(0.2); }, [x, z, yaw, pitch, up] as const);
 const use = async (page: Page, word: string) => { await expect(page.locator('.crosshair')).toContainText(word); await page.keyboard.press('KeyE'); await advance(page, 0.1); };
 const until = (page: Page, done: () => Promise<boolean>, step = 1) => expect.poll(async () => { await advance(page, step); return done(); }, { timeout: 60_000, intervals: [10] }).toBe(true);
 const beat = async (page: Page) => (await now(page)).beat as string;
@@ -26,7 +26,7 @@ async function begin(page: Page): Promise<string[]> {
 test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szék, a nyitott pinceajtó és a cím', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = await begin(page);
-  await stand(page, ATTIC.x + 0.6, 5.5, south, 0);
+  await stand(page, 0.6, 5.5, south, 0, true);
   await page.keyboard.press('KeyQ');
   await page.keyboard.down('KeyC');
   await until(page, async () => (await beat(page)) === 'intruder', 0.5);
@@ -44,7 +44,7 @@ test('M15: aki a padláson meghúzza magát, azt nem találja meg; utána a szé
   expect((await now(page)).doors.cellar).toBeGreaterThan(1.5);
   await page.keyboard.up('KeyC');
 
-  await stand(page, ATTIC.x + LADDER.top.x, LADDER.top.z, -Math.PI / 2, -1);
+  await stand(page, LADDER.top.x, LADDER.top.z, -Math.PI / 2, -1, true);
   await use(page, TEXTS3['action.climbDown']!);
   await advance(page, LADDER.climb.time + 0.2);
   const chair = FALLEN_CHAIR.slide[3];

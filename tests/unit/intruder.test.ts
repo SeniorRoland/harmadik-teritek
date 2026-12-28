@@ -1,20 +1,25 @@
-import { Light, Mesh, PointLight, Vector3 } from 'three';
+import { Light, Mesh, PointLight, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DOOR, ATTIC, EVICTION as E, FALLEN_CHAIR, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLAYER } from '../../src/config';
+import { COAL_PRINTS, DOOR, ATTIC, EVICTION as E, FALLEN_CHAIR, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLACEMENTS, PLAYER } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
 import { Eviction } from '../../src/sequences/Eviction';
 import { Intruder } from '../../src/sequences/Intruder';
 import { StandIn } from '../../src/world/characters/loadFigure';
+import { createCloset } from '../../src/sequences/HuntStage';
+import { retrace } from '../../src/sequences/coalTrail';
+import { Floor } from '../../src/world/characters/navigate';
+import { CoalPrints } from '../../src/world/Footprints';
+import { roomAt } from '../../src/world/rooms';
 import { World } from '../../src/world/World';
 
 const DT = 1 / 20, STILL = { forward: 0, right: 0, fast: false, crouch: false };
 
 /** Valódi ház, valódi ajtók, az alak helyén doboz. */
-function night(x: number, z: number, hidden = false) {
+function night(x: number, z: number, hidden = false, y = 0) {
   const world = new World(), player = new PlayerController(world.colliders), eye = new Vector3(), played: string[] = [];
   world.restoreLamps(HUNT_TRIAL.lamps);
   let caught = 0, isHidden = hidden, input = { ...STILL }, yaw = 0;
-  player.teleport(x, z);
+  player.teleport(x, z, y);
   player.held = hidden;
   const who = new StandIn([0.6, 1.8, 0.4], FIGURES.masked);
   const intruder = new Intruder({
@@ -42,8 +47,17 @@ describe('az alak a házban', () => {
     n.run(2);
     for (const id of ['hall-living', 'hall-bedroom', 'hall-kitchen', 'bath', 'kitchen-pantry']) expect(angle(n, id), id).toBe(0);
     expect(n.caught()).toBe(0);
-    // Az üres szék felállítva, a harmadik teríték mellett.
-    expect(n.world.props.chair.object.position.x).toBeCloseTo(FALLEN_CHAIR.slide[3].x);
+    // Papa széke felállítva, az ő terítékénél.
+    const chair = n.world.props.chair.object.position, seat = PLACEMENTS.settingAntal;
+    expect(chair.x).toBeCloseTo(FALLEN_CHAIR.slide[3].x);
+    expect(chair.z).toBeCloseTo(seat.z);
+    expect(seat.x - chair.x).toBeGreaterThan(0.4);
+    // Szénporos nyomai a pinceajtónál kezdődnek, befelé tartanak, és minden helyiségbe elvezetnek.
+    const { prints } = n.world.coalPrints;
+    expect(Math.hypot(prints[0]!.x - 4, prints[0]!.z)).toBeLessThan(1.1);
+    expect(Math.cos(prints[0]!.yaw)).toBeLessThan(-0.9);
+    expect(new Set(prints.map((p) => roomAt(p.x, p.z)))).toEqual(new Set(['pantry', 'kitchen', 'hall', 'living', 'bedroom', 'bath']));
+    expect(prints.length).toBeLessThan(COAL_PRINTS.max);
     expect(n.played.filter((id) => id === 'mask_in').length).toBeGreaterThan(15);
   });
   it('aki a nappali sarkában áll, azt kiteszi, és utána lemegy', () => {
@@ -72,16 +86,16 @@ describe('az alak a házban', () => {
   }, 40_000);
   it('a padláson a kéménynél guggoló Danit nem látja meg, aki a nyílásnál áll, azt igen; a teste a nyílásban emelkedik fel', () => {
     for (const [x, z, crouch, found] of [[0.6, 5.6, true, false], [3, 4.6, false, true]] as const) {
-      const n = night(ATTIC.x + x, z);
+      const n = night(x, z, false, ATTIC.rise);
       n.go(0, { crouch });
       let top = -9, at = 0, seen = false;
       n.run(H.limit, () => { if (n.who.eye.y > top && n.intruder.shown) { top = n.who.eye.y; at = n.who.object.position.x; } seen ||= n.intruder.hunter.alarm > 0; return n.intruder.hunter.state === 'gone'; });
       expect(n.intruder.hunter.state).toBe('gone');
       expect(seen, `${x}`).toBe(found);
       expect(n.caught()).toBe(0);
-      expect(at).toBeCloseTo(ATTIC.x + 6, 0);
-      expect(top).toBeGreaterThan(0.55);
-      expect(top).toBeLessThan(1);
+      expect(at).toBeCloseTo(6, 0);
+      expect(top).toBeGreaterThan(ATTIC.rise + 0.55);
+      expect(top).toBeLessThan(ATTIC.rise + 1);
     }
   }, 30_000);
   it('a lámpája akkor is a jelenetben marad, amikor nincs itt: különben minden árnyaló újrafordulna', () => {
@@ -179,5 +193,32 @@ describe('kidobás', () => {
     expect(player.position.distanceTo(from)).toBeLessThan(0.02);
     expect(world.solid.overlaps(player.position)).toBe(false);
     expect(PLAYER.eyeHeight).toBeGreaterThan(HIDING.eye.y);
+  });
+});
+
+describe('a szekrény belseje és a szénporos nyomok', () => {
+  it('a szekrényből csak a résen át látni ki, akármerre néz Dani', () => {
+    const closet = createCloset(), ray = new Raycaster(), { eye, lean, closet: box, yaw } = HIDING;
+    closet.updateMatrixWorld();
+    for (const turn of [-yaw, 0, yaw]) for (let a = -100; a <= 100; a += 2.5) for (const up of [-1, -0.4, 0, 0.4, 1]) {
+      const at = (a * Math.PI) / 180, from = new Vector3(eye.x - Math.sin(turn) * lean, eye.y, eye.z), dir = new Vector3(Math.sin(at), up, Math.cos(at)).normalize();
+      ray.set(from, dir);
+      // Hol metszi az irány az ajtólapok síkjait.
+      const x = from.x - eye.x + (dir.x / dir.z) * box.ahead, open = dir.z > 0 && Math.abs(x) < box.gap / 2;
+      if (!open) expect(ray.intersectObject(closet).length, `${a}° ${up}`).toBeGreaterThan(0);
+    }
+    ray.set(new Vector3(eye.x, eye.y, eye.z), new Vector3(0, 0, 1));
+    expect(ray.intersectObject(closet)).toEqual([]);
+  });
+  it('betöltéskor a körútja nyomai fekszenek a padlón, csak a házban', () => {
+    const prints = new CoalPrints();
+    retrace(prints, new Floor());
+    expect(prints.count).toBeGreaterThan(60);
+    expect(prints.count).toBeLessThan(COAL_PRINTS.max);
+    for (const p of prints.prints) expect(roomAt(p.x, p.z)).not.toBe('outside');
+    const last = prints.prints.at(-1)!;
+    expect(Math.hypot(last.x - 4, last.z)).toBeLessThan(1);
+    prints.clear();
+    expect(prints.count).toBe(0);
   });
 });

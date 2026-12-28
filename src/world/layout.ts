@@ -160,11 +160,10 @@ const STEP_BOX: Box = {
   z0: HOUSE.depth + HOUSE.outerWall / 2, z1: HOUSE.depth + HOUSE.outerWall / 2 + STEP.depth,
 };
 
-/** A járható felület magassága: padló, lépcső vagy hó. */
-export function floorHeight(x: number, z: number): number {
+/** A járható felület magassága azon a szinten, ahol az `y` van: padló, padlás, lépcső vagy hó. */
+export function floorHeight(x: number, z: number, y = 0): number {
   const o = HOUSE.outerWall / 2;
-  if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
-  if (x > ATTIC.x - o && x < ATTIC.x + HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return 0;
+  if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return y > HOUSE.ceiling ? ATTIC.rise : 0;
   const b = STEP_BOX;
   return x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 ? b.y1 : GROUND.level;
 }

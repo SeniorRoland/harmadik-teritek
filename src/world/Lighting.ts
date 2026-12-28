@@ -1,6 +1,8 @@
-import { AmbientLight, Color, DirectionalLight, Fog, Group, HemisphereLight, type Light, type Scene } from 'three';
+import { AmbientLight, Color, DirectionalLight, Fog, Group, HemisphereLight, type Light, MathUtils, type Scene } from 'three';
 import { ATTIC, FOG, LIGHTS } from '../config';
 import '../render/atmosphere';
+
+const WINTER = new Color(FOG.color), INDOOR = new Color(ATTIC.air.color);
 
 /** Éjszakai háttér és köd. A pótfény addig él, amíg a fénytérkép meg nem érkezik (SPEC 9.1). */
 export class Lighting {
@@ -21,12 +23,12 @@ export class Lighting {
 
   update(dt: number): void { this.air.far += dt; }
 
-  /** A padláson sötét, tiszta levegő van a téli köd helyett. */
-  setAttic(on: boolean): void {
-    const { air, sky } = this, color = on ? ATTIC.air.color : FOG.color;
-    air.near = on ? ATTIC.air.density : FOG.density;
-    air.color.set(color);
-    sky.set(color);
+  /** A padláson sötét, tiszta levegő van a téli köd helyett. `y`: a szem magassága; a mászás közben fokozatosan vált át. */
+  setHeight(y: number): void {
+    const { air, sky } = this, [low, high] = ATTIC.air.between, k = MathUtils.smoothstep(y, low, high);
+    air.near = MathUtils.lerp(FOG.density, ATTIC.air.density, k);
+    air.color.lerpColors(WINTER, INDOOR, k);
+    sky.copy(air.color);
   }
 
   /** A fénytérkép átveszi a pótfény helyét. */

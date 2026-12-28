@@ -8,7 +8,7 @@ import { advance, load, nextFrame, PLAIN, press, state, watchErrors } from './he
 const now = (page: Page) => state(page) as Promise<any>;
 const loft = (page: Page) => page.evaluate(() => (window as any).__game.loft());
 const opened = (page: Page) => expect.poll(async () => { await advance(page, 0.2); return (await now(page)).opening; }, { timeout: 60_000 }).toBe(false);
-const stand = (page: Page, x: number, z: number, yaw: number, pitch: number) => page.evaluate(([a, b, c, d]) => { const g = (window as any).__game; g.teleport(a, b, c); g.look(c, d); g.advance(0.2); }, [x, z, yaw, pitch] as const);
+const stand = (page: Page, x: number, z: number, yaw: number, pitch: number, up = false) => page.evaluate(([a, b, c, d, e]) => { const g = (window as any).__game; g.teleport(a, b, c, e); g.look(c, d); g.advance(0.2); }, [x, z, yaw, pitch, up] as const);
 const use = async (page: Page, word: string) => { await expect(page.locator('.crosshair')).toContainText(word); await page.keyboard.press('KeyE'); await advance(page, 0.1); };
 /** Előretartott gombbal, falnak ütközve jár. */
 const walk = async (page: Page, seconds: number) => { await page.keyboard.down('KeyW'); await advance(page, seconds); await page.keyboard.up('KeyW'); };
@@ -24,7 +24,7 @@ async function climb(page: Page): Promise<void> {
 }
 
 async function openBox(page: Page): Promise<void> {
-  await stand(page, ATTIC.x + 0.5, 5.4, south, -0.95);
+  await stand(page, 0.5, 5.4, south, -0.95, true);
   await use(page, 'Megnéz');
   await advance(page, 1);
   expect((await loft(page)).frozen).toBe(true);
@@ -61,18 +61,18 @@ test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a látogató érke
   const from = (await now(page)).x;
   await walk(page, 1.5);
   expect((await now(page)).x).toBeLessThan(from - 1);
-  await stand(page, ATTIC.x + 0.5, 4.6, south, 0);
+  await stand(page, 0.5, 4.6, south, 0, true);
   await walk(page, 3);
   const { z } = await now(page);
   expect(z).toBeGreaterThan(5.2);
   expect(z).toBeLessThan(6);
 
-  await stand(page, ATTIC.x + ATTIC.helmet.x, 5.3, south, -0.83);
+  await stand(page, ATTIC.helmet.x, 5.3, south, -0.83, true);
   await use(page, 'Megnéz');
   expect((await now(page)).clues).toContain('helmet');
 
   // Le a kislány képéért, aztán vissza.
-  await stand(page, ATTIC.x + LADDER.top.x, LADDER.top.z, -Math.PI / 2, -1);
+  await stand(page, LADDER.top.x, LADDER.top.z, -Math.PI / 2, -1, true);
   await use(page, TEXTS3['action.climbDown']!);
   await advance(page, LADDER.climb.time + 0.2);
   expect((await loft(page)).up).toBe(false);
@@ -95,7 +95,7 @@ test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a látogató érke
   expect(await now(page)).toMatchObject({ beat: 'diary' });
 
   // A naplót a szalagnál nyitja ki, és az utolsó lapig lapoz.
-  await stand(page, ATTIC.x + 0.5, 5.4, south - 0.15, -0.95);
+  await stand(page, 0.5, 5.4, south - 0.15, -0.95, true);
   await use(page, 'Megnéz');
   expect((await loft(page)).page).toBe(RIBBON);
   await advance(page, DIARY_UI.read + 0.2);
@@ -120,7 +120,7 @@ test('M14: a mentés a padláson folytatódik, nyitott dobozzal; a zárból és 
   await press(page, 'Új játék');
   await page.evaluate(() => (window as any).__game.skipTo('attic'));
   await opened(page);
-  await stand(page, ATTIC.x + 0.5, 5.4, south, -0.95);
+  await stand(page, 0.5, 5.4, south, -0.95, true);
   await use(page, 'Megnéz');
   await advance(page, 1);
   await page.keyboard.press('KeyS');
@@ -134,13 +134,26 @@ test('M14: a mentés a padláson folytatódik, nyitott dobozzal; a zárból és 
   await openBox(page);
   await advance(page, 1);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).toContain('\\"chapter\\":3');
+  // A régi mentésekben a padlás a háztól odébb állt, a padlója nulla magasságban.
+  const x = await page.evaluate((shift) => {
+    for (const [key, text] of Object.entries(localStorage)) {
+      const save = text.startsWith('{') ? JSON.parse(text as string) : undefined;
+      if (save?.chapter !== 3) continue;
+      const { x } = save.player;
+      Object.assign(save.player, { x: x + shift, y: 0 });
+      localStorage.setItem(key, JSON.stringify(save));
+      return x as number;
+    }
+    return NaN;
+  }, ATTIC.oldShift);
 
   await load(page, PLAIN);
   await press(page, 'Folytatás');
   await opened(page);
   expect(await now(page)).toMatchObject({ beat: 'diary', chapter: 3 });
   expect(await loft(page)).toMatchObject({ up: true, digits: BOX_CODE, ladder: true });
-  await stand(page, ATTIC.x + 0.5, 5.4, south - 0.15, -0.95);
+  expect((await now(page)).x).toBeCloseTo(x, 1);
+  await stand(page, 0.5, 5.4, south - 0.15, -0.95, true);
   await use(page, 'Megnéz');
   expect((await loft(page)).page).toBe(RIBBON);
   await page.keyboard.press('KeyE');

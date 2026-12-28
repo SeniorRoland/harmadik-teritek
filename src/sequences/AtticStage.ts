@@ -1,7 +1,7 @@
 import { MathUtils, type Object3D } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { AnyStory } from '../core/StoryRunner';
-import { ATTIC, CHAPTER3, DIARY_UI, HOUSE, LADDER as L, LOCK, PLAYER } from '../config';
+import { ATTIC, CHAPTER3, DIARY_UI, HOUSE, LADDER as L, LOCK } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import { DIARY } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
@@ -10,8 +10,11 @@ import { Diary } from '../ui/Diary';
 import { lockBox } from '../world/atticLayout';
 import type { PhoneLight } from '../world/PhoneLight';
 import type { Thing3, ThingId } from '../world/propLayout';
-import { LOFT, roomAt } from '../world/rooms';
+import { aloft, LOFT, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
+import { Floor } from '../world/characters/navigate';
+import { climbPath } from './climbPath';
+import { retrace } from './coalTrail';
 
 export interface AtticHost {
   readonly world: World;
@@ -38,8 +41,7 @@ const LOCK_KEYS: KeyHint = [['A', '◀\uFE0E'], ['D', '▶\uFE0E'], ['W', '▲\u
 const PHONE_KEY: KeyHint = [['Q', 'action.lampOff']];
 
 const smooth = (from: number, to: number, v: number) => MathUtils.smoothstep(v, from, to);
-const HATCH = { x: L.foot.x, z: (ATTIC.hatch.z0 + ATTIC.hatch.z1) / 2 };
-const CLICK = { x: ATTIC.x + ATTIC.box.x, y: lockBox.y0 + LOCK.dial.y, z: lockBox.z0 };
+const CLICK = { x: ATTIC.box.x, y: ATTIC.rise + lockBox.y0 + LOCK.dial.y, z: lockBox.z0 };
 const LADDER_AT = { x: L.foot.x, y: 1.6, z: 5.2 };
 
 /** A 3. fejezet eleje: a létra, a mászás, a doboz zárja és a napló. */
@@ -68,8 +70,6 @@ export class AtticStage {
   blend = 0;
   /** A közelkép látószöge; a mászásnál a játékosé marad. */
   fov: number | undefined;
-  /** A kép elsötétülése a mászás közepén. */
-  dark = 0;
 
   constructor(private readonly host: AtticHost) {}
 
@@ -90,7 +90,7 @@ export class AtticStage {
   begin({ beat, flags }: Story3State): void {
     const { world, phone } = this.host, after = beat === 'open' || beat === 'end', open = beat !== 'papers' && beat !== 'attic', doors = world.doors, front = doors.find((d) => d.id === 'front')!, cellar = doors.find((d) => d.id === 'cellar')!;
     this.climbing = this.opened = -1;
-    this.near = this.blend = this.dark = this.hintLeft = this.wheel = 0;
+    this.near = this.blend = this.hintLeft = this.wheel = 0;
     this.atBox = false;
     this.diary.close();
     this.unsaid.clear();
@@ -103,6 +103,7 @@ export class AtticStage {
     front.bolted = !after;
     if (after) cellar.setOpen(); else cellar.shut();
     world.props.chair.set(after);
+    if (after) retrace(world.coalPrints, new Floor()); else world.coalPrints.clear();
     world.shadowsDirty = true;
     this.syncPlace();
     phone.on = this.upstairs;
@@ -113,12 +114,13 @@ export class AtticStage {
     const { world, phone } = this.host;
     this.diary.close();
     this.climbing = -1;
-    this.near = this.blend = this.dark = phone.close = 0;
+    this.near = this.blend = phone.close = 0;
     this.atBox = phone.on = false;
     world.ladder.set(false);
     world.doors.find((d) => d.id === 'front')!.bolted = false;
     world.doors.find((d) => d.id === 'cellar')!.shut();
     world.props.chair.set(false);
+    world.coalPrints.clear();
     this.syncPlace();
   }
 
@@ -235,7 +237,7 @@ export class AtticStage {
         // Valahol a tető alatt, nem mindig ugyanott.
         const { min, max } = ATTIC.creak;
         this.nextCreak = min + Math.random() * (max - min);
-        audio.play('roof_creak', { at: { x: ATTIC.x + 1 + Math.random() * (HOUSE.width - 2), y: 2, z: HOUSE.depth / 2 + (Math.random() - 0.5) * 4 }, volume: 0.6 + Math.random() * 0.4 });
+        audio.play('roof_creak', { at: { x: 1 + Math.random() * (HOUSE.width - 2), y: ATTIC.rise + 2, z: HOUSE.depth / 2 + (Math.random() - 0.5) * 4 }, volume: 0.6 + Math.random() * 0.4 });
       }
     }
     if (this.diary.isOpen) this.read(dt, s);
@@ -285,36 +287,27 @@ export class AtticStage {
     if (was > 0 && this.near === 0) this.host.busy(false);
   }
 
-  /** Vezetett mászás: a létrához lép, elindul, sötétben fordul át, és a másik szinten feláll. */
+  /** Vezetett mászás, megszakítás nélkül: a létrához lép, a fokokon végigmegy a nyíláson át, és a másik szinten leszáll róla. */
   private climb(dt: number): void {
-    const { time, black, step, up, in: inward, bob, steps } = L.climb, { host, camera, pose } = this, before = this.climbing / time;
-    this.climbing += dt;
-    const t = this.climbing / time;
-    if (before < step && t >= step) this.swap();
-    if (Math.floor(before * steps * 2) !== Math.floor(t * steps * 2) && t < 1) host.audio.play('steps_plank', { volume: 0.5, rate: 1.15 });
-    this.dark = Math.min(smooth(black[0], black[1], t), 1 - smooth(black[2], black[3], t));
+    const { time, reach, steps } = L.climb, { host, camera, pose, up } = this;
+    const progress = (at: number) => { const k = smooth(reach / 2, 1 - reach / 2, at / time); return up ? k : 1 - k; };
+    // `h`: mennyire van fent.
+    const before = progress(this.climbing), h = progress(this.climbing += dt), t = this.climbing / time;
+    if (Math.floor(before * steps * 2) !== Math.floor(h * steps * 2)) host.audio.play('steps_plank', { volume: 0.5, rate: 1.15 });
     this.fov = undefined;
-    const sway = bob * Math.sin(t * steps * Math.PI * 2), first = t < step, below = this.up === first, k = first ? smooth(0, step, t) : smooth(step, 1, t);
-    this.blend = first ? smooth(0, 0.16, t) : 1 - smooth(0.62, 1, t);
-    pose.yaw = 0;
-    // Lent a létra aljánál, fent a nyílásban van; `h`: mennyire jutott fel.
-    const h = this.up ? k : 1 - k;
-    if (below) {
-      camera.x = L.foot.x; camera.y = PLAYER.eyeHeight + up * h + sway; camera.z = L.foot.z - inward * h;
-      pose.pitch = MathUtils.degToRad(first ? 38 * (1 - k * 0.4) : 18 * (1 - k));
-    } else {
-      camera.x = ATTIC.x + HATCH.x; camera.y = 0.3 + 1.1 * h + sway; camera.z = HATCH.z + 0.25;
-      pose.pitch = MathUtils.degToRad(first ? -40 * k : 8 * (1 - k));
-    }
+    this.blend = smooth(0, reach, t) * (1 - smooth(1 - reach, 1, t));
+    climbPath(h, up, camera, pose);
+    // A szem átért a nyíláson: onnantól a másik szinten van.
+    if (this.upstairs !== up && aloft(camera.y) === up) this.swap();
     if (t < 1) return;
     this.climbing = -1;
-    this.blend = this.dark = this.near = 0;
+    this.blend = this.near = 0;
     host.busy(false);
   }
 
   private swap(): void {
     const { host, up } = this, { top, foot } = L;
-    host.player.teleport(up ? ATTIC.x + top.x : foot.x, up ? top.z : foot.z);
+    if (up) host.player.teleport(top.x, top.z, ATTIC.rise); else host.player.teleport(foot.x, foot.z);
     host.view.yaw = up ? MathUtils.degToRad(top.yawDeg) : 0;
     host.view.pitch = 0;
     this.syncPlace();
@@ -327,7 +320,7 @@ export class AtticStage {
   }
 
   private syncPlace(): void {
-    const { x, z } = this.host.player.position, up = roomAt(x, z) === LOFT;
+    const { x, y, z } = this.host.player.position, up = roomAt(x, z, y) === LOFT;
     if (up === this.upstairs) return;
     this.upstairs = up;
     this.host.moved(up);

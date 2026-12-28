@@ -39,7 +39,7 @@ export class Character {
   lampRaise = 0;
   /** 0..1: a másik szeme elé tartja. */
   dazzle = 0;
-  /** Ennyivel áll odébb attól, ahol jár: a létrán, a padlás eltolt terében. */
+  /** Ennyivel áll odébb attól, ahol jár: a létrán, a padlás nyílásában. */
   readonly offset = new Vector3();
   /** Mennyivel hajol előre, radiánban. */
   bow = 0;
@@ -178,7 +178,7 @@ export class Character {
 
   update(dt: number, player: Point, probes: Probes, lit: ReadonlySet<string>): void {
     if (this.ride) { this.seated(this.ride, dt, probes, lit); return; }
-    this.shadow.visible = this.offset.x === 0;
+    this.shadow.visible = this.offset.y === 0;
     const { walk } = this, { x, z } = walk;
     stepWalk(walk, dt, player, this.lookAt);
     const moved = Math.hypot(walk.x - x, walk.z - z);
@@ -191,7 +191,7 @@ export class Character {
     this.animate(dt);
     this.object.updateMatrixWorld(true);
     this.pose(dt);
-    this.light.update(dt, walk.x + this.offset.x, walk.z, probes, lit);
+    this.light.update(dt, walk.x, this.eye.y, walk.z, probes, lit);
   }
 
   /** Mennyire fut, 0..1. */
@@ -206,7 +206,7 @@ export class Character {
     this.mix(dt);
     this.object.updateMatrixWorld(true);
     this.pose(dt);
-    this.light.update(dt, ride.x, ride.z, probes, lit);
+    this.light.update(dt, ride.x, ride.y, ride.z, probes, lit);
   }
 
   /** Méréshez: a legnagyobb rándulás milliméterben, 60 képkocka/mp mellett. */

@@ -1,5 +1,5 @@
-import { type Camera, Group, type Object3D, type SpotLight, type Texture, Vector3 } from 'three';
-import { CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
+import { type Camera, Group, type Object3D, type PerspectiveCamera, type SpotLight, type Texture, Vector3 } from 'three';
+import { ATTIC, CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
@@ -10,7 +10,7 @@ import { Decor } from './Decor';
 import { decorSolids } from './decor/layout';
 import type { Door } from './Door';
 import { Fire } from './Fire';
-import { arrivalPrints, createArrivalPrints, createPrintMaterials, WalkPrints } from './Footprints';
+import { arrivalPrints, CoalPrints, createArrivalPrints, createPrintMaterials, WalkPrints } from './Footprints';
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { Ladder } from './Ladder';
@@ -21,7 +21,8 @@ import { prologueSolids } from './PrologueSite';
 import { propBoxes } from './propLayout';
 import { Props } from './Props';
 import { RoomMaterials } from './RoomMaterials';
-import { LOFT, OUTSIDE, roomAt } from './rooms';
+import { HatchCull, seesHatch } from './hatchView';
+import { aloft, LOFT, OUTSIDE, roomAt } from './rooms';
 import { Smoke } from './Smoke';
 import { Snowfall } from './Snowfall';
 import { Steam } from './Steam';
@@ -67,10 +68,14 @@ export class World {
   /** Marci bácsi nyomai: ugyanaz a csizma, mint a délutáni nyomoké. */
   readonly bootPrints = new WalkPrints('marci', this.printMaterials.marci);
   readonly gaborPrints = new WalkPrints('gabor', this.printMaterials.gabor);
-  /** A 3. fejezet padlása: messze a háztól áll, és csak akkor látszik, ha a játékos fent van. */
+  /** Az álarcos szénporos nyomai a házban. */
+  readonly coalPrints = new CoalPrints();
+  /** A 3. fejezet padlása a födém fölött: csak akkor látszik, ha a játékos fent van, vagy a nyitott feljárón át fellát. */
   readonly attic = new Attic(this.surfaces);
   readonly ladder = new Ladder();
-  private upstairs = false;
+  /** A játékos a padláson van. */
+  inAttic = false;
+  private readonly cull = new HatchCull();
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
@@ -88,11 +93,12 @@ export class World {
     this.doors = house.doors;
     this.front = house.doors.find((d) => d.id === 'front');
     this.props.present.add(this.steam.object);
+    this.indoors = new Set([house.object, this.props.object, this.switches.object, this.cabinets.object, this.decor.object, this.ladder.object, this.coalPrints.mesh.object]);
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
       this.attic.object, this.ladder.object,
-      createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object, this.gaborPrints.mesh.object,
+      createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object, this.gaborPrints.mesh.object, this.coalPrints.mesh.object,
     );
 
     const h = houseLayout(), y = yardLayout();
@@ -116,7 +122,8 @@ export class World {
         if (d.angle !== angle) this.shadowsDirty = true;
       }
       player.substep(time / n, input, yaw);
-      if (!player.held) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
+      // Aki a másik szinten van, az nem áll az útban.
+      if (!player.held && !aloft(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
     this.closeFrontBehind(player.position);
     if (this.ladder.update(time) || this.props.chair.update(time)) this.shadowsDirty = true;
@@ -135,24 +142,45 @@ export class World {
 
   /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */
   animate(dt: number, camera: Camera, phone: SpotLight, viewHeight: number, reflecting: boolean, flare = 1): void {
-    if (this.upstairs) this.attic.animate(dt, camera, phone, viewHeight);
+    if (this.attic.object.visible) this.attic.animate(dt, camera, phone, viewHeight);
     this.fire.update(dt, reflecting, flare);
     this.steam.update(dt);
     this.smoke.update(dt);
     this.snowfall.update(dt, camera.position, viewHeight);
   }
 
-  /** A padlás és a ház közül mindig csak az egyik látszik. A fények maradnak, mert a számukkal minden árnyaló változna. */
-  showAttic(on: boolean): void {
-    if (on === this.upstairs) return;
-    this.upstairs = on;
-    this.attic.object.visible = on;
+  /** Képkockánként, a kamera beállítása után: a két szint közül az látszik, amelyiken a szem van, és a nyitott nyíláson át a másik is. */
+  viewLevels(camera: PerspectiveCamera): void {
+    const { position } = camera, up = aloft(position.y) && isInsideHouse(position.x, position.z, 0), through = this.ladder.open && seesHatch(camera);
+    this.showLevels(!up || through, up || through, !up);
+    this.attic.air.object.visible = position.y > ATTIC.rise;
+    if (up && through) this.cull.update(position, this.fittings); else this.cull.off();
+  }
+
+  /** Igaz, ha a ház minden árnyékvetője látszik: csak ekkor készülhet jó árnyék a benti fényekhez. */
+  wholeHouse = true;
+
+  /** Melyik szint látszik. Az udvar a padlásról sosem. A fények maradnak, mert a számukkal minden árnyaló változna. */
+  showLevels(house: boolean, attic: boolean, outdoors = true): void {
+    this.attic.object.visible = attic;
+    // A padlás belseje ugyanott van, ahol a tető alja.
+    this.house.roof.visible = !attic;
+    this.wholeHouse = house && outdoors;
+    if (this.wholeHouse) this.cull.off();
     const { fire, lamps } = this;
-    for (const o of this.object.children) if (o !== this.attic.object && o !== fire.object && o !== lamps.object) { if (on) { this.hidden.set(o, o.visible); o.visible = false; } else o.visible = this.hidden.get(o) ?? true; }
-    this.shadowsDirty = true;
+    for (const o of this.object.children) {
+      if (o === this.attic.object || o === fire.object || o === lamps.object) continue;
+      const on = house && (outdoors || this.indoors.has(o));
+      if (!on && !this.hidden.has(o)) { this.hidden.set(o, o.visible); o.visible = false; } else if (on && this.hidden.has(o)) { o.visible = this.hidden.get(o)!; this.hidden.delete(o); }
+    }
   }
   private readonly hidden = new Map<Object3D, boolean>();
-  get inAttic(): boolean { return this.upstairs; }
+  private readonly indoors: ReadonlySet<Object3D>;
+  /** Ami a padlásról nézve kimaradhat, ha a nyíláson át nem látszik. A falak és az ajtók mindig kellenek: azok fogják meg a fényt. */
+  private readonly fittings = (): Object3D[] => {
+    const kept = new Set<Object3D>([...this.house.shellMeshes, ...this.doors.map((d) => d.object)]);
+    return [this.props.object, this.cabinets.object, this.decor.object, this.switches.object, ...this.house.object.children.filter((o) => !kept.has(o))];
+  };
 
   /** A betöltött ajtó- vagy ablakmodell minden helyére bekerül. */
   attachOpening(id: OpeningId, model: Object3D): void {
@@ -287,7 +315,7 @@ export class World {
   private inDoorway(p: { x: number; z: number }): boolean { return this.front !== undefined && Math.hypot(p.x - this.front.x, p.z - this.front.z) < DOOR.figureClearance; }
 
   private closeFrontBehind(p: Vector3): void {
-    if (roomAt(p.x, p.z) === LOFT) return;
+    if (aloft(p.y)) return;
     if (p.x < 0 || p.x > HOUSE.width || p.z < 0 || p.z > HOUSE.depth) this.wasOutside = true;
     else if (this.wasOutside && isInsideHouse(p.x, p.z, DOOR.frontAutoCloseDepth) && !this.figures.some((f) => this.inDoorway(f.walk))) {
       this.wasOutside = false;

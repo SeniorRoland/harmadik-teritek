@@ -45,11 +45,10 @@ describe('hangtompítás', () => {
     expect(silentOutside(6, 7, radio.x, radio.z)).toBe(false);
   });
   it('a padlásról a ház hangjai a deszkák alól szólnak, a padláséi a helyükről', () => {
-    const out = { x: 0, y: 0, z: 0 };
-    expect(fromBelow(ATTIC.x + 5, 4.5, { x: 6, y: 1, z: 3 }, out)).toBe(true);
-    expect(out).toEqual({ x: ATTIC.x + 6, y: 1 - ATTIC.rise, z: 3 });
-    expect(fromBelow(ATTIC.x + 5, 4.5, { x: ATTIC.x + 2, y: 1, z: 3 }, out)).toBe(false);
-    expect(fromBelow(6, 6, { x: 4, y: 1, z: 1 }, out)).toBe(false);
+    const up = { x: 5, y: ATTIC.rise + 1.6, z: 4.5 };
+    expect(fromBelow(up, { x: 6, y: 1, z: 3 })).toBe(true);
+    expect(fromBelow(up, { x: 2, y: ATTIC.rise + 1, z: 3 })).toBe(false);
+    expect(fromBelow({ x: 6, y: 1.6, z: 6 }, { x: 4, y: 1, z: 1 })).toBe(false);
   });
   it('nyitott ajtón át 4000 Hz, az ajtónyílással szemben tiszta', () => {
     const w = new World();

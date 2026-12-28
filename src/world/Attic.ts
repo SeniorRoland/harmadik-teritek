@@ -44,7 +44,7 @@ function plankFloor(material: MeshStandardMaterial, glow: { value: Vector3[] }, 
         // Távolról a rés vékonyabb egy képpontnál: szélesebb, de annyival halványabb csík.
         float slot = (1.0 - smoothstep(${f(A.gap / 2)}, ${f(A.gap / 2)} + soft, off)) * ${f(A.gap)} / (${f(A.gap)} + soft);
         slot *= 0.35 + 0.65 * smoothstep(0.35, 0.6, vnoise(vec2(vLoft.x * 1.7, floor(rows + 0.5) * 7.3)));
-        vec3 through = normalize(cameraPosition - vec3(vLoft.x + ${f(A.x)}, 0.0, vLoft.z));
+        vec3 through = normalize(cameraPosition - vec3(vLoft.x, ${f(A.rise)}, vLoft.z));
         slot *= max(0.0, 1.0 - 0.3 * abs(through.z) / max(through.y, 0.05));
         vec3 below = vec3(0.0);
         for (int i = 0; i < ${n}; i++) below += loftGlow[i] * step(lofts[i].x, vLoft.x) * step(vLoft.x, lofts[i].y) * step(lofts[i].z, vLoft.z) * step(vLoft.z, lofts[i].w);
@@ -75,11 +75,11 @@ function tagTexture(): CanvasTexture {
   return map;
 }
 
-/** A 3. fejezet padlása. A ház alaprajzával egybevág, de eltolt helyen áll, és csak akkor látszik, ha a játékos fent van. */
+/** A 3. fejezet padlása a födém fölött. Csak akkor látszik, ha a játékos fent van, vagy a nyitott feljárón át fellát. */
 export class Attic {
   readonly object = new Group();
   readonly box: LockBox;
-  private readonly air = new AtticAir();
+  readonly air = new AtticAir();
   private readonly materials: MeshStandardMaterial[] = [];
   private readonly shell: MeshStandardMaterial[] = [];
   /** Tárgyanként közös, porlepte anyagok. */
@@ -91,13 +91,11 @@ export class Attic {
   /** Az álarcos lámpája lentről: hely (x, z) és erő, a szobája, és merre világít. */
   private readonly lamp: LampBelow = { lampAt: { value: new Vector4() }, lampRoom: { value: new Vector4() }, lampAim: { value: new Vector2(0, 1) }, lampColor: { value: new Color(A.lampBelow.color) } };
   private readonly warm = new Color(A.glow.color);
-  /** Az előszoba fénye a nyílásban. */
-  private readonly opening = new MeshBasicMaterial({ color: 0x000000 });
   private readonly tag: Mesh<PlaneGeometry, MeshStandardMaterial>;
 
   constructor(surfaces: Surfaces) {
     this.object.name = 'attic';
-    this.object.position.x = A.x;
+    this.object.position.y = A.rise;
     this.object.visible = false;
     const boards = surfaces.variant('planks', 0xd8cfc4), floor = surfaces.variant('planks', 0xffffff), brick = surfaces.variant('brick', 0x82786f);
     plankFloor(floor, this.glow, this.lamp);
@@ -130,6 +128,8 @@ export class Attic {
     this.webs = new Mesh(atticWebs(), this.webMaterial());
     this.webs.name = 'attic:webs';
     this.webs.visible = false;
+    // Árnyék nélkül a földszinti tűz és lámpa átsütne rá.
+    this.webs.receiveShadow = true;
     this.webs.renderOrder = 2;
     this.materials.push(this.webs.material);
     this.box = new LockBox(use);
@@ -178,19 +178,15 @@ export class Attic {
     this.object.add(sky);
   }
 
-  /** A nyílás: a födém széle, a létra kilógó vége, alul az előszoba fénye. */
+  /** A nyílás: a födém széle és a létra felső vége, amelybe kapaszkodni lehet. */
   private hatch(kit: LoftKit): void {
-    const { x0, x1, z0, z1 } = A.hatch, t = 0.04, depth = 0.3, wood = 0xc8ae90, { width: w, thickness } = LADDER, x = (x0 + x1) / 2;
+    const { x0, x1, z0, z1 } = A.hatch, t = 0.04, depth = A.rise - HOUSE.ceiling, wood = 0xc8ae90, { width: w, thickness } = LADDER, x = (x0 + x1) / 2;
     for (const [a, b] of [[x0 - t, x0], [x1, x1 + t]] as const) kit.boxOf('timber', { x0: a, x1: b, y0: -depth, y1: 0.05, z0: z0 - t, z1: z1 + t }, wood);
     for (const [a, b] of [[z0 - t, z0], [z1, z1 + t]] as const) kit.boxOf('timber', { x0, x1, y0: -depth, y1: 0.05, z0: a, z1: b }, wood);
-    for (const s of [-1, 1]) kit.bar('timber', [x + s * w / 2, 0.32, z0 + 0.02], [x + s * w / 2, -depth, z0 + 0.31], thickness * 1.6, 0.06, 0xf0d8b0);
-    kit.boxOf('timber', { x0: x - w / 2, x1: x + w / 2, y0: -0.06, y1: -0.035, z0: z0 + 0.12, z1: z0 + 0.2 }, 0xf0d8b0);
-    const below = new Mesh(new PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate(x, -depth, (z0 + z1) / 2), this.opening);
-    below.name = 'attic:opening';
-    this.object.add(below);
+    for (const s of [-1, 1]) kit.bar('timber', [x + s * w / 2, 0.32, z0 + 0.02], [x + s * w / 2, -depth, z0 + 0.05], thickness * 1.6, 0.06, 0xf0d8b0);
   }
 
-  /** A lenti lámpák fénye a résekben és a nyílásban. */
+  /** A lenti lámpák fénye a résekben és a feljáró fölötti porban. */
   showBelow(lit: ReadonlySet<string>): void {
     LIT_ROOMS.forEach((r, i) => {
       // A nappaliban a tűz és a karácsonyfa akkor is ad fényt, ha a lámpa nem ég.
@@ -198,7 +194,6 @@ export class Attic {
       this.glow.value[i]!.set(this.warm.r, this.warm.g, this.warm.b).multiplyScalar(level * A.glow.level);
     });
     this.air.setHall(lit.has('hall') ? A.haze.hall : 0);
-    this.opening.color.copy(this.warm).multiplyScalar(lit.has('hall') ? A.glow.hall : 0.004);
   }
 
   /** Az álarcos lámpája a deszkák alatt, a ház alaprajza szerint. `level`: 0, ha nincs ott. */
@@ -210,7 +205,7 @@ export class Attic {
     this.air.setLamp(x, z, level * A.lampBelow.haze);
   }
 
-  /** A levegő és a pókhálók mozgása; csak akkor kell, ha a játékos fent van. */
+  /** A levegő és a pókhálók mozgása; csak akkor kell, ha a padlás látszik. */
   animate(dt: number, camera: Camera, phone: SpotLight, height: number): void {
     this.sway.value += dt;
     this.air.update(dt, camera, phone, height);

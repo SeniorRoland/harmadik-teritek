@@ -1,6 +1,6 @@
 import type { Vector3Like } from 'three';
-import { ATTIC, AUDIO, HOUSE } from '../config';
-import { DOOR_LINKS as LINKS, LOFT, roomAt } from '../world/rooms';
+import { AUDIO, HOUSE } from '../config';
+import { DOOR_LINKS as LINKS, aloft, LOFT, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 
 const reached = new Set<string>();
@@ -25,17 +25,11 @@ const indoors = (x: number, z: number): boolean => x > 0 && x < HOUSE.width && z
 /** Az udvarról a házban lévő hangforrás nem hallható. A külső ajtók és az ablakok a falban vannak, azok igen. */
 export const silentOutside = (x: number, z: number, sourceX: number, sourceZ: number): boolean => !indoors(x, z) && indoors(sourceX, sourceZ);
 
-/** A padlás eltolt helyen áll: ami a házban szól, azt onnan a padló alól kell hallani. Igaz, ha áttette. */
-export function fromBelow(x: number, z: number, at: Vector3Like, out: { x: number; y: number; z: number }): boolean {
-  out.x = at.x; out.y = at.y; out.z = at.z;
-  if (roomAt(x, z) !== LOFT || !indoors(at.x, at.z)) return false;
-  out.x += ATTIC.x;
-  out.y -= ATTIC.rise;
-  return true;
-}
+/** A padláson állva a házban szóló hang: a deszkák alól, tompán hallatszik. */
+export const fromBelow = (from: Vector3Like, at: Vector3Like): boolean => roomAt(from.x, from.z, from.y) === LOFT && !aloft(at.y) && indoors(at.x, at.z);
 
 /**
- * Az aluláteresztő szűrő határfrekvenciája. Csak alaprajzban számol: a padló alatti
+ * Az aluláteresztő szűrő határfrekvenciája. Egy szinten belül csak alaprajzban számol: a padló alatti
  * hang a fölötte lévő helyiségben tisztán szól, így követhető a forrásáig.
  */
 export function cutoffBetween(world: World, x: number, z: number, sourceX: number, sourceZ: number): number {

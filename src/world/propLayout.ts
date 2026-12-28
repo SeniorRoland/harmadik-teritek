@@ -148,7 +148,7 @@ export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 
 export type ThingId = Thing2 | Thing3 | 'wardrobe';
 
 /** Papa széke, ahová az álarcos visszatolja. */
-export const rightedChairBox = (): Box => { const { x, z } = FALLEN_CHAIR.slide.at(-1)!; return standing({ x, y: 0, z }, MODELS.diningChair.size); };
+export const rightedChairBox = (): Box => { const { x, z } = FALLEN_CHAIR.slide.at(-1)!; return standing({ x, y: 0, z }, seen('diningChair', FALLEN_CHAIR.yaw)); };
 
 /** Annuska gyerekkori képe a háló falán. */
 export const girlPicture = () => DECOR.pictures.find((p) => p.art === 'girl')!;

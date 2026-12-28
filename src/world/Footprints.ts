@@ -1,5 +1,5 @@
-import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import { FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { COAL_PRINTS as COAL, FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
 import { floorHeight } from './layout';
 import { OUTSIDE, roomAt } from './rooms';
 
@@ -21,23 +21,27 @@ export function arrivalPrints(): Print[] {
 const position = new Vector3(), scale = new Vector3(), turn = new Quaternion(), matrix = new Matrix4(), UP = new Vector3(0, 1, 0);
 
 export class PrintMesh {
-  readonly object: InstancedMesh<PlaneGeometry, MeshStandardMaterial>;
+  readonly object: InstancedMesh<PlaneGeometry, Material>;
   /** 0: a jobb láb képe, 1: a balé. Csak a kettős képű talp nézi. */
   private readonly foot: InstancedBufferAttribute;
-  constructor(max: number, readonly size: readonly [number, number], material: MeshStandardMaterial) {
+  /** Mennyire látszik; csak a szénpor nézi. */
+  private readonly dust: InstancedBufferAttribute;
+  constructor(max: number, readonly size: readonly [number, number], material: Material) {
     this.object = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), material, max);
     this.foot = new InstancedBufferAttribute(new Float32Array(max), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
-    this.object.geometry.setAttribute('foot', this.foot);
+    this.dust = new InstancedBufferAttribute(new Float32Array(max).fill(1), 1).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.object.geometry.setAttribute('foot', this.foot).setAttribute('dust', this.dust);
     this.object.instanceMatrix.setUsage(DynamicDrawUsage);
     this.object.count = 0;
     this.object.frustumCulled = false;
     this.object.receiveShadow = true;
   }
-  set(index: number, p: Print): void {
-    matrix.compose(position.set(p.x, GROUND.level + F.lift, p.z), turn.setFromAxisAngle(UP, p.yaw), scale.set(this.size[1] * F.margin[1], 1, this.size[0] * F.margin[0]));
+  set(index: number, p: Print, y: number = GROUND.level + F.lift, dust = 1): void {
+    matrix.compose(position.set(p.x, y, p.z), turn.setFromAxisAngle(UP, p.yaw), scale.set(this.size[1] * F.margin[1], 1, this.size[0] * F.margin[0]));
     this.object.setMatrixAt(index, matrix);
     this.foot.setX(index, p.side === 1 ? 0 : 1);
-    this.foot.needsUpdate = true;
+    this.dust.setX(index, dust);
+    this.foot.needsUpdate = this.dust.needsUpdate = true;
     this.object.count = Math.max(this.object.count, index + 1);
     this.object.instanceMatrix.needsUpdate = true;
   }
@@ -61,6 +65,20 @@ export function createPrintMaterial(sole: SoleId): MeshStandardMaterial {
   material.customProgramCacheKey = () => 'footprint-pair';
   return material;
 }
+/** Szénpor a padlón: elnyeli a fényt, ezért nem kell megvilágítani. A két láb képe egymás mellett van, mint a hóban lévő nyomé. */
+export function createCoalMaterial(): MeshBasicMaterial {
+  const material = new MeshBasicMaterial({ color: COAL.color, transparent: true, opacity: COAL.opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'coalPrint' });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute float foot;\nattribute float dust;\nvarying float vDust;\nvoid main() {\nvDust = dust;').replace('#include <uv_vertex>', `#include <uv_vertex>
+      #ifdef USE_MAP
+        vMapUv.x = (vMapUv.x + foot) * 0.5;
+      #endif`);
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying float vDust;\nvoid main() {').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vDust;');
+  };
+  material.customProgramCacheKey = () => 'coal-print';
+  return material;
+}
+
 /** Talpanként egy anyag: a mintájuk a textúrában van. */
 export type PrintMaterials = Readonly<Record<SoleId, MeshStandardMaterial>>;
 export const createPrintMaterials = (): PrintMaterials => ({ marci: createPrintMaterial('marci'), dani: createPrintMaterial('dani'), gabor: createPrintMaterial('gabor') });
@@ -73,22 +91,26 @@ export function createArrivalPrints(prints: readonly Print[], material: MeshStan
   return mesh.object;
 }
 
-/** Egy ember nyomai, a saját talpával: járás közben keletkeznek, csak a hóban. */
+/** Egy ember nyomai, a saját talpával: járás közben keletkeznek, alapesetben csak a hóban. */
 export class WalkPrints {
   readonly mesh: PrintMesh;
   /** A hóban lévő nyomok. */
   readonly prints: Print[] = [];
-  private total = 0;
+  protected total = 0;
   private steps = 0;
   private x = 0;
   private z = 0;
 
-  constructor(sole: SoleId, material = createPrintMaterial(sole)) {
-    this.mesh = new PrintMesh(YARD.maxPlayerPrints, F.soles[sole].size, material);
+  constructor(sole: SoleId, material: Material = createPrintMaterial(sole), private readonly max: number = YARD.maxPlayerPrints) {
+    this.mesh = new PrintMesh(max, F.soles[sole].size, material);
     this.mesh.object.name = `${sole}Prints`;
   }
 
-  get count(): number { return Math.min(this.total, YARD.maxPlayerPrints); }
+  get count(): number { return Math.min(this.total, this.max); }
+
+  /** Hagy-e nyomot itt. */
+  protected marks(x: number, z: number): boolean { return roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level; }
+  protected put(index: number, print: Print): void { this.mesh.set(index, print); }
 
   clear(): void { this.total = this.mesh.object.count = this.prints.length = 0; }
 
@@ -110,16 +132,29 @@ export class WalkPrints {
     const dx = x - this.x, dz = z - this.z, length = Math.hypot(dx, dz);
     // Ha nagyot ugrott, áthelyezték: nincs irány, nincs nyom.
     const moved = length > 1e-5 && length < PLAYER.fastStrideLength * 1.5;
-    if (steps !== this.steps && moved && roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level) {
+    if (steps !== this.steps && moved && this.marks(x, z)) {
       const side = steps % 2 === 0 ? 1 : -1;
-      const index = this.total++ % YARD.maxPlayerPrints, print: Print = {
+      const index = this.total++ % this.max, print: Print = {
         x: x + (-dz / length) * side * F.spread, z: z + (dx / length) * side * F.spread, yaw: Math.atan2(-dx, -dz), side,
       };
       this.prints[index] = print;
-      this.mesh.set(index, print);
+      this.put(index, print);
     }
     this.steps = steps;
     this.x = x;
     this.z = z;
+  }
+}
+
+/** Az álarcos szénporos nyomai a ház padlóján: a pinceajtónál a legfeketébbek, és ahogy lekopik a talpáról a por, halványulnak. */
+export class CoalPrints extends WalkPrints {
+  constructor(readonly material = createCoalMaterial()) {
+    super(COAL.sole, material, COAL.max);
+    this.mesh.object.name = 'coalPrints';
+  }
+  // A legelső nyomok mutatják, honnan jött: azokat sosem írja felül.
+  protected override marks(x: number, z: number): boolean { return this.total < COAL.max && roomAt(x, z) !== OUTSIDE; }
+  protected override put(index: number, print: Print): void {
+    this.mesh.set(index, print, COAL.lift, Math.max(COAL.worn, 1 - ((1 - COAL.worn) * index) / COAL.over));
   }
 }

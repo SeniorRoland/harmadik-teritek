@@ -13,7 +13,7 @@ const samples = process.argv[2] ?? '256';
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true }, cacheDir: join(tmpdir(), 'harmadik-bake-vite'), logLevel: 'error' });
 const load = (file) => vite.ssrLoadModule(file);
-const { ATTIC, DOOR, DOORS, GROUND, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
+const { ATTIC, DOOR, DOORS, GROUND, HOUSE, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
 const { createShell } = await load('/src/world/Shell.ts');
 const { Surfaces } = await load('/src/world/surfaces.ts');
 const { yardLayout } = await load('/src/world/layout.ts');
@@ -40,10 +40,12 @@ for (const g of yard.ground) {
   ground.index.push(first, first + 1, first + 2, first, first + 2, first + 3);
 }
 
-// A padlás a játékbeli, eltolt helyén áll; a gerendák és a holmik árnyékot vetnek.
+// A padlás a sütéshez külön, a háztól távol áll, hogy a tető ne takarja el az ablakát; a gerendák és a holmik árnyékot vetnek.
+const APART = 200;
 const { Attic } = await load('/src/world/Attic.ts');
 const attic = { shell: [], meshes: [] };
 const loft = new Attic(new Surfaces()).object;
+loft.position.set(APART, 0, 0);
 loft.updateMatrixWorld(true);
 loft.traverse((o) => {
   if (!o.isMesh || /sky|opening|tag|label/.test(o.name)) return;
@@ -52,7 +54,8 @@ loft.traverse((o) => {
   else attic.meshes.push({ position: attribute(g, 'position'), index });
 });
 
-const boxes = bakeOccluders();
+// A padlásfeljáró csukva van: a mennyezet nyílását a lapja takarja.
+const boxes = [...bakeOccluders(), { ...ATTIC.hatch, y0: HOUSE.ceiling, y1: ATTIC.rise }];
 for (const d of DOORS) if (d.state !== 'ajar') {
   const [hx, hz] = d.wall === 'x' ? [d.width / 2, DOOR.thickness / 2] : [DOOR.thickness / 2, d.width / 2];
   const off = (d.inset ?? 0) * d.swing, x = d.wall === 'x' ? d.x : d.x + off, z = d.wall === 'x' ? d.z + off : d.z;
@@ -74,7 +77,7 @@ writeFileSync(input, JSON.stringify({
   shades: mesh(lampShades()), only: process.argv.slice(3),
   // A valós idejű fényeknek csak a visszavert része kerül a képre.
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, tree, moon, sky,
-  attic: { ...attic, size: ATTIC.lightmap, range: ATTIC.lightRange, gain: ATTIC.nightGain, glow: { ...ATTIC.spill, x: ATTIC.x + ATTIC.spill.x } },
+  attic: { ...attic, size: ATTIC.lightmap, range: ATTIC.lightRange, gain: ATTIC.nightGain, glow: { ...ATTIC.spill, x: APART + ATTIC.spill.x } },
   layers: LIGHTMAP.layers, out: resolve('public/textures'),
 }));
 await vite.close();

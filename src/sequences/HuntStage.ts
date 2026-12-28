@@ -1,7 +1,8 @@
-import { BoxGeometry, type Camera, Group, MathUtils, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { type BufferGeometry, type Camera, Float32BufferAttribute, MathUtils, Mesh, MeshBasicMaterial, type Object3D } from 'three';
 import { EVICTION, FALLEN_CHAIR, HIDING, HUNTER, INTRUDER } from '../config';
 import { type Figure, loadFigure } from '../world/characters/loadFigure';
 import { PhoneLight } from '../world/PhoneLight';
+import { boxesGeometry } from '../world/boxes';
 import type { ThingId } from '../world/propLayout';
 import type { Door } from '../world/Door';
 import type { World } from '../world/World';
@@ -26,8 +27,8 @@ export class HuntStage {
   intruder: Intruder | undefined;
   readonly phone = new PhoneLight();
   readonly eviction = new Eviction();
-  /** A szekrény résének két széle. */
-  readonly slit = createSlit();
+  /** A szekrény belseje, középen a réssel. */
+  readonly closet = createCloset();
   private inside = false;
   /** A be- vagy kilépés ideje; a kép közben elsötétül. */
   private step = -1;
@@ -40,11 +41,12 @@ export class HuntStage {
   /** A jelenetbe teendő tárgyak; ismételt hívásra ugyanazok. */
   load(): Promise<Object3D[]> {
     return this.loading ??= loadFigure('masked').then((who: Figure) => {
-      const { host } = this;
+      const { host, closet } = this;
+      closet.material.map = host.world.surfaces.materials.planks.map;
       this.intruder = new Intruder({
         ...host, phone: () => this.phone.lit, hidden: () => this.inside, breathHeard: () => host.say('caption.mask'), caught: () => { this.eviction.start(); }, raiseChair: () => this.raiseChair(),
       }, who);
-      return [...this.intruder.objects, this.phone.light, this.phone.light.target, this.slit];
+      return [...this.intruder.objects, this.phone.light, this.phone.light.target, closet];
     });
   }
 
@@ -70,7 +72,7 @@ export class HuntStage {
     this.arriving = this.step = -1;
     this.intruder?.leave();
     this.eviction.cancel();
-    this.slit.visible = this.inside = this.host.player.held = false;
+    this.closet.visible = this.inside = this.host.player.held = false;
   }
 
   private raiseChair(): void {
@@ -144,7 +146,7 @@ export class HuntStage {
     const { player, view } = this.host;
     this.inside = !this.inside;
     player.held = this.inside;
-    this.slit.visible = this.inside;
+    this.closet.visible = this.inside;
     const { x, z } = this.inside ? HIDING.inside : HIDING.outside;
     player.teleport(x, z);
     view.yaw = Math.PI;
@@ -162,11 +164,25 @@ export class HuntStage {
   get left(): number { return this.intruder?.present ? HUNTER.limit - this.intruder.hunter.time : 0; }
 }
 
-function createSlit(): Group {
-  const { eye, slit: s } = HIDING, slit = new Group(), material = new MeshBasicMaterial({ color: s.color, fog: false });
-  for (const side of [-1, 1]) slit.add(new Mesh(new BoxGeometry(s.width, s.height, s.depth).translate(side * (s.width + s.gap) / 2, 0, 0), material));
-  slit.name = 'slit';
-  slit.position.set(eye.x, eye.y, eye.z + s.ahead);
-  slit.visible = false;
-  return slit;
+/** Zárt doboz a szem körül; csak a két ajtólap közti résen lehet kilátni. Fény nem éri, ezért a lapok saját árnyalatot kapnak. */
+export function createCloset(): Mesh<BufferGeometry, MeshBasicMaterial> {
+  const { eye, closet: { ahead, gap, half, y0, y1, board: b, behind, color, shade } } = HIDING;
+  const x0 = eye.x - half, x1 = eye.x + half, back = eye.z - behind, door = eye.z + ahead, wide = { x0: x0 - b, x1: x1 + b }, deep = { z0: back - b, z1: door + b };
+  const geometry = boxesGeometry([
+    { ...wide, x1: eye.x - gap / 2, y0: y0 - b, y1: y1 + b, z0: door, z1: door + b }, { ...wide, x0: eye.x + gap / 2, y0: y0 - b, y1: y1 + b, z0: door, z1: door + b },
+    { x0: x0 - b, x1: x0, y0, y1, ...deep }, { x0: x1, x1: x1 + b, y0, y1, ...deep },
+    { ...wide, y0: y0 - b, y1: y0, ...deep }, { ...wide, y0: y1, y1: y1 + b, ...deep }, { ...wide, y0, y1, z0: back - b, z1: back },
+  ]);
+  const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), uv = geometry.getAttribute('uv'), colors: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    // A deszkák állnak.
+    uv.setXY(i, uv.getY(i), uv.getX(i));
+    const edge = Math.abs(n.getX(i)) > 0.5 && Math.abs(p.getX(i) - eye.x) < gap, k = edge ? shade.edge : Math.abs(n.getZ(i)) > 0.5 ? shade.door : shade.side;
+    colors.push(k, k, k);
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  const closet = new Mesh(geometry, new MeshBasicMaterial({ color, vertexColors: true, fog: false }));
+  closet.name = 'closet';
+  closet.visible = false;
+  return closet;
 }

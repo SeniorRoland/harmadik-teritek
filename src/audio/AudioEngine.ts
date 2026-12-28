@@ -1,6 +1,5 @@
 import { Audio, AudioListener, type Camera, Group, PositionalAudio, type Vector3Like } from 'three';
 import { AUDIO, MUMBLE, PLACEMENTS, SPEAKERS } from '../config';
-import { LOFT, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import { cutoffBetween, fromBelow, silentOutside } from './Occlusion';
 import { isSpoken, mumble, type Speaker } from './mumble';
@@ -24,7 +23,6 @@ const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', '
 const SETTLE = 3;
 
 /** Egy lentről hallott hang helye a padlás alatt. */
-const moved = { x: 0, y: 0, z: 0 };
 const level = (id: SoundId): { volume: number; refDistance?: number } => AUDIO.levels[id];
 
 /**
@@ -94,10 +92,10 @@ export class AudioEngine implements SoundOutput {
     bank.next = (bank.next + 1) % bank.voices.length;
     if (voice.node.isPlaying) voice.node.stop();
     voice.node.gain.gain.cancelScheduledValues(0);
-    const { x, z } = this.camera.position, below = at !== undefined && fromBelow(x, z, at, moved);
+    const below = at !== undefined && fromBelow(this.camera.position, at);
     voice.node.gain.gain.value = level(id).volume * volume * (below ? AUDIO.loftGain : 1);
     voice.node.setPlaybackRate(rate);
-    this.launch(voice, below ? moved : at, delay);
+    this.launch(voice, at, delay);
   }
 
   /** Hirtelen elhallgat, ami épp szól belőle. */
@@ -214,14 +212,15 @@ export class AudioEngine implements SoundOutput {
   }
 
   /** Újraszámolja a szóló térbeli hangok tompítását. */
-  update(dt: number, x: number, z: number): void {
+  update(dt: number, from: Vector3Like): void {
+    const { x, z } = from;
     this.placeSpeech();
     if ((this.wait -= dt) > 0) return;
     this.wait = AUDIO.occlusionInterval;
     const now = this.context?.currentTime ?? 0;
     for (const bank of this.banks.values()) for (const { spatial, filter, wall } of bank.voices) {
       if (!spatial?.isPlaying || !filter || !wall) continue;
-      const cutoff = spatial.position.y < 0 && roomAt(spatial.position.x, spatial.position.z) === LOFT ? AUDIO.loftCutoff : cutoffBetween(this.world, x, z, spatial.position.x, spatial.position.z);
+      const cutoff = fromBelow(from, spatial.position) ? AUDIO.loftCutoff : cutoffBetween(this.world, x, z, spatial.position.x, spatial.position.z);
       filter.frequency.setTargetAtTime(cutoff, now, AUDIO.cutoffFade / SETTLE);
       wall.gain.setTargetAtTime(silentOutside(x, z, spatial.position.x, spatial.position.z) ? 0 : 1, now, AUDIO.wallFade / SETTLE);
     }
@@ -240,7 +239,7 @@ export class AudioEngine implements SoundOutput {
       }
       const { x, z } = this.camera.position;
       filter.frequency.cancelScheduledValues(0);
-      filter.frequency.value = at === moved ? AUDIO.loftCutoff : cutoffBetween(this.world, x, z, at.x, at.z);
+      filter.frequency.value = fromBelow(this.camera.position, at) ? AUDIO.loftCutoff : cutoffBetween(this.world, x, z, at.x, at.z);
       wall.gain.cancelScheduledValues(0);
       wall.gain.value = silentOutside(x, z, at.x, at.z) ? 0 : 1;
     }

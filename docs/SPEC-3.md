@@ -65,7 +65,7 @@ Végig egyedül van. Amit mond, azt magának mondja, dőlt betűvel. Félelmébe
 | --- | --- | --- |
 | Padlásfeljáró | előszoba mennyezete, kb. 6; 5,0 | Lehúzható létra zsinórral. Az 1. és a 2. fejezetben is ott van, zárva |
 | Kislány fényképe | háló, keleti fal, 11,8; 6,85 | Ma is ott lóg, most le lehet venni és megfordítani |
-| Ruhásszekrény | háló, 8,9; 4,36 | Bújóhely. Az ajtaja résein ki lehet látni |
+| Ruhásszekrény | háló, 8,9; 4,36 | Bújóhely. Belülről zárt, csak a két ajtólap közti keskeny résen lehet kilátni |
 | Zuhanyfal | fürdő, 10,9–11,8; 2,99 | Bújóhely guggolva |
 | Pinceajtó | kamra, 4,0; 0,1 | A `hunt` végétől nyitva |
 | Telefon | előszoba | Süket. Az 5. fejezetben újra megszólal |
@@ -124,7 +124,7 @@ A bejárati ajtót a fejezet elején Dani belülről bezárja. A hátsó ajtó r
 | `confession` | A napló utolsó lapja | igen | Antal gátat épített, és hallotta a kopogást mögüle. Dani lefotózza a telefonjával |
 | `envelope` | A dobozban | – | Lezárt boríték: „Annának, csak neki.” Dani nem bontja fel **[ÚJ]** |
 | `helmet` | Antal sisakja a padláson | – | A bilétája a 214-es |
-| `chairUp` | Az étkező, a `hunt` után | – | A feldőlt szék fel van állítva, és vissza van tolva a harmadik terítékhez **[ÚJ]** |
+| `chairUp` | Az étkező, a `hunt` után | – | A feldőlt szék fel van állítva, és vissza van tolva Papa helyére, az asztalfőhöz **[ÚJ]** |
 | `pipe` | A pincei cső | igen | A cső a ház alól a hegybe megy. Ezen jön a kopogás |
 | `twoPrints` | Sárnyom a pincében | igen | Papa nyoma csak lefelé tart, a másiké többször oda-vissza. Nem vonszolták Papát: a saját lábán ment |
 | `sign` | A tábla a rácsnál | igen | „KULCS: BORBÁLA-AKNA, LÁMPAKAMRA” |
@@ -250,8 +250,8 @@ Itt Dani alig szólal meg. Hosszabb szöveg csak akkor jön, ha az alak messze v
 | `hunt.breath` | *(nincs felirat, csak a hangfelirat: [Szelepes légzés])* |
 | `hunt.thrownOut` | Kitett a hóba, mint egy betolakodót. Bánthatott volna, mégsem tette.<br>És mielőtt elment, még a zárat is visszanyitotta nekem. Mit akar tőlem? |
 | `hunt.gone` | Elhallgattak a léptei. Visszament oda, ahonnan jött, le a pincébe. |
-| `clue.chairUp.say` | A széket felállította, és szépen visszatolta az asztalhoz.<br>Végigkerget a házon, aztán rendet rak a harmadik terítéknél? Mit jelent neki ez a hely? |
-| `clue.chairUp.note` | Az álarcos felállította a feldőlt széket, és visszatolta a harmadik terítékhez. Nem értem, miért fontos neki ez a hely. |
+| `clue.chairUp.say` | A széket felállította, és szépen visszatolta Papa helyére.<br>Végigkerget a házon, aztán rendet rak az asztalnál? Honnan tudja, hol ült Papa? |
+| `clue.chairUp.note` | Az álarcos felállította a feldőlt széket, és visszatolta Papa helyére. Honnan tudta, hogy hol szokott ülni? |
 
 ### Pince, táró, zárás
 
@@ -299,7 +299,7 @@ Hangfeliratok: `[Kulcs fordul a zárban]`, `[Szelepes légzés]`, `[Léptek a f�
 
 ### 8.1 A padlás
 
-Dani lehúzza a létrát, és felmászik. A mászás alatt a kép vezetett, kb. 3 mp. Fent teljes a sötét, a telefon lámpája magától bekapcsol, és kiírja, melyik gomb kapcsolja. A szél erősebben hallatszik, a tető recseg.
+Dani lehúzza a létrát, és felmászik. A mászás alatt a kép vezetett, kb. 4,5 mp, és nem sötétedik el: a szem átmegy a födém nyílásán. Fent teljes a sötét, a telefon lámpája magától bekapcsol, és kiírja, melyik gomb kapcsolja. A szél erősebben hallatszik, a tető recseg.
 
 ### 8.2 A kulcs
 
@@ -322,7 +322,8 @@ Ezután, ha Dani fent maradt, az alak két fokot mászik, és a lámpáját a ny
 Útvonal: előszoba → nappali → előszoba → háló → előszoba → fürdő a konyhán át → előszoba → bejárat → konyha → kamra → pince.
 
 - Minden helyiségben **lekapcsolja a villanyt**, és maga után becsukja az ajtót. A ház lépésről lépésre sötétedik el.
-- A nappaliban megáll a harmadik terítéknél, és felállítja a feldőlt széket. Aki ezt látja, másként néz rá.
+- A nappaliban megáll a harmadik terítéknél, aztán felállítja a feldőlt széket, és Papa helyére tolja. Aki ezt látja, másként néz rá.
+- Fekete, szénporos lábnyomokat hagy a padlón, a pinceajtó küszöbétől végig a házon. A mintájuk a hóban lévő csizmanyomé, a csorba bal sarokkal együtt. Elöl a legsötétebbek, aztán a por lekopásával halványulnak, így visszafelé követve megmutatják, honnan jött. Dani nem kommentálja, és nem mérhetők.
 - A bejáratnál kitárja az ajtót, és 10 mp-ig ott áll mellette. **Megmutatja a kiutat.** Utána elindul vissza a pince felé.
 - Ha Dani közben kimegy az udvarra, az alak nem követi: az ajtóból nézi, majd becsukja.
 
@@ -373,8 +374,8 @@ Mind saját szintézis (`tools/generate_audio.py`), új külső hang nem kell.
 
 ## 10. Technikai terv
 
-- **Több szint.** A jelenlegi kód minden helykérdése (`roomAt`, `floorHeight`, hangtompítás, zónák) csak az alaprajzot nézi, magasságot nem. Ezért a padlás és a pince **a házon kívüli, eltolt helyen** épül meg, ahogy a prológus erdeje is. A létránál és a pincelépcső fordulójánál a váltás sötétben, folyamatos mozgás közben történik. Így az 1. és a 2. fejezet kódja és tesztjei nem változnak.
-- **Hang és fény a két szint között.** A padláson az alak lépései, légzése és lámpája a ház valódi pontjához tartozó eltolt helyről szólnak és világítanak.
+- **Több szint.** A helykérdések (`roomAt`, `floorHeight`, hangtompítás, ütközés) a magasságot is nézik. A padlás **a ház fölött, a valódi helyén** áll, és a nyitott feljárón át a két szint egymásra lát. A mászás folyamatos, elsötétülés nélkül. A másik szintből csak az rajzolódik ki, ami a nyíláson át látszhat. A pince ugyanígy, a valódi helyén készül el. (Az M14–M15-ben a padlás még a házon kívül, eltolt helyen állt; az ilyen mentések is betöltődnek.)
+- **Hang és fény a két szint között.** Az alak lépései, légzése és lámpája a valódi helyükről szólnak és világítanak; a padlásról tompán, a deszkák alól hallatszanak.
 - **Az alak esze** tiszta függvény a `src/story/chapter3/hunter.ts`-ben, `three` import nélkül, saját véletlennel, hogy tesztelhető legyen. A mozgást a meglévő `walk.ts` és az ajtónyitás végzi. Új: helyiségek közti útkeresés az ajtók gráfján.
 - **Fény:** a telefon egyetlen árnyékos spotlámpa, a padlás első elérésétől. Hogy a házban a meglévő lámpák mellett is belefér-e a képkockaidőbe, az M13-ban mérjük meg. A padlás és a pince beégetett alapfényt kap (`npm run bake` bővítése).
 - **Előkészítés:** az új helyszínek árnyalói és textúrái a fekete kép alatt készülnek el (`pipeline.warm`), így menet közben nem akad meg a kép. Ezt mérés őrzi, mint a 2. fejezetnél.
@@ -445,7 +446,7 @@ Ezeket te töltöd le. A pontos fájllistát a mérföldkő elején adom meg, fo
 | Kockázat | Kezelés |
 | --- | --- |
 | Az alak nevetséges vagy bosszantó | M13 próba a történet előtt; ha kell, rögzített útvonal |
-| A játékos felismeri Marci bácsit | Más tartás, álarc, nincs hang, a sárnyom nem mérhető. A gyanú megengedett, a bizonyosság nem |
+| A játékos felismeri Marci bácsit | Más tartás, álarc, nincs hang, a sárnyom és a szénporos nyom nem mérhető. A szénporos nyom mintája egyezik a hóban lévővel: a figyelmes játékos rájöhet, Dani nem mondja ki. A gyanú megengedett, a bizonyosság nem |
 | A játékos nem találja meg a dátumot | A doboz címkéje, a súgó és a kép eltérő kerete vezeti |
 | Túl sötét, nem látszik semmi | Beégetett alapfény, fényerő-beállítás, próba több kijelzőn |
 | Két új helyszín sok munka | Mindkettő kicsi, saját geometria, a fák és falak meglévő anyagaival |

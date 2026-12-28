@@ -9,14 +9,14 @@ const MID = HOUSE.depth / 2;
 export const roofAt = (z: number): number => A.ridge * (1 - Math.abs(z - MID) / A.half);
 
 /** Legfeljebb ilyen magasan lehet Dani szeme. A padláson kívül nincs korlát. */
-export function headroom(x: number, z: number): number {
-  if (roomAt(x, z) !== LOFT) return Infinity;
+export function headroom(x: number, z: number, y: number): number {
+  if (roomAt(x, z, y) !== LOFT) return Infinity;
   const off = Math.abs(z - MID), { from, headroom: under } = A.purlin;
   return Math.max(A.minEye, Math.min(PLAYER.eyeHeight, roofAt(z) - A.clearance, off > from ? under : Infinity));
 }
 
-/** Eltolás a padlás helyére. */
-export const loft = (b: Box): Box => ({ ...b, x0: b.x0 + A.x, x1: b.x1 + A.x });
+/** A padlás padlójától mért doboz a világban. */
+export const loft = (b: Box): Box => ({ ...b, y0: b.y0 + A.rise, y1: b.y1 + A.rise });
 const standing = (p: { x: number; z: number }, [w, h, d]: readonly [number, number, number], y = 0): Box =>
   ({ x0: p.x - w / 2, x1: p.x + w / 2, y0: y, y1: y + h, z0: p.z - d / 2, z1: p.z + d / 2 });
 

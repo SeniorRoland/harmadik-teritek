@@ -55,8 +55,8 @@ export class SoundDirector {
   }
 
   update(): void {
-    const { x, z } = this.player.position;
-    const room = roomAt(x, z);
+    const { x, y, z } = this.player.position;
+    const room = roomAt(x, z, y);
     this.updateWind(room === OUTSIDE);
     this.updateLoft(room === LOFT);
     this.updateSteps(room);

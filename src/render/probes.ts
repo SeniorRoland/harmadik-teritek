@@ -48,10 +48,9 @@ export function captureProbes(renderer: WebGLRenderer, scene: Scene, world: Worl
 
 /** A padlás tükröződése a saját, megvilágított teréből. */
 export function captureAttic(renderer: WebGLRenderer, scene: Scene, world: World): void {
-  const pmrem = new PMREMGenerator(renderer), { x, probe } = ATTIC;
-  world.showAttic(true);
-  const map = pmrem.fromScene(scene, PROBES.blur, 0.1, 40, { position: new Vector3(x + probe.x, probe.y, probe.z), size: PROBES.size }).texture;
-  world.showAttic(false);
+  const pmrem = new PMREMGenerator(renderer), { rise, probe } = ATTIC;
+  world.showLevels(false, true);
+  const map = pmrem.fromScene(scene, PROBES.blur, 0.1, 40, { position: new Vector3(probe.x, rise + probe.y, probe.z), size: PROBES.size }).texture;
   pmrem.dispose();
   world.probes = new Map(world.probes).set(LOFT, { on: map, off: map });
   world.setEnvironment(LOFT, map);

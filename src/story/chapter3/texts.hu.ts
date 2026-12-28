@@ -44,8 +44,8 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'intruder.locked': 'A bejáratot én magam zártam be. Aki itt van, az nem kintről jött.',
   'hunt.thrownOut': 'Kitett a hóba, mint egy betolakodót. Bánthatott volna, mégsem tette.\nÉs mielőtt elment, még a zárat is visszanyitotta nekem. Mit akar tőlem?',
   'hunt.gone': 'Elhallgattak a léptei. Visszament oda, ahonnan jött, le a pincébe.',
-  'clue.chairUp.say': 'A széket felállította, és szépen visszatolta az asztalhoz.\nVégigkerget a házon, aztán rendet rak a harmadik terítéknél? Mit jelent neki ez a hely?',
-  'clue.chairUp.note': 'Az álarcos felállította a feldőlt széket, és visszatolta a harmadik terítékhez. Nem értem, miért fontos neki ez a hely.',
+  'clue.chairUp.say': 'A széket felállította, és szépen visszatolta Papa helyére.\nVégigkerget a házon, aztán rendet rak az asztalnál? Honnan tudja, hol ült Papa?',
+  'clue.chairUp.note': 'Az álarcos felállította a feldőlt széket, és visszatolta Papa helyére. Honnan tudta, hogy hol szokott ülni?',
   'open.door': 'Nyitva hagyta maga mögött a pinceajtót. Vagy nagyon sietett, vagy azt akarja, hogy utánamenjek.',
   'open.warning': '„Bármit hallasz az éjjel, ne menj le.” Marci bácsi pontosan ettől akart távol tartani.',
 

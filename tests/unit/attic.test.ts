@@ -9,32 +9,32 @@ import { World } from '../../src/world/World';
 
 const r = PLAYER.capsuleRadius;
 /** Szabad-e a hely a test vastagságával. */
-const free = (x: number, z: number, wide = r) => atticSolids().filter((b) => b.y1 > 0.05).every((b) => x + wide <= b.x0 || x - wide >= b.x1 || z + wide <= b.z0 || z - wide >= b.z1);
+const free = (x: number, z: number, wide = r) => atticSolids().filter((b) => b.y1 > A.rise + 0.05).every((b) => x + wide <= b.x0 || x - wide >= b.x1 || z + wide <= b.z0 || z - wide >= b.z1);
 
 describe('padlás: hely és járás', () => {
   it('a ház fölötti teljes alaprajz a padláshoz tartozik, a ház maga nem', () => {
     for (const [x, z] of [[0.5, 4.5], [11.5, 4.5], [6, 2.5]] as const) {
-      expect(roomAt(A.x + x, z)).toBe(LOFT);
+      expect(roomAt(x, z, A.rise)).toBe(LOFT);
       expect(roomAt(x, z)).not.toBe(LOFT);
     }
   });
   it('a feljárótól a dobozig szabad az út, és a felmászó szabad helyen áll', () => {
-    expect(free(A.x + LADDER.top.x, LADDER.top.z)).toBe(true);
+    expect(free(LADDER.top.x, LADDER.top.z)).toBe(true);
     const points = A.path.slice(1);
     for (let i = 0; i + 1 < points.length; i++) for (let t = 0; t <= 1; t += 0.05) {
       const [x0, z0] = points[i]!, [x1, z1] = points[i + 1]!, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-      expect(free(A.x + x, z), `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(true);
+      expect(free(x, z), `${x.toFixed(2)}, ${z.toFixed(2)}`).toBe(true);
     }
   });
   it('minden megnézhető tárgy elérhető szabad helyről', () => {
     for (const { thing, box: b } of atticTargets()) {
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, spots: number[] = [];
-      for (let x = 0.4; x < HOUSE.width - 0.3; x += 0.1) for (let z = 2.2; z < 6.9; z += 0.1) if (free(A.x + x, z)) spots.push(Math.hypot(A.x + x - cx, z - cz, headroom(A.x + x, z) - (b.y0 + b.y1) / 2));
+      for (let x = 0.4; x < HOUSE.width - 0.3; x += 0.1) for (let z = 2.2; z < 6.9; z += 0.1) if (free(x, z)) spots.push(Math.hypot(x - cx, z - cz, A.rise + headroom(x, z, A.rise) - (b.y0 + b.y1) / 2));
       expect(Math.min(...spots), thing).toBeLessThan(INTERACT.range);
     }
   });
   it('a letöltött modellek a tető alatt férnek el, és nem állnak egymásban', () => {
-    const boxes = LOFT_MODELS.map((id) => ({ id, box: loftModelBox(id) })), others = atticSolids().map((b) => ({ ...b, x0: b.x0 - A.x, x1: b.x1 - A.x })).filter((b) => b.y1 > 0.05);
+    const boxes = LOFT_MODELS.map((id) => ({ id, box: loftModelBox(id) })), others = atticSolids().map((b) => ({ ...b, y0: b.y0 - A.rise, y1: b.y1 - A.rise })).filter((b) => b.y1 > 0.05);
     for (const { id, box: b } of boxes) {
       expect(b.y1, id).toBeLessThan(Math.min(roofAt(b.z0), roofAt(b.z1)) - A.rafter.depth);
       expect(b.x1, id).toBeLessThanOrEqual(HOUSE.width);
@@ -44,9 +44,9 @@ describe('padlás: hely és járás', () => {
     }
   });
   it('a szem mindenhol a tető alatt marad, a gerinc alatt teljes magasságban', () => {
-    expect(headroom(A.x + 6, HOUSE.depth / 2)).toBeCloseTo(PLAYER.eyeHeight);
-    expect(headroom(6, 4)).toBe(Infinity);
-    for (let z = HOUSE.depth / 2 - A.limit; z <= HOUSE.depth / 2 + A.limit; z += 0.05) expect(headroom(A.x + 6, z), String(z)).toBeLessThan(roofAt(z));
+    expect(headroom(6, HOUSE.depth / 2, A.rise)).toBeCloseTo(PLAYER.eyeHeight);
+    expect(headroom(6, 4, 0)).toBe(Infinity);
+    for (let z = HOUSE.depth / 2 - A.limit; z <= HOUSE.depth / 2 + A.limit; z += 0.05) expect(headroom(6, z, A.rise), String(z)).toBeLessThan(roofAt(z));
   });
   it('a doboz a ládán áll, a feljáró pedig az előszoba fölött nyílik', () => {
     expect(lockBox.y0).toBeCloseTo(boxStand.y1);

@@ -18,6 +18,7 @@ export class Ladder {
   private down = false;
   private readonly hinge = new Group();
   private readonly cord = new Group();
+  private readonly dark: Mesh;
   private readonly sections: Mesh[] = [];
   private readonly painted: MeshStandardMaterial;
 
@@ -31,9 +32,9 @@ export class Ladder {
     const frame = new Kit(61).at({ x: 0, z: 0, yaw: 0 }), edge = 0xb9ab93;
     for (const [a, b] of [[H.x0 - t, H.x0], [H.x1, H.x1 + t]] as const) frame.wood({ x0: a, x1: b, y0: y - 0.018, y1: y + 0.002, z0: H.z0 - t, z1: H.z1 + t }, edge);
     for (const [a, b] of [[H.z0 - t, H.z0], [H.z1, H.z1 + t]] as const) frame.wood({ x0: H.x0, x1: H.x1, y0: y - 0.018, y1: y + 0.002, z0: a, z1: b }, edge);
-    // Fölötte sötét van: a lap takarja, amíg csukva van.
-    const dark = new Mesh(new PlaneGeometry(WIDTH, LENGTH).rotateX(Math.PI / 2).translate(mid, y - 0.002, (H.z0 + H.z1) / 2), new MeshBasicMaterial({ color: 0x020202, fog: false }));
-    object.add(mesh(frame), dark, hinge);
+    // A csukott lap rései mögött sötét van; nyitva a padlás látszik.
+    this.dark = new Mesh(new PlaneGeometry(WIDTH, LENGTH).rotateX(Math.PI / 2).translate(mid, y - 0.002, (H.z0 + H.z1) / 2), new MeshBasicMaterial({ color: 0x020202, fog: false }));
+    object.add(mesh(frame), this.dark, hinge);
 
     // A lap a zsanértól dél felé fekszik; a helyi −Y néz a szobába.
     hinge.position.set(mid, y - 0.004, H.z0 + 0.004);
@@ -60,6 +61,8 @@ export class Ladder {
 
   /** Lent van, és fel lehet rajta mászni. */
   get ready(): boolean { return this.stage === 2; }
+  /** Nyitva van a mennyezet: a két szint egymásra lát. */
+  get open(): boolean { return this.stage > 0; }
   get moving(): boolean { return this.down && this.stage < 2; }
 
   pull(): void { this.down = true; }
@@ -81,6 +84,7 @@ export class Ladder {
     const drop = MathUtils.smoothstep(this.stage, 0, 1), slide = MathUtils.smoothstep(this.stage, 1, 2);
     this.hinge.rotation.x = MathUtils.degToRad(L.angleDeg) * drop;
     this.cord.rotation.x = -this.hinge.rotation.x;
+    this.dark.visible = !this.open;
     this.sections.forEach((s, i) => { s.visible = this.stage > 0; s.position.z = ((L.reach - L.section) / (SECTIONS - 1)) * i * slide; });
     this.collider.setTransform(place.makeTranslation(0, this.stage > 0.5 ? 0 : AWAY, 0));
   }

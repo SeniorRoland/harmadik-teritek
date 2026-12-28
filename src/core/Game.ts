@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { ATTIC, CAMERA, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
+import { ATTIC, CAMERA, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
 import { Inspector, type Inspectable } from '../interact/Inspector';
 import { type Extras, Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -163,7 +163,7 @@ export class Game {
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone, view: this,
     story: () => this.story.state, send: (event) => this.story.send(event), busy: (on) => this.setBlocking(on), talking: () => this.subtitles.busy, steady: () => this.settings.reduceFlicker,
     ladderTaken: () => this.hunt.intruder?.onLadder ?? false, inspectGirl: () => this.openInspector('girlPhoto'),
-    moved: (up) => { this.world.showAttic(up); this.lighting.setAttic(up); this.village.object.visible = !up && !this.plain; },
+    moved: (up) => { this.world.inAttic = up; this.village.object.visible = !up && !this.plain; },
   });
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
   private readonly blackout = new Blackout();
@@ -350,6 +350,8 @@ export class Game {
       }
       this.placeCamera();
       this.moveBody(this.paused ? 0 : delta);
+      this.lighting.setHeight(this.camera.position.y);
+      if (!this.opening || this.opening.ready) this.world.viewLevels(this.camera);
       this.world.animate(delta, this.camera, this.hunt.phone.light, innerHeight * this.pipeline.renderer.getPixelRatio(), this.reflecting, this.closing?.flare);
       this.prologue.animate(delta);
       this.village.update(delta, this.world.inAttic || isInsideHouse(this.camera.position.x, this.camera.position.z, 0));
@@ -378,16 +380,18 @@ export class Game {
   private pickShadows(): void {
     const { world, hunt } = this, { fire, lamps, movedShadow } = world, { shadowMap } = this.pipeline.renderer, all = shadowMap.needsUpdate, { intruder, phone } = hunt;
     world.movedShadow = undefined;
-    const { stale } = this;
+    const { stale } = this, { shadow: fireShadow } = fire.light, { shadow: lampShadow } = lamps.light;
     if (all || movedShadow === 'fire') stale.fire = true;
     if (all || movedShadow === 'lamp') stale.lamp = true;
     // Amíg az alak a házban jár, egy képkockában csak az egyik készül el, a többi a következőkre marad.
     const beam = intruder?.beam.shadow, beamNow = beam !== undefined && (intruder!.beamMoved || !beam.map), onlyOne = intruder?.present ?? false;
-    const fireNow = stale.fire && !(onlyOne && beamNow), lampNow = stale.lamp && !(onlyOne && (beamNow || fireNow));
+    // A padlásról nézve a ház hiányos: a benti fények árnyéka a visszatérésig a régi marad. Új minőségnél viszont egy teljes kép kell.
+    if (!world.wholeHouse && !(fireShadow.map && lampShadow.map)) { world.showLevels(true, true); stale.fire = stale.lamp = true; }
+    const whole = world.wholeHouse, fireNow = whole && stale.fire && !(onlyOne && beamNow && fireShadow.map), lampNow = whole && stale.lamp && !(onlyOne && (beamNow || fireNow) && lampShadow.map);
     if (fireNow) stale.fire = false;
     if (lampNow) stale.lamp = false;
-    fire.light.shadow.autoUpdate = fireNow;
-    lamps.light.shadow.autoUpdate = lampNow;
+    fireShadow.autoUpdate = fireNow;
+    lampShadow.autoUpdate = lampNow;
     if (beam) { beam.autoUpdate = beamNow; intruder!.beamMoved = false; }
     phone.light.shadow.autoUpdate = phone.lit || (intruder !== undefined && !phone.light.shadow.map);
     shadowMap.needsUpdate = fireNow || lampNow || beamNow || phone.light.shadow.autoUpdate;
@@ -403,9 +407,9 @@ export class Game {
     this.readMove();
     this.world.update(dt, this.player, this.move, this.yaw);
     this.stage.holdInside(this.player.position);
-    this.zones.update(this.player.position.x, this.player.position.z);
+    if (!this.world.inAttic) this.zones.update(this.player.position.x, this.player.position.z);
     this.director.update();
-    this.audio.update(dt, this.player.position.x, this.player.position.z);
+    this.audio.update(dt, this.player.position);
     this.dust.update(dt);
     if (this.trial) this.trial.update(dt); else this.story.update(dt, this.subtitles.busy);
     this.visit.update(dt);
@@ -444,7 +448,7 @@ export class Game {
     if (isThird(beat)) {
       const from = isChapter3(state) ? state : initialChapter3(isChapter2(state) ? state : undefined), up = beat !== 'papers', read = ['papers', 'attic', 'diary'].includes(beat) ? [] : ['diary', 'confession'] as const;
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
-      if (!isChapter3(state) || up !== this.world.inAttic) this.placeAt(up ? { x: ATTIC.x + LADDER.top.x, z: LADDER.top.z, yawDeg: LADDER.top.yawDeg } : CHAPTER3.start);
+      if (!isChapter3(state) || up !== this.world.inAttic) this.placeAt(up ? { ...LADDER.top, y: ATTIC.rise } : CHAPTER3.start);
       // Az álarcos után csak a kamrában ég a lámpa.
       if (beat === 'open') this.world.restoreLamps(['pantry']);
       this.startChapter3({ ...from, beat, beatSeconds: 0, armedSeconds: 0, flags: { ...from.flags, ladder: up || from.flags['ladder'] === true, phone: up, visited: beat === 'open' || beat === 'end' }, clues: [...new Set([...from.clues, ...read])] });
@@ -497,8 +501,8 @@ export class Game {
     this.startChapter2(initialChapter2(from));
   }
 
-  private placeAt({ x, z, yawDeg }: { x: number; z: number; yawDeg: number }): void {
-    this.player.teleport(x, z);
+  private placeAt({ x, z, yawDeg, y }: { x: number; z: number; yawDeg: number; y?: number }): void {
+    this.player.teleport(x, z, y);
     this.yaw = THREE.MathUtils.degToRad(yawDeg);
     this.pitch = 0;
   }
@@ -521,10 +525,11 @@ export class Game {
     this.story.start(story);
     this.syncTakeables();
     this.openFrom(this.hunt.load(), false, async () => {
-      const up = this.world.inAttic;
       if (!this.plain) captureAttic(this.pipeline.renderer, this.scene, this.world);
-      // A padlás és a ház külön látszik, ezért külön is kell bemelegíteni.
-      for (const loft of [!up, up]) { this.world.showAttic(loft); await this.pipeline.warm(); }
+      // A két szint egyszerre is látszhat: együtt készülnek el.
+      this.world.showLevels(true, true);
+      this.world.attic.air.object.visible = true;
+      await this.pipeline.warm();
     });
   }
 
@@ -587,7 +592,7 @@ export class Game {
     this.director.effect(id);
     if (id === 'reflectionStart') this.startReflection();
     // A por csak annak látszik, aki a kamrában áll.
-    if (id === 'dust' && roomAt(this.player.position.x, this.player.position.z) === 'pantry') this.dust.start();
+    if (id === 'dust' && roomAt(this.player.position.x, this.player.position.z, this.player.position.y) === 'pantry') this.dust.start();
   }
 
   /** A koppanás után a tűz az ablakban is látszik. */
@@ -613,7 +618,7 @@ export class Game {
   private updateScreen(): void {
     const { closing, ended } = this;
     const { white } = this.hunt.eviction;
-    this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.dark, this.loft.ending?.dark ?? 0, white), white);
+    this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.ending?.dark ?? 0, white), white);
     this.hud.setKeys(this.opening || this.scripted ? undefined : this.loft.keys);
     this.blackout.setTitle(this.loft.ending?.title ? TEXTS3['title.chapter3'] : ended || closing?.title || this.stage.garden.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.wasClosing !== (closing !== undefined)) {
@@ -710,7 +715,9 @@ export class Game {
 
   private restore(save: Save): void {
     const p = save.player;
-    this.player.teleport(p.x, p.z);
+    // A régi mentésekben a padlás a háztól odébb állt.
+    const { oldShift, rise } = ATTIC, moved = p.x > oldShift && p.x < oldShift + HOUSE.width;
+    this.player.teleport(moved ? p.x - oldShift : p.x, p.z, moved ? rise : p.y);
     this.yaw = p.yaw;
     this.pitch = p.pitch;
     this.world.restoreDoors(save.openDoors, this.player.position);

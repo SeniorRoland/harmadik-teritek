@@ -29,6 +29,8 @@ export class House {
   readonly doors: Door[];
   private readonly materials = new RoomMaterials();
   private readonly shell;
+  /** A tető és a kémény; a padlás belseje ugyanitt van. */
+  readonly roof: Group;
   private windowPlaceholders: Mesh[];
   private paint: MeshStandardMaterial | undefined;
   private readonly ice: Mesh<BufferGeometry, MeshStandardMaterial>[] = [];
@@ -38,6 +40,7 @@ export class House {
   constructor(surfaces: Surfaces) {
     this.object.name = 'house';
     this.shell = createShell(surfaces);
+    this.roof = createExterior(surfaces);
     const wood = surfaces.variant('wood'), outdoorWood = surfaces.outdoor('wood');
     this.materials.track('hall', wood);
     this.materials.track('living', this.glass);
@@ -45,7 +48,7 @@ export class House {
       new Mesh(boxesGeometry(windowFrames(true)), wood), new Mesh(boxesGeometry(windowFrames(false)), outdoorWood),
       new Mesh(boxesGeometry(houseLayout().glass), this.glass),
     ];
-    this.object.add(...this.shell.meshes, ...this.windowPlaceholders, createExterior(surfaces));
+    this.object.add(...this.shell.meshes, ...this.windowPlaceholders, this.roof);
     const snow = surfaces.outdoor('snow');
     for (const w of WINDOWS) {
       const mound = new Mesh(sillSnow(w), snow);
@@ -56,6 +59,8 @@ export class House {
     for (const d of this.doors) this.object.add(d.object);
     this.object.add(cellarDark());
   }
+
+  get shellMeshes(): readonly Object3D[] { return this.shell.meshes; }
 
   setLightmap(map: Texture): void {
     for (const { material } of this.shell.meshes) {

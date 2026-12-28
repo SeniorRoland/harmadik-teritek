@@ -50,22 +50,23 @@ export class Visit {
       if (before < 0) host.wind(0, V.wind.stop);
       if (passed(V.turn)) hunt.begin(HUNT_TRIAL.seed ?? Math.floor(Math.random() * 1e9) + 1);
       if (passed(V.wind.back)) host.wind(V.wind.during, V.wind.fade);
-      if (passed(V.steps) && roomAt(player.position.x, player.position.z) !== OUTSIDE) host.say('caption.steps');
+      if (passed(V.steps) && roomAt(player.position.x, player.position.z, player.position.y) !== OUTSIDE) host.say('caption.steps');
       const him = hunt.intruder;
       if (story.beat === 'intruder' && now >= V.hall && him?.present && roomAt(him.who.walk.x, him.who.walk.z) !== 'pantry') host.send({ type: 'intruder:hall' });
       return;
     }
     if (story.beat !== 'open') return;
     host.wind(C.visit.wind.after, C.visit.wind.fade);
-    const { chair } = world.props, { x, z } = player.position, { cellar } = C, away = Math.hypot(x - cellar.x, z - cellar.z);
+    const { chair } = world.props, { x, y, z } = player.position, { cellar } = C, away = Math.hypot(x - cellar.x, z - cellar.z);
     // Ha a körbejárás elmaradt, a széket akkor igazította meg, amikor Dani nem látta.
-    if (!chair.up && roomAt(x, z) !== 'living' && !world.sees(eye, world.props.chair.object.position)) { chair.set(true); world.shadowsDirty = true; }
+    if (!chair.up && roomAt(x, z, y) !== 'living' && !world.sees(eye, world.props.chair.object.position)) { chair.set(true); world.shadowsDirty = true; }
+    if (world.inAttic) return;
     if (away < cellar.seen && !story.flags['cellarSeen'] && world.sees(eye, CELLAR)) host.send({ type: 'cellar:seen' });
     if (away < cellar.reached && story.flags['cellarSeen'] && !host.talking()) host.send({ type: 'cellar:reached' });
   }
 
   private tellPlace(): void {
-    const { world, player, send } = this.host, { place } = this, room = roomAt(player.position.x, player.position.z), nearCellar = room === 'pantry' || room === 'kitchen';
+    const { world, player, send } = this.host, { place } = this, room = roomAt(player.position.x, player.position.z, player.position.y), nearCellar = room === 'pantry' || room === 'kitchen';
     if (this.placed && place.up === world.inAttic && place.nearCellar === nearCellar) return;
     this.placed = true;
     place.up = world.inAttic;

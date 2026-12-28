@@ -1,3 +1,4 @@
+import { ATTIC } from '../config';
 import type { Game } from '../core/Game';
 import type { CharacterTrial } from './CharacterTrial';
 import type { MeasurePhase } from '../interact/PrintMeasure';
@@ -39,7 +40,8 @@ export interface DebugApi {
   flame(): boolean;
   audio(): { running: boolean; ready: boolean; /** A folyamatos hangok ereje: beszéd alatt halkabb. */ beds: number; left: number; right: number };
   look(yaw: number, pitch: number): void;
-  teleport(x: number, z: number, yaw: number): void;
+  /** `up`: a padlásra. */
+  teleport(x: number, z: number, yaw: number, up?: boolean): void;
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
   findClue(id: EveryClueId): void;
@@ -145,7 +147,7 @@ export function installDebug(game: Game): void {
     flame: () => game.stage.garden.burning,
     audio: () => ({ running: game.audio.context?.state === 'running', ready: game.audio.ready, beds: game.audio.bedLevel, ...meter(game) }),
     look(yaw, pitch) { game.yaw = yaw; game.pitch = pitch; },
-    teleport(x, z, yaw) { game.player.teleport(x, z); game.yaw = yaw; game.pitch = 0; },
+    teleport(x, z, yaw, up = false) { game.player.teleport(x, z, up ? ATTIC.rise : 0); game.yaw = yaw; game.pitch = 0; },
     lamp(room) { game.world.toggleLamp(room); },
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },

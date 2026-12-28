@@ -32,6 +32,8 @@ export class PlayerBody {
   private readonly shadow = createSoftShadow();
   private legs: Leg[] = [];
   private sink = 0;
+  /** A szint, amelyen jár. */
+  private level = 0;
   private readonly coat: Object3D[] = [];
   private light: RoomLight | undefined;
 
@@ -83,6 +85,7 @@ export class PlayerBody {
   update(dt: number, player: PlayerController, eye: Vector3, yaw: number, pitch: number, probes: Probes, lit: ReadonlySet<string>): void {
     if (!this.ready) return;
     const { position: p, velocity: v, strides, strideLength } = player, { gait, figure } = this;
+    this.level = p.y;
     gait.update({ x: p.x, z: p.z, vx: v.x, vz: v.z, strides, strideLength, yaw, dt });
 
     // Guggolva előredől, lenézve a feje a melle elé kerül: ettől látszik a lába.
@@ -101,15 +104,15 @@ export class PlayerBody {
     this.object.updateMatrixWorld(true);
     for (const leg of this.legs) this.reach(leg);
 
-    this.shadow.position.set(p.x, floorHeight(p.x, p.z) + 0.004, p.z);
-    this.light!.update(dt, p.x, p.z, probes, lit);
+    this.shadow.position.set(p.x, floorHeight(p.x, p.z, p.y) + 0.004, p.z);
+    this.light!.update(dt, p.x, p.y, p.z, probes, lit);
   }
 
   /** A boka helye: a talp az elejére támaszkodva gördül, a boka a sarokkal együtt emelkedik. */
   private placeAnkle(foot: Foot): void {
     pole.set(-Math.sin(foot.yaw), 0, -Math.cos(foot.yaw));
     const cos = Math.cos(foot.pitch), sin = Math.sin(foot.pitch), back = B.ankle.toBall * cos - B.ankle.height * sin, high = B.ankle.height * cos + B.ankle.toBall * Math.max(0, sin);
-    ankle.set(foot.x, floorHeight(foot.x, foot.z) + foot.lift + high, foot.z).addScaledVector(pole, B.ankle.ball - back);
+    ankle.set(foot.x, floorHeight(foot.x, foot.z, this.level) + foot.lift + high, foot.z).addScaledVector(pole, B.ankle.ball - back);
   }
 
   private shortage({ foot, thigh, calf }: Leg): number {

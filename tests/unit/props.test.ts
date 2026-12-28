@@ -60,7 +60,7 @@ describe('bútorok', () => {
     }
   });
   it('a feldőlt széknek ott lehet nekimenni, ahol látszik: a padlón, majd az asztalnál', () => {
-    const w = new World(), { chair } = w.props, lying = new Vector3(1.2, 0, 5.3), last = FALLEN_CHAIR.slide[3], there = new Vector3(last.x, 0, last.z);
+    const w = new World(), { chair } = w.props, lying = new Vector3(0.75, 0, 5.4), last = FALLEN_CHAIR.slide[3], there = new Vector3(last.x, 0, last.z - 0.35);
     const hits = (at: Vector3) => chair.colliders.some((c) => c.overlaps(at));
     expect([hits(lying), hits(there), chair.up]).toEqual([true, false, false]);
     chair.raise();

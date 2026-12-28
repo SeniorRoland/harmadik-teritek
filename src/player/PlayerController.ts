@@ -35,8 +35,9 @@ export class PlayerController {
     return MathUtils.lerp(strideLength, fastStrideLength, MathUtils.clamp((this.speed - walkSpeed) / (fastSpeed - walkSpeed), 0, 1));
   }
 
-  teleport(x: number, z: number): void {
-    this.position.set(x, floorHeight(x, z), z);
+  /** `y`: melyik szintre kerül. */
+  teleport(x: number, z: number, y = 0): void {
+    this.position.set(x, floorHeight(x, z, y), z);
     this.velocity.x = this.velocity.z = 0;
     this.eyeY = this.position.y + PLAYER.eyeHeight;
   }
@@ -61,7 +62,7 @@ export class PlayerController {
     this.velocity.z = (p.z - before.z) / h;
     this.strides += (this.speed * h) / this.strideLength;
 
-    const eye = p.y + Math.min(input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight, headroom(p.x, p.z));
+    const eye = p.y + Math.min(input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight, headroom(p.x, p.z, p.y));
     this.eyeY = MathUtils.damp(this.eyeY, eye, 1 / PLAYER.eyeSmoothTime, h);
   }
 

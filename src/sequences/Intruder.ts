@@ -1,14 +1,16 @@
 import { Light, MathUtils, type Object3D, SpotLight, Vector3 } from 'three';
-import { ATTIC, CARBIDE_LAMP, HUNTER as H, INTRUDER as I, PLAYER } from '../config';
+import { ATTIC, CARBIDE_LAMP, HUNTER as H, INTRUDER as I, LADDER, PLAYER } from '../config';
 import type { SoundOutput } from '../audio/SoundDirector';
 import type { PlayerController } from '../player/PlayerController';
 import { createHunter, type Hunter, type Noise, type NoiseKind, type Orders, type Quarry, stepHunter } from '../story/chapter3/hunter';
 import type { Figure } from '../world/characters/loadFigure';
 import { Floor } from '../world/characters/navigate';
 import { type Point, turnBetween, yawTo } from '../world/characters/walk';
+import { UNSEEN } from '../world/hatchView';
 import { showerBox } from '../world/propLayout';
 import { LOFT, OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
+import { startTrail } from './coalTrail';
 import { stepFigure } from './doorway';
 
 export interface IntruderHost {
@@ -30,8 +32,6 @@ export interface IntruderHost {
   caught: () => void;
 }
 
-/** Ezt a réteget egyik kamera sem látja. */
-const UNSEEN = 31;
 const SHOWER = showerBox();
 const NOWHERE = new Vector3(99, 0, 99), chest = new Vector3(), look = new Vector3(), ahead = new Vector3();
 
@@ -120,6 +120,7 @@ export class Intruder {
     who.place(H.at.cellar.x, H.at.cellar.z, 0);
     this.show(true);
     host.world.figures.push(who);
+    startTrail(host.world.coalPrints);
     this.syncDoors();
   }
 
@@ -147,8 +148,8 @@ export class Intruder {
     const { who, host, quarry, hunter } = this, { world, player } = host, { walk } = who;
     this.clock += dt;
     this.listenForPlayer();
-    const up = this.up = roomAt(player.position.x, player.position.z) === LOFT;
-    quarry.x = this.playerX;
+    const up = this.up = roomAt(player.position.x, player.position.z, player.position.y) === LOFT;
+    quarry.x = player.position.x;
     quarry.above = up;
     quarry.climbing = host.climbing();
     quarry.z = player.position.z;
@@ -185,6 +186,7 @@ export class Intruder {
     if (orders.face && !orders.sweep && !who.walk.path.length) who.walk.turning = 1;
     // Akit nem érhet el, az nem áll az útjában.
     stepFigure(world, who, quarry.hidden || quarry.outside || up ? NOWHERE : host.eye, dt);
+    world.coalPrints.update(walk.x, walk.z, who.strides);
     this.shutBehind(orders);
     this.syncDoors();
     this.sound(dt, orders);
@@ -194,16 +196,13 @@ export class Intruder {
     world.attic.showLamp(walk.x, walk.z, this.facing, up ? MathUtils.smoothstep(hunter.time, from[0], from[1]) * (1 - this.climb) * this.beam.intensity / I.beam.intensity : 0);
   }
 
-  /** Dani helye az alaprajzon: a padlás eltolva áll. */
-  private get playerX(): number { const { x } = this.host.player.position; return this.up ? x - ATTIC.x : x; }
-
   /** Fent a létrán: a teste a padlás nyílásában emelkedik, és onnan fordul körbe. */
   private lift(dt: number, orders: Orders): void {
     const { who, host, up } = this, { walk, offset } = who, before = this.climb, now = this.climb = up ? orders.climb : 0;
-    this.show(!up || now > 0);
     if (now === 0) { offset.set(0, 0, 0); this.scan = 0; return; }
-    const { rise, rungs, z, turn, body } = I.climb, k = MathUtils.smoothstep(now, 0, 1);
-    offset.set(ATTIC.x, k * rise - ATTIC.rise, z - walk.z);
+    const { rise, rungs, z, settle, turn, body } = I.climb, high = MathUtils.smoothstep(now, 0, 1) * rise;
+    // A ferde létrával együtt halad: lent távolabb van tőle a fal, mint fent. Az elején odalép hozzá.
+    offset.set(0, high, (z + (rise - high) / Math.tan(MathUtils.degToRad(LADDER.angleDeg)) - walk.z) * MathUtils.smoothstep(now, 0, settle));
     if (Math.floor(before * rungs) !== Math.floor(now * rungs)) host.audio.play('npc_wood', { at: who.object.position, rate: I.step.rate, volume: I.step.volume });
     if (orders.sweep) this.scan += dt;
     const wanted = orders.stare ? Math.atan2(this.quarry.x - walk.x, this.quarry.z - z) : Math.PI + Math.sin((this.scan * 2 * Math.PI) / H.peek.look) * turn * body;
@@ -241,7 +240,7 @@ export class Intruder {
   private crouched(): boolean { return this.host.eye.y - this.host.player.position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2; }
 
   private listenForPlayer(): void {
-    const { world, player } = this.host, { z } = player.position, x = this.playerX, outside = roomAt(player.position.x, z) === OUTSIDE, steps = Math.floor(player.strides);
+    const { world, player } = this.host, { x, y, z } = player.position, outside = roomAt(x, z, y) === OUTSIDE, steps = Math.floor(player.strides);
     if (steps !== this.playerSteps) {
       this.playerSteps = steps;
       if (!outside) this.heard(this.crouched() ? 'crouch' : player.speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? 'fast' : 'walk', x, z);
@@ -280,7 +279,7 @@ export class Intruder {
   }
 
   private sound(dt: number, orders: Orders): void {
-    const { host, who } = this, near = Math.hypot(who.walk.x - this.playerX, who.walk.z - host.eye.z), steps = Math.floor(who.strides);
+    const { host, who } = this, near = Math.hypot(who.walk.x - host.eye.x, who.walk.z - host.eye.z), steps = Math.floor(who.strides);
     if (steps !== this.steps) {
       this.steps = steps;
       host.audio.play('npc_wood', { at: who.object.position, rate: I.step.rate * (1 + (steps % 2 ? 1 : -1) * I.step.limp), volume: I.step.volume });

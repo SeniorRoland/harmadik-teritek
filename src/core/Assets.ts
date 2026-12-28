@@ -1,7 +1,7 @@
 import { LinearFilter, NoColorSpace, type Object3D, SRGBColorSpace, type Texture, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { FOOTPRINTS, LIGHTMAP, type SoleId } from '../config';
+import { COAL_PRINTS, FOOTPRINTS, LIGHTMAP, type SoleId } from '../config';
 import { SURFACE_IDS } from '../world/surfaces';
 import type { World } from '../world/World';
 import { MODELS, OPENING_IDS } from './assetManifest';
@@ -83,6 +83,14 @@ export async function loadAssets(world: World, onProgress: (done: number) => voi
     const material = world.printMaterials[id as SoleId];
     material.setValues({ map: color, normalMap: normal, color: 0xffffff });
     material.needsUpdate = true;
+  })());
+  jobs.push((async () => {
+    const map = await texture(`textures/${COAL_PRINTS.texture}.webp`);
+    if (!map) return;
+    map.colorSpace = SRGBColorSpace;
+    map.anisotropy = 8;
+    world.coalPrints.material.map = map;
+    world.coalPrints.material.needsUpdate = true;
   })());
   for (const name of ['house', 'ground', 'attic'] as const) for (const layer of LIGHTMAP.layers[name]) jobs.push((async () => {
     const map = await texture(`textures/lightmap_${name}_${layer}.webp`);

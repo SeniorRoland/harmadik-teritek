@@ -1,5 +1,5 @@
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, type MeshStandardMaterial, type Side } from 'three';
-import { AUDIO, BATH_TILES, HOUSE, LIGHTMAP, ROOMS } from '../config';
+import { ATTIC, AUDIO, BATH_TILES, HOUSE, LIGHTMAP, ROOMS } from '../config';
 import { type Box, houseLayout, roomInterior } from './layout';
 import { packCharts } from './lightmapUv';
 import type { Surfaces } from './surfaces';
@@ -68,6 +68,15 @@ function floorBoxes(tiled: boolean): Box[] {
   }));
 }
 
+/** A padlásfeljáró nyílása a mennyezetben. A lap a fénytérképen egyben marad, így a nyílástól a sütött kép nem változik. */
+const HOLE: Box = { ...ATTIC.hatch, y0: HOUSE.ceiling, y1: ATTIC.rise };
+const pierced = (f: Face): Face[] => (f.normal[1] === -1 ? cut(f, HOLE).rest : [f]);
+/** A pont távolsága a lap első sarkától az egyik éle mentén. */
+const along = (p: readonly number[], f: Face, to: 1 | 3): number => {
+  const a = f.corners[0]!, b = f.corners[to]!, length = f.size[to === 1 ? 0 : 1];
+  return p.reduce((sum, v, i) => sum + (v - a[i]!) * (b[i]! - a[i]!), 0) / length;
+};
+
 /** Falak, padló és mennyezet egy közös fénytérképpel (`uv1`), méterben mért textúrával (`uv`). */
 export function createShell(surfaces: Surfaces): { meshes: Mesh<BufferGeometry, MeshStandardMaterial>[]; texelsPerMetre: number } {
   const layout = houseLayout();
@@ -84,17 +93,20 @@ export function createShell(surfaces: Surfaces): { meshes: Mesh<BufferGeometry, 
   const meshes = parts.map(({ name, material, faces: list, shadowSide }) => {
     const position: number[] = [], normal: number[] = [], uv: number[] = [], uv1: number[] = [], index: number[] = [];
     for (const f of list) {
-      const chart = charts[next++]!, first = position.length / 3;
-      f.corners.forEach(([x, y, z], i) => {
-        position.push(x, y, z);
-        normal.push(...f.normal);
-        const right = i === 1 || i === 2 ? f.size[0] : 0, up = i > 1 ? f.size[1] : 0;
-        uv1.push((chart.x + right * scale) / LIGHTMAP.size, (chart.y + up * scale) / LIGHTMAP.size);
-        if (f.normal[1] !== 0) uv.push(x, -z);
-        else if (f.normal[0] !== 0) uv.push(-z * f.normal[0], y);
-        else uv.push(x * f.normal[2], y);
-      });
-      index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      const chart = charts[next++]!;
+      for (const piece of pierced(f)) {
+        const first = position.length / 3;
+        for (const p of piece.corners) {
+          const [x, y, z] = p;
+          position.push(x, y, z);
+          normal.push(...f.normal);
+          uv1.push((chart.x + along(p, f, 1) * scale) / LIGHTMAP.size, (chart.y + along(p, f, 3) * scale) / LIGHTMAP.size);
+          if (f.normal[1] !== 0) uv.push(x, -z);
+          else if (f.normal[0] !== 0) uv.push(-z * f.normal[0], y);
+          else uv.push(x * f.normal[2], y);
+        }
+        index.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      }
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
