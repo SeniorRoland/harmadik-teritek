@@ -71,13 +71,14 @@ export function goAround(w: Walk, dt: number, other: Point, free: (from: Point, 
   w.pushing = C.push.time;
 }
 
-/** Átmegy-e hamarosan ezen az ajtón: közel van, előtte, és az útja a túloldalán folytatódik. */
-export function doorInWay(w: Walk, door: Point): boolean {
+/** Átmegy-e hamarosan ezen az ajtón: közel van, előtte, és az útja a túloldalán folytatódik. A `wall` szerint aki csak elsétál előtte, az nem. */
+export function doorInWay(w: Walk, door: Point & { wall?: 'x' | 'z' }): boolean {
+  const { wall } = door, off = (p: Point) => (wall === 'x' ? p.z - door.z : p.x - door.x) > 0;
   let from: Point = w;
   for (const to of w.path) {
     const length = Math.hypot(to.x - from.x, to.z - from.z) || 1, dx = (to.x - from.x) / length, dz = (to.z - from.z) / length;
     const along = (door.x - from.x) * dx + (door.z - from.z) * dz, aside = Math.abs((door.x - from.x) * dz - (door.z - from.z) * dx);
-    if (along > 0 && along < length && aside < CHAPTER2.doorAside) return Math.hypot(door.x - w.x, door.z - w.z) < CHAPTER2.doorReach;
+    if (along > 0 && along < length && aside < CHAPTER2.doorAside && (!wall || off(from) !== off(to))) return Math.hypot(door.x - w.x, door.z - w.z) < CHAPTER2.doorReach;
     if (Math.hypot(to.x - w.x, to.z - w.z) > CHAPTER2.doorReach) return false;
     from = to;
   }

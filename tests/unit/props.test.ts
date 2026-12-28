@@ -1,6 +1,6 @@
 import { MeshBasicMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DOORS, INSPECT, PLAYER } from '../../src/config';
+import { FALLEN_CHAIR, DOORS, INSPECT, PLAYER } from '../../src/config';
 import { Inspector } from '../../src/interact/Inspector';
 import { Interactor } from '../../src/interact/Interactor';
 import { PlayerController } from '../../src/player/PlayerController';
@@ -58,6 +58,16 @@ describe('bútorok', () => {
         if (b.y0 < d.height && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) throw new Error(`${model} az ajtó útjában`);
       }
     }
+  });
+  it('a feldőlt széknek ott lehet nekimenni, ahol látszik: a padlón, majd az asztalnál', () => {
+    const w = new World(), { chair } = w.props, lying = new Vector3(1.2, 0, 5.3), last = FALLEN_CHAIR.slide[3], there = new Vector3(last.x, 0, last.z);
+    const hits = (at: Vector3) => chair.colliders.some((c) => c.overlaps(at));
+    expect([hits(lying), hits(there), chair.up]).toEqual([true, false, false]);
+    chair.raise();
+    for (let t = 0; t < FALLEN_CHAIR.time + 0.1; t += 1 / 30) chair.update(1 / 30);
+    expect([hits(lying), hits(there), chair.up]).toEqual([false, true, true]);
+    chair.set(false);
+    expect([hits(lying), hits(there), chair.up]).toEqual([true, false, false]);
   });
   it('az asztalnak nem lehet nekimenni', () => {
     const player = new PlayerController(world.colliders);

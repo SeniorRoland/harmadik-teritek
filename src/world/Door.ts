@@ -71,6 +71,8 @@ export class Door {
   /** Az ajtónyílás közepe. */
   get x(): number { return this.def.x; }
   get z(): number { return this.def.z; }
+  /** Melyik tengely mentén fut a fala. */
+  get wall(): 'x' | 'z' { return this.def.wall; }
   get locked(): boolean { return this.bolted || this.def.state === 'locked'; }
   /** Teljesen nyitva van, vagy éppen nyílik. A résnyire nyitott ajtó még nyitható. */
   get isOpen(): boolean { return this.target === MathUtils.degToRad(DOOR.openAngleDeg); }
@@ -105,6 +107,8 @@ export class Door {
   }
 
   close(): void { this.target = 0; }
+  /** Kinyitja vagy becsukja akkor is, ha a játékosnak zárva van. */
+  swing(open: boolean): void { this.target = open ? MathUtils.degToRad(DOOR.openAngleDeg) : 0; }
   /** Átmenet nélkül becsukja. */
   shut(): void { this.angle = this.target = 0; this.applyAngle(); }
 

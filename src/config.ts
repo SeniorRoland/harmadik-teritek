@@ -682,6 +682,10 @@ export const ATTIC = {
   path: [[5.7, 5.0], [3.2, 4.6], [1.5, 4.55], [0.7, 4.75], [0.52, 5.5]], pathWidth: 0.34,
   /** A deszkák osztása (a padló textúrája szerint) és a rés szélessége. */
   plank: 1 / 6, gap: 0.007, glow: { color: 0xffb46a, level: 2.2, hall: 0.5 },
+  /** Az álarcos lámpája lentről: a rések fénye, a kör sugara, az előrevetülő kéve hossza, a pára; `from`: a belépése után ennyi idő alatt jelenik meg. */
+  lampBelow: { color: 0xf3f1ea, level: 9, radius: 0.75, reach: 2.4, haze: 2.2, from: [2.2, 5] },
+  /** A padlás padlója ennyivel van a ház padlója fölött. */
+  rise: 2.95,
   /** Egész halvány derengés a padláslyuk felől, hogy a sötétben is lehessen tájékozódni. */
   spill: { x: 5.6, y: 0.75, z: 4.6, color: 0xe8dccc, intensity: 2.4 },
   /** A sütött képe sötétebb, ezért finomabb a lépcsője; a hold és az ég itt erősebb. */
@@ -719,8 +723,13 @@ export const DIARY_UI = { read: 1.6, last: 3, flash: 0.45 } as const;
 export const CHAPTER3 = {
   start: { x: 6, z: 7.9, yawDeg: 180 }, startLine: 2.2,
   hintSay: 90, hintNotebook: 180,
-  /** Az utolsó lap után ennyivel jön a látogató. A saját mérföldkövéig itt ér véget a fejezet: elsötétül, cím, főmenü. */
-  intruderAfter: 12, end: { fade: 2.5, title: 3.4, leave: 8.5 },
+  /** Az utolsó lap után ennyivel jön a látogató. */
+  intruderAfter: 12,
+  /** SPEC-3 8.2, a jelenet kezdetétől: eláll a szél, kulcs fordul (`turn`), Dani megszólal, és a szél halkabban tér vissza. */
+  visit: { turn: 1.5, key: 9, below: 14.5, hall: 18, steps: 6.3, wind: { stop: 0.4, back: 3.4, fade: 4, during: 0.45, after: 0.3 } },
+  /** Ilyen közelről látja meg a nyitott pinceajtót, illetve ér oda. A pince mérföldkövéig ott ér véget a fejezet: elsötétül, cím, főmenü. */
+  cellar: { x: 4, z: 0.1, seen: 3.2, reached: 0.95 },
+  end: { fade: 2.5, title: 3.4, leave: 8.5 },
 } as const;
 
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
@@ -931,6 +940,10 @@ export const HUNTER = {
   lose: 8, close: 2.2, standoff: 5, keep: 1.4, replan: 0.5, stepAside: 2.5,
   /** Aki ennyi ideig ilyen közel van, azt kiteszi; `raise`: ekkor emeli a szeme elé a lámpát. */
   catch: { distance: 1.2, raise: 0.4, time: 1 },
+  /** A széknél a várakozás ekkora részéig hajol. */
+  bent: 0.62,
+  /** Benéz a padlásra: a létra aljánál vár (`before`), felmászik, körbevilágít, lejön; akit meglát, azt `stare` ideig nézi. */
+  peek: { at: { x: 6, z: 6.1 }, before: 1.8, up: 2.6, look: 9, stare: 6, down: 2.2 },
   /** Ennyivel azelőtt még látta Danit, hogy az elbújt: tudja, hol van. */
   sawHide: 1.2, guard: 8,
   watch: 6,
@@ -941,18 +954,19 @@ export const HUNTER = {
   at: { exit: { x: 6, z: 8.6 }, doorstep: { x: 6, z: 8.15 }, aside: { x: 5.55, z: 7.75 }, wardrobe: { x: 8.72, z: 5.2 }, cellar: { x: 4, z: 0.8 }, },
   /** A kislány képe a hálóban. */
   portrait: { x: 11.8, z: 6.85 },
-  /** A körbejárás megállói. `lamp`: lekapcsolja a villanyt, ha ég; `front`: kitárja a bejáratot. */
+  /** A körbejárás megállói. `lamp`: lekapcsolja a villanyt, ha ég; `light`: égve hagyja; `chair`: felállítja a feldőlt széket; `front`: kitárja a bejáratot. */
   route: [
     { room: 'hall', at: { x: 5.6, z: 8.3 }, face: { x: 5.25, z: 8.8 }, wait: 1.2, act: 'lamp' },
     { room: 'living', at: { x: 4.4, z: 5.9 }, face: { x: 4.94, z: 5.85 }, wait: 1.2, act: 'lamp' },
     { room: 'living', at: { x: 2.6, z: 6.75 }, face: { x: 2.6, z: 5.26 }, wait: 6, act: undefined },
+    { room: 'living', at: { x: 1.6, z: 6.78 }, face: { x: 1.5, z: 5.6 }, wait: 5, act: 'chair' },
     { room: 'bedroom', at: { x: 7.6, z: 5.85 }, face: { x: 7.06, z: 5.85 }, wait: 1.2, act: 'lamp' },
     { room: 'bedroom', at: { x: 8.72, z: 5.2 }, face: { x: 11.8, z: 6.85 }, wait: 8, act: undefined },
     { room: 'kitchen', at: { x: 6.8, z: 3.35 }, face: { x: 6.68, z: 3.94 }, wait: 1.2, act: 'lamp' },
     { room: 'bath', at: { x: 9.6, z: 2.65 }, face: { x: 9.06, z: 2.65 }, wait: 1.2, act: 'lamp' },
     { room: 'bath', at: { x: 10.3, z: 2.4 }, face: { x: 10.5, z: 3.6 }, wait: 3, act: undefined },
     { room: 'hall', at: { x: 5.55, z: 8.1 }, face: { x: 6, z: 9.6 }, wait: 10, act: 'front' },
-    { room: 'pantry', at: { x: 4.45, z: 0.95 }, face: { x: 4.94, z: 0.84 }, wait: 1.2, act: 'lamp' },
+    { room: 'pantry', at: { x: 4.45, z: 0.95 }, face: { x: 4.94, z: 0.84 }, wait: 1.2, act: 'light' },
   ],
   /** Útkeresés: a rács köze, a test sugara, ennyi helyet hagy szívesen a falnál, és ott ennyivel drágább az út. */
   grid: { cell: 0.1, radius: 0.27, room: 0.42, narrow: 2, /** Ekkora kör, amelyen Dani nem fér át. */ body: 0.55, /** Ennyi helyet próbál végig, ha félre kell állnia. */ tries: 80 },
@@ -963,7 +977,7 @@ export const HUNTER = {
 /** Az álarcos alak teste, lámpája és hangja. */
 export const INTRUDER = {
   /** A pinceajtó, ahonnan jön; a kulcs hangja után ennyivel nyílik az ajtó, és lép be. */
-  door: { x: 4, y: 1, z: 0.3 }, arrive: { open: 2.6, enter: 6 },
+  door: { x: 4, y: 1, z: 0.3 }, arrive: { open: 2.5, enter: 4.5 },
   earHeight: 1.5, /** A szem alatt ennyivel van a mellkas: ha azt látja, Danit látja. */ chest: 0.3,
   /** Mennyire tartja maga elé a lámpát járás közben. */
   carry: 0.55, glow: 1.6, glare: 0.35, /** Vakításkor: ennyire ragyog a lámpa, és a kidobás kezdetétől ennyi ideig tartja fent. */ dazzle: { glare: 2.2, hold: 0.8 },
@@ -975,6 +989,10 @@ export const INTRUDER = {
   /** A be- és a kilégzés kezdete közti idő; nyugodtan és Dani láttán; a visszatartott lélegzet után ennyivel szólal meg. */
   breath: { gap: 1.9, rest: 2.9, rates: { calm: 1, close: 1.14 }, held: 0.6 },
   captionRange: 6, captionEvery: 25,
+  /** A létrán, benézéskor: a teste ennyit emelkedik, eddig megy a nyílás alá, és ekkora szögben fordul körbe (a törzse csak `body` részben). */
+  climb: { rise: 1.95, rungs: 7, z: 5.2, turn: 2.6, body: 0.6 },
+  /** Ennyivel hajol le a székért, radiánban. */
+  bow: 0.75,
 } as const;
 /** Amikor az alak utoléri Danit. Másodpercek a kezdettől; `out`: ekkor kerül a ház elé, `locked`: ennyi ideig zárt az ajtó. */
 export const EVICTION = { white: 0.14, hold: 0.7, fade: 0.6, out: 1.5, dark: 0.9, open: 1.1, locked: 10, at: { x: 6, z: 11 } } as const;
@@ -983,6 +1001,11 @@ export const HIDING = {
   time: 0.7, inside: { x: 8.9, z: 4.36 }, outside: { x: 8.9, z: 5.2 }, sound: { x: 8.9, y: 1.1, z: 4.65 },
   eye: { x: 8.9, y: 1.52, z: 4.67 }, lean: 0.045, yaw: 0.75, pitch: 0.4,
   slit: { ahead: 0.11, gap: 0.05, width: 1.2, height: 2.4, depth: 0.018, color: 0x030202 },
+} as const;
+/** Papa feldőlt széke: az alak felállítja, és a harmadik terítékhez tolja. `at`: a talppont útja, `t`: a mozdulat hányadánál. */
+export const FALLEN_CHAIR = {
+  time: 3.4, upright: 0.42, yaw: 180,
+  slide: [{ t: 0, x: 1.2, z: 5.55 }, { t: 0.45, x: 1.25, z: 5.85 }, { t: 0.78, x: 2.1, z: 6.12 }, { t: 1, x: 2.1, z: 5.85 }],
 } as const;
 /** Dani telefonjának lámpája. */
 export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35,
@@ -1074,7 +1097,7 @@ export const REFLECTION_TIMELINE = {
 } as const;
 
 export const AUDIO = {
-  clearCutoff: 20000, occludedCutoff: 900, openDoorCutoff: 4000, cutoffFade: 0.15,
+  clearCutoff: 20000, occludedCutoff: 900, openDoorCutoff: 4000, /** A padlásra a födémen át szűrődik fel a ház: tompán, de Dani feszülten figyel, ezért kiemelve. */ loftCutoff: 1300, loftGain: 1.9, cutoffFade: 0.15,
   /** Ennyi idő alatt halkul el a ház, ha a játékos kilép, és szólal meg újra, ha belép. */
   wallFade: 0.6,
   /** A tompítás ennyi időnként számolódik újra. */

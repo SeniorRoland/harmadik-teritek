@@ -1,5 +1,5 @@
-import { MathUtils, type Object3D, SpotLight, Vector3 } from 'three';
-import { CARBIDE_LAMP, HUNTER as H, INTRUDER as I, PLAYER } from '../config';
+import { Light, MathUtils, type Object3D, SpotLight, Vector3 } from 'three';
+import { ATTIC, CARBIDE_LAMP, HUNTER as H, INTRUDER as I, PLAYER } from '../config';
 import type { SoundOutput } from '../audio/SoundDirector';
 import type { PlayerController } from '../player/PlayerController';
 import { createHunter, type Hunter, type Noise, type NoiseKind, type Orders, type Quarry, stepHunter } from '../story/chapter3/hunter';
@@ -7,7 +7,7 @@ import type { Figure } from '../world/characters/loadFigure';
 import { Floor } from '../world/characters/navigate';
 import { type Point, turnBetween, yawTo } from '../world/characters/walk';
 import { showerBox } from '../world/propLayout';
-import { OUTSIDE, roomAt } from '../world/rooms';
+import { LOFT, OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import { stepFigure } from './doorway';
 
@@ -19,6 +19,10 @@ export interface IntruderHost {
   eye: Vector3;
   phone: () => boolean;
   hidden: () => boolean;
+  /** Dani épp a létrán mászik. */
+  climbing: () => boolean;
+  /** Felállítja a feldőlt széket. */
+  raiseChair: () => void;
   steady: () => boolean;
   switchLamp: (room: string) => void;
   /** A légzése először hallatszik. */
@@ -26,6 +30,8 @@ export interface IntruderHost {
   caught: () => void;
 }
 
+/** Ezt a réteget egyik kamera sem látja. */
+const UNSEEN = 31;
 const SHOWER = showerBox();
 const NOWHERE = new Vector3(99, 0, 99), chest = new Vector3(), look = new Vector3(), ahead = new Vector3();
 
@@ -36,6 +42,9 @@ export class Intruder {
   /** Mozdult a fénye: új árnyék kell. */
   beamMoved = false;
   hunter: Hunter = createHunter(1);
+  /** Látszik-e a teste. */
+  shown = true;
+  private readonly bodyParts: Object3D[] = [];
   /** A házban van. */
   present = false;
   orders: Orders | undefined;
@@ -55,7 +64,11 @@ export class Intruder {
   private sinceHeard = Infinity;
   private clock = 0;
   private facing = 0;
-  private readonly quarry: Quarry = { x: 0, z: 0, phone: false, hidden: false, outside: false };
+  /** Dani a padláson van; mennyire van az alak fent a létrán; és mióta világít körbe onnan. */
+  private up = false;
+  private climb = 0;
+  private scan = 0;
+  private readonly quarry: Quarry = { x: 0, z: 0, phone: false, hidden: false, outside: false, above: false, climbing: false };
 
   constructor(private readonly host: IntruderHost, readonly who: Figure) {
     const { beam } = this;
@@ -67,11 +80,31 @@ export class Intruder {
     beam.shadow.autoUpdate = false;
     // A közeli fénye csak őt magát világítja meg.
     if (who.lamp) { who.lamp.light.distance = I.glow; who.lamp.glare = I.glare; }
-    who.object.visible = false;
+    who.object.traverse((o) => { if (!(o instanceof Light)) this.bodyParts.push(o); });
+    this.show(false);
     this.doors = host.world.doors.map((d) => ({ open: d.isOpen, pending: false }));
   }
 
+  /** A létrán van, a padlás nyílásánál: Dani most nem mehet le mellette. */
+  get onLadder(): boolean { return this.present && this.hunter.state === 'peek' && this.hunter.peeked; }
+
   get objects(): Object3D[] { return [this.who.object, this.beam, this.beam.target]; }
+
+  /** A teste látszik vagy nem. A lámpája mindig a jelenetben marad: az eltűnő fénytől minden árnyaló újrafordulna. */
+  private show(on: boolean): void {
+    if (on === this.shown) return;
+    this.shown = on;
+    for (const part of this.bodyParts) part.layers.set(on ? 0 : UNSEEN);
+  }
+
+  /** A fejezet elején, a fekete kép alatt: `on` mellett látszik, hogy az anyagai és a textúrái elkészüljenek. */
+  prepare(on: boolean): void {
+    if (this.present) return;
+    const { who, host } = this;
+    if (on) who.update(0, NOWHERE, host.world.probes, host.world.shownLamps());
+    this.show(on);
+    if (who.lamp) who.lamp.light.intensity = 0;
+  }
 
   /** Belép a pinceajtón. */
   enter(seed: number): void {
@@ -82,8 +115,10 @@ export class Intruder {
     this.breathIn = 1;
     this.sinceHeard = Infinity;
     this.noise = undefined;
+    this.climb = 0;
+    who.offset.set(0, 0, 0);
     who.place(H.at.cellar.x, H.at.cellar.z, 0);
-    who.object.visible = true;
+    this.show(true);
     host.world.figures.push(who);
     this.syncDoors();
   }
@@ -93,7 +128,10 @@ export class Intruder {
     const { figures } = this.host.world, at = figures.indexOf(this.who);
     if (at >= 0) figures.splice(at, 1);
     this.present = false;
-    this.who.object.visible = false;
+    this.climb = 0;
+    this.host.world.attic.showLamp(0, 0, 0, 0);
+    this.show(false);
+    if (this.who.lamp) this.who.lamp.light.intensity = 0;
     this.beam.intensity = 0;
     this.beamMoved = true;
   }
@@ -109,20 +147,23 @@ export class Intruder {
     const { who, host, quarry, hunter } = this, { world, player } = host, { walk } = who;
     this.clock += dt;
     this.listenForPlayer();
-    quarry.x = player.position.x;
+    const up = this.up = roomAt(player.position.x, player.position.z) === LOFT;
+    quarry.x = this.playerX;
+    quarry.above = up;
+    quarry.climbing = host.climbing();
     quarry.z = player.position.z;
     quarry.phone = host.phone();
     quarry.hidden = host.hidden();
-    quarry.outside = roomAt(quarry.x, quarry.z) === OUTSIDE;
-    const tucked = this.crouched() && !quarry.phone && quarry.x > SHOWER.x0 && quarry.x < SHOWER.x1 && quarry.z > SHOWER.z0 && quarry.z < SHOWER.z1;
+    quarry.outside = !up && roomAt(quarry.x, quarry.z) === OUTSIDE;
+    const tucked = !up && this.crouched() && !quarry.phone && quarry.x > SHOWER.x0 && quarry.x < SHOWER.x1 && quarry.z > SHOWER.z0 && quarry.z < SHOWER.z1;
     const { noise } = this;
-    if (noise) noise.muffled = world.blocked(walk.x, walk.z, noise.x, noise.z, I.earHeight);
+    if (noise) noise.muffled = up || world.blocked(walk.x, walk.z, noise.x, noise.z, I.earHeight);
     this.dazzling = Math.max(0, this.dazzling - dt);
     if (this.dazzling > 0) { this.blind(dt); return; }
     const orders = this.orders = stepHunter(hunter, {
-      dt, x: walk.x, z: walk.z, yaw: this.facing, arrived: walk.path.length === 0, player: quarry, noise,
+      dt, x: walk.x, z: this.climb > 0 ? I.climb.z : walk.z, yaw: this.facing, arrived: walk.path.length === 0, player: quarry, noise,
       // Aki a zuhanyfal mögött guggol, azt csak a tálca nyitott oldala felől látja.
-      clear: () => !(tucked && walk.z < SHOWER.z0) && world.sees(who.eye, chest.set(quarry.x, host.eye.y - I.chest, quarry.z)), lit: (room) => world.isLit(room),
+      clear: () => !(tucked && walk.z < SHOWER.z0) && world.sees(who.eye, chest.set(player.position.x, host.eye.y - I.chest, quarry.z)), lit: (room) => world.isLit(room), chairUp: () => world.props.chair.up,
     }, this.floor);
     this.noise = undefined;
     if (orders.path) walk.path = orders.path;
@@ -130,21 +171,43 @@ export class Intruder {
     for (const act of orders.acts) {
       if (act.type === 'lamp') host.switchLamp(act.room);
       else if (act.type === 'caught') { this.dazzling = I.dazzle.hold; host.caught(); }
+      else if (act.type === 'chair') host.raiseChair();
       else this.useDoor(act.id, act.open);
     }
     this.lit = world.litLamps().length;
     who.lampRaise = orders.raise ? 1 : I.carry;
     who.dazzle = orders.dazzle || this.dazzling > 0 ? 1 : 0;
+    who.bow = orders.bow ? I.bow : 0;
+    this.lift(dt, orders);
     who.lookAt = this.gaze(orders);
     if (who.lamp) { who.lamp.steady = host.steady(); who.lamp.glare = who.dazzle ? I.dazzle.glare : I.glare; }
     // Amit megnéz, afelé egész testtel odafordul.
     if (orders.face && !orders.sweep && !who.walk.path.length) who.walk.turning = 1;
     // Akit nem érhet el, az nem áll az útjában.
-    stepFigure(world, who, quarry.hidden || quarry.outside ? NOWHERE : host.eye, dt);
+    stepFigure(world, who, quarry.hidden || quarry.outside || up ? NOWHERE : host.eye, dt);
     this.shutBehind(orders);
     this.syncDoors();
     this.sound(dt, orders);
     this.shine(dt, orders);
+    // A deszkák réseiben vele vándorol a fény.
+    const { from } = ATTIC.lampBelow;
+    world.attic.showLamp(walk.x, walk.z, this.facing, up ? MathUtils.smoothstep(hunter.time, from[0], from[1]) * (1 - this.climb) * this.beam.intensity / I.beam.intensity : 0);
+  }
+
+  /** Dani helye az alaprajzon: a padlás eltolva áll. */
+  private get playerX(): number { const { x } = this.host.player.position; return this.up ? x - ATTIC.x : x; }
+
+  /** Fent a létrán: a teste a padlás nyílásában emelkedik, és onnan fordul körbe. */
+  private lift(dt: number, orders: Orders): void {
+    const { who, host, up } = this, { walk, offset } = who, before = this.climb, now = this.climb = up ? orders.climb : 0;
+    this.show(!up || now > 0);
+    if (now === 0) { offset.set(0, 0, 0); this.scan = 0; return; }
+    const { rise, rungs, z, turn, body } = I.climb, k = MathUtils.smoothstep(now, 0, 1);
+    offset.set(ATTIC.x, k * rise - ATTIC.rise, z - walk.z);
+    if (Math.floor(before * rungs) !== Math.floor(now * rungs)) host.audio.play('npc_wood', { at: who.object.position, rate: I.step.rate, volume: I.step.volume });
+    if (orders.sweep) this.scan += dt;
+    const wanted = orders.stare ? Math.atan2(this.quarry.x - walk.x, this.quarry.z - z) : Math.PI + Math.sin((this.scan * 2 * Math.PI) / H.peek.look) * turn * body;
+    walk.yaw += MathUtils.damp(0, turnBetween(walk.yaw, wanted), I.beam.follow, dt);
   }
 
   /** Amíg elvakítja, áll, és feltartja a lámpát. */
@@ -163,6 +226,10 @@ export class Intruder {
   /** Merre néz: Danira, a zaj felé, vagy körbevilágít. Járás közben maga elé. */
   private gaze(orders: Orders): Point & { y: number } | undefined {
     const { who, host } = this, { walk } = who;
+    if (this.climb > 0 && !orders.stare) {
+      const a = Math.PI + Math.sin((this.scan * 2 * Math.PI) / H.peek.look) * I.climb.turn;
+      return look.set(who.eye.x + Math.sin(a) * 2, who.eye.y, who.eye.z + Math.cos(a) * 2);
+    }
     if (orders.sweep) {
       const a = walk.yaw + Math.sin(this.clock * I.sweep.rate) * I.sweep.angle;
       return look.set(walk.x + Math.sin(a) * 2, who.eye.y - 0.35, walk.z + Math.cos(a) * 2);
@@ -174,10 +241,10 @@ export class Intruder {
   private crouched(): boolean { return this.host.eye.y - this.host.player.position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2; }
 
   private listenForPlayer(): void {
-    const { world, player } = this.host, { x, z } = player.position, steps = Math.floor(player.strides);
+    const { world, player } = this.host, { z } = player.position, x = this.playerX, outside = roomAt(player.position.x, z) === OUTSIDE, steps = Math.floor(player.strides);
     if (steps !== this.playerSteps) {
       this.playerSteps = steps;
-      if (roomAt(x, z) !== OUTSIDE) this.heard(this.crouched() ? 'crouch' : player.speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? 'fast' : 'walk', x, z);
+      if (!outside) this.heard(this.crouched() ? 'crouch' : player.speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? 'fast' : 'walk', x, z);
     }
     world.doors.forEach((d, i) => { if (d.isOpen !== this.doors[i]!.open) this.heard('door', d.x, d.z); });
     if (world.litLamps().length !== this.lit) this.heard('switch', x, z);
@@ -192,8 +259,10 @@ export class Intruder {
   private useDoor(id: string, open: boolean): void {
     const { doors } = this.host.world, i = doors.findIndex((d) => d.id === id), door = doors[i];
     if (!door) return;
-    if (!open) this.doors[i]!.pending = true;
-    else if (!door.isOpen) door.toggle();
+    if (!open) { this.doors[i]!.pending = true; return; }
+    // A reteszt Dani tolta be: belülről ő is kinyithatja.
+    if (door.bolted) { door.bolted = false; this.host.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } }); }
+    if (!door.isOpen) door.toggle();
   }
 
   /** Becsukja maga után az ajtót, ha már elfér mellette, és nem Dani útja vezet arra. */
@@ -211,7 +280,7 @@ export class Intruder {
   }
 
   private sound(dt: number, orders: Orders): void {
-    const { host, who } = this, near = Math.hypot(who.eye.x - host.eye.x, who.eye.z - host.eye.z), steps = Math.floor(who.strides);
+    const { host, who } = this, near = Math.hypot(who.walk.x - this.playerX, who.walk.z - host.eye.z), steps = Math.floor(who.strides);
     if (steps !== this.steps) {
       this.steps = steps;
       host.audio.play('npc_wood', { at: who.object.position, rate: I.step.rate * (1 + (steps % 2 ? 1 : -1) * I.step.limp), volume: I.step.volume });
@@ -238,7 +307,7 @@ export class Intruder {
   /** A lámpa kévéje arra fordul, amerre a feje. */
   private shine(dt: number, orders: Orders): void {
     const { beam, who, host } = this, { walk } = who, { lookAt } = who;
-    const aside = lookAt ? MathUtils.clamp(turnBetween(walk.yaw, yawTo(walk, lookAt)), -I.beam.turn, I.beam.turn) : 0;
+    const aside = lookAt ? MathUtils.clamp(turnBetween(walk.yaw, this.climb > 0 ? Math.atan2(lookAt.x - who.eye.x, lookAt.z - who.eye.z) : yawTo(walk, lookAt)), -I.beam.turn, I.beam.turn) : 0;
     this.facing = walk.yaw + MathUtils.damp(turnBetween(walk.yaw, this.facing), aside, I.beam.follow, dt);
     ahead.set(Math.sin(this.facing), 0, Math.cos(this.facing));
     if (who.lamp) who.lamp.light.getWorldPosition(beam.position); else beam.position.copy(who.eye);

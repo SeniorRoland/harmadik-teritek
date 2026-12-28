@@ -37,7 +37,7 @@ async function openBox(page: Page): Promise<void> {
   expect((await loft(page)).frozen).toBe(false);
 }
 
-test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a főmenüig', async ({ page }) => {
+test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a látogató érkezéséig', async ({ page }) => {
   test.setTimeout(150_000);
   const errors = watchErrors(page);
   await load(page, PLAIN);
@@ -107,13 +107,9 @@ test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a főmenüig', asy
   await page.keyboard.press('KeyE');
   expect((await loft(page)).page).toBe(-1);
 
-  // Az utolsó lap után a saját mérföldkövéig itt ér véget a fejezet.
+  // Az utolsó lap után jön a látogató; onnan az m15.spec.ts folytatja.
   await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('intruder');
-  await advance(page, CHAPTER3.end.title + 0.3);
-  await expect(page.getByText(TEXTS3['title.chapter3']!)).toBeVisible();
-  await Promise.all([page.waitForEvent('load'), page.evaluate((s) => (window as any).__game.advance(s), CHAPTER3.end.leave).catch(() => undefined)]);
-  await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 60_000 });
-  await expect(page.getByRole('button', { name: TEXTS3['menu.chapter3']! })).toBeVisible();
+  expect(await loft(page)).toMatchObject({ up: true, frozen: false });
   expect(errors).toEqual([]);
 });
 

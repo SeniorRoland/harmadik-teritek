@@ -1,16 +1,22 @@
 import { BoxGeometry, type Camera, Group, MathUtils, Mesh, MeshBasicMaterial, type Object3D } from 'three';
-import { EVICTION, HIDING, HUNTER, INTRUDER } from '../config';
+import { EVICTION, FALLEN_CHAIR, HIDING, HUNTER, INTRUDER } from '../config';
 import { type Figure, loadFigure } from '../world/characters/loadFigure';
 import { PhoneLight } from '../world/PhoneLight';
 import type { ThingId } from '../world/propLayout';
+import type { Door } from '../world/Door';
 import type { World } from '../world/World';
 import { Eviction } from './Eviction';
 import { Intruder, type IntruderHost } from './Intruder';
 
-export interface HuntHost extends Omit<IntruderHost, 'phone' | 'hidden' | 'breathHeard' | 'caught'> {
+export interface HuntHost extends Omit<IntruderHost, 'phone' | 'hidden' | 'breathHeard' | 'caught' | 'raiseChair'> {
   world: World;
   view: { yaw: number; pitch: number };
   say: (textId: string) => void;
+  /** A történetben nyitva hagyja maga mögött a pinceajtót; a próbajelenetben bezárja. */
+  leavesOpen: () => boolean;
+  /** Visszanyitotta a bejárat zárját, illetve lement a pincébe. */
+  unlocked: () => void;
+  gone: () => void;
 }
 
 const NOTHING: ReadonlySet<ThingId> = new Set(), WARDROBE: ReadonlySet<ThingId> = new Set<ThingId>(['wardrobe']);
@@ -36,7 +42,7 @@ export class HuntStage {
     return this.loading ??= loadFigure('masked').then((who: Figure) => {
       const { host } = this;
       this.intruder = new Intruder({
-        ...host, phone: () => this.phone.lit, hidden: () => this.inside, breathHeard: () => host.say('caption.mask'), caught: () => { this.eviction.start(); },
+        ...host, phone: () => this.phone.lit, hidden: () => this.inside, breathHeard: () => host.say('caption.mask'), caught: () => { this.eviction.start(); }, raiseChair: () => this.raiseChair(),
       }, who);
       return [...this.intruder.objects, this.phone.light, this.phone.light.target, this.slit];
     });
@@ -59,6 +65,23 @@ export class HuntStage {
     this.host.say('caption.key');
   }
 
+  /** Mintha itt sem járt volna: fejezetváltáskor és ugráskor. */
+  reset(): void {
+    this.arriving = this.step = -1;
+    this.intruder?.leave();
+    this.eviction.cancel();
+    this.slit.visible = this.inside = this.host.player.held = false;
+  }
+
+  private raiseChair(): void {
+    const { world, audio } = this.host, { x, z } = FALLEN_CHAIR.slide[0], put = FALLEN_CHAIR.slide[3];
+    world.props.chair.raise();
+    audio.play('wardrobe', { at: { x, y: 0.4, z }, rate: 0.8, volume: 0.7 });
+    audio.play('cup_down', { at: { x: put.x, y: 0.1, z: put.z }, rate: 0.55, delay: FALLEN_CHAIR.time * 0.95 });
+  }
+
+  private get cellarDoor(): Door { return this.host.world.doors.find((d) => d.id === 'cellar')!; }
+
   /** Be a szekrénybe, vagy ki belőle. */
   toggleHide(): void {
     if (this.step >= 0 || this.eviction.active && this.eviction.frozen) return;
@@ -72,7 +95,7 @@ export class HuntStage {
     if (!intruder) return;
     if (this.arriving >= 0) {
       const before = this.arriving, now = this.arriving += dt, { open, enter } = INTRUDER.arrive;
-      if (before < open && now >= open) host.audio.play('cellar_door', { at: INTRUDER.door });
+      if (before < open && now >= open) { host.audio.play('cellar_door', { at: INTRUDER.door }); this.cellarDoor.swing(true); }
       if (now >= enter) { this.arriving = -1; intruder.enter(this.seed); }
     }
     if (this.step >= 0) {
@@ -89,8 +112,12 @@ export class HuntStage {
     intruder.update(dt);
     if (intruder.present && intruder.hunter.state === 'gone' && !this.watched(intruder)) {
       intruder.leave();
-      host.audio.play('cellar_door', { at: INTRUDER.door });
-      host.audio.play('lock_turn', { at: INTRUDER.door, delay: INTRUDER.arrive.open });
+      if (!host.leavesOpen()) {
+        this.cellarDoor.swing(false);
+        host.audio.play('cellar_door', { at: INTRUDER.door });
+        host.audio.play('lock_turn', { at: INTRUDER.door, delay: INTRUDER.arrive.open });
+      }
+      host.gone();
     }
     this.eviction.update(dt, host.steady(), (id) => {
       const door = host.world.doors.find((d) => d.id === 'front')!;
@@ -103,14 +130,14 @@ export class HuntStage {
         host.world.shadowsDirty = true;
       }
       if (id === 'slam') { door.close(); door.bolted = true; }
-      if (id === 'unlock') { door.bolted = false; host.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } }); }
+      if (id === 'unlock') { door.bolted = false; host.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } }); host.unlocked(); }
     });
   }
 
   /** Látja-e a játékos, ahogy eltűnik. A csukott kamraajtó takarja. */
   private watched({ who }: Intruder): boolean {
     const { eye, view, world } = this.host, dx = who.walk.x - eye.x, dz = who.walk.z - eye.z;
-    return -Math.sin(view.yaw) * dx - Math.cos(view.yaw) * dz > 0 && world.sees(eye, who.eye);
+    return !world.inAttic && -Math.sin(view.yaw) * dx - Math.cos(view.yaw) * dz > 0 && world.sees(eye, who.eye);
   }
 
   private swap(): void {

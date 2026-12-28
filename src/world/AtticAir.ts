@@ -1,4 +1,4 @@
-import { AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, type Camera, Color, Float32BufferAttribute, Group, MathUtils, Mesh, Points, ShaderMaterial, type SpotLight, Vector3 } from 'three';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferGeometry, type Camera, Color, Float32BufferAttribute, Group, MathUtils, Mesh, Points, ShaderMaterial, type SpotLight, Vector3, Vector4 } from 'three';
 import { ATTIC as A, HOUSE, LIGHTS } from '../config';
 import { NOISE_GLSL } from './noise';
 
@@ -25,7 +25,7 @@ vec3 litDust(vec3 p, float soft) {
 /** A padlás poros levegője: lebegő szemcsék a néző körül, és finom pára, amelyben látszik a fény útja. */
 export class AtticAir {
   readonly object = new Group();
-  private readonly shared = { phoneAt: { value: new Vector3() }, phoneTo: { value: new Vector3(0, 0, -1) }, phoneColor: { value: new Color(0) }, phoneCone: { value: { x: 0, y: 1 } }, hallGlow: { value: 0 }, time: { value: 0 }, height: { value: 1 }, eye: { value: new Vector3() } };
+  private readonly shared = { phoneAt: { value: new Vector3() }, phoneTo: { value: new Vector3(0, 0, -1) }, phoneColor: { value: new Color(0) }, phoneCone: { value: { x: 0, y: 1 } }, hallGlow: { value: 0 }, lampGlow: { value: new Vector4() }, time: { value: 0 }, height: { value: 1 }, eye: { value: new Vector3() } };
 
   constructor() {
     const { count, box, size, level, drift } = A.motes, { steps, reach, density } = A.haze, uniforms = this.shared;
@@ -70,6 +70,7 @@ export class AtticAir {
       fragmentShader: /* glsl */ `
         varying vec3 vAt;
         uniform float time, hallGlow;
+        uniform vec4 lampGlow;
         uniform vec3 phoneAt, phoneTo, phoneColor;
         uniform vec2 phoneCone;
         ${NOISE_GLSL}
@@ -99,6 +100,14 @@ export class AtticAir {
           d = sqrt(max(0.0, dot(to, to) - b * b) + 0.5);
           vec3 near = dir * clamp(b, 0.0, far) - to;
           sum += vec3(1.0, 0.66, 0.36) * hallGlow * smoothstep(0.45, 0.95, near.y / length(near)) * (atan((far - b) / d) - atan(-b / d)) / d;
+          // Az álarcos lámpája a deszkák alatt: a rések fölött derengő por, vele együtt vándorol.
+          if (lampGlow.w > 0.0) {
+            to = lampGlow.xyz - cameraPosition;
+            b = dot(to, dir);
+            d = sqrt(max(0.0, dot(to, to) - b * b) + 0.35);
+            near = cameraPosition + dir * clamp(b, 0.0, far);
+            sum += vec3(0.95, 0.96, 1.0) * lampGlow.w * (0.4 + 0.6 * smoothstep(0.35, 0.65, vnoise(vec2(near.x * 1.3, near.z * 6.0)))) * (atan((far - b) / d) - atan(-b / d)) / d;
+          }
           // A holdfény hasábja: az ablak vetülete a sugár mentén egyenletesen halad, így a benne töltött út kiszámolható.
           vec2 slope = vec2(${f(moonward.y / moonward.x)}, ${f(moonward.z / moonward.x)}), start = cameraPosition.yz + slope * (${f(A.x + HOUSE.width)} - cameraPosition.x) - vec2(${f(W.y)}, ${f(W.z)}), pace = dir.yz - slope * dir.x;
           pace = mix(pace, vec2(1e-4), vec2(lessThan(abs(pace), vec2(1e-4))));
@@ -120,6 +129,9 @@ export class AtticAir {
 
   /** Az előszoba fénye a feljárón át. */
   setHall(level: number): void { this.shared.hallGlow.value = level; }
+
+  /** Az álarcos lámpája lentről. */
+  setLamp(x: number, z: number, level: number): void { this.shared.lampGlow.value.set(A.x + x, -0.15, z, level); }
 
   /** `height`: a kép magassága képpontban. */
   update(dt: number, camera: Camera, phone: SpotLight, height: number): void {

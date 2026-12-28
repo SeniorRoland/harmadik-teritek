@@ -116,5 +116,8 @@ describe('ajtó a szereplő útjában', () => {
     expect(doorInWay(walk(5, { x: 6, z: 4.5 }), door)).toBe(false);
     expect(doorInWay(walk(3, inside), door)).toBe(false);
     expect(doorInWay(walk(5), door)).toBe(false);
+    // Aki a fala mentén elsétál előtte, az nem megy át rajta.
+    expect(doorInWay(walk(5, inside), { ...door, wall: 'x' })).toBe(true);
+    expect(doorInWay(walk(5, inside), { ...door, wall: 'z' })).toBe(false);
   });
 });

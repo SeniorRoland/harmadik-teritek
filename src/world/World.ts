@@ -98,10 +98,10 @@ export class World {
     const h = houseLayout(), y = yardLayout();
     this.solid = new CapsuleCollider(boxesGeometry([
       ...h.walls, h.partition, h.floor, h.ceiling, ...h.glass, ...y.ground, ...y.barriers, y.plinth, y.step,
-      ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(), ...atticSolids(),
+      ...propBoxes().filter((p) => p.solid && !p.lying).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(), ...atticSolids(),
     ]));
     this.walls = new CapsuleCollider(boxesGeometry([...h.walls, ...h.glass]));
-    this.colliders = [this.solid, ...house.doors.map((d) => d.collider), this.ladder.collider];
+    this.colliders = [this.solid, ...house.doors.map((d) => d.collider), this.ladder.collider, ...this.props.chair.colliders];
     this.furniture.track('hall', ...this.ladder.materials);
     this.syncLamps();
   }
@@ -119,7 +119,7 @@ export class World {
       if (!player.held) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
     this.closeFrontBehind(player.position);
-    if (this.ladder.update(time)) this.shadowsDirty = true;
+    if (this.ladder.update(time) || this.props.chair.update(time)) this.shadowsDirty = true;
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
     this.ownPrints.update(player.position.x, player.position.z, player.strides);
   }
@@ -263,7 +263,8 @@ export class World {
     if (distance === 0) return true;
     direction.divideScalar(distance);
     origin.copy(from);
-    for (const c of this.colliders) if (c.raycast(origin, direction, distance) < distance) return false;
+    // A létra fokai közt át lehet látni.
+    for (const c of this.colliders) if (c !== this.ladder.collider && c.raycast(origin, direction, distance) < distance) return false;
     return true;
   }
 

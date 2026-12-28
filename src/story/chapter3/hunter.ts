@@ -4,12 +4,12 @@ import { DOOR_LINKS, OUTSIDE, roomAt } from '../../world/rooms';
 /** Az álarcos alak esze: mit hall, mit lát, és hová megy. Nem ismeri a látványt; a testét a `sequences/Intruder.ts` mozgatja. */
 
 export interface Point { x: number; z: number }
-export type HunterState = 'walk' | 'listen' | 'inspect' | 'herd' | 'guard' | 'watch' | 'gone';
+export type HunterState = 'walk' | 'listen' | 'inspect' | 'herd' | 'guard' | 'watch' | 'peek' | 'gone';
 export type NoiseKind = keyof typeof H.hear;
 export interface Noise extends Point { kind: NoiseKind; /** Fal vagy csukott ajtó van köztük. */ muffled: boolean }
 /** Dani, ahogy az alak elől nézve van. */
-export interface Quarry extends Point { phone: boolean; /** A szekrényben ül. */ hidden: boolean; outside: boolean }
-export type Act = { type: 'lamp'; room: string } | { type: 'door'; id: string; open: boolean } | { type: 'caught' };
+export interface Quarry extends Point { phone: boolean; /** A szekrényben ül. */ hidden: boolean; outside: boolean; /** A padláson van: a helye az alatta lévő pont. */ above?: boolean; /** Épp a létrán mászik. */ climbing?: boolean }
+export type Act = { type: 'lamp'; room: string } | { type: 'chair' } | { type: 'door'; id: string; open: boolean } | { type: 'caught' };
 
 export interface Senses extends Point {
   dt: number;
@@ -21,6 +21,8 @@ export interface Senses extends Point {
   /** Szabad-e a rálátás Danira. Csak akkor kérdezi, ha a távolság és a szög is jó. */
   clear: () => boolean;
   lit: (room: string) => boolean;
+  /** Fel van-e már állítva a feldőlt szék. */
+  chairUp: () => boolean;
   noise?: Noise | undefined;
 }
 
@@ -46,6 +48,10 @@ export interface Orders {
   dazzle: boolean;
   /** Körbevilágít. */
   sweep: boolean;
+  /** Mennyire van fent a létrán, a padlás nyílásában, 0..1. */
+  climb: number;
+  /** Lehajol. */
+  bow: boolean;
   /** Danira néz. */
   stare: boolean;
   /** Gyanakodva visszatartja a lélegzetét. */
@@ -81,11 +87,14 @@ export interface Hunter {
   replan: number;
   /** Végzett: innen már csak lemegy a pincébe. */
   leaving: boolean;
+  /** Elkezdett már felmászni a padlásra; és mikor látta meg ott Danit, a mászás kezdetétől. */
+  peeked: boolean;
+  alarm: number;
   seed: number;
 }
 
 export const createHunter = (seed: number): Hunter => ({
-  state: 'walk', time: 0, since: 0, leg: 0, waited: 0, acted: false, sent: false, spot: { ...H.at.exit }, sure: false, noticed: 0, unseen: Infinity, near: 0, stuck: 0, replan: 0, leaving: false, seed: Math.max(1, seed % 2147483647),
+  state: 'walk', time: 0, since: 0, leg: 0, waited: 0, acted: false, sent: false, spot: { ...H.at.exit }, sure: false, noticed: 0, unseen: Infinity, near: 0, stuck: 0, replan: 0, leaving: false, peeked: false, alarm: 0, seed: Math.max(1, seed % 2147483647),
 });
 
 function random(h: Hunter): number { return (h.seed = (h.seed * 48271) % 2147483647) / 2147483647; }
@@ -119,6 +128,9 @@ export function exitDoors(room: string): readonly string[] {
   return [];
 }
 
+/** A létrán van: a szeme a padlás nyílásában, vagy oda tart. */
+const onLadder = (h: Hunter): boolean => h.state === 'peek' && h.peeked;
+
 function enter(h: Hunter, state: HunterState): void {
   h.state = state;
   h.since = h.waited = h.stuck = h.replan = 0;
@@ -130,18 +142,20 @@ export function stepHunter(h: Hunter, s: Senses, ground: Ground): Orders {
   const { dt, player } = s;
   h.time += dt;
   h.since += dt;
-  const out: Orders = { path: undefined, pace: h.leaving ? H.herd : H.search, face: undefined, raise: false, dazzle: false, sweep: false, stare: false, breathing: true, leaveOpen: [], acts: [] };
+  const out: Orders = { path: undefined, pace: h.leaving ? H.herd : H.search, face: undefined, raise: false, dazzle: false, sweep: false, climb: 0, bow: false, stare: false, breathing: true, leaveOpen: [], acts: [] };
   if (h.state === 'gone') return out;
-  if (!h.leaving && h.time > H.homeAfter) goHome(h);
+  if (!h.leaving && h.time > H.homeAfter && !onLadder(h)) goHome(h);
 
-  const seen = sees(s, s.yaw, player, s.clear);
+  // A padlásra csak a létráról lát be, onnan a házba nem.
+  const inSight = player.above ? onLadder(h) && h.waited >= H.peek.up : !onLadder(h);
+  const seen = inSight && sees(s, s.yaw, player, s.clear);
   h.noticed = seen ? Math.min(H.sight.notice, h.noticed + dt) : Math.max(0, h.noticed - dt);
   const aware = seen && h.noticed >= H.sight.notice;
   if (aware) h.unseen = 0; else h.unseen += dt;
   if (aware && !player.outside) h.spot = { x: player.x, z: player.z };
 
   // Akit beér, azt kiteszi. Hazafelé menet is, különben el lehetne állni az útját.
-  const close = !player.hidden && !player.outside && between(s, player) < H.catch.distance && (aware || h.unseen < H.lose) && s.clear();
+  const close = !player.hidden && !player.outside && !player.above && !player.climbing && between(s, player) < H.catch.distance && (aware || h.unseen < H.lose) && s.clear();
   h.near = close ? h.near + dt : 0;
   if (h.near >= H.catch.time) {
     out.acts.push({ type: 'caught' });
@@ -169,6 +183,7 @@ export function stepHunter(h: Hunter, s: Senses, ground: Ground): Orders {
       else h.sent = true;
       break;
     case 'herd': herd(h, s, ground, out, aware); break;
+    case 'peek': peek(h, s, ground, out, aware); break;
     case 'guard':
       if (!h.sent) out.path = ground.route(s, H.at.wardrobe);
       out.face = H.portrait;
@@ -199,6 +214,7 @@ function goHome(h: Hunter): void {
 /** Amit Dani tesz, az új állapotba viszi. */
 function react(h: Hunter, s: Senses, aware: boolean): void {
   const { player, noise } = s, busy = h.state === 'guard' || h.state === 'watch';
+  if (onLadder(h)) return;
   if (player.hidden && h.unseen < H.sawHide && !busy) return enter(h, 'guard');
   if (player.outside) {
     if (!busy && (h.state === 'herd' || (H.route[h.leg]?.act === 'front' && h.acted))) enter(h, 'watch');
@@ -207,7 +223,7 @@ function react(h: Hunter, s: Senses, aware: boolean): void {
   if (aware && h.state !== 'herd') return enter(h, 'herd');
   if (!noise || h.state === 'herd' || busy || !hears(s, noise)) return;
   const spot = { x: noise.x, z: noise.z };
-  if (h.state === 'walk') {
+  if (h.state === 'walk' || h.state === 'peek') {
     enter(h, 'listen');
     h.sure = between(s, noise) < H.hear[noise.kind][noise.muffled ? 1 : 0] * H.loud;
     h.spot = spot;
@@ -218,7 +234,10 @@ function react(h: Hunter, s: Senses, aware: boolean): void {
 
 /** Végigjárja a megállókat, aztán lemegy a pincébe. */
 function walk(h: Hunter, s: Senses, ground: Ground, out: Orders): void {
-  for (let stop = H.route[h.leg]; stop && stop.act === 'lamp' && !h.sent && !s.lit(stop.room); stop = H.route[h.leg]) h.leg++;
+  // Az előszobából először a padlásra néz be, ha Dani ott van.
+  if (h.leg === 0 && !h.sent && !h.peeked && s.player.above) { enter(h, 'peek'); return; }
+  const done = (stop: (typeof H.route)[number]) => (stop.act === 'lamp' && !s.lit(stop.room)) || (stop.act === 'chair' && s.chairUp());
+  for (let stop = H.route[h.leg]; stop && !h.sent && done(stop); stop = H.route[h.leg]) h.leg++;
   const stop = H.route[h.leg];
   if (!h.sent) {
     out.path = ground.route(s, stop?.at ?? H.at.cellar);
@@ -228,12 +247,15 @@ function walk(h: Hunter, s: Senses, ground: Ground, out: Orders): void {
   if (!s.arrived) return;
   if (!stop) { h.state = 'gone'; return; }
   out.face = stop.face;
-  out.raise = stop.face !== undefined;
+  out.raise = stop.act !== 'chair';
+  out.bow = stop.act === 'chair' && h.waited > 0 && h.waited < stop.wait * H.bent;
   if (h.waited === 0) h.waited = -stop.wait * H.spread * random(h);
   h.waited += s.dt;
   if (!h.acted && h.waited >= Math.min(1, stop.wait / 2)) {
     h.acted = true;
     if (stop.act === 'lamp' && s.lit(stop.room)) out.acts.push({ type: 'lamp', room: stop.room });
+    if (stop.act === 'light' && !s.lit(stop.room)) out.acts.push({ type: 'lamp', room: stop.room });
+    if (stop.act === 'chair') out.acts.push({ type: 'chair' });
     if (stop.act === 'front') out.acts.push({ type: 'door', id: 'front', open: true });
   }
   if (h.waited < stop.wait) return;
@@ -242,12 +264,38 @@ function walk(h: Hunter, s: Senses, ground: Ground, out: Orders): void {
   h.sent = h.acted = false;
 }
 
+/** A létra aljánál megáll, felmászik, a nyílásból körbevilágít, és lejön. Akit fent meglát, azt nézi, aztán lent tereli. */
+function peek(h: Hunter, s: Senses, ground: Ground, out: Orders, aware: boolean): void {
+  const { at, before, up, look, stare, down } = H.peek, { player } = s;
+  out.face = { x: at.x, z: at.z - 1 };
+  if (!h.peeked) {
+    if (!player.above && !player.climbing) { enter(h, 'walk'); return; }
+    if (!h.sent) { out.path = ground.route(s, at); h.sent = true; return; }
+    // Aki épp a létrán jön lefelé, azt megvárja.
+    if (!s.arrived || player.climbing || (h.waited += s.dt) < before) return;
+    h.peeked = true;
+    h.waited = h.alarm = 0;
+  }
+  h.waited += s.dt;
+  if (aware && !h.alarm) h.alarm = h.waited;
+  const top = h.alarm ? h.alarm + stare : up + look;
+  out.climb = h.waited < up ? h.waited / up : Math.max(0, 1 - Math.max(0, h.waited - top) / down);
+  out.raise = true;
+  out.sweep = !h.alarm && out.climb === 1;
+  out.stare = h.alarm > 0 && out.climb === 1;
+  if (h.waited < top + down) return;
+  enter(h, h.alarm ? 'herd' : 'walk');
+  h.unseen = 0;
+}
+
 function skipRoom(h: Hunter, room: string): void { while (H.route[h.leg]?.room === room) h.leg++; }
 function skipStop(h: Hunter, act: 'front'): void { const at = H.route.findIndex((stop) => stop.act === act); if (h.leg <= at) h.leg = at + 1; }
 
 /** Lassan Dani felé megy, de úgy, hogy a bejárat felé vezető út szabad maradjon. */
 function herd(h: Hunter, s: Senses, ground: Ground, out: Orders, aware: boolean): void {
   const { player } = s;
+  // Aki előle menekült fel a padlásra, ahhoz benéz.
+  if (player.above && !h.peeked) { enter(h, 'peek'); return; }
   out.pace = H.herd;
   out.raise = out.stare = aware;
   out.face = h.spot;

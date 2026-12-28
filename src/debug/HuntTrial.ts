@@ -26,6 +26,7 @@ export class HuntTrial {
     if (hunt.busy || (this.wait -= dt) > 0) return;
     this.wait = T.between;
     if (this.visits++ > 0) world.restoreLamps(T.lamps);
+    world.props.chair.set(false);
     hunt.begin(T.seed ?? Math.floor(Math.random() * 1e9) + 1);
   }
 

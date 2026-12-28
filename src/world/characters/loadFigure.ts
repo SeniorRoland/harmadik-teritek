@@ -9,7 +9,7 @@ import { Character, type FigureId, type Ride } from './Character';
 import { createWalk, type Point, stepWalk } from './walk';
 
 /** Amit a jelenetek egy szereplőtől kérnek. */
-export type Figure = Pick<Character, 'object' | 'walk' | 'lookAt' | 'lampRaise' | 'dazzle' | 'eye' | 'strides' | 'snow' | 'speaking' | 'place' | 'go' | 'speak' | 'update' | 'dim' | 'sit' | 'stand' | 'glow'>
+export type Figure = Pick<Character, 'object' | 'walk' | 'lookAt' | 'lampRaise' | 'dazzle' | 'bow' | 'offset' | 'eye' | 'strides' | 'snow' | 'speaking' | 'place' | 'go' | 'speak' | 'update' | 'dim' | 'sit' | 'stand' | 'glow'>
   & { readonly lamp: Lamp | undefined };
 export type Lamp = Pick<CarbideLamp, 'steady' | 'object' | 'burning' | 'glare' | 'light'>;
 
@@ -25,6 +25,8 @@ export class StandIn implements Figure {
   lookAt: Figure['lookAt'];
   lampRaise = 0;
   dazzle = 0;
+  bow = 0;
+  readonly offset = new Vector3();
   strides = 0;
   readonly snow = 0;
   readonly speaking = false;
@@ -45,7 +47,7 @@ export class StandIn implements Figure {
     const { x, z } = this.walk;
     stepWalk(this.walk, dt, player, this.lookAt);
     this.strides += Math.hypot(this.walk.x - x, this.walk.z - z) / this.self.stride;
-    this.object.position.set(this.walk.x, floorHeight(this.walk.x, this.walk.z), this.walk.z);
+    this.object.position.set(this.walk.x, floorHeight(this.walk.x, this.walk.z), this.walk.z).add(this.offset);
     this.object.rotation.y = this.walk.yaw;
     this.eye.copy(this.object.position).setY(this.object.position.y + this.size[1] - 0.1);
   }

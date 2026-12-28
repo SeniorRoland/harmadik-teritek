@@ -4,7 +4,7 @@ import { REQUIRED2 } from '../chapter2/clues';
 import type { Story2State } from '../chapter2/types';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
 import { hintOf3 } from './clues';
-import type { Beat3Id, EveryClueId, Story3Command, Story3Event, Story3Result, Story3State } from './types';
+import { type Beat3Id, type EveryClueId, isHunted, type Story3Command, type Story3Event, type Story3Result, type Story3State } from './types';
 
 const keep = (state: Story3State): Story3Result => ({ state, commands: [] });
 
@@ -19,12 +19,20 @@ export function initialChapter3(from?: Story2State): Story3State {
 /** Kezdéskor és betöltés után egyszer kell végrehajtani. */
 export function resumeChapter3(saved: Story3State): Story3Result {
   const state: Story3State = { ...withoutPresence(saved), asked: [...saved.asked] };
+  // Aki a látogatás közben lépett ki, annál a kulcs hangjától kezdődik újra.
+  if (isHunted(state)) { state.beat = 'intruder'; state.beatSeconds = 0; state.flags['thrownOut'] = state.flags['lockedSaid'] = false; }
   const commands: Story3Command[] = [{ type: 'setRadio', on: false }];
   if (state.beat === 'papers' && state.beatSeconds === 0) commands.push({ type: 'save' });
   return { state, commands };
 }
 
 export function reduceChapter3(state: Story3State, event: Story3Event): Story3Result {
+  const result = reduce(state, event);
+  // A körbejárás közben nincs mentés: a legutóbbi az `intruder` eleje marad.
+  return result.state.beat === 'hunt' ? { ...result, commands: result.commands.filter((c) => c.type !== 'save') } : result;
+}
+
+function reduce(state: Story3State, event: Story3Event): Story3Result {
   switch (event.type) {
     case 'clue:found': return foundClue(state, event.id);
     case 'zone:enter': return keep(zoneChanged(state, event.zone, true));
@@ -37,6 +45,17 @@ export function reduceChapter3(state: Story3State, event: Story3Event): Story3Re
     case 'box:seen': return state.beat === 'attic' ? once(state, 'boxSeen', 'box.locked') : keep(state);
     case 'box:opened': return state.beat === 'attic' ? go(state, 'diary', { type: 'say', textId: 'box.open' }) : keep(state);
     case 'diary:remark': return state.beat === 'diary' ? once(state, event.id, `diary.${event.id}`) : keep(state);
+    case 'place': return keep(withFlag(withFlag(state, 'upstairs', event.up), 'nearCellar', event.nearCellar));
+    case 'intruder:hall': return state.beat === 'intruder' ? go(state, 'hunt') : keep(state);
+    case 'intruder:evicted': return isHunted(state) ? once(state, 'thrownOut', 'hunt.thrownOut') : keep(state);
+    case 'intruder:gone': return isHunted(state) ? go(withFlag(state, 'visited', true), 'open', { type: 'say', textId: 'hunt.gone' }) : keep(state);
+    case 'front:unlocked': return isHunted(state) ? once(state, 'lockedSaid', 'intruder.locked') : keep(state);
+    case 'cellar:seen': {
+      if (state.beat !== 'open' || state.flags['cellarSeen']) return keep(state);
+      const { state: next, commands } = once(state, 'cellarSeen', 'open.door');
+      return { state: next, commands: [...commands, { type: 'say', textId: 'open.warning' }] };
+    }
+    case 'cellar:reached': return state.beat === 'open' ? go(state, 'end') : keep(state);
     case 'sequence:done': return keep(state);
     case 'tick': return tick(state, event.dt, event.talking);
   }
@@ -49,13 +68,22 @@ function once(state: Story3State, flag: string, textId?: string): Story3Result {
 }
 
 function foundClue(state: Story3State, id: EveryClueId): Story3Result {
-  if (state.beat === 'intruder' || state.clues.includes(id)) return keep(state);
+  if (isHunted(state) || state.beat === 'end' || state.clues.includes(id)) return keep(state);
   return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, commands: [{ type: 'say', textId: `clue.${id}.say` }, { type: 'save' }] };
 }
 
 function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
   const state = passed(prev, dt, talking), commands: Story3Command[] = [];
-  if (state.beat === 'intruder') return { state, commands };
+  if (state.beat === 'intruder') {
+    const reached = (at: number) => prev.beatSeconds < at && state.beatSeconds >= at;
+    if (reached(C.visit.key)) commands.push({ type: 'say', textId: 'intruder.key' });
+    if (reached(C.visit.below)) {
+      if (state.flags['upstairs']) commands.push({ type: 'say', textId: 'intruder.below' });
+      else if (!state.flags['lockedSaid']) { state.flags = { ...state.flags, lockedSaid: true }; commands.push({ type: 'say', textId: 'intruder.locked' }); }
+    }
+    return { state, commands };
+  }
+  if (state.beat === 'hunt' || state.beat === 'end') return { state, commands };
   if (state.beat === 'papers' && prev.beatSeconds < C.startLine && state.beatSeconds >= C.startLine) commands.push({ type: 'say', textId: 'papers.start' }, { type: 'say', textId: 'papers.think' });
   if (state.flags['uiBlocking']) return { state, commands };
 
@@ -64,7 +92,7 @@ function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
   if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
   if (state.beat === 'diary' && state.clues.includes('confession')) {
     state.armedSeconds += dt;
-    if (state.armedSeconds >= C.intruderAfter && state.cooldown === 0) return go(state, 'intruder', ...commands);
+    if (state.armedSeconds >= C.intruderAfter && state.cooldown === 0 && !state.flags['nearCellar']) return go(state, 'intruder', ...commands);
   }
   return { state, commands };
 }

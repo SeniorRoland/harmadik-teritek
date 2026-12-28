@@ -14,6 +14,7 @@ export class Eviction {
   get frozen(): boolean { return this.active && this.time < E.out + E.dark; }
 
   start(): void { this.time = 0; }
+  cancel(): void { this.time = -1; this.white = this.black = 0; }
 
   /** `steady`: villódzás nélkül, fehér kép helyett sima elsötétülés. */
   update(dt: number, steady: boolean, event: (id: EvictionEvent) => void): void {

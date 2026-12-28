@@ -61,6 +61,8 @@ export class SoundDirector {
     this.updateLoft(room === LOFT);
     this.updateSteps(room);
     for (const d of this.doors) {
+      // A pinceajtónak saját hangja van.
+      if (d.door.id === 'cellar') continue;
       const open = d.door.isOpen, shut = d.door.angle === 0;
       if (open && !d.open) this.playDoor('door_open', d.door);
       if (shut && !d.shut) this.playDoor('door_close', d.door);
@@ -149,7 +151,8 @@ export class SoundDirector {
     this.wind = level;
     if (this.outside === undefined) return;
     this.out.setLoop('wind_out', this.outside ? level : 0, seconds);
-    this.out.setLoop('wind_in', this.outside ? 0 : level, seconds);
+    this.out.setLoop('wind_in', this.outside ? 0 : level * (this.upstairs ? ATTIC.windIn : 1), seconds);
+    if (this.upstairs) this.out.setLoop('attic_wind', level, seconds);
   }
 
   private updateWind(outside: boolean): void {

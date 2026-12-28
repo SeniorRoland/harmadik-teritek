@@ -1,9 +1,9 @@
-import { DOOR, DOORS, HOUSE, HUNTER } from '../../config';
+import { DOOR, DOORS, HOUSE, HUNTER, LADDER } from '../../config';
 import type { Ground } from '../../story/chapter3/hunter';
 import { decorSolids } from '../decor/layout';
 import { furnitureBoxes } from '../Furniture';
 import { type Box, houseLayout } from '../layout';
-import { propBoxes, showerBox } from '../propLayout';
+import { propBoxes, rightedChairBox, showerBox } from '../propLayout';
 import type { Point } from './walk';
 
 const G = HUNTER.grid;
@@ -34,7 +34,7 @@ export class Floor implements Ground {
 
   constructor() {
     const h = houseLayout();
-    const boxes: Box[] = [...h.walls, h.partition, showerBox(), ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...DOORS.filter((d) => d.state !== 'locked').map(openLeaf)]
+    const boxes: Box[] = [...h.walls, h.partition, showerBox(), rightedChairBox(), { ...LADDER.solid, y0: 0, y1: LADDER.solid.height }, ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...DOORS.filter((d) => d.state !== 'locked').map(openLeaf)]
       .filter((b) => b.y0 < 1.7 && b.y1 > 0.1);
     for (let i = 0; i < this.gap.length; i++) {
       const { x, z } = this.point(i);

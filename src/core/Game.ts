@@ -25,6 +25,7 @@ import { WindowReflection } from '../render/WindowReflection';
 import { knockJolt } from '../sequences/KnockJolt';
 import { createReflectionPose, reflectionPose, type ReflectionPose } from '../sequences/ReflectionSequence';
 import { AtticStage } from '../sequences/AtticStage';
+import { Visit } from '../sequences/Visit';
 import { Chapter2Stage } from '../sequences/Chapter2Stage';
 import { HuntStage } from '../sequences/HuntStage';
 import { PrologueStage } from '../sequences/PrologueStage';
@@ -37,7 +38,7 @@ import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { BEAT2_IDS, MEASURED, type Beat2Id, isChapter2, type Story2State } from '../story/chapter2/types';
 import { clueLog3 } from '../story/chapter3/clues';
 import { initialChapter3 } from '../story/chapter3/machine';
-import { BEAT3_IDS, type Beat3Id, isChapter3, type Story3State } from '../story/chapter3/types';
+import { BEAT3_IDS, type Beat3Id, isChapter3, isHunted, type Story3State } from '../story/chapter3/types';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { initialStory } from '../story/StoryMachine';
 import type { BeatId, StoryState } from '../story/types';
@@ -70,7 +71,7 @@ const LOAD_MARCI_AT: SequenceEffect = 'cutToBlack';
 const isSecond = (beat: string): beat is Beat2Id => beat !== 'end' && (BEAT2_IDS as readonly string[]).includes(beat);
 const isThird = (beat: string): beat is Beat3Id => (BEAT3_IDS as readonly string[]).includes(beat);
 /** Egy fejezet vége után a következő jön; a legutolsó kész fejezet végét nincs mit folytatni. */
-const unfinished = (save: Save | null): Save | null => (save?.chapter === 3 && save.story.beat === 'intruder' ? null : save);
+const unfinished = (save: Save | null): Save | null => (save?.chapter === 3 && save.story.beat === 'end' ? null : save);
 /** Ameddig a mentés szerint eljutott: a befejezett fejezet a következőt is megnyitja. */
 const reachedBy = (save: Save | null): number => (save ? Math.min(3, save.chapter + (save.story.beat === 'end' ? 1 : 0)) : 1);
 
@@ -149,12 +150,19 @@ export class Game {
   readonly hunt = new HuntStage({
     world: this.world, audio: this.audio, player: this.player, eye: this.camera.position, view: this,
     steady: () => this.settings.reduceFlicker, switchLamp: (room) => this.switchLamp(room), say: (id) => this.subtitles.say(id),
+    climbing: () => this.loft.climbs, leavesOpen: () => this.loft.active, unlocked: () => this.visit.evicted(), gone: () => this.visit.gone(),
+  });
+  /** A látogatás menete a történetben (3. fejezet). */
+  readonly visit = new Visit({
+    world: this.world, player: this.player, eye: this.camera.position, hunt: this.hunt, story: () => this.story.state,
+    send: (event) => this.story.send(event), say: (id) => this.subtitles.say(id), talking: () => this.subtitles.busy, wind: (level, seconds) => this.director.setWind(level, seconds),
+    lampOff: (room) => { if (this.world.isLit(room)) this.world.toggleLamp(room); },
   });
   /** A létra, a padlás, a doboz és a napló (3. fejezet). */
   readonly loft = new AtticStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone, view: this,
     story: () => this.story.state, send: (event) => this.story.send(event), busy: (on) => this.setBlocking(on), talking: () => this.subtitles.busy, steady: () => this.settings.reduceFlicker,
-    inspectGirl: () => this.openInspector('girlPhoto'),
+    ladderTaken: () => this.hunt.intruder?.onLadder ?? false, inspectGirl: () => this.openInspector('girlPhoto'),
     moved: (up) => { this.world.showAttic(up); this.lighting.setAttic(up); this.village.object.visible = !up && !this.plain; },
   });
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
@@ -400,6 +408,7 @@ export class Game {
     this.audio.update(dt, this.player.position.x, this.player.position.z);
     this.dust.update(dt);
     if (this.trial) this.trial.update(dt); else this.story.update(dt, this.subtitles.busy);
+    this.visit.update(dt);
     this.hunt.update(dt);
     this.loft.update(dt);
     this.stage.update(dt);
@@ -433,13 +442,15 @@ export class Game {
     if (this.measure.active) { this.measure.cancel(); this.endMeasure(); }
     const { state } = this.story;
     if (isThird(beat)) {
-      const from = isChapter3(state) ? state : initialChapter3(isChapter2(state) ? state : undefined), up = beat !== 'papers', read = beat === 'intruder' ? ['diary', 'confession'] as const : [];
+      const from = isChapter3(state) ? state : initialChapter3(isChapter2(state) ? state : undefined), up = beat !== 'papers', read = ['papers', 'attic', 'diary'].includes(beat) ? [] : ['diary', 'confession'] as const;
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
       if (!isChapter3(state) || up !== this.world.inAttic) this.placeAt(up ? { x: ATTIC.x + LADDER.top.x, z: LADDER.top.z, yawDeg: LADDER.top.yawDeg } : CHAPTER3.start);
-      this.startChapter3({ ...from, beat, beatSeconds: 0, armedSeconds: 0, flags: { ...from.flags, ladder: up || from.flags['ladder'] === true, phone: up }, clues: [...new Set([...from.clues, ...read])] });
+      // Az álarcos után csak a kamrában ég a lámpa.
+      if (beat === 'open') this.world.restoreLamps(['pantry']);
+      this.startChapter3({ ...from, beat, beatSeconds: 0, armedSeconds: 0, flags: { ...from.flags, ladder: up || from.flags['ladder'] === true, phone: up, visited: beat === 'open' || beat === 'end' }, clues: [...new Set([...from.clues, ...read])] });
       return;
     }
-    if (isChapter3(state)) this.loft.leave();
+    if (isChapter3(state)) { this.hunt.reset(); this.loft.leave(); }
     if (isSecond(beat)) {
       const from = isChapter2(state) ? state : initialChapter2(), later = !['call', 'alone', 'doorbell', 'marci'].includes(beat), over = beat === 'aloneAgain' || beat === 'lamp';
       this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: later, coat: later || from.flags['coat'] === true, gaborIn: over },
@@ -504,7 +515,9 @@ export class Game {
     this.zones.reset();
     this.audio.setGroup('ambient', 1, CHAPTER2.open.fade);
     this.stage.retire();
+    this.hunt.reset();
     this.loft.begin(story);
+    this.visit.begin();
     this.story.start(story);
     this.syncTakeables();
     this.openFrom(this.hunt.load(), false, async () => {
@@ -538,9 +551,10 @@ export class Game {
       if (fresh.length) {
         this.scene.add(...fresh);
         if (this.hunt.ready) this.setQuality(this.quality);
-        if (!warm) await this.pipeline.warm();
       }
-      await warm?.();
+      this.hunt.intruder?.prepare(true);
+      if (warm) await warm(); else if (fresh.length) await this.pipeline.warm();
+      this.hunt.intruder?.prepare(false);
       opening.ready = true;
     });
   }
@@ -578,7 +592,7 @@ export class Game {
 
   /** A koppanás után a tűz az ablakban is látszik. */
   private get reflecting(): boolean { return isChapter3(this.story.state) ? !this.world.inAttic : isChapter2(this.story.state) ? !this.stage.garden.active : ['aftermath', 'reflection', 'end'].includes(this.story.state.beat); }
-  private get ended(): boolean { return this.story.state.beat === 'end'; }
+  private get ended(): boolean { return this.story.state.beat === 'end' && !isChapter3(this.story.state); }
   /** A záró jelenet és a vége alatt a játékos nem irányít. */
   private get scripted(): boolean { return this.ended || this.story.sequence === 'reflection' || this.stage.garden.black || this.loft.ending !== undefined; }
   /** A záró jelenet pillanata, különben `undefined`. */
@@ -705,7 +719,8 @@ export class Game {
   }
 
   private save(story: AnyStory): void {
-    if (this.trial) return;
+    // Aki a körbejárás közben lép ki, a kulcs hangjától folytatja: az akkori mentés marad.
+    if (this.trial || (isChapter3(story) && story.beat === 'hunt')) return;
     const { x, y, z } = this.player.position;
     const world = {
       player: { x, y, z, yaw: this.yaw, pitch: this.pitch },
@@ -762,6 +777,7 @@ export class Game {
       this.switchLamp(lamp);
     } else if (door) {
       if (this.stage.refuses(door)) return;
+      if (door.id === 'front' && this.visit.unlock(door)) this.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } });
       if (!door.toggle()) {
         this.director.locked(door);
         if (second && door.id === 'back' && !this.subtitles.busy) this.subtitles.say('backDoor.no');
@@ -883,7 +899,7 @@ export class Game {
   }
 
   private extrasNow(): Extras | undefined {
-    if (this.loft.active) { this.extras.things = this.loft.targets(); this.extras.person = this.extras.prints = undefined; return this.extras; }
+    if (this.loft.active) { this.extras.things = this.loft.targets(); if (isHunted(this.story.state)) for (const t of this.hunt.things) this.loft.things.add(t); this.extras.person = this.extras.prints = undefined; return this.extras; }
     if (this.hunt.ready) { this.extras.things = this.hunt.things; this.extras.person = this.extras.prints = undefined; return this.extras; }
     if (!isChapter2(this.story.state)) return undefined;
     this.extras.things = this.stage.targets();

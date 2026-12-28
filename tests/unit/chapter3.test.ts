@@ -87,6 +87,51 @@ describe('3. fejezet: a látogató', () => {
   });
 });
 
+describe('3. fejezet: az éjszaka', () => {
+  const armed = () => opened().find('diary', 'confession'), visit = () => armed().wait(C.intruderAfter + 1);
+  it('amíg Dani a kamrában vagy a konyhában van, nem jön; amint elmegy onnan, igen', () => {
+    const r = armed().send({ type: 'place', up: false, nearCellar: true }).wait(60);
+    expect(r.state.beat).toBe('diary');
+    expect(r.send({ type: 'place', up: false, nearCellar: false }).wait(1).state.beat).toBe('intruder');
+  });
+  it('a padláson a kulcs után a lentről hallott léptekről beszél, lent arról, hogy ő zárta be az ajtót', () => {
+    const talk = (up: boolean) => { const r = armed().send({ type: 'place', up, nearCellar: false }).wait(C.intruderAfter + 1); r.log.length = 0; return r.wait(20).said(); };
+    expect(talk(true)).toEqual(['intruder.key', 'intruder.below']);
+    expect(talk(false)).toEqual(['intruder.key', 'intruder.locked']);
+  });
+  it('az előszobába érve kezdődik a körbejárás, és addig nincs mentés, amíg le nem ment', () => {
+    const r = visit(), saves = r.saves();
+    r.send({ type: 'intruder:hall' }, { type: 'front:unlocked' }, { type: 'intruder:evicted' }, { type: 'intruder:evicted' }).find('helmet').wait(200);
+    expect(r.state.beat).toBe('hunt');
+    expect(r.state.clues).not.toContain('helmet');
+    expect(r.saves()).toBe(saves);
+    expect(r.said().filter((t) => t === 'hunt.thrownOut')).toHaveLength(1);
+    r.send({ type: 'intruder:gone' });
+    expect(r.state.beat).toBe('open');
+    expect(r.saves()).toBe(saves + 1);
+    expect(r.said().at(-1)).toBe('hunt.gone');
+  });
+  it('aki közben lép ki, a kulcs hangjától folytatja', () => {
+    const r = visit().wait(30).send({ type: 'intruder:hall' }, { type: 'intruder:evicted' });
+    const again = runner(r.state);
+    expect(again.state).toMatchObject({ beat: 'intruder', beatSeconds: 0 });
+    again.wait(10).send({ type: 'intruder:hall' }, { type: 'intruder:evicted' });
+    expect(again.said()).toEqual(['intruder.key', 'hunt.thrownOut']);
+  });
+  it('a látogatás előtt az alak eseményei nem visznek tovább', () => {
+    expect(opened().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }, { type: 'cellar:reached' }).state.beat).toBe('diary');
+  });
+  it('utána a szék megtalálható, a súgó a pincébe küld, és a nyitott ajtónál ér véget', () => {
+    const r = visit().send({ type: 'intruder:hall' }, { type: 'intruder:gone' }).find('chairUp');
+    expect(r.state.clues).toContain('chairUp');
+    expect(clueLog3({ ...r.state, idleSeconds: C.hintNotebook })).toMatchObject({ hint: 'hint.cellar' });
+    expect(clueLog3(r.state).questions).toContain('question.whoMask');
+    r.send({ type: 'cellar:seen' }, { type: 'cellar:seen' });
+    expect(r.said().slice(-2)).toEqual(['open.door', 'open.warning']);
+    expect(r.send({ type: 'cellar:reached' }).state.beat).toBe('end');
+  });
+});
+
 describe('számzár', () => {
   const orders = [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [3, 0, 5, 1, 4, 2]];
   it.each(orders.map((o) => [o]))('bármilyen sorrendben csak a helyes számokra nyílik: %j', (order) => {

@@ -1,6 +1,6 @@
-import { Vector3 } from 'three';
+import { Light, Mesh, PointLight, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { DOOR, EVICTION as E, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLAYER } from '../../src/config';
+import { DOOR, ATTIC, EVICTION as E, FALLEN_CHAIR, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLAYER } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
 import { Eviction } from '../../src/sequences/Eviction';
 import { Intruder } from '../../src/sequences/Intruder';
@@ -18,7 +18,7 @@ function night(x: number, z: number, hidden = false) {
   player.held = hidden;
   const who = new StandIn([0.6, 1.8, 0.4], FIGURES.masked);
   const intruder = new Intruder({
-    world, player, eye, audio: { play: (id) => { played.push(id); }, hush: () => {} }, phone: () => false, hidden: () => isHidden, steady: () => true,
+    world, player, eye, audio: { play: (id) => { played.push(id); }, hush: () => {} }, phone: () => false, hidden: () => isHidden, steady: () => true, climbing: () => false, raiseChair: () => world.props.chair.raise(),
     switchLamp: (room) => world.toggleLamp(room), breathHeard: () => {}, caught: () => { caught++; player.teleport(E.at.x, E.at.z); },
   }, who);
   intruder.enter(1);
@@ -37,11 +37,13 @@ describe('az alak a házban', () => {
     let front = 0;
     const time = n.run(H.limit, () => { front = Math.max(front, angle(n, 'front')); return n.intruder.hunter.state === 'gone'; });
     expect(time).toBeLessThan(H.limit);
-    expect(n.world.litLamps()).toEqual([]);
+    expect(n.world.litLamps()).toEqual(['pantry']);
     expect(front).toBeCloseTo((DOOR.openAngleDeg * Math.PI) / 180);
     n.run(2);
     for (const id of ['hall-living', 'hall-bedroom', 'hall-kitchen', 'bath', 'kitchen-pantry']) expect(angle(n, id), id).toBe(0);
     expect(n.caught()).toBe(0);
+    // Az üres szék felállítva, a harmadik teríték mellett.
+    expect(n.world.props.chair.object.position.x).toBeCloseTo(FALLEN_CHAIR.slide[3].x);
     expect(n.played.filter((id) => id === 'mask_in').length).toBeGreaterThan(15);
   });
   it('aki a nappali sarkában áll, azt kiteszi, és utána lemegy', () => {
@@ -68,6 +70,37 @@ describe('az alak a házban', () => {
       expect(n.intruder.hunter.state, `${x}, ${z}`).toBe('gone');
     }
   }, 40_000);
+  it('a padláson a kéménynél guggoló Danit nem látja meg, aki a nyílásnál áll, azt igen; a teste a nyílásban emelkedik fel', () => {
+    for (const [x, z, crouch, found] of [[0.6, 5.6, true, false], [3, 4.6, false, true]] as const) {
+      const n = night(ATTIC.x + x, z);
+      n.go(0, { crouch });
+      let top = -9, at = 0, seen = false;
+      n.run(H.limit, () => { if (n.who.eye.y > top && n.intruder.shown) { top = n.who.eye.y; at = n.who.object.position.x; } seen ||= n.intruder.hunter.alarm > 0; return n.intruder.hunter.state === 'gone'; });
+      expect(n.intruder.hunter.state).toBe('gone');
+      expect(seen, `${x}`).toBe(found);
+      expect(n.caught()).toBe(0);
+      expect(at).toBeCloseTo(ATTIC.x + 6, 0);
+      expect(top).toBeGreaterThan(0.55);
+      expect(top).toBeLessThan(1);
+    }
+  }, 30_000);
+  it('a lámpája akkor is a jelenetben marad, amikor nincs itt: különben minden árnyaló újrafordulna', () => {
+    const n = night(6, 8), lights = () => { let count = 0; n.who.object.traverseVisible((o) => { if (o instanceof Light && o.layers.isEnabled(0)) count++; }); return count; };
+    n.who.object.add(new PointLight());
+    const before = lights();
+    expect(before).toBeGreaterThan(0);
+    n.intruder.leave();
+    expect(n.intruder.shown).toBe(false);
+    expect(lights()).toBe(before);
+    expect(n.who.object.children.some((o) => o instanceof Mesh && o.layers.isEnabled(0))).toBe(false);
+  });
+  it('a Dani által bezárt bejáratot is kinyitja', () => {
+    const n = night(HIDING.inside.x, HIDING.inside.z, true), front = n.world.doors.find((d) => d.id === 'front')!;
+    front.bolted = true;
+    n.run(H.limit, () => front.isOpen);
+    expect(front.isOpen).toBe(true);
+    expect(n.played).toContain('lock_turn');
+  });
   it('a zuhanyzóban elbújtat nem látja meg, a szekrény nélkül is megúszható', () => {
     const n = night(11.45, 3.38);
     n.go(0, { crouch: true });

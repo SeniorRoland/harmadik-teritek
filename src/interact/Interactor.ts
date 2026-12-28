@@ -50,11 +50,13 @@ export class Interactor {
     }
     let door: Door | undefined, clue: ClueId | undefined, lamp: string | undefined;
     for (const d of this.world.doors) {
+      // A nyitott pinceajtó nem csukható be.
+      if (d.id === 'cellar' && d.isOpen) continue;
       const distance = d.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; door = d; }
     }
     for (const item of this.items) {
-      if (found.includes(item.clue)) continue;
+      if (found.includes(item.clue) || (item.clue === 'chair' && this.world.props.chair.up)) continue;
       const distance = item.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; clue = item.clue; }
     }

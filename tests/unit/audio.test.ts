@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIO, DOORS, KNOCK_TIMELINE, PLACEMENTS, RUMBLE } from '../../src/config';
-import { cutoffBetween, silentOutside } from '../../src/audio/Occlusion';
+import { ATTIC, AUDIO, DOORS, KNOCK_TIMELINE, PLACEMENTS, RUMBLE } from '../../src/config';
+import { cutoffBetween, fromBelow, silentOutside } from '../../src/audio/Occlusion';
 import { type PlayOptions, SoundDirector, type SoundOutput } from '../../src/audio/SoundDirector';
 import { SOUNDS, type SoundGroup, type SoundId } from '../../src/audio/soundbank';
 import { StoryRunner } from '../../src/core/StoryRunner';
@@ -43,6 +43,13 @@ describe('hangtompítás', () => {
     // A belső ajtók két helyiség határán állnak: kint azok sem szólnak, bent viszont minden.
     for (const d of DOORS.filter((d) => d.id.startsWith('hall-'))) expect(silentOutside(6, 12, d.x, d.z)).toBe(true);
     expect(silentOutside(6, 7, radio.x, radio.z)).toBe(false);
+  });
+  it('a padlásról a ház hangjai a deszkák alól szólnak, a padláséi a helyükről', () => {
+    const out = { x: 0, y: 0, z: 0 };
+    expect(fromBelow(ATTIC.x + 5, 4.5, { x: 6, y: 1, z: 3 }, out)).toBe(true);
+    expect(out).toEqual({ x: ATTIC.x + 6, y: 1 - ATTIC.rise, z: 3 });
+    expect(fromBelow(ATTIC.x + 5, 4.5, { x: ATTIC.x + 2, y: 1, z: 3 }, out)).toBe(false);
+    expect(fromBelow(6, 6, { x: 4, y: 1, z: 1 }, out)).toBe(false);
   });
   it('nyitott ajtón át 4000 Hz, az ajtónyílással szemben tiszta', () => {
     const w = new World();

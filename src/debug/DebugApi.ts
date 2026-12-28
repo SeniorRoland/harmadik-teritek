@@ -30,7 +30,7 @@ export interface DebugApi {
   /** Marci bácsi, ha jelen van. */
   figure(): { x: number; y: number; z: number; yaw: number; speed: number; eyeY: number; phase: string; speaking: boolean } | undefined;
   /** Az álarcos alak (3. fejezet). */
-  hunt(): { state: string; present: boolean; x: number; z: number; yaw: number; time: number; path: number; breathing: boolean; raise: boolean; hiding: boolean; phone: boolean; evicting: boolean; busy: boolean };
+  hunt(): { state: string; present: boolean; x: number; z: number; yaw: number; time: number; path: number; breathing: boolean; raise: boolean; hiding: boolean; phone: boolean; evicting: boolean; busy: boolean; /** Mennyire van fent a létrán; meglátta-e fent Danit. */ climb: number; alarmed: boolean; /** Áll-e már a feldőlt szék. */ chair: boolean };
   /** Az alak azonnal a megadott helyen áll. */
   putIntruder(x: number, z: number, yaw: number): void;
   /** Gábor és a hókotró. */
@@ -134,7 +134,7 @@ export function installDebug(game: Game): void {
       const { hunt } = game, i = hunt.intruder, w = i?.who.walk;
       return {
         state: i?.hunter.state ?? '', present: i?.present ?? false, x: w?.x ?? 0, z: w?.z ?? 0, yaw: w?.yaw ?? 0, time: i?.hunter.time ?? 0, path: w?.path.length ?? 0,
-        breathing: i?.orders?.breathing ?? false, raise: i?.orders?.raise ?? false, hiding: hunt.hiding, phone: hunt.phone.on, evicting: hunt.eviction.active, busy: hunt.busy,
+        breathing: i?.orders?.breathing ?? false, raise: i?.orders?.raise ?? false, hiding: hunt.hiding, phone: hunt.phone.on, evicting: hunt.eviction.active, busy: hunt.busy, climb: i?.orders?.climb ?? 0, alarmed: (i?.hunter.alarm ?? 0) > 0, chair: game.world.props.chair.up,
       };
     },
     putIntruder: (x, z, yaw) => { const i = game.hunt.intruder; i?.who.place(x, z, yaw); if (i) i.hunter.sent = false; },

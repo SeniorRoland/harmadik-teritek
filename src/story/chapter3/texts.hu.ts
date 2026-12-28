@@ -38,9 +38,22 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'diary.silence': '„Csend.” Minden karácsonykor leírta ugyanezt az egy szót, majdnem negyven éven át.',
   'diary.dani': '„Dani idén egyszer sem jött el hozzám.” Aztán még két évig nem jöttem, és ő ezt is csendben tudomásul vette.',
 
+  // Az éjszakai látogató.
+  'intruder.key': 'Ez a kulcs hangja volt. Valaki most nyitotta ki a pinceajtót.',
+  'intruder.below': 'Valaki járkál alattam a házban. Nem szabad meghallania.',
+  'intruder.locked': 'A bejáratot én magam zártam be. Aki itt van, az nem kintről jött.',
+  'hunt.thrownOut': 'Kitett a hóba, mint egy betolakodót. Bánthatott volna, mégsem tette.\nÉs mielőtt elment, még a zárat is visszanyitotta nekem. Mit akar tőlem?',
+  'hunt.gone': 'Elhallgattak a léptei. Visszament oda, ahonnan jött, le a pincébe.',
+  'clue.chairUp.say': 'A széket felállította, és szépen visszatolta az asztalhoz.\nVégigkerget a házon, aztán rendet rak a harmadik terítéknél? Mit jelent neki ez a hely?',
+  'clue.chairUp.note': 'Az álarcos felállította a feldőlt széket, és visszatolta a harmadik terítékhez. Nem értem, miért fontos neki ez a hely.',
+  'open.door': 'Nyitva hagyta maga mögött a pinceajtót. Vagy nagyon sietett, vagy azt akarja, hogy utánamenjek.',
+  'open.warning': '„Bármit hallasz az éjjel, ne menj le.” Marci bácsi pontosan ettől akart távol tartani.',
+
   'hint.attic': 'A padlásfeljáró az előszobában van. Csak le kell húznom a létrát.',
   'hint.box': 'Egy dátumot kell találnom. Papa a régi képek hátuljára mindig ráírta, mikor készültek.',
   'hint.diary': 'Papa naplóját még nem olvastam végig. Az utolsó lapokon is írt valamit.',
+  'hint.cellar': 'A pinceajtó nyitva maradt a kamrában. Ha meg akarom találni Papát, le kell mennem.',
+  'question.whoMask': 'Ki az az álarcos, és hogyan kerül a pincénkbe?',
   'question.whoKnocks': 'Ki kopog a hegyből, negyven év csend után?',
   'question.annuska': 'Honnan jött haza anyu 1988 tavaszán?',
   'action.ladder': 'Lehúzza a létrát',
@@ -50,6 +63,7 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'menu.chapter3': '3. fejezet',
 
   'caption.key': '[Kulcs fordul a zárban]',
+  'caption.steps': '[Léptek a földszinten]',
   'caption.mask': '[Szelepes légzés]',
   'action.hide': 'Elbújik',
   'action.leave': 'Kijön',

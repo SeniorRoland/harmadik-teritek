@@ -5,13 +5,14 @@ import type { ClueId } from '../story/types';
 import { boxesGeometry } from './boxes';
 import { fitModel, placeModel } from './fitModel';
 import { createBlindMirror } from './BlindMirror';
+import { FallenChair } from './FallenChair';
 import type { Box } from './layout';
 import { createPast1994 } from './Past1994';
 import { RoomMaterials } from './RoomMaterials';
 import { roomAt } from './rooms';
 import { cellarHookBox, familyPhotoBox, isCoat, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
 
-interface Slot { parent: Group; boxes: PropBox[]; placeholder: Mesh }
+interface Slot { parent: Group; boxes: PropBox[]; placeholder: Mesh; room?: string }
 /** Átlátszó vagy túl apró tárgyak: az árnyékuk csak zavarna. */
 const SHADOWLESS: readonly ModelId[] = ['glassCup', 'cutlery'];
 
@@ -28,6 +29,8 @@ export class Props {
   readonly tea = new Group();
   /** Dani kabátja a fogason. */
   readonly coat = new Group();
+  /** Papa széke: feldőlve fekszik, amíg az álarcos fel nem állítja. */
+  readonly chair = new FallenChair();
   /** A keretes kép előlapja. A textúráját a `FamilyPhoto` adja. */
   readonly pictureFace = new MeshStandardMaterial({ color: 0x8d8070, roughness: 0.6 });
   /** Kézbe vehető tárgyak: vizsgálat közben eltűnnek a helyükről. */
@@ -48,7 +51,9 @@ export class Props {
     this.reserve(props.filter(isSmall), this.small);
     this.reserve(props.filter(isTea), this.tea);
     this.reserve(props.filter(isCoat), this.coat);
-    this.reserve(props.filter(isTodayOnly), this.present);
+    this.reserve(props.filter((p) => isTodayOnly(p) && !p.lying), this.present);
+    this.present.add(this.chair.object);
+    this.reserve([this.chair.box], this.chair.object, 'living');
     this.reserve(past1994Boxes().pieces, this.past1994);
 
     const add = (boxes: readonly Box[], color: number, roughness: number, parent: Group) => {
@@ -92,12 +97,12 @@ export class Props {
     const shadow = !SHADOWLESS.includes(id);
     model.traverse((o) => { o.castShadow = shadow; o.receiveShadow = true; });
     const fitted = fitModel(model, size, front);
-    for (const { parent, boxes, placeholder } of this.slots.get(id) ?? []) {
+    for (const { parent, boxes, placeholder, room: own } of this.slots.get(id) ?? []) {
       parent.remove(placeholder);
       placeholder.geometry.dispose();
       (placeholder.material as MeshStandardMaterial).dispose();
       for (const slot of boxes) {
-        const copy = placeModel(fitted.clone(), slot), room = roomOf(slot.box);
+        const copy = placeModel(fitted.clone(), slot), room = own ?? roomOf(slot.box);
         copy.traverse((o) => { if (o instanceof Mesh) o.material = this.materials.copy(room, o.material as Material); });
         parent.add(copy);
       }
@@ -107,15 +112,15 @@ export class Props {
 
   setEnvironment(room: string, map: Texture): void { this.materials.setEnvironment(room, map); }
 
-  private reserve(props: readonly PropBox[], parent: Group): void {
+  private reserve(props: readonly PropBox[], parent: Group, room?: string): void {
     for (const id of new Set(props.map((p) => p.model))) {
       const boxes = props.filter((p) => p.model === id);
       const placeholder = new Mesh(boxesGeometry(boxes.map((p) => p.box)), new MeshStandardMaterial({ color: 0x858585, roughness: 0.85 }));
       placeholder.name = `prop:${id}`;
       placeholder.castShadow = placeholder.receiveShadow = true;
-      this.materials.track(roomOf(boxes[0]!.box), placeholder.material);
+      this.materials.track(room ?? roomOf(boxes[0]!.box), placeholder.material);
       parent.add(placeholder);
-      this.slots.set(id, [...this.slots.get(id) ?? [], { parent, boxes, placeholder }]);
+      this.slots.set(id, [...this.slots.get(id) ?? [], { parent, boxes, placeholder, ...(room ? { room } : {}) }]);
     }
   }
 

@@ -39,6 +39,10 @@ export class Character {
   lampRaise = 0;
   /** 0..1: a másik szeme elé tartja. */
   dazzle = 0;
+  /** Ennyivel áll odébb attól, ahol jár: a létrán, a padlás eltolt terében. */
+  readonly offset = new Vector3();
+  /** Mennyivel hajol előre, radiánban. */
+  bow = 0;
   /** A szemének helye a világban. */
   readonly eye = new Vector3();
   /** A megtett lépések: a hang és a lábnyom követi. */
@@ -64,6 +68,7 @@ export class Character {
   private readonly wanted: Gaze = { yaw: 0, pitch: 0 };
   private raised = 0;
   private thrust = 0;
+  private bent = 0;
   private speech: { list: Syllable[]; time: number; end: number } | undefined;
   private mouth = 0;
   private gesture: ClipId = 'talkCalm';
@@ -173,7 +178,7 @@ export class Character {
 
   update(dt: number, player: Point, probes: Probes, lit: ReadonlySet<string>): void {
     if (this.ride) { this.seated(this.ride, dt, probes, lit); return; }
-    this.shadow.visible = true;
+    this.shadow.visible = this.offset.x === 0;
     const { walk } = this, { x, z } = walk;
     stepWalk(walk, dt, player, this.lookAt);
     const moved = Math.hypot(walk.x - x, walk.z - z);
@@ -181,12 +186,12 @@ export class Character {
     this.snowAmount.value = snowAfter(this.snowAmount.value, roomAt(walk.x, walk.z) === OUTSIDE, dt);
     // A lépcsőn nem ugrik, hanem lép.
     this.height = MathUtils.damp(this.height, floorHeight(walk.x, walk.z), C.stepRate, dt);
-    this.object.position.set(walk.x, this.height, walk.z);
+    this.object.position.set(walk.x, this.height, walk.z).add(this.offset);
     this.object.rotation.y = walk.yaw;
     this.animate(dt);
     this.object.updateMatrixWorld(true);
     this.pose(dt);
-    this.light.update(dt, walk.x, walk.z, probes, lit);
+    this.light.update(dt, walk.x + this.offset.x, walk.z, probes, lit);
   }
 
   /** Mennyire fut, 0..1. */
@@ -261,7 +266,8 @@ export class Character {
     this.raised = MathUtils.damp(this.raised, this.lampRaise, C.raiseRate, dt);
     for (const [bone, calm] of this.rest) bone.quaternion.slerp(calm, this.fingers.includes(bone) ? 1 : C.armCalm);
     b.collar.updateWorldMatrix(false, true);
-    this.rotate(b.spine, RIGHT, -stoop);
+    this.bent = MathUtils.damp(this.bent, this.bow, C.raiseRate, dt);
+    this.rotate(b.spine, RIGHT, -stoop - this.bent);
     if (this.lamp) {
       this.thrust = MathUtils.damp(this.thrust, this.dazzle, C.dazzleRate, dt);
       this.rotate(b.arm, RIGHT, this.lift(0));

@@ -71,13 +71,15 @@ class Night {
   orders!: Orders;
   time = 0;
   caught = 0;
+  chair = false;
+  peak = 0;
   readonly rooms = new Set<string>();
   constructor(seed: number, public player: Quarry) { this.hunter = createHunter(seed); }
   clear = () => { const { walk: w, player: p } = this; return !world.blocked(w.x, w.z, p.x, p.z, 1.5); };
   step(noise?: Omit<Noise, 'muffled'>) {
     const { walk } = this;
     this.orders = stepHunter(this.hunter, {
-      dt: DT, x: walk.x, z: walk.z, yaw: walk.yaw, arrived: walk.path.length === 0, player: this.player, clear: this.clear, lit: () => true,
+      dt: DT, x: walk.x, z: walk.z, yaw: walk.yaw, arrived: walk.path.length === 0, player: this.player, clear: this.clear, lit: () => true, chairUp: () => this.chair,
       noise: noise && { ...noise, muffled: world.blocked(walk.x, walk.z, noise.x, noise.z, 1.5) },
     }, floor);
     if (this.orders.path) walk.path = [...this.orders.path];
@@ -85,6 +87,8 @@ class Night {
     stepWalk(walk, DT, this.player.hidden || this.player.outside ? far : this.player, this.orders.face);
     goAround(walk, DT, this.player, (a, b) => floor.clear(a, b));
     if (this.orders.acts.some((a) => a.type === 'caught')) { this.caught++; this.player = quarry(6, 11, { outside: true }); }
+    if (this.orders.acts.some((a) => a.type === 'chair')) this.chair = true;
+    this.peak = Math.max(this.peak, this.orders.climb);
     this.rooms.add(roomAt(walk.x, walk.z));
     this.time += DT;
   }
@@ -99,6 +103,74 @@ describe('az alak esze', () => {
     expect(n.hunter.state).toBe('gone');
     expect(n.time).toBeLessThan(H.limit);
     for (const r of ['hall', 'living', 'bedroom', 'kitchen', 'bath', 'pantry']) expect(n.rooms.has(r), r).toBe(true);
+  });
+  it('útközben egyszer felállítja a széket; ha már áll, nem tér ki érte', () => {
+    const n = new Night(1, away);
+    n.until(() => n.chair, 200);
+    expect(n.chair).toBe(true);
+    const from = n.time;
+    n.until(() => n.hunter.state === 'gone', 400);
+    const again = new Night(1, away);
+    again.chair = true;
+    again.until(() => again.hunter.state === 'gone', 400);
+    expect(again.time).toBeLessThan(n.time);
+    expect(from).toBeGreaterThan(10);
+  });
+  describe('ha Dani a padláson van', () => {
+    const up = (x: number, z: number, more: Partial<Quarry> = {}) => quarry(x, z, { above: true, ...more });
+    it('benéz a nyíláson, és aki a sötét végén, a kéménynél guggol, azt nem veszi észre', () => {
+      const n = new Night(5, up(0.6, 5.6));
+      n.clear = () => true;
+      n.until(() => n.hunter.state === 'gone', 400);
+      expect(n.peak).toBe(1);
+      expect(n.hunter.alarm).toBe(0);
+      expect(n.caught).toBe(0);
+      expect(n.time).toBeLessThan(H.limit);
+    });
+    it('akit meglát, azt hat másodpercig nézi, lemegy, és nem kapja el', () => {
+      const n = new Night(5, up(4, 4.8, { phone: true }));
+      n.clear = () => true;
+      n.until(() => n.hunter.alarm > 0, 60);
+      expect(n.orders.stare).toBe(true);
+      const looked = n.until(() => n.orders.climb < 1, 20);
+      expect(looked).toBeGreaterThan(H.peek.stare - 0.2);
+      expect(looked).toBeLessThan(H.peek.stare + 0.5);
+      n.until(() => n.hunter.state === 'gone', 400);
+      expect(n.caught).toBe(0);
+      expect(n.time).toBeLessThan(H.limit);
+    });
+    it('lentről nem látja, és nem is éri el', () => {
+      const n = new Night(6, up(6, 6.1, { phone: true }));
+      n.clear = () => true;
+      n.step();
+      n.until(() => n.orders.climb > 0, 60);
+      expect(n.hunter.alarm).toBe(0);
+      expect(n.caught).toBe(0);
+    });
+    it('terelés közben is fel lehet menekülni: benéz érte, és minden éjszaka véget ér', () => {
+      for (let seed = 1; seed <= 60; seed++) {
+        const n = new Night(seed, quarry(6, 7.6)), back = 20 + seed;
+        n.until(() => n.hunter.state === 'herd', 60);
+        n.player = up(3 + (seed % 6), 4.6, { phone: seed % 2 === 0 });
+        n.clear = () => true;
+        n.until(() => n.hunter.state === 'gone', back);
+        // Néha lejön, néha fent marad; az alak egyszer mászik fel.
+        if (seed % 3 === 0 && n.orders.climb === 0) n.player = quarry(6, 6.25);
+        n.until(() => n.hunter.state === 'gone', 400);
+        expect(n.hunter.state, `${seed}`).toBe('gone');
+        expect(n.time, `${seed}`).toBeLessThan(H.limit);
+        expect(n.peak, `${seed}`).toBe(1);
+        expect(n.caught, `${seed}`).toBeLessThanOrEqual(1);
+      }
+    });
+    it('aki épp a létrán jön le, azt megvárja', () => {
+      const n = new Night(7, up(6, 5.5));
+      n.until(() => n.hunter.state === 'peek' && n.walk.path.length === 0 && n.hunter.sent, 60);
+      n.player = quarry(6, 6.25, { climbing: true });
+      for (let i = 0; i < 60; i++) n.step();
+      expect(n.orders.climb).toBe(0);
+      expect(n.caught).toBe(0);
+    });
   });
   it('zajra megáll, elakad a légzése, a hang felé fordul, majd megnyugszik', () => {
     const n = new Night(2, away);
