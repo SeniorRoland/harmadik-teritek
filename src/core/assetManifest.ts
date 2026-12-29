@@ -64,6 +64,11 @@ export const MODELS = {
   oilLamp: { file: 'models/oil_lamp.glb', size: [0.17, 0.43, 0.17], count: 1 },
   wickerBasket: { file: 'models/wicker_basket.glb', size: [0.42, 0.28, 0.42], count: 1 },
   bicycle: { file: 'models/bicycle.glb', size: [0.49, 1, 1.82], count: 1 },
+  /** A bányaüzem tárgyai (4. fejezet, az M20-tól kerülnek a helyükre). A magnó külön mozgó részei: `reelLeft`, `reelRight`, `needleLeft`, `needleRight`. */
+  tapeRecorder: { file: 'models/tape_recorder.glb', size: [0.54, 0.505, 0.324], count: 1 },
+  mineCart: { file: 'models/mine_cart.glb', size: [0.97, 1.38, 1.88], count: 1 },
+  deskOffice: { file: 'models/desk_office.glb', size: [2, 0.79, 0.95], count: 1 },
+  officeChair: { file: 'models/office_chair.glb', size: [0.62, 0.83, 0.59], count: 1 },
   /** Az álarcos alak (3. fejezet): Marci bácsi csontváza és mozgása, saját készítésű álarccal, csuklyával és kabáttal. */
   masked: { file: 'models/masked.glb', size: [0.6, 1.8, 0.4], count: 1 },
   /** A polgármester hókotrója, a tolólappal együtt. A részei (`door`, `glass`, `lens`, `tail`, `cab`, `dash`) a tools/convert_plow.py-ból jönnek, a fényeit a `world/Plow.ts` adja. */

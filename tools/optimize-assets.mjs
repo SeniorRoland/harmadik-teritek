@@ -13,7 +13,7 @@ import { basename, dirname, join } from 'node:path';
 import { prepare } from './prepare_model.mjs';
 
 const SRC = 'assets-src/models', OUT = 'public/models';
-const KEY_PROPS = new Set(['dining_table.glb', 'dining_chair.glb', 'dani_bust.glb', 'radio.glb', 'marci.glb', 'gabor.glb']);
+const KEY_PROPS = new Set(['dining_table.glb', 'dining_chair.glb', 'dani_bust.glb', 'radio.glb', 'marci.glb', 'gabor.glb', 'tape_recorder.glb']);
 /** Tenyérnyi tárgyak. */
 const TINY = new Set(['light_switch.glb']);
 /** Kisebb, de közelről is látszó tárgyak. */
@@ -26,7 +26,7 @@ const SIMPLIFY = {
   'toilet_paper_holder.glb': [0.5, 0.003], 'telephone.glb': [0.4, 0.0006], 'sewing_machine.glb': [0.4, 0.001],
 };
 /** A lapot, a tokot és a kilincset a játék név szerint választja szét, ezért nem szabad összevonni őket. */
-const SEPARATE = new Set(['interior_door.glb', 'front_door.glb', 'light_switch.glb', 'wall_lamp.glb', 'snow_plow.glb']);
+const SEPARATE = new Set(['interior_door.glb', 'front_door.glb', 'light_switch.glb', 'wall_lamp.glb', 'snow_plow.glb', 'tape_recorder.glb']);
 /** Csontvázas, mozgó alakok. */
 const CHARACTERS = new Set(['marci.glb', 'gabor.glb', 'masked.glb', 'dani_body.glb']);
 const texture = process.argv.includes('--webp') ? 'webp' : 'ktx2';

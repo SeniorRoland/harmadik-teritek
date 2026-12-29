@@ -9,9 +9,12 @@ import { past1994Boxes, propBoxes, tableclothBoxes } from '../../src/world/propL
 const boxes = (id: string) => propBoxes().filter((p) => p.model === id).map((p) => p.box);
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
 
+/** A bányaüzem tárgyai a 4. fejezettel, az M20-tól kerülnek a helyükre. */
+const MINE: readonly ModelId[] = ['tapeRecorder', 'mineCart', 'deskOffice', 'officeChair'];
+
 it('a listában szereplő darabszám egyezik a lerakottal', () => {
   // Dani mellszobra a záró jelenetben (M6) kerül elő. Marci bácsi, Gábor, az álarcos alak és a hókotró mozog, nem lerakott tárgy. A padlás modelljeit az `ATTIC.models` teszi le, egyenként.
-  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'daniBody' && m !== 'antalBust' && m !== 'lightSwitch' && m !== 'lamp' && m !== 'wallLamp' && m !== 'marci' && m !== 'masked' && m !== 'gabor' && m !== 'snowPlow' && !(LOFT_MODELS as readonly ModelId[]).includes(m) && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
+  for (const id of (Object.keys(MODELS) as ModelId[]).filter((m) => m !== 'daniBust' && m !== 'daniBody' && m !== 'antalBust' && m !== 'lightSwitch' && m !== 'lamp' && m !== 'wallLamp' && m !== 'marci' && m !== 'masked' && m !== 'gabor' && m !== 'snowPlow' && !MINE.includes(m) && !(LOFT_MODELS as readonly ModelId[]).includes(m) && !(OPENING_IDS as readonly ModelId[]).includes(m))) {
     expect(boxes(id), id).toHaveLength(MODELS[id].count);
   }
   const outer = DOORS.filter(hasFrontModel).length;

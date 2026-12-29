@@ -32,10 +32,53 @@ async function paint(doc, svg, material = doc.getRoot().listMaterials()[0]) {
   map.setImage(await image.composite([{ input: over }]).png().toBuffer()).setMimeType('image/png');
 }
 
+/** Az alapszín képének egy tiszta foltját másolja a feliratra. A `spots` elemei: a felirat sarkai és a forrás eltolása, a kép szélességéhez mérve. */
+async function patch(doc, material, spots) {
+  const map = doc.getRoot().listMaterials().find((m) => m.getName() === material).getBaseColorTexture();
+  let image = map.getImage();
+  for (const { points, dx } of spots) {
+    const { width: w } = await sharp(image).metadata(), at = points.map((p) => p.map((c) => Math.round(c * w)));
+    const [x0, y0, x1, y1] = [0, 1].flatMap((k) => at.map((p) => p[k])).reduce((b, c, i) => { const y = i >= at.length ? 1 : 0; b[y] = Math.min(b[y], c); b[y + 2] = Math.max(b[y + 2], c); return b; }, [Infinity, Infinity, 0, 0]);
+    const width = x1 - x0, height = y1 - y0, soft = Math.round(w * 0.0012);
+    const mask = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><polygon points="${at.map(([x, y]) => `${x - x0},${y - y0}`).join(' ')}" fill="#fff"/></svg>`)).blur(soft).png().toBuffer();
+    const clean = await sharp(image).extract({ left: x0 + Math.round(dx * w), top: y0, width, height }).ensureAlpha().composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer();
+    image = await sharp(image).composite([{ input: clean, left: x0, top: y0 }]).png().toBuffer();
+  }
+  map.setImage(image).setMimeType('image/png');
+}
+
 /** A beszkennelt kerékpár két kereke: középpont (z, y), a kerék síkjának x helye a tengelynél és a dőlése. */
 const WHEELS = [[1.547, -1.597, 3.397, 0.145], [0.262, -1.609, 3.39, 0.115]];
 
 const STEPS = {
+  /** A márkanevek lekerülnek. A tekercsek (`reelLeft`, `reelRight`) és a kivezérlésmérők mutatói (`needleLeft`, `needleRight`) külön mozgathatók, a középpontjuk körül. */
+  'tape_recorder.glb': async (doc) => {
+    await patch(doc, 'DETAILS', [
+      { points: [[0.676, 0.668], [0.691, 0.668], [0.7265, 0.725], [0.7265, 0.732], [0.71, 0.732], [0.674, 0.678]], dx: 0.028 },
+      { points: [[0.817, 0.777], [0.844, 0.777], [0.844, 0.8035], [0.817, 0.8035]], dx: -0.0265 },
+      { points: [[0.843, 0.777], [0.87, 0.777], [0.87, 0.8035], [0.843, 0.8035]], dx: -0.0525 },
+    ]);
+    doc.getRoot().listMaterials().find((m) => m.getName() === 'DETAILS').setAlphaMode('OPAQUE');
+    const scene = doc.getRoot().listScenes()[0], buffer = doc.getRoot().listBuffers()[0];
+    const parts = [[/WHEEL_A/, 'reelLeft'], [/WHEEL_B/, 'reelRight'], [/METER_A/, 'needleLeft', true], [/METER_B/, 'needleRight', true]];
+    for (const [pattern, name, foot] of parts) {
+      const [node, more] = nodesNamed(doc, pattern);
+      if (!node || more) throw new Error(`Egyetlen ilyen részt vártam: ${pattern}`);
+      const m = node.getWorldMatrix(), { min, max } = getBounds(node), v = [];
+      const pivot = [(min[0] + max[0]) / 2, foot ? min[1] : (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+      for (const p of node.getMesh().listPrimitives()) for (const [semantic, w] of [['POSITION', 1], ['NORMAL', 0]]) {
+        const a = p.getAttribute(semantic), array = new Float32Array(a.getCount() * 3);
+        for (let i = 0; i < a.getCount(); i++) {
+          a.getElement(i, v);
+          const q = [0, 1, 2].map((k) => m[k] * v[0] + m[4 + k] * v[1] + m[8 + k] * v[2] + w * (m[12 + k] - pivot[k])), size = w || Math.hypot(...q) || 1;
+          array.set(q.map((c) => c / size), i * 3);
+        }
+        p.setAttribute(semantic, doc.createAccessor().setType('VEC3').setArray(array).setBuffer(buffer));
+      }
+      scene.addChild(doc.createNode(name).setTranslation(pivot).setMesh(node.getMesh()));
+      node.dispose();
+    }
+  },
   /** A szkennelt betonlap, a fű, a pedál alatti betontömb és a lebegő küllődarabok lekerülnek; a küllők helyére újak jönnek. */
   'bicycle.glb': async (doc) => {
     await doc.transform(flatten(), join(), unweld());
