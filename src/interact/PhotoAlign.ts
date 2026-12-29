@@ -1,4 +1,4 @@
-import { FAMILY_PHOTO_ALIGN as F } from '../config';
+import { FAMILY_PHOTO_ALIGN as F, MINE, PLAYER } from '../config';
 import { alignScore, type AlignTarget } from './alignScore';
 
 export type AlignPhase = 'off' | 'seeking' | 'snapping' | 'past' | 'returning';
@@ -16,6 +16,26 @@ export function familyPhotoPose(): { yaw: number; pitch: number } {
   return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)) };
 }
 
+/** Melyik képet illeszti, és honnan készült. */
+export interface AlignSetup {
+  readonly camera: { x: number; y: number; z: number };
+  /** Radián. */
+  readonly yaw: number; readonly pitch: number;
+  /** Keresés közben a játékos szeme nem a fényképezőgép magasságában van: innen nézve ekkora szögben fedi a kép a teret. */
+  readonly seekPitch: number;
+  readonly verticalFovDeg: number;
+  /** A múltban a játékos szabadon körülnézhet, és kiválaszthat valamit. */
+  readonly choosing: boolean;
+  /** Ennyi ideig látszik a múlt. */
+  readonly pastDuration: number;
+}
+export const FAMILY_SETUP: AlignSetup = { camera: F.camera, ...familyPhotoPose(), seekPitch: familyPhotoPose().pitch, verticalFovDeg: F.verticalFovDeg, choosing: false, pastDuration: F.pastDuration };
+const { photo: C } = MINE.corridor;
+/** A bányászkép: szemből nézi a folyosó északi falát, a kép magassága a falon mérve `height` (SPEC-4 6.3). */
+export const MINERS_SETUP: AlignSetup = {
+  camera: C, yaw: 0, pitch: 0, seekPitch: Math.atan2(C.y - PLAYER.eyeHeight, C.z - MINE.plant.z0 - MINE.plant.wall), verticalFovDeg: (2 * Math.atan(C.height / 2 / (C.z - MINE.plant.z0 - MINE.plant.wall)) * 180) / Math.PI, choosing: true, pastDuration: MINE.corridor.past.duration,
+};
+
 /**
  * A fotóillesztés menete (SPEC 7.5). Csak számol: a kamerát, a képet és a jelenetet
  * a `Game` állítja a mezői szerint.
@@ -32,18 +52,25 @@ export class PhotoAlign {
   blend = 0;
   private time = 0;
   private held = 0;
-  /** Összes keresési idő: ha nem megy, enged a tűrés. */
-  private searched = 0;
-  private readonly target: AlignTarget = {
-    position: F.camera, ...familyPhotoPose(), posTolerance: F.posTolerance, angleTolerance: rad(F.angleToleranceDeg),
-  };
+  /** Képenként az összes keresési idő: ha nem megy, enged a tűrés. */
+  private readonly searched = new Map<AlignSetup, number>();
+  setup: AlignSetup = FAMILY_SETUP;
+  private readonly target: AlignTarget = { position: FAMILY_SETUP.camera, yaw: 0, pitch: 0, posTolerance: 0, angleTolerance: 0 };
 
   get active(): boolean { return this.phase !== 'off'; }
   /** Keresés közben a játékos szabadon mozog, utána a jelenet viszi a kamerát. */
   get cinematic(): boolean { return this.active && this.phase !== 'seeking'; }
   get pastVisible(): boolean { return this.phase === 'past'; }
+  /** A múltban áll, és szabadon körülnézhet. */
+  get choosing(): boolean { return this.phase === 'past' && this.setup.choosing; }
+  /** Mennyire takarja a sötét a kép körüli részt. */
+  get cover(): number { return this.cinematic ? clamp01((this.opacity - F.heldOpacity) / (1 - F.heldOpacity)) : 0; }
 
-  open(): void {
+  open(setup: AlignSetup = FAMILY_SETUP): void {
+    this.setup = setup;
+    this.target.position = setup.camera;
+    this.target.yaw = setup.yaw;
+    this.target.pitch = setup.seekPitch;
     this.enter('seeking');
     this.held = 0;
     this.opacity = F.heldOpacity;
@@ -79,8 +106,8 @@ export class PhotoAlign {
       }
       case 'past':
         // A kép áttűnik a térbe, majd a végén vissza, így a csere nem látszik.
-        this.opacity = Math.max(1 - smooth(this.time / F.fadeTime), smooth((this.time - F.pastDuration + F.fadeTime) / F.fadeTime));
-        if (this.time >= F.pastDuration) this.enter('returning');
+        this.opacity = Math.max(1 - smooth(this.time / F.fadeTime), smooth((this.time - this.setup.pastDuration + F.fadeTime) / F.fadeTime));
+        if (this.time >= this.setup.pastDuration) this.enter('returning');
         return undefined;
       case 'returning': {
         const t = smooth(this.time / F.snapTime);
@@ -94,11 +121,10 @@ export class PhotoAlign {
   }
 
   private seek(dt: number, view: View): void {
-    this.searched += dt;
-    if (this.searched >= F.relaxedAfter) {
-      this.target.posTolerance = F.relaxedPosTolerance;
-      this.target.angleTolerance = rad(F.relaxedAngleToleranceDeg);
-    }
+    const searched = (this.searched.get(this.setup) ?? 0) + dt, relaxed = searched >= F.relaxedAfter;
+    this.searched.set(this.setup, searched);
+    this.target.posTolerance = relaxed ? F.relaxedPosTolerance : F.posTolerance;
+    this.target.angleTolerance = rad(relaxed ? F.relaxedAngleToleranceDeg : F.angleToleranceDeg);
     const { score, aligned } = alignScore(view, this.target);
     this.score = aligned ? 1 : score;
     this.blur = 1 - this.score;

@@ -3,7 +3,7 @@ import {
   Scene, ShaderMaterial, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer,
 } from 'three';
 import { CAMERA, FAMILY_PHOTO_ALIGN as F } from '../config';
-import { familyPhotoPose, type PhotoAlign } from '../interact/PhotoAlign';
+import { FAMILY_SETUP, familyPhotoPose, type PhotoAlign } from '../interact/PhotoAlign';
 import type { World } from '../world/World';
 import { SEPIA_GLSL } from './sepia';
 
@@ -76,8 +76,8 @@ export class FamilyPhoto {
 
   /** A kamera elé teszi a képet, az illesztés állása szerint. */
   update(align: PhotoAlign, camera: PerspectiveCamera): void {
-    this.overlay.visible = align.active;
-    if (!align.active) return;
+    this.overlay.visible = align.active && align.setup === FAMILY_SETUP;
+    if (!this.overlay.visible) return;
     this.overlay.position.set(0, 0, -DISTANCE).applyQuaternion(camera.quaternion).add(camera.position);
     this.overlay.quaternion.copy(camera.quaternion);
     const u = this.overlay.material.uniforms;
@@ -85,7 +85,7 @@ export class FamilyPhoto {
     u['blur']!.value = align.blur;
     // Ahogy a tér felveszi a régi tónust, úgy adja át a kép.
     u['tone']!.value = 1 - align.blend;
-    u['apron']!.value = align.cinematic ? MathUtils.clamp((align.opacity - F.heldOpacity) / (1 - F.heldOpacity), 0, 1) : 0;
+    u['apron']!.value = align.cover;
   }
 
   /** A kép PNG-ként, a játékéval egyező tónusleképezéssel. */

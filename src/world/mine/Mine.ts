@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, LinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  BoxGeometry, type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, LinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, type Object3D, PlaneGeometry, PMREMGenerator, Quaternion, type Scene, type ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3, type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -25,8 +25,10 @@ import { CAR_LIGHT, litByStreet, snowOnTop } from '../streetLight';
 import type { Surfaces } from '../surfaces';
 import { bareTree, spruce, spruceTrunk } from '../trees';
 import { coneMaterial } from '../Village';
-import { gateSignTexture, tagTexture, windowSnowTexture } from './labels';
-import { brokenSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPlant, furnishYard, MINE_MODELS, pieceSolids, TAG_BOARD as B } from './pieces';
+import { gateSignTexture, keyTexture, rackTexture, tagTexture, windowSnowTexture } from './labels';
+import { ledgerCanvas, PAGE_ASPECT } from './ledger';
+import { createPast1986 } from './Past1986';
+import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, TAG_BOARD as B } from './pieces';
 import { COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, roadSides, type ShellKind } from './plan';
 import { mineShell, roadSnow } from './shell';
 
@@ -52,22 +54,26 @@ function tracked(material: MeshStandardMaterial, key: string): MeshStandardMater
   return material;
 }
 
+/** Mennyire kopott a fal: ma egészen, a múltban alig. */
+const WEAR = { value: 1 };
 /** Kopott, kétszínű falfesték: alul olajfesték, fölötte meszelés, helyenként lehullva. Csak a függőleges lapokon. */
 function painted(material: MeshStandardMaterial): MeshStandardMaterial {
   material.onBeforeCompile = (shader) => {
+    shader.uniforms['wear'] = WEAR;
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec4 vWall;\nvoid main() {\nvWall = vec4(position, abs(normal.y));');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec4 vWall;\n${NOISE_GLSL}\nvoid main() {`)
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform float wear;\nvarying vec4 vWall;\n${NOISE_GLSL}\nvoid main() {`)
       .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
         vec2 wallAt = vec2(vWall.x + vWall.z, vWall.y);
         float over = vWall.y > ${(M.plant.upper - 0.02).toFixed(2)} ? vWall.y - ${M.plant.upper.toFixed(2)} : vWall.y, side = 1.0 - step(0.5, vWall.w);
         float blot = fbm(wallAt * vec2(1.4, 0.9)), chip = fbm(wallAt * 0.55 + 5.1) * 0.62 + fbm(wallAt * 5.3) * 0.34 + vnoise(wallAt * 31.0) * 0.05;
         float oil = side * (1.0 - smoothstep(1.42, 1.43, over)), peel = smoothstep(0.585, 0.63, chip + 0.09 * (1.0 - smoothstep(0.0, 0.7, over)) * side), rim = smoothstep(0.55, 0.59, chip + 0.09 * (1.0 - smoothstep(0.0, 0.7, over)) * side) - peel;
+        peel *= wear * wear; rim *= wear;
         diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.82, 0.8, 0.72), diffuseColor.rgb * vec3(0.24, 0.33, 0.28), oil);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.075, 0.06), side * smoothstep(0.018, 0.012, abs(over - 1.43)));
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.35 + vec3(0.085, 0.078, 0.066), peel * side);
         diffuseColor.rgb *= 1.0 - 0.3 * rim * side;
         // Beázás a mennyezet alatt, sár és por alul.
-        diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.42, 0.75, blot) * (0.35 + 0.65 * max(smoothstep(1.7, 3.0, over), 1.0 - side)) - 0.35 * side * (1.0 - smoothstep(0.0, 0.35, over));`);
+        diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.42, 0.75, blot) * (0.35 + 0.65 * max(smoothstep(1.7, 3.0, over), 1.0 - side)) * wear - 0.35 * wear * side * (1.0 - smoothstep(0.0, 0.35, over));`);
   };
   material.customProgramCacheKey = () => 'mine-wall';
   return material;
@@ -134,6 +140,11 @@ export class Mine {
   private readonly lampGlow: Group;
   /** A neoncső és a kályha közvetlen fénye a konténer tárgyain. */
   private readonly inside: BulbSlot;
+  /** A folyosó és a lámpakamra izzói: csak a múltban égnek. */
+  private readonly old: BulbSlot;
+  private readonly past: { group: Group; second: Mesh };
+  private readonly today = new Group();
+  private inPast = false;
   private readonly ember = new MeshBasicMaterial({ color: M.stove.color });
   private stoveHalo: ReturnType<typeof createHalo> | undefined;
   private loading: Promise<void> | undefined;
@@ -146,7 +157,12 @@ export class Mine {
     object.name = 'mine';
     const { neon: N, stove: S } = M;
     this.inside = { position: { value: [new Vector3(N.x, 2.2, N.z), new Vector3(S.x - 0.35, S.y, S.z)] }, color: { value: [new Color(N.color).multiplyScalar(N.intensity), new Color(S.color).multiplyScalar(S.intensity)] } };
+    this.old = { position: { value: M.corridor.past.bulbs.map(([x, y, z]) => new Vector3(x, y, z)) }, color: { value: [new Color(0), new Color(0)] } };
+    this.past = createPast1986();
+    this.past.group.visible = false;
+    this.today.name = 'mine:today';
     this.rooms = { plant: this.room('plant'), dispatch: this.room('dispatch'), container: this.room('container'), compressor: this.room('compressor') };
+    this.rooms.plant.group.add(this.past.group, this.today);
     this.shell();
     this.furnish();
     this.forest();
@@ -181,7 +197,7 @@ export class Mine {
   private shell(): void {
     const { surfaces: s, shells } = this, { shell, ground } = mineShell();
     const materials: Record<ShellKind, MeshStandardMaterial> = {
-      brick: sooty(s.variant('brick', 0xb39a8e)), plaster: bounced(painted(s.variant('plaster', 0xd6d0c0))), concrete: bounced(dusty(s.variant('plaster', 0x9a968c))),
+      brick: sooty(s.variant('brick', 0xb39a8e)), plaster: this.lit(painted(s.variant('plaster', 0xd6d0c0))), concrete: this.lit(dusty(s.variant('plaster', 0x9a968c))),
       steel: corrugated(s.variant('plaster', 0x9db3b0)), panel: s.variant('planks', 0xe6d9c2), snow: s.variant('snow'),
     };
     for (const { kind, geometry } of shell) { shells.set(kind, materials[kind]); this.mesh(this.object, geometry, materials[kind], `mine:${kind}`); }
@@ -197,20 +213,25 @@ export class Mine {
   }
 
   /** Egy készlet hálói a szobájába. */
-  private put(kit: LoftKit, room: MineRoom, dust: number): void {
+  private put(kit: LoftKit, room: MineRoom, dust: number, to?: Group): void {
     const { group, materials } = this.rooms[room];
     for (const [kind, geometry] of kit.merged()) {
       const m = loftMaterial(this.surfaces, kind, dust);
-      if (room === 'container') litByBulbAt(m, this.inside); else bounced(m);
+      if (room === 'container') litByBulbAt(m, this.inside); else if (room === 'plant') this.lit(m); else bounced(m);
       materials.push(m);
-      this.mesh(group, geometry, m, `mine:${room}:${kind}`);
+      this.mesh(to ?? group, geometry, m, `mine:${room}:${kind}`);
     }
   }
+
+  /** Az üzemépület földszintjének anyagai: a telefon derengése, és a múltban az izzók fénye. */
+  private lit<T extends MeshStandardMaterial>(m: T): T { bounced(m); litByBulbAt(m, this.old); return m; }
 
   private furnish(): void {
     const kit = (seed: number, fill: (k: LoftKit) => void) => { const k = new LoftKit(seed); fill(k); return k; };
     this.put(kit(301, furnishPlant), 'plant', 0.4);
-    this.put(kit(322, (k) => { furnishDispatch(k); brokenSeal(k); }), 'dispatch', 0.42);
+    this.put(kit(326, furnishToday), 'plant', 0.4, this.today);
+    this.put(kit(327, furnishPast), 'plant', 0.1, this.past.group);
+    this.put(kit(322, (k) => { furnishDispatch(k); doorSeal(k); }), 'dispatch', 0.42);
     this.put(kit(317, furnishContainer), 'container', 0.12);
     this.put(kit(309, furnishCompressor), 'compressor', 0.4);
     // Az udvar tárgyai a lámpa és az éjszakai ég fényében állnak, a tetejükön hó van.
@@ -238,7 +259,7 @@ export class Mine {
   private door(def: DoorDef): Door {
     const { id } = def, { surfaces: s } = this, room: MineRoom = id === 'mine-dispatch' ? 'dispatch' : id === 'mine-container' ? 'container' : id === 'mine-compressor' ? 'compressor' : 'plant';
     const iron = def.outside !== undefined, color = room === 'container' ? 0xa9b4ae : iron ? 0x5f7066 : 0x8b9a86, inner = s.variant(iron ? 'iron' : 'timber', color);
-    if (room === 'container') litByBulbAt(inner, this.inside); else bounced(inner);
+    if (room === 'container') litByBulbAt(inner, this.inside); else if (room === 'plant') this.lit(inner); else bounced(inner);
     this.rooms[room].materials.push(inner);
     const door = new Door(def, inner, iron ? s.outdoor('plaster', color) : undefined);
     // Merevítők vagy betétek a lapon; a helyük a zsanértól számít.
@@ -249,6 +270,7 @@ export class Mine {
       else for (const [y0, y1] of [[0.16, 0.86], [1.04, h - 0.14]] as const) for (const [x0, x1] of [[0.1, 0.13], [w - 0.17, w - 0.14]] as const) { parts.push({ x0, x1, y0, y1, z0, z1 }); parts.push({ x0: 0.1, x1: w - 0.14, y0: x0 < 0.2 ? y0 : y1 - 0.03, y1: x0 < 0.2 ? y0 + 0.03 : y1, z0, z1 }); }
     }
     this.mesh(door.object, boxesGeometry(parts), inner, 'rib');
+    if (id === 'mine-dispatch') { const k = new LoftKit(328); leafSeal(k); this.put(k, room, 0.1, door.object); }
     this.object.add(door.object);
     return door;
   }
@@ -335,11 +357,26 @@ export class Mine {
     sign.position.set(G.x, L + G.y, G.z);
     sign.rotation.y = -Math.PI / 2;
     sign.name = 'gateSign';
-    const tags = new Mesh(new PlaneGeometry(B.w, B.h), new MeshStandardMaterial({ map: tagTexture(), transparent: true, depthWrite: false, roughness: 0.9, name: 'mineTags' }));
-    tags.position.set(B.x, B.y + B.h / 2, B.z + 0.0335);
-    tags.name = 'mineTags';
     this.object.add(sign);
-    this.rooms.plant.group.add(tags);
+    const { corridor: O, keys: Q, books, plant: P } = M, group = this.rooms.plant.group, sheet = (name: string, w: number, h: number, map: Texture, to: Group, roughness = 0.9) => {
+      const m = new Mesh(new PlaneGeometry(w, h), this.lit(new MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness, name })));
+      m.name = name; m.receiveShadow = true;
+      this.rooms.plant.materials.push(m.material);
+      to.add(m);
+      return m;
+    };
+    for (const past of [false, true]) sheet('mineTags', B.w, B.h, tagTexture(past), past ? this.past.group : this.today).position.set(B.x, B.y + B.h / 2, B.z + 0.0335);
+    sheet('rackNumbers', O.rack.w, O.rack.h + 0.022, rackTexture(), group).position.set(O.rack.x, O.rack.y + (O.rack.h - 0.022) / 2, B.z + O.rack.depth + 0.0055);
+    const keys = sheet('keyLabels', Q.w, Q.h, keyTexture(), group);
+    keys.position.set(P.lampRoom - P.partition / 2 - 0.0165, Q.y + Q.h / 2, Q.z);
+    keys.rotation.y = -Math.PI / 2;
+    // A nyitott könyvek: észak felől nézve a jobb lapon az írás, a bal lap a tükörképe felismerhetetlenül halványan.
+    for (const id of ['lampBook', 'guardBook'] as const) {
+      const { x, y, z, yawDeg } = books[id], w = books.page, map = new CanvasTexture(ledgerCanvas(id, 1024)), page = sheet(id, w - 0.004, w / PAGE_ASPECT, map, group), a = MathUtils.degToRad(yawDeg);
+      map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
+      page.rotation.set(-Math.PI / 2, 0, Math.PI + a);
+      page.position.set(x - Math.cos(a) * (w / 2), y + 0.0212, z + Math.sin(a) * (w / 2));
+    }
   }
 
   private async fetch(renderer: WebGLRenderer): Promise<void> {
@@ -428,6 +465,8 @@ export class Mine {
     const { rooms } = this, here = mineRoom(x, z, y - 1.4), out = here === undefined, near = (px: number, pz: number, d: number) => Math.hypot(x - px, z - pz) < d;
     this.road.visible = x < M.yard.x0 + 24 && (out || here === DISPATCH_ROOM);
     rooms.plant.group.visible = here === PLANT_ROOM || here === DISPATCH_ROOM || (out && near(290, -10, 15));
+    this.past.group.visible = this.inPast;
+    this.today.visible = !this.inPast;
     rooms.dispatch.group.visible = here === DISPATCH_ROOM || here === PLANT_ROOM || (out && near(293.5, -10, 24));
     rooms.container.group.visible = here !== PLANT_ROOM && here !== COMPRESSOR_ROOM && near(290, 13, 34);
     rooms.compressor.group.visible = here === COMPRESSOR_ROOM || (out && near(316, 2, 14));
@@ -436,14 +475,26 @@ export class Mine {
   update(dt: number, steady: boolean): void {
     this.time += dt;
     this.cone.uniforms['time']!.value += dt;
+    // Másodpercenként ugrik, mint a régi villanyórák.
+    if (this.inPast) this.past.second.rotation.z = -Math.floor(this.time) * (Math.PI / 30);
     const { stove: S } = M, f = steady ? 1 : flicker(this.time);
     this.inside.color.value[1]!.set(S.color).multiplyScalar(S.intensity * f);
     this.ember.color.set(S.color).multiplyScalar(S.glow * (0.75 + 0.25 * f));
     if (this.stoveHalo) this.stoveHalo.material.opacity = 0.3 * f;
   }
 
+  /** SPEC-4 8.3: a felvételi folyosó 1986-ban. Csak a látvány változik, az ütközés nem. */
+  setPast(on: boolean): void {
+    const { color, intensity, wear } = M.corridor.past;
+    this.inPast = this.past.group.visible = on;
+    this.today.visible = !on;
+    WEAR.value = on ? wear : 1;
+    for (const c of this.old.color.value) c.set(color).multiplyScalar(on ? intensity : 0);
+  }
+  get isPast(): boolean { return this.inPast; }
+
   /** Minden látszik: a fejezet elején, a fekete kép alatt így készülnek el az árnyalók. */
-  showAll(): void { this.road.visible = true; for (const { group } of Object.values(this.rooms)) group.visible = true; }
+  showAll(): void { this.road.visible = this.past.group.visible = this.today.visible = true; for (const { group } of Object.values(this.rooms)) group.visible = true; }
 }
 
 /** Az út két oldalának láthatatlan fala és a kezdőpont mögötti zár a dobozokhoz fűzve. */

@@ -205,7 +205,7 @@ A `SPEC.md` 7.5 szabályaival, ugyanazzal a tűréssel. A kép már Daninál van
 
 **Mit mutat a múlt:** égő lámpák a kiadóablak mögött, 13:30-at mutató óra, ép névtáblák. Emberek nem jelennek meg, a két bányász a képen marad. A folyosót a meglévő fénykép szerint rendezem be (óra, lámpaszekrény, tábla helye), hogy a kettő egyezzen.
 
-A hat másodperc alatt a játékosnak kell megtalálnia a táblán a jó kampót: ránéz, és `E`-vel kiválasztja. Az illesztés bármikor megismételhető.
+Tíz másodperc alatt a játékosnak kell megtalálnia a táblán a jó kampót: ránéz, és `E`-vel kiválasztja. Az illesztés bármikor megismételhető.
 
 ### 6.4 Az áram
 
@@ -526,7 +526,7 @@ Az udvarra érve a konténer az egyetlen meleg fény. Aki az ablakához megy, l�
 
 ### 8.3 A múlt a folyosón
 
-Illesztéskor a sötét folyosó kivilágosodik: égnek a lámpák, jár az óra, a kampókon ott a többi szám. Hat másodperc, ezalatt a játékosnak kell megtalálnia a nevet. A 317-es kampó akkor is üres, és ma is az.
+Illesztéskor a sötét folyosó kivilágosodik: égnek a lámpák, jár az óra, a kampókon ott a többi szám. Tíz másodperc, ezalatt a játékosnak kell megtalálnia a nevet. A 317-es kampó akkor is üres, és ma is az.
 
 ### 8.4 A szivattyúk
 

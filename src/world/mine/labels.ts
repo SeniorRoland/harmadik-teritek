@@ -1,9 +1,11 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { MINE as M } from '../../config';
+import { TAG_NAMES } from '../../story/chapter4/puzzles/tagBoard';
 import { TEXTS4 } from '../../story/chapter4/texts.hu';
 import { seeded } from '../random';
-import { TAG_BOARD as B } from './pieces';
+import { hookAt, keyHookAt, rackAt, TAG_BOARD as B } from './pieces';
 
+const { corridor: O } = M;
 const finish = (canvas: HTMLCanvasElement): CanvasTexture => { const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 8; return map; };
 
 /** A kapu rozsdás táblája: az első sora nagyobb. */
@@ -22,17 +24,67 @@ export function gateSignTexture(): CanvasTexture {
   return finish(canvas);
 }
 
-/** A bilétatábla számai a kampók alatti lapocskákon. A lefestett helyen festék van, szám nélkül. */
-export function tagTexture(): CanvasTexture {
-  const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 1000, rnd = seeded(301);
-  canvas.width = Math.round(B.w * k); canvas.height = Math.round(B.h * k);
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = "700 21px 'Arial Narrow', Arial, sans-serif";
-  for (let i = 0; i < B.columns * B.rows; i++) {
-    const x = (B.w / 2 + ((i % B.columns) - (B.columns - 1) / 2) * B.dx) * k, y = (B.first + 0.0735 + Math.floor(i / B.columns) * B.dy) * k;
-    if (i !== B.painted) { g.fillStyle = `rgb(28 25 22 / ${0.7 + rnd() * 0.25})`; g.fillText(String(B.from + i), x, y); continue; }
-    g.fillStyle = '#3c4a40';
-    for (let n = 0; n < 5; n++) g.fillRect(x - 50 + rnd() * 6, y - 15 + n * 5, 92 + rnd() * 8, 8);
+/** Elkopott, olvashatatlan kézírás. */
+function worn(g: CanvasRenderingContext2D, x: number, y: number, w: number, size: number, rnd: () => number, color: string): void {
+  g.strokeStyle = color; g.lineWidth = size * 0.13; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(x, y);
+  const gap = 0.35 + rnd() * 0.25;
+  for (let u = 0; u < w; u += size * 0.3) {
+    // Két szó: köztük kis hely marad.
+    if (Math.abs(u / w - gap) < 0.035) { g.stroke(); g.beginPath(); g.moveTo(x + u + size * 0.3, y); continue; }
+    g.quadraticCurveTo(x + u + size * 0.1, y - size * (0.25 + rnd() * (rnd() < 0.25 ? 0.8 : 0.35)), x + u + size * 0.3, y - rnd() * size * 0.12);
   }
+  g.stroke();
+}
+
+/** A bilétatábla névtáblái: szám és név. Csak a három fontos név olvasható, a többit elkoptatta az idő. A 317-esét ma festék takarja, a múltban ép. */
+export function tagTexture(past: boolean): CanvasTexture {
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 2000, rnd = seeded(301), { plate: Q } = B, W = canvas.width = Math.round(B.w * k);
+  canvas.height = Math.round(B.h * k);
+  g.textBaseline = 'middle';
+  for (let i = 0; i < B.columns * B.rows; i++) {
+    const [hx, hy] = hookAt(i), x = W / 2 + (hx - Q.w / 2) * k, y = (B.h - hy + Q.drop) * k, w = Q.w * k, h = Q.h * k, name = TAG_NAMES[B.from + i], ink = `rgb(28 25 22 / ${past ? 0.92 : 0.7 + rnd() * 0.2})`;
+    if (i === B.painted && !past) {
+      g.fillStyle = '#35463b';
+      for (let n = 0; n < 7; n++) g.fillRect(x - 4 + rnd() * 14, y - 3 + (n * h) / 7, w - 6 - rnd() * 16, h / 6);
+      continue;
+    }
+    g.fillStyle = past ? '#e2dac2' : `rgb(200 188 158 / ${0.55 + rnd() * 0.3})`; g.fillRect(x + 3, y + 3, w - 6, h - 6);
+    g.strokeStyle = 'rgb(60 48 34 / 0.6)'; g.lineWidth = 3; g.strokeRect(x + 5, y + 5, w - 10, h - 10);
+    g.fillStyle = ink; g.textAlign = 'left'; g.font = "700 46px 'Arial Narrow', Arial, sans-serif"; g.fillText(String(B.from + i), x + 14, y + h * 0.54);
+    if (name) { g.font = "600 37px 'Arial Narrow', Arial, sans-serif"; g.fillText(name, x + 96, y + h * 0.54, w - 110); } else worn(g, x + 100, y + h * 0.66, w - 124, 34, rnd, ink.replace(/[\d.]+\)$/, '0.6)'));
+  }
+  return finish(canvas);
+}
+
+/** A lámpaszekrény rekeszeinek számai a polcok élén. */
+export function rackTexture(): CanvasTexture {
+  const { w, h } = O.rack, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 900;
+  canvas.width = Math.round(w * k); canvas.height = Math.round((h + 0.022) * k);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = "700 17px 'Arial Narrow', Arial, sans-serif";
+  for (let i = 0; i < B.columns * B.rows; i++) { const [x, y] = rackAt(i), px = (x + w / 2) * k, py = (h - y + 0.011) * k; g.fillStyle = '#c9c1a8'; g.fillRect(px - 20, py - 8.5, 40, 17); g.fillStyle = '#211e1a'; g.fillText(String(B.from + i), px, py + 1); }
+  return finish(canvas);
+}
+
+/** A kulcsszekrény címkéi, és a „Kutatótáró” kampóján Gábor cédulája. */
+export function keyTexture(): CanvasTexture {
+  const { w, h, columns, rows, research: [column, row] } = M.keys, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 1600, rnd = seeded(88), W = canvas.width = Math.round(w * k), at = row * columns + column;
+  canvas.height = Math.round(h * k);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < columns * rows; i++) {
+    const [hx, hy] = keyHookAt(i), x = W / 2 + hx * k, y = (h - hy) * k - 62;
+    g.fillStyle = `rgb(214 204 176 / ${0.75 + rnd() * 0.2})`; g.fillRect(x - 82, y - 19, 164, 38);
+    // Árnyék a kampók alatt: itt lógtak évtizedekig a kulcsok.
+    g.fillStyle = 'rgb(30 34 28 / 0.3)'; g.fillRect(x - 6, y + 70, 12, 92); g.beginPath(); g.ellipse(x, y + 80, 15, 19, 0, 0, 7); g.fill();
+    if (i === at) { g.fillStyle = '#25231f'; g.font = "700 31px 'Arial Narrow', Arial, sans-serif"; g.fillText(TEXTS4['key.label']!, x, y + 2, 150); } else worn(g, x - 66, y + 9, 128, 27, rnd, 'rgb(40 36 30 / 0.6)');
+  }
+  const [hx, hy] = keyHookAt(at), [first, ...rest] = TEXTS4['key.note']!.split(/(?<=\.) (?=R\. G\.)/), words = first!.split(' ');
+  g.save(); g.translate(W / 2 + hx * k, (h - hy) * k + 86); g.rotate(-0.05);
+  g.shadowColor = 'rgb(0 0 0 / 0.5)'; g.shadowBlur = 14; g.shadowOffsetY = 6; g.fillStyle = '#eee9da'; g.fillRect(-118, -82, 236, 164); g.shadowColor = 'transparent';
+  g.fillStyle = '#5a5348'; g.beginPath(); g.arc(0, -70, 6, 0, 7); g.fill();
+  g.fillStyle = '#1b2f6b'; g.font = "italic 34px 'Segoe Print', 'Bradley Hand', cursive";
+  [words.slice(0, 2).join(' '), words.slice(2).join(' '), rest.join(' ')].forEach((line, i) => g.fillText(line, i === 2 ? 56 : 0, -34 + i * 46, 214));
+  g.restore();
   return finish(canvas);
 }
 

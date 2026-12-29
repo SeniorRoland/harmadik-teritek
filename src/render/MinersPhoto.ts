@@ -1,6 +1,7 @@
 import { DirectionalLight, HemisphereLight, MathUtils, type Object3D, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import { MINERS_PHOTO as P } from '../config';
 import { createMiner, disposeModel } from '../world/faces';
+import { hookAt, TAG_BOARD } from '../world/mine/pieces';
 import { renderCutout } from './cutout';
 
 export interface Tag { number: number; column: number; row: number; present: boolean }
@@ -39,19 +40,19 @@ function drawRoom(g: CanvasRenderingContext2D, w: number, h: number): void {
     g.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
 
-  // Polc a töltőn álló sisaklámpákkal, bal oldalt.
-  const shelf = { x: 0, y: h * 0.1, w: w * 0.3, h: h * 0.62 };
-  g.fillStyle = '#3f3c37';
+  // Bal oldalt a lámpaszekrény: harminc rekesz, a 317-es üres.
+  const R = P.rack, shelf = { x: 0, y: h * R.y, w: w * R.width, h: h * R.height }, { columns: sc, rows: sr, first, missing } = P.board, cellW = shelf.w / sc, cellH = shelf.h / sr;
+  g.fillStyle = '#34312c';
   g.fillRect(shelf.x, shelf.y, shelf.w, shelf.h);
-  for (let row = 0; row < 4; row++) for (let i = 0; i < 6; i++) {
-    const x = shelf.x + shelf.w * (0.08 + i * 0.158), y = shelf.y + shelf.h * (0.05 + row * 0.245), s = shelf.w * 0.12;
-    g.fillStyle = '#1f1d1a';
-    g.fillRect(x, y + s * 0.8, s, s * 0.95);
-    g.fillStyle = '#26231f';
-    g.beginPath(); g.arc(x + s / 2, y + s * 0.42, s * 0.42, 0, Math.PI * 2); g.fill();
-    g.fillStyle = noise(row * 7 + i) > 0.25 ? '#c9c5ba' : '#4d4a44';
-    g.beginPath(); g.arc(x + s / 2, y + s * 0.42, s * 0.28, 0, Math.PI * 2); g.fill();
-    if (i === 0) { g.fillStyle = '#75716a'; g.fillRect(shelf.x, y + s * 1.8, shelf.w, h * 0.009); }
+  for (let i = 0; i < sc * sr; i++) {
+    const x = shelf.x + ((i % sc) + 0.5) * cellW, y = shelf.y + (Math.floor(i / sc) + 1) * cellH, r = cellW * 0.23;
+    if (i % sc) { g.fillStyle = '#56524a'; g.fillRect(x - cellW / 2 - 2, y - cellH, 4, cellH); }
+    if (first + i !== missing) {
+      g.fillStyle = '#6d685e'; g.fillRect(x - cellW * 0.27, y - cellH * 0.62, cellW * 0.54, cellH * 0.55);
+      g.fillStyle = '#1f1d1a'; g.beginPath(); g.arc(x, y - cellH * 0.76, r * 1.25, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#d8d4c9'; g.beginPath(); g.arc(x, y - cellH * 0.76, r, 0, Math.PI * 2); g.fill();
+    }
+    if (i % sc === 0) { g.fillStyle = '#75716a'; g.fillRect(shelf.x, y - h * 0.011, shelf.w, h * 0.011); }
   }
 
   // Óra középen.
@@ -75,7 +76,7 @@ function drawRoom(g: CanvasRenderingContext2D, w: number, h: number): void {
   hand(minute, -0.15, 0.78, 0.065);
 
   // Bilétatábla jobb oldalt.
-  const { x, y, width, height, columns, rows } = P.board;
+  const { x, y, width, height } = P.board;
   const b = { x: w * x, y: h * y, w: w * width, h: h * height };
   g.fillStyle = '#4a443b';
   g.fillRect(b.x, b.y, b.w, b.h);
@@ -83,18 +84,26 @@ function drawRoom(g: CanvasRenderingContext2D, w: number, h: number): void {
   g.lineWidth = h * 0.008;
   g.strokeRect(b.x, b.y, b.w, b.h);
   g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  // A kampók, a biléták és a névtáblák helye a folyosó táblájáéval egyezik; a nevek ekkorában olvashatatlanok.
+  const m = b.h / TAG_BOARD.h, { plate } = TAG_BOARD;
   for (const t of boardTags()) {
-    const cw = b.w / columns, ch = b.h / rows, tx = b.x + (t.column + 0.5) * cw, ty = b.y + t.row * ch;
-    g.fillStyle = '#d8d3c6';
-    g.font = `600 ${Math.round(ch * 0.27)}px Arial, sans-serif`;
-    g.fillText(String(t.number), tx, ty + ch * 0.32);
+    const [u, v] = hookAt(t.number - P.board.first), tx = b.x + b.w / 2 + u * m, ty = b.y + (TAG_BOARD.h - v) * m;
     g.fillStyle = '#15130f';
-    g.beginPath(); g.arc(tx, ty + ch * 0.43, ch * 0.045, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(tx, ty, 0.006 * m, 0, Math.PI * 2); g.fill();
+    const py = ty + plate.drop * m, pw = plate.w * m, ph = plate.h * m;
+    g.fillStyle = '#c9c4b6';
+    g.fillRect(tx - pw / 2, py, pw, ph);
+    g.fillStyle = '#26231f';
+    g.font = `700 ${Math.round(ph * 0.92)}px 'Arial Narrow', Arial, sans-serif`;
+    g.fillText(String(t.number), tx - pw * 0.27, py + ph * 0.54);
+    g.fillStyle = 'rgb(38 35 31 / 0.55)';
+    g.fillRect(tx - pw * 0.02, py + ph * 0.42, pw * 0.42, ph * 0.2);
     if (!t.present) continue;
     g.fillStyle = 'rgb(20 18 15 / 0.5)';
-    g.beginPath(); g.arc(tx + ch * 0.04, ty + ch * 0.71, ch * 0.22, 0, Math.PI * 2); g.fill();
-    g.fillStyle = noise(t.number) > 0.5 ? '#b9b4a6' : '#a7a295';
-    g.beginPath(); g.arc(tx, ty + ch * 0.68, ch * 0.22, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(tx + 0.004 * m, ty + 0.03 * m, 0.025 * m, 0, Math.PI * 2); g.fill();
+    g.fillStyle = noise(t.number) > 0.5 ? '#c4bfb1' : '#b0ab9e';
+    g.beginPath(); g.arc(tx, ty + 0.026 * m, 0.024 * m, 0, Math.PI * 2); g.fill();
   }
 }
 

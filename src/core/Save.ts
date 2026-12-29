@@ -54,6 +54,8 @@ export function parseSave(raw: string | null): Save | null {
       const asked = s['asked'];
       if (s['chapter'] !== d['version'] || !Array.isArray(asked) || !asked.every((q) => typeof q === 'string' && questionOf(q) !== undefined)) return null;
     }
+    // A rejtvények állása az M21-gyel jött: ami hiányzik belőle, azt a fejezet a betöltéskor pótolja.
+    if (d['version'] === 4 && !(s['puzzles'] === undefined || isObj(s['puzzles'])) ) return null;
     // A pince elkészülte előtt a fejezet a nyitott pinceajtónál ért véget: az ilyen mentés onnan folytatódik.
     if (d['version'] === 3 && s['beat'] === 'end' && !clues.includes('glasses')) { s['beat'] = 'open'; s['beatSeconds'] = 0; }
     return d as unknown as Save;

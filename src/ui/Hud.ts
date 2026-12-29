@@ -1,4 +1,5 @@
 import { TEXTS } from '../story/chapter1/texts.hu';
+import { TEXTS4 } from '../story/chapter4/texts.hu';
 import { type KeyContext, keyHints } from './keyHints';
 import './styles.css';
 
@@ -32,7 +33,7 @@ export class Hud {
       const item = document.createElement('span'), kbd = document.createElement('kbd');
       item.classList.toggle('due', due === true);
       kbd.textContent = TEXTS[key] ?? key;
-      item.append(kbd, TEXTS[word] ?? word);
+      item.append(kbd, TEXTS[word] ?? TEXTS4[word] ?? word);
       return item;
     }));
   }

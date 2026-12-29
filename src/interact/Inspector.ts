@@ -59,6 +59,8 @@ export class Inspector {
   get photo(): Mesh { return this.meshes.photo; }
   /** A fénykép előlapjának anyaga: ide kerül a bányászfotó. */
   get photoFront(): Material { return (this.meshes.photo.material as Material[])[4]!; }
+  /** A hátlapja, rajta az idegen kézírás. */
+  get photoBack(): Material { return (this.meshes.photo.material as Material[])[5]!; }
   /** Annuska képe: az eleje a falon lógó képről készül. */
   get girlFront(): Material { return (this.meshes.girlPhoto.material as Material[])[4]!; }
   get distance(): number { return INTERACT.inspectDistance / this.zoomLevel; }

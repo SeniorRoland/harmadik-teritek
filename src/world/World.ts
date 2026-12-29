@@ -325,6 +325,7 @@ export class World {
 
   /** Az 1994-es jelenet be- és kikapcsolása. Csak a látvány változik, az ütközés nem. */
   setPast(on: boolean): void {
+    if (this.away) { this.mine.setPast(on); this.shadowsDirty = true; return; }
     this.props.setPast(on);
     if (this.past !== on) {
       this.past = on;

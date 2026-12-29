@@ -1,22 +1,63 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { GROUND, MINE as M } from '../../config';
+import { DOOR, GROUND, MINE as M } from '../../config';
+import { TAGS } from '../../story/chapter4/puzzles/tagBoard';
 import { shade } from '../decor/Kit';
 import type { LoftKit } from '../decor/LoftKit';
+import { PAGE_ASPECT } from './ledger';
 import { doorSteps, M_TRESTLES, stairBoxes } from './plan';
 
-const IRON = 0x6a625c, RUST = 0x8a5236, PAINT = 0x5d6a60, OLD = 0xa08a72, DARK = 0x35302c, L = GROUND.level;
-const { plant: P, stairs: S, container: C, compressor: K, windows: W, tower: T, rails: R, gate: G, yard: Y, lamp, stove } = M, IX0 = P.x0 + P.wall, IZ0 = P.z0 + P.wall, IZ1 = P.z1 - P.wall, IX1 = P.x1 - P.wall;
+const IRON = 0x6a625c, RUST = 0x8a5236, PAINT = 0x5d6a60, TRIM = 0xb4bba6, OLD = 0xa08a72, DARK = 0x35302c, L = GROUND.level;
+const { plant: P, stairs: S, container: C, compressor: K, windows: W, tower: T, rails: R, gate: G, yard: Y, lamp, stove, corridor: O } = M, IX0 = P.x0 + P.wall, IZ0 = P.z0 + P.wall, IZ1 = P.z1 - P.wall, IX1 = P.x1 - P.wall;
+const YARD_SHADE = [[0.24, 0], [0.23, 0.03], [0.1, 0.16], [0.07, 0.28]] as const;
 type P3 = readonly [number, number, number];
 
 /** Ablakkeret osztóval a falban. `bars`: rács kívül. */
 function sash(k: LoftKit, w: { x0: number; x1: number; y0: number; y1: number }, z: number, columns: number, rows: number, bars = 0, color = 0x8f9488): void {
   k.at({ x: 0, z: 0, yaw: 0 });
   const t = 0.045, d = 0.03;
-  for (const y of [w.y0 + t / 2, w.y1 - t / 2]) k.box('timber', w.x0, w.x1, y - t / 2, y + t / 2, z - d, z + d, color);
+  for (const y of [w.y0 + t / 2, w.y1 - t / 2]) k.box('timber', w.x0 + t, w.x1 - t, y - t / 2, y + t / 2, z - d, z + d, color);
   for (const x of [w.x0 + t / 2, w.x1 - t / 2]) k.box('timber', x - t / 2, x + t / 2, w.y0, w.y1, z - d, z + d, color);
   for (let i = 1; i < columns; i++) { const x = w.x0 + ((w.x1 - w.x0) * i) / columns; k.box('timber', x - 0.02, x + 0.02, w.y0, w.y1, z - d * 0.8, z + d * 0.8, shade(color, 0.9)); }
   for (let i = 1; i < rows; i++) { const y = w.y0 + ((w.y1 - w.y0) * i) / rows; k.box('timber', w.x0, w.x1, y - 0.016, y + 0.016, z - d * 0.7, z + d * 0.7, shade(color, 0.95)); }
   for (let i = 1; i <= bars; i++) { const x = w.x0 + ((w.x1 - w.x0) * i) / (bars + 1); k.bar('iron', [x, w.y0, z + 0.12], [x, w.y1, z + 0.12], 0.016, 0.016, RUST); }
+}
+/** Szegély az ablak körül a fal síkján, párkánnyal. `out`: merre van a szoba. `reach`: a párkány eddig nyúlik be a falnyílásba; nélküle nincs párkány. */
+export function windowTrim(k: LoftKit, w: { x0: number; x1: number; y0: number; y1: number }, face: number, out: 1 | -1, reach: number, color: number): void {
+  const t = 0.075, lip = 0.008, near = face + out * 0.022, z0 = Math.min(face, near), z1 = Math.max(face, near);
+  for (const [x0, x1] of [[w.x0 - t, w.x0 + lip], [w.x1 - lip, w.x1 + t]] as const) k.box('timber', x0, x1, reach ? w.y0 - t : w.y0, w.y1 - lip, z0, z1, color);
+  k.box('timber', w.x0 - t - 0.012, w.x1 + t + 0.012, w.y1 - lip, w.y1 + t, z0, z1 + (out > 0 ? 0.006 : 0), shade(color, 1.06));
+  if (!reach) return;
+  k.box('timber', w.x0 + lip, w.x1 - lip, w.y0 - t, w.y0 - 0.014, z0, z1, color);
+  const edge = face + out * 0.065, inner = face - out * reach;
+  k.box('timber', w.x0 - t - 0.02, w.x1 + t + 0.02, w.y0 - 0.014, w.y0 + 0.012, Math.min(face, edge), Math.max(face, edge), shade(color, 1.1));
+  k.box('timber', w.x0 + 0.001, w.x1 - 0.001, w.y0 - 0.014, w.y0 + 0.012, Math.min(face, inner), Math.max(face, inner), shade(color, 1.1));
+}
+/** A kiadóablak a lámpakamra és a folyosó közt: pult, tok, középső osztó, mindkét oldalon szegély, a folyosó felől felirattábla. */
+export function issueWindow(k: LoftKit): void {
+  const { z0, z1, y0, y1 } = W.issue, h = P.partition / 2, t = 0.04;
+  k.at({ x: 0, z: 0, yaw: 0 });
+  k.box('timber', P.lampRoom - 0.24, P.lampRoom + 0.3, y0 - 0.05, y0 + 0.005, z0 - 0.1, z1 + 0.1, 0x9c8468);
+  // Elforgatva: a helyi X a fal hosszában fut, a helyi Z a folyosó felé mutat.
+  k.at({ x: P.lampRoom, z: 0, yaw: 90 });
+  const w = { x0: -z1, x1: -z0, y0, y1 }, mid = (w.x0 + w.x1) / 2;
+  for (const x of [w.x0, w.x1 - t]) k.box('timber', x, x + t, y0, y1 - t, -h, h, shade(TRIM, 0.94));
+  k.box('timber', w.x0, w.x1, y1 - t, y1, -h, h, shade(TRIM, 0.94));
+  k.box('timber', mid - 0.02, mid + 0.02, y0, y1 - t, -0.03, 0.03, TRIM);
+  windowTrim(k, w, h, 1, 0, TRIM); windowTrim(k, w, -h, -1, 0, TRIM);
+  k.box('timber', w.x0, w.x1, y1 + 0.075, y1 + 0.285, h, h + 0.02, 0x3b4a42);
+}
+/** Lámpabura belső fala: a `profile` a külső, alulról felfelé; ez visszafelé, `thick` méterrel beljebb fut, ezért alulról látszik. */
+export function shadeInside(k: LoftKit, kind: 'gloss' | 'iron', y: number, profile: readonly (readonly [number, number])[], color: number, thick = 0.002): void {
+  const [top, ...rest] = [...profile].reverse(), inner = [[0, top![1] - thick], [top![0] - thick, top![1] - thick], ...rest.map(([r, h], i) => [i === rest.length - 1 ? r : r - thick, h] as const)] as const;
+  k.lathe(kind, 0, y, 0, inner as readonly (readonly [number, number])[], color, 20);
+}
+/** Függő zománcbura zsinóron, foglalattal és körtével. */
+function pendant(k: LoftKit, x: number, y: number, z: number): void {
+  const outer = [[0.19, 0], [0.18, 0.02], [0.06, 0.12], [0.04, 0.16]] as const;
+  k.at({ x, y, z, yaw: 0 });
+  k.tube('leather', 0, -0.4, 0, 0.008, 0.008, 0.4, DARK, 8); k.tube('gloss', 0, -0.03, 0, 0.045, 0.03, 0.03, 0x2c2826, 14);
+  k.lathe('gloss', 0, -0.56, 0, [...outer, [0, 0.166]], 0x47564c, 20); shadeInside(k, 'gloss', -0.56, outer, 0xc9cbc0);
+  k.tube('gloss', 0, -0.505, 0, 0.02, 0.024, 0.1, 0x2c2826, 14); k.ball('gloss', 0, -0.53, 0, 0.035, 0x8d8f86);
 }
 /** Ajtótok a nyílás körül. */
 function casing(k: LoftKit, id: string, thick: number, color: number): void {
@@ -73,42 +114,97 @@ function round(k: LoftKit, from: P3, to: P3, r: number, color: number, sides = 1
 }
 
 /** A tábla és az akasztók helye a felvételi folyosó északi falán; a bányászfotó hátterével egyezik (SPEC-4 8.3). */
-export const TAG_BOARD = { x: 289.15, y: 1.12, z: IZ0, columns: 6, rows: 5, dx: 0.155, dy: 0.17, w: 1.04, h: 0.98, /** Az első kampó ennyivel van a tábla teteje alatt. */ first: 0.13, from: 301, painted: 16, ribbons: [8, 21] };
+export const TAG_BOARD = {
+  x: O.board.x, y: O.board.y, z: IZ0, columns: TAGS.columns, rows: TAGS.rows, dx: 0.17, dy: 0.178, w: 1.04, h: 0.98, /** Az első kampó ennyivel van a tábla teteje alatt. */ first: 0.09, from: TAGS.from,
+  painted: TAGS.missing - TAGS.from, ribbons: TAGS.ribbons.map((n) => n - TAGS.from), /** Névtábla a kampó alatt. */ plate: { w: 0.156, h: 0.05, drop: 0.062 },
+};
 const EMPTY: readonly number[] = [TAG_BOARD.painted, ...TAG_BOARD.ribbons];
+/** Az `i`-edik kampó helye a táblán, a tábla aljának közepétől. */
+export const hookAt = (i: number): [number, number] => [((i % TAG_BOARD.columns) - (TAG_BOARD.columns - 1) / 2) * TAG_BOARD.dx, TAG_BOARD.h - TAG_BOARD.first - Math.floor(i / TAG_BOARD.columns) * TAG_BOARD.dy];
+/** Az `i`-edik lámpa helye a szekrényben, a szekrény aljának közepétől. */
+export const rackAt = (i: number): [number, number, number] => { const { w, h } = O.rack, { columns, rows } = TAG_BOARD; return [(((i % columns) + 0.5) / columns - 0.5) * w, (rows - 1 - Math.floor(i / columns)) * (h / rows), 0.09]; };
+/** A kulcsszekrény kampói, a szekrény aljának közepétől; szemből nézve balról jobbra, fentről lefelé. */
+export const keyHookAt = (i: number): [number, number] => { const { w, h, columns, rows } = M.keys; return [(((i % columns) + 0.5) / columns - 0.5) * w * 0.94, h - 0.12 - Math.floor(i / columns) * (h / rows) * 0.96]; };
+
+/** Sárgaréz biléta a kampón. */
+function tag(k: LoftKit, i: number): void {
+  const [x, y] = hookAt(i);
+  k.add('iron', new CylinderGeometry(0.024, 0.024, 0.003, 18).rotateX(Math.PI / 2).rotateZ(k.rnd() * 0.6 - 0.3).translate(x, y - 0.026, 0.05), shade(0xc8a860, 0.75 + k.rnd() * 0.5), [0.1, 0.1]);
+}
+/** Fejlámpa a szekrényben: telep, rajta a lámpafej. */
+function rackLamp(k: LoftKit, x: number, y: number, z: number): void {
+  k.box('leather', x - 0.038, x + 0.038, y, y + 0.115, z - 0.03, z + 0.03, 0x5d564f); k.box('iron', x - 0.04, x + 0.04, y + 0.1, y + 0.128, z - 0.032, z + 0.032, 0x8f897e);
+  k.add('gloss', new CylinderGeometry(0.034, 0.028, 0.042, 14).rotateX(Math.PI / 2).translate(x, y + 0.166, z + 0.03), DARK);
+  k.add('gloss', new CylinderGeometry(0.028, 0.028, 0.004, 14).rotateX(Math.PI / 2).translate(x, y + 0.166, z + 0.052), 0xaeb4ae);
+}
+/** Nyitott könyv: a jobb lapjára a `labels.ts` teszi az írást. */
+function openBook(k: LoftKit, id: 'lampBook' | 'guardBook', color: number): void {
+  const { page: w } = M.books, d = w / PAGE_ASPECT, { x, y, z, yawDeg } = M.books[id];
+  k.at({ x, y, z, yaw: yawDeg });
+  k.box('leather', -w - 0.012, w + 0.012, 0, 0.006, -d / 2 - 0.012, d / 2 + 0.012, color);
+  for (const s of [-1, 1]) k.box('linen', s > 0 ? 0.003 : -w, s > 0 ? w : -0.003, 0.006, 0.02, -d / 2, d / 2, 0xcfc3a2);
+}
+
+/** Ami ma más, mint 1986-ban: szalag a halottak kampóján, és a lehullott vakolat. */
+export function furnishToday(k: LoftKit): void {
+  const B = TAG_BOARD;
+  k.at({ x: B.x, y: B.y, z: B.z, yaw: 0 });
+  // Hurok és két lelógó szár.
+  for (const i of B.ribbons) for (const s of [-1, 1]) { const [x, y] = hookAt(i); k.bar('linen', [x, y + 0.004, 0.056], [x + s * 0.02, y - 0.058, 0.05], 0.014, 0.003, 0x0b0a0b); }
+  // Lehullott vakolat és szemét a sarkokban.
+  for (let i = 0; i < 90; i++) {
+    const wall = k.rnd(), x = wall < 0.5 ? 286.9 + k.rnd() * 0.35 : 287 + k.rnd() * 3.2, z = wall < 0.5 ? IZ0 + k.rnd() * 7 : IZ0 + k.rnd() * 0.4, r = 0.01 + k.rnd() ** 3 * 0.05;
+    k.at({ x, z, yaw: k.rnd() * 360 }); k.box('rock', -r, r, 0, r * 0.6, -r * 0.8, r * 0.8, shade(0xc8c2b0, 0.6 + k.rnd() * 0.4));
+  }
+}
+/** Ami csak 1986-ban volt meg: a két halott bilétája még a helyén. */
+export function furnishPast(k: LoftKit): void {
+  k.at({ x: TAG_BOARD.x, y: TAG_BOARD.y, z: TAG_BOARD.z, yaw: 0 });
+  for (const i of TAG_BOARD.ribbons) tag(k, i);
+}
 
 /** Az üzemépület földszintje: a folyosó, a lámpakamra, az őrszoba és a lépcső. */
 export function furnishPlant(k: LoftKit): void {
   sash(k, W.lamps, P.z1 - 0.2, 2, 2, 5); sash(k, W.guard, P.z1 - 0.2, 3, 2);
+  for (const w of [W.lamps, W.guard]) windowTrim(k, w, IZ1, -1, P.wall - 0.23, TRIM);
   casing(k, 'mine-front', P.wall, PAINT); casing(k, 'mine-lamps', P.partition, PAINT); casing(k, 'mine-guard', P.partition, PAINT);
   k.at({ x: 0, z: 0, yaw: 0 });
   for (const b of stairBoxes()) { k.boxOf('rock', { ...b, y0: Math.max(0, b.y1 - 0.4) }, 0xb7b1a6); k.box('iron', b.x0 - 0.004, b.x0 + 0.03, b.y1 - 0.03, b.y1 + 0.003, S.z0, S.z1, RUST); }
   round(k, [S.x0 + 0.2, 0.98, S.z0 + 0.09], [S.x1, P.upper + 0.95, S.z0 + 0.09], 0.02, IRON);
-  // A kiadóablak pultja és rácsa.
-  k.at({ x: 0, z: 0, yaw: 0 });
-  const { z0, z1, y0, y1 } = W.issue;
-  k.box('timber', P.lampRoom - 0.24, P.lampRoom + 0.3, y0 - 0.05, y0, z0 - 0.06, z1 + 0.06, 0x9c8468);
-  for (const z of [z0 + 0.02, (z0 + z1) / 2, z1 - 0.02]) k.box('timber', P.lampRoom - 0.05, P.lampRoom + 0.05, y0, y1, z - 0.02, z + 0.02, PAINT);
-  k.box('timber', P.lampRoom + 0.05, P.lampRoom + 0.07, y1 + 0.03, y1 + 0.24, z0, z1, 0x3b4a42);
-  // A bilétatábla: harminc akasztó, három üresen.
+  issueWindow(k);
+  // A bilétatábla. A szalag és a halottak bilétája korszakonként más: `furnishToday`, `furnishPast`.
   const B = TAG_BOARD;
   k.at({ x: B.x, y: B.y, z: B.z, yaw: 0 });
   k.box('timber', -B.w / 2, B.w / 2, 0, B.h, 0.002, 0.03, 0x7c6a54);
   for (const s of [-1, 1]) { k.box('timber', s * (B.w / 2 + 0.02) - 0.02, s * (B.w / 2 + 0.02) + 0.02, -0.02, B.h + 0.02, 0, 0.045, 0x54483a); k.box('timber', -B.w / 2, B.w / 2, s > 0 ? B.h : -0.03, s > 0 ? B.h + 0.03 : 0, 0, 0.045, 0x54483a); }
   for (let i = 0; i < B.columns * B.rows; i++) {
-    const x = ((i % B.columns) - (B.columns - 1) / 2) * B.dx, y = B.h - B.first - Math.floor(i / B.columns) * B.dy;
+    const [x, y] = hookAt(i);
     k.bar('iron', [x, y, 0.03], [x, y + 0.012, 0.06], 0.007, 0.007, 0x9a948a);
-    if (!EMPTY.includes(i)) k.add('iron', new CylinderGeometry(0.024, 0.024, 0.003, 18).rotateX(Math.PI / 2).rotateZ(k.rnd() * 0.6 - 0.3).translate(x, y - 0.026, 0.05), shade(0xc8a860, 0.75 + k.rnd() * 0.5), [0.1, 0.1]);
-    // A halottak kampóján fekete szalag: hurok és két lelógó szár.
-    if (B.ribbons.includes(i)) for (const s of [-1, 1]) k.bar('linen', [x, y + 0.004, 0.056], [x + s * 0.02, y - 0.058, 0.05], 0.014, 0.003, 0x0b0a0b);
-    k.box('linen', x - 0.045, x + 0.045, y - 0.085, y - 0.062, 0.03, 0.032, 0xb8b09a);
+    if (!EMPTY.includes(i)) tag(k, i);
+    k.box('linen', x - B.plate.w / 2, x + B.plate.w / 2, y - B.plate.drop - B.plate.h, y - B.plate.drop, 0.03, 0.032, 0xb8b09a);
   }
   // Az óra: fél kettőkor állt meg, mint a képen.
-  k.at({ x: 287.75, y: 2.2, z: IZ0, yaw: 0 });
-  k.add('gloss', new CylinderGeometry(0.19, 0.19, 0.07, 32).rotateX(Math.PI / 2).translate(0, 0, 0.035), 0x2c2a28);
-  k.add('linen', new CylinderGeometry(0.165, 0.165, 0.004, 32).rotateX(Math.PI / 2).translate(0, 0, 0.073), 0xcfc8b4);
+  k.at({ x: O.clock.x, y: O.clock.y, z: IZ0, yaw: 0 });
+  k.add('gloss', new CylinderGeometry(0.185, 0.185, 0.07, 32).rotateX(Math.PI / 2).translate(0, 0, 0.035), 0x2c2a28);
+  k.add('linen', new CylinderGeometry(O.clock.radius, O.clock.radius, 0.004, 32).rotateX(Math.PI / 2).translate(0, 0, 0.073), 0xcfc8b4);
   for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, r = 0.14; k.box('leather', Math.sin(a) * r - 0.005, Math.sin(a) * r + 0.005, Math.cos(a) * r - 0.013, Math.cos(a) * r + 0.013, 0.074, 0.077, 0x15110e); }
   const hand = (turn: number, length: number, w: number) => k.bar('leather', [0, 0, 0.08], [Math.sin(turn * Math.PI * 2) * length, Math.cos(turn * Math.PI * 2) * length, 0.08], w, 0.004, 0x15110e);
   hand(1.5 / 12, 0.085, 0.012); hand(0.5, 0.13, 0.008);
+  // A lámpaszekrény: harminc rekesz, mint a táblán. A 317-esé üres.
+  const R0 = O.rack, cw = R0.w / B.columns, ch = R0.h / B.rows;
+  k.at({ x: R0.x, y: R0.y, z: IZ0, yaw: 0 });
+  k.box('timber', -R0.w / 2, R0.w / 2, 0, R0.h, 0.002, 0.016, 0x4b5a50);
+  for (let i = 0; i <= B.columns; i++) { const x = -R0.w / 2 + i * cw, e = i % B.columns ? 0.005 : 0.013; k.box('timber', x - e, x + e, 0, R0.h, 0.016, R0.depth, 0x58685d); }
+  for (let i = 0; i <= B.rows; i++) k.box('timber', -R0.w / 2 - 0.013, R0.w / 2 + 0.013, i * ch - 0.022, i * ch, 0.004, R0.depth + 0.004, 0x64756a);
+  for (let i = 0; i < B.columns * B.rows; i++) if (i !== B.painted) { const [x, y, z] = rackAt(i); rackLamp(k, x, y, z); }
+  // A kulcsszekrény: üres kampók, nyitva hagyott ajtó.
+  const Q = M.keys;
+  k.at({ x: P.lampRoom - P.partition / 2, y: Q.y, z: Q.z, yaw: -90 });
+  k.box('timber', -Q.w / 2, Q.w / 2, 0, Q.h, 0.001, 0.014, 0x7d8b7c);
+  for (const s of [-1, 1]) { k.box('timber', s * (Q.w / 2) - 0.012, s * (Q.w / 2) + 0.012, 0, Q.h, 0, Q.depth, 0x5f6e61); k.box('timber', -Q.w / 2 - 0.012, Q.w / 2 + 0.012, s > 0 ? Q.h : -0.02, s > 0 ? Q.h + 0.02 : 0, 0, Q.depth, 0x5f6e61); }
+  for (let i = 0; i < Q.columns * Q.rows; i++) { const [x, y] = keyHookAt(i); k.bar('iron', [x, y, 0.014], [x, y - 0.004, 0.036], 0.005, 0.005, 0xa49c8c); k.bar('iron', [x, y - 0.004, 0.036], [x, y + 0.012, 0.042], 0.005, 0.005, 0xa49c8c); }
+  k.at({ x: P.lampRoom - P.partition / 2 - Q.depth, y: Q.y, z: Q.z - Q.w / 2, yaw: -90 - 105 });
+  k.box('timber', 0, Q.w, 0, Q.h, -0.009, 0.009, 0x6b7a6c); k.box('timber', 0.05, Q.w - 0.05, 0.05, Q.h - 0.05, 0.009, 0.013, 0x748475); k.ball('iron', Q.w - 0.03, Q.h / 2, 0.02, 0.012, IRON);
   // Pad a folyosón, fölötte ruhafogas elhagyott kabáttal.
   k.at({ x: 290.12, z: -14.7, yaw: -90 });
   k.box('timber', -0.75, 0.75, 0.42, 0.46, -0.16, 0.16, OLD);
@@ -133,16 +229,15 @@ export function furnishPlant(k: LoftKit): void {
   };
   shelf(IX0, -13.4, 90, 4.6, 1); shelf(284.95, IZ0, 0, 2.6, 3);
   table(k, 285.7, 0, -11.15, 0, 1.5, 0.7, 0.8, 0x8c7a62);
-  k.at({ x: 285.7, y: 0.8, z: -11.15, yaw: 4 });
-  k.box('leather', -0.2, 0.2, 0, 0.035, -0.14, 0.14, 0x3a4a3e); k.box('linen', -0.19, 0.19, 0.004, 0.031, -0.135, 0.143, 0xb9ae94);
+  openBook(k, 'lampBook', 0x3a4a3e);
   chair(k, 285.6, 0, -11.85, 168);
   k.at({ x: 284, z: -10.75, yaw: 0 });
   for (let i = 0; i < 3; i++) { k.tube('iron', i * 0.36, 0, 0, 0.14, 0.14, 0.44, shade(0x5a6a74, 0.8 + i * 0.12)); k.tube('iron', i * 0.36, 0.44, 0, 0.05, 0.04, 0.05, RUST); }
 
   // Az őrszoba: asztal az ablaknál, szekrény, pecsétes falinaptár helye, sezlon.
   table(k, 293.3, 0, -10.85, 0, 1.5, 0.72, 0.77, 0x7c654c); chair(k, 293.2, 0, -11.65, 172);
-  k.at({ x: 293.3, y: 0.77, z: -10.85, yaw: -6 });
-  k.box('leather', -0.17, 0.17, 0, 0.03, -0.12, 0.12, 0x5a2c22); k.tube('gloss', 0.5, 0, 0.1, 0.035, 0.04, 0.09, 0xb7ae98);
+  openBook(k, 'guardBook', 0x5a2c22);
+  k.at({ x: 293.3, y: 0.77, z: -10.85, yaw: -6 }); k.tube('gloss', 0.5, 0, 0.1, 0.035, 0.04, 0.09, 0xb7ae98);
   k.at({ x: IX1, z: -14.4, yaw: -90 });
   k.box('timber', -0.55, 0.55, 0, 1.95, 0, 0.5, 0x6d6250); for (const s of [-1, 1]) { k.box('timber', s * 0.27 - 0.25, s * 0.27 + 0.25, 0.08, 1.88, 0.5, 0.52, 0x7a6e5a); k.ball('iron', s * 0.06, 1, 0.535, 0.016, IRON); }
   k.at({ x: 292.2, z: -16, yaw: 0 });
@@ -152,19 +247,12 @@ export function furnishPlant(k: LoftKit): void {
   const radiator = (x: number, z: number, yaw: number, y = 0) => { k.at({ x, y, z, yaw }); for (let i = 0; i < 9; i++) k.box('iron', -0.36 + i * 0.09, -0.3 + i * 0.09, 0.12, 0.72, 0.05, 0.17, 0xa9a694); };
   radiator(293.3, IZ1, 180); radiator(290.12 - 3.2, -11.3, 90); radiator(294.6, IZ1, 180, P.upper);
   round(k, [287.05, 2.86, IZ0 + 0.1], [287.05, 2.86, IZ1 - 0.1], 0.035, 0x8b8778); round(k, [287.2, 2.86, IZ0 + 0.1], [287.2, 2.86, IZ1 - 0.1], 0.024, RUST);
-  for (const [x, z, y] of [[288.6, -12.2, 3], [288.6, -15.6, 3], [285, -13.6, 3], [293.6, -13.2, 3], [293.5, -13.4, P.upperCeiling]] as const) {
-    k.at({ x, y, z, yaw: 0 }); k.tube('leather', 0, -0.42, 0, 0.008, 0.008, 0.42, DARK, 6); k.lathe('gloss', 0, -0.56, 0, [[0.19, 0], [0.18, 0.02], [0.06, 0.12], [0.04, 0.16]], 0x47564c, 20); k.ball('gloss', 0, -0.53, 0, 0.035, 0x8d8f86);
-  }
-  // Lehullott vakolat és szemét a sarkokban.
-  for (let i = 0; i < 90; i++) {
-    const wall = k.rnd(), x = wall < 0.5 ? 286.9 + k.rnd() * 0.35 : 287 + k.rnd() * 3.2, z = wall < 0.5 ? IZ0 + k.rnd() * 7 : IZ0 + k.rnd() * 0.4, r = 0.01 + k.rnd() ** 3 * 0.05;
-    k.at({ x, z, yaw: k.rnd() * 360 }); k.box('rock', -r, r, 0, r * 0.6, -r * 0.8, r * 0.8, shade(0xc8c2b0, 0.6 + k.rnd() * 0.4));
-  }
+  for (const [x, z, y] of [[288.6, -12.2, 3], [288.6, -15.6, 3], [285, -13.6, 3], [293.6, -13.2, 3], [293.5, -13.4, P.upperCeiling]] as const) pendant(k, x, y, z);
 }
 
 /** A diszpécserszoba az emeleten: hosszú pult az ablaknál, falitérkép, irattartó. A gépek a 4. fejezet rejtvényeihez tartoznak. */
 export function furnishDispatch(k: LoftKit): void {
-  sash(k, W.dispatch, P.z1 - 0.2, 5, 1); casing(k, 'mine-dispatch', P.partition, 0x54604f);
+  sash(k, W.dispatch, P.z1 - 0.2, 5, 1); windowTrim(k, W.dispatch, IZ1, -1, P.wall - 0.23, TRIM); casing(k, 'mine-dispatch', P.partition, 0x54604f);
   const y = P.upper;
   // Vezérlőpult: ferde lap műszerekkel és kapcsolókkal. Nem kap áramot.
   k.at({ x: 292.6, y, z: -10.75, yaw: 0 });
@@ -194,19 +282,39 @@ export function furnishDispatch(k: LoftKit): void {
   carton(k, 294.6, y, -16, 12, 0.44, 0.3, 0.34, 0xa89878, true);
 }
 
-/** A feltört ólompecsét az emeleti ajtón: két fül, közte elvágott drót, a végén ólom. */
-export function brokenSeal(k: LoftKit): void {
-  const d = M.doors.find((x) => x.id === 'mine-dispatch')!, y = P.upper + 1.28, z = d.z - 0.055, x = d.x - d.width / 2;
-  k.at({ x: 0, z: 0, yaw: 0 });
-  k.add('iron', new TorusGeometry(0.016, 0.003, 8, 16).translate(x - 0.03, y, z), 0xa49c8c, [0.1, 0.02]);
-  const drop = [[0, 0], [-0.01, -0.05], [0.012, -0.1], [0.004, -0.15]] as const;
-  drop.forEach(([dx, dy], i) => { if (i) k.bar('iron', [x - 0.03 + drop[i - 1]![0], y + drop[i - 1]![1], z], [x - 0.03 + dx, y + dy, z], 0.0028, 0.0028, 0xe8e2d4); });
-  k.add('iron', new CylinderGeometry(0.017, 0.017, 0.008, 14).rotateX(Math.PI / 2).translate(x - 0.026, y - 0.165, z), 0x6d6f74, [0.05, 0.05]);
+/** A feltört ólompecsét az emeleti ajtón. A tokon maradt füle: horganyzott lemez, karika, és az elvágott drót a rajta lógó ólommal. */
+export function doorSeal(k: LoftKit): void {
+  const d = M.doors.find((x) => x.id === 'mine-dispatch')!, z = d.z - P.partition / 2 - 0.012;
+  // Az ajtó síkjában, a lépcsőház felé nézve: a helyi +Z a játékos felé mutat.
+  k.at({ x: d.x - d.width / 2 - 0.034, y: P.upper + SEAL_Y, z, yaw: 180 });
+  sealLug(k, 0);
+  // A drót két szála a karikából lóg, összesodorva fut az ólomba; az egyik vége elvágva szétáll.
+  const wire = (points: readonly P3[]) => points.forEach((p, i) => { if (i) k.bar('gloss', points[i - 1]!, p, 0.0042, 0.0042, WIRE); });
+  wire([[0.008, -0.012, 0.022], [0.014, -0.05, 0.02], [0.002, -0.085, 0.018], [0.004, -0.115, 0.016]]);
+  wire([[-0.008, -0.012, 0.022], [-0.012, -0.05, 0.016], [0.006, -0.085, 0.014], [0.002, -0.115, 0.014]]);
+  wire([[0.002, -0.118, 0.018], [-0.02, -0.142, 0.028], [-0.034, -0.138, 0.036]]);
+  k.add('gloss', new CylinderGeometry(0.023, 0.023, 0.011, 20).rotateX(Math.PI / 2).translate(0.003, -0.136, 0.014), 0x7b7f87);
+  k.add('gloss', new TorusGeometry(0.016, 0.0022, 6, 20).translate(0.003, -0.136, 0.0195), 0x4a4d54);
+  k.box('gloss', -0.006, 0.012, -0.138, -0.134, 0.0195, 0.0212, 0x4a4d54);
+}
+/** A pecsét másik füle az ajtólapon, a lap saját terében (a zsanértól a kilincs felé, a lépcsőház felőli oldalon). */
+export function leafSeal(k: LoftKit): void {
+  const d = M.doors.find((x) => x.id === 'mine-dispatch')!;
+  k.at({ x: d.width - 0.066, y: SEAL_Y, z: DOOR.thickness / 2, yaw: 0 });
+  sealLug(k, 0);
+  // Az elvágott drótcsonk.
+  k.bar('gloss', [0.004, -0.012, 0.022], [0.016, -0.034, 0.03], 0.0042, 0.0042, WIRE); k.bar('gloss', [0.016, -0.034, 0.03], [0.012, -0.056, 0.038], 0.0042, 0.0042, WIRE);
+}
+const SEAL_Y = 1.58, WIRE = 0xd8d2c4;
+function sealLug(k: LoftKit, z: number): void {
+  k.box('gloss', -0.024, 0.024, -0.042, 0.042, z, z + 0.003, 0x5f6663);
+  for (const y of [-0.031, 0.031]) k.ball('gloss', 0, y, z + 0.003, 0.0055, 0x3c403e, 1, 8);
+  k.add('gloss', new TorusGeometry(0.013, 0.0032, 8, 18).rotateX(0.5).translate(0, 0.002, z + 0.0145), 0xa5aaa6);
 }
 
 /** Gábor konténere. Az íróasztal és a szék letöltött modell. */
 export function furnishContainer(k: LoftKit): void {
-  sash(k, W.container, C.z0 + 0.03, 2, 1, 0, 0xb9bcb4);
+  sash(k, W.container, C.z0 + 0.03, 2, 1, 0, 0xb9bcb4); windowTrim(k, W.container, C.z0 + C.wall, 1, 0.001, 0xb9bcb4);
   const inX1 = C.x1 - C.wall, inZ1 = C.z1 - C.wall, inX0 = C.x0 + C.wall;
   // Vaskályha: a rácsán kilátszik a tűz, a füstcsöve a tetőn megy ki.
   const { x, z } = stove;
@@ -323,7 +431,7 @@ export function furnishYard(k: LoftKit): void {
   // A higanygőzlámpa oszlopa.
   k.at({ x: 0, z: 0, yaw: 0 });
   round(k, [lamp.x, L, lamp.z], [lamp.x, L + lamp.height + 0.35, lamp.z], 0.1, 0x7c7f7a, 12); round(k, [lamp.x, L + lamp.height + 0.2, lamp.z], [lamp.x, L + lamp.height + 0.28, lamp.z + lamp.arm], 0.035, 0x7c7f7a, 8);
-  k.at({ x: lamp.x, y: L + lamp.height, z: lamp.z + lamp.arm, yaw: 0 }); k.lathe('iron', 0, 0.02, 0, [[0.24, 0], [0.23, 0.03], [0.1, 0.16], [0.07, 0.28]], 0x59605a, 20);
+  k.at({ x: lamp.x, y: L + lamp.height, z: lamp.z + lamp.arm, yaw: 0 }); k.lathe('iron', 0, 0.02, 0, YARD_SHADE, 0x59605a, 20); shadeInside(k, 'iron', 0.02, YARD_SHADE, 0xb9beb4);
   // Küszöbök, a gépház vasajtaja és rácsos ablaka, a konténer talpfái, egy rakás bányafa.
   k.at({ x: 0, z: 0, yaw: 0 }); for (const s of doorSteps()) k.boxOf('rock', s, 0xb3ada0);
   const { pumps: q } = M, z = q.door;
@@ -342,6 +450,7 @@ export function pieceSolids(): { x0: number; x1: number; y0: number; y1: number;
   const box = (x0: number, x1: number, z0: number, z1: number, y0: number, h: number) => ({ x0, x1, z0, z1, y0, y1: y0 + h }), U = P.upper;
   return [
     box(IX0, IX0 + 0.34, -15.7, -11.1, 0, 2.05), box(IX0, 286.25, IZ0, IZ0 + 0.34, 0, 2.05), box(284.95, 286.45, -11.5, -10.8, 0, 0.8), box(285.4, 285.8, -12.05, -11.65, 0, 0.9), box(283.85, 284.9, -10.9, -10.6, 0, 0.5),
+    box(O.rack.x - O.rack.w / 2, O.rack.x + O.rack.w / 2, IZ0, IZ0 + O.rack.depth, O.rack.y, O.rack.h),
     box(P.lampRoom, P.lampRoom + 0.3, W.issue.z0, W.issue.z1, W.issue.y0 - 0.05, 0.05), box(289.95, 290.3, -15.45, -13.95, 0, 0.46), box(292.55, 294.05, -11.21, -10.49, 0, 0.77), box(293, 293.4, -11.85, -11.45, 0, 0.9),
     box(IX1 - 0.52, IX1, -14.95, -13.85, 0, 1.95), box(291.25, 293.15, -16.36, -15.64, 0, 0.5),
     box(291.42, 294.27, -11.17, IZ1, U, 0.76), box(IX1 - 0.57, IX1, -14.12, -13.08, U, 1.3), box(291.5, 293.1, P.stairs, P.stairs + 0.36, U, 1.75), box(294.36, 294.84, -16.2, -15.8, U, 0.4),
@@ -357,3 +466,24 @@ export const MINE_MODELS = {
   tapeRecorder: [{ x: 295.35, y: P.upper + 0.79, z: -12.85, yawDeg: -90 }],
   mineCart: R.carts.map(([x, turn]) => ({ x, y: L + 0.13, z: R.z, yawDeg: 90 + turn })),
 } as const;
+
+/** Amit a játékos a lámpakamra szintjén megnézhet; a dobozuk a célzáshoz kell. */
+export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board'] as const;
+export type MineSpot = (typeof MINE_SPOTS)[number];
+export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } }[] {
+  const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2;
+  const book = (id: 'lampBook' | 'guardBook') => { const b = books[id]; return { spot: id, box: { x0: b.x - w, x1: b.x + w, y0: b.y, y1: b.y + 0.03, z0: b.z - d, z1: b.z + d } }; };
+  return [
+    { spot: 'keyHook', box: { x0: x - Q.depth, x1: x, y0: Q.y, y1: Q.y + Q.h, z0: Q.z - Q.w / 2, z1: Q.z + Q.w / 2 } }, book('lampBook'), book('guardBook'),
+    { spot: 'board', box: { x0: B.x - B.w / 2, x1: B.x + B.w / 2, y0: B.y, y1: B.y + B.h, z0: B.z, z1: B.z + 0.05 } },
+  ];
+}
+/** Melyik szám kampójára néz a megadott pontból; `undefined`, ha a tábla mellé. */
+export function aimedTag(from: { x: number; y: number; z: number }, yaw: number, pitch: number): number | undefined {
+  const B = TAG_BOARD, dz = -Math.cos(yaw) * Math.cos(pitch), t = (B.z + 0.04 - from.z) / dz;
+  if (dz >= 0 || t <= 0) return undefined;
+  const x = from.x - Math.sin(yaw) * Math.cos(pitch) * t - B.x, y = from.y + Math.sin(pitch) * t - B.y;
+  // Egy kampóhoz a fölötte lévő kis rés, a biléta és a névtábla tartozik.
+  const column = Math.floor(x / B.dx + B.columns / 2), row = Math.floor((B.h - B.first + (B.dy - B.plate.drop - B.plate.h) / 2 - y) / B.dy);
+  return column < 0 || column >= B.columns || row < 0 || row >= B.rows ? undefined : B.from + row * B.columns + column;
+}

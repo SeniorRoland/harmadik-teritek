@@ -4,7 +4,7 @@ import { SoundDirector } from '../audio/SoundDirector';
 import { ATTIC, CAMERA, CELLAR, CHAPTER2, CHAPTER3, CHAPTER4, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL, ZOOM } from '../config';
 import { Inspector, type Inspectable, isSheet } from '../interact/Inspector';
 import { type Extras, Interactor, type Target } from '../interact/Interactor';
-import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
+import { type AlignSetup, FAMILY_SETUP, MINERS_SETUP, PhotoAlign, type View } from '../interact/PhotoAlign';
 import { type Found, PrintMeasure } from '../interact/PrintMeasure';
 import { Ruler } from '../interact/Ruler';
 import { createInspectMaterials, paintGirl } from '../interact/photoTextures';
@@ -13,6 +13,8 @@ import { PlayerBody } from '../player/PlayerBody';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
 import { FamilyPhoto } from '../render/FamilyPhoto';
+import { MinersOverlay } from '../render/MinersOverlay';
+import { aimedTag } from '../world/mine/pieces';
 import { BASE_LAYER, LightmapMixer } from '../render/LightmapMixer';
 import { createPipeline, type Pipeline } from '../render/pipeline';
 import { SEPIA_GLSL } from '../render/sepia';
@@ -40,7 +42,7 @@ import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { BEAT2_IDS, MEASURED, type Beat2Id, isChapter2, type Story2State } from '../story/chapter2/types';
 import { clueLog3 } from '../story/chapter3/clues';
 import { initialChapter3 } from '../story/chapter3/machine';
-import { clueLog4 } from '../story/chapter4/clues';
+import { clueLog4, REQUIRED_LAMPS } from '../story/chapter4/clues';
 import { initialChapter4 } from '../story/chapter4/machine';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
 import { BEAT4_IDS, type Beat4Id, isChapter4, type Story4State } from '../story/chapter4/types';
@@ -71,7 +73,6 @@ import { loadSettings, saveSettings } from './Settings';
 import { type AnyStory, StoryRunner } from './StoryRunner';
 
 const MAX_PITCH = Math.PI / 2 - 0.02;
-const PHOTO_POSE = familyPhotoPose();
 /** Dél felé néz, az ablakra. */
 const WINDOW_POSE = { yaw: Math.PI + THREE.MathUtils.degToRad(REFLECTION.turnDeg), pitch: 0 };
 
@@ -115,6 +116,7 @@ export class Game {
   readonly measure = new PrintMeasure();
   private readonly ruler = new Ruler();
   readonly familyPhoto = new FamilyPhoto();
+  readonly minersOverlay = new MinersOverlay(() => (this.inspector.photoFront as THREE.MeshStandardMaterial).map);
   readonly reflection = new WindowReflection();
   paused = true;
   /** Minden betöltött, indítható a játék. */
@@ -194,8 +196,11 @@ export class Game {
   /** A bányaüzem (4. fejezet). */
   readonly mine = new MineStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone,
-    story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy,
+    story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on), yaw: () => this.yaw,
+    zooming: () => this.input.keys.has('Mouse2'), photoBack: () => (this.inspector.photoBack as THREE.MeshStandardMaterial).map?.image as HTMLCanvasElement | undefined,
   });
+  /** A múltban nem ég a telefon; utána olyan lesz, amilyen volt. */
+  private phoneBefore: boolean | undefined;
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
   private readonly blackout = new Blackout();
   private readonly menu = new Menu({
@@ -225,7 +230,7 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.pipeline = createPipeline(canvas, this.scene, this.inspector.scene, this.camera, this.quality);
     this.setQuality(this.quality);
-    this.inspector.scene.add(this.familyPhoto.overlay);
+    this.inspector.scene.add(this.familyPhoto.overlay, this.minersOverlay.mesh);
     const wall = this.world.props.pictureFace;
     wall.map = this.familyPhoto.texture;
     // A jelenet meleg fénye a képen és a szobában is benne van: a régi tónus nélkül vörös volna.
@@ -251,7 +256,7 @@ export class Game {
       this.paused = !locked;
       this.menu.setVisible(!locked);
       if (!locked) this.hud.setKeys(undefined);
-      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading && !this.stage.frozen && !this.loft.frozen && !this.deep.frozen && !this.opening);
+      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading && !this.stage.frozen && !this.loft.frozen && !this.deep.frozen && !this.mine.frozen && !this.opening);
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
     this.menu.onQuit = () => { this.save(this.story.state); location.reload(); };
@@ -495,7 +500,7 @@ export class Game {
       const from = isChapter4(state) ? state : initialChapter4(isChapter3(state) ? state : undefined), places: Readonly<Partial<Record<Beat4Id, { x: number; z: number; yawDeg: number; y?: number }>>> = CHAPTER4.places;
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
       this.placeAt(places[beat] ?? CHAPTER4.start);
-      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0 });
+      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0, clues: beat === 'dispatch' ? [...new Set([...from.clues, ...REQUIRED_LAMPS])] : from.clues });
       return;
     }
     if (isChapter4(state)) this.leaveMine();
@@ -671,7 +676,7 @@ export class Game {
     this.opening = undefined;
     this.inspector.release();
     this.pipeline.setAligning(false);
-    this.hud.setVisible(!this.stage.frozen && !this.loft.frozen && !this.deep.frozen);
+    this.hud.setVisible(!this.stage.frozen && !this.loft.frozen && !this.deep.frozen && !this.mine.frozen);
     return true;
   }
 
@@ -740,24 +745,25 @@ export class Game {
     if (stage.frozen) return stage.conversation.choosing ? 'choose' : this.subtitles.busy ? 'speech' : 'wait';
     if (loft.frozen) return loft.dialing ? 'lock' : loft.diary.isOpen ? 'diary' : 'wait';
     if (deep.frozen) return deep.listening ? 'listen' : 'wait';
+    if (this.mine.frozen) return this.mine.marking ? 'ledger' : 'reading';
     if (hunt.frozen) return hunt.hiding ? 'hide' : 'wait';
     if (prologue.onSite) return prologue.reading ? 'sms' : prologue.stuck ? 'stuck' : prologue.seated ? 'seat' : prologue.frozen ? 'wait' : 'stroll';
     if (this.notebook.isOpen) return 'notebook';
     if (this.inspector.active) return loft.holdsDiary ? 'book' : 'inspect';
-    if (align.active) return align.cinematic ? 'wait' : 'align';
+    if (align.active) return align.choosing ? 'tags' : align.cinematic ? 'wait' : 'align';
     if (measure.active) return measure.phase === 'sliding' ? 'sliding' : measure.phase === 'lowering' ? 'lowering' : 'wait';
     return 'walk';
   }
 
   private keyContext(): KeyContext {
     const { state } = this.story, { keys, keyMode: mode, loft } = this, { phone } = this.hunt;
-    const switches = mode === 'lock' || (mode !== 'wait' && !loft.frozen && !this.stage.frozen && !this.deep.frozen && (isChapter4(state) || (isChapter3(state) ? state.flags['phone'] === true : this.hunt.ready)));
+    const switches = mode === 'lock' || (mode !== 'wait' && mode !== 'tags' && !this.mine.frozen && !loft.frozen && !this.stage.frozen && !this.deep.frozen && (isChapter4(state) || (isChapter3(state) ? state.flags['phone'] === true : this.hunt.ready)));
     keys.mode = mode;
-    keys.act = ['walk', 'stroll', 'seat', 'hide'].includes(mode) ? this.actWord : '';
-    keys.photo = state.clues.includes('photo');
+    keys.act = ['walk', 'stroll', 'seat', 'hide', 'tags'].includes(mode) ? this.actWord : '';
+    keys.photo = mode === 'reading' ? this.mine.compares : state.clues.includes('photo');
     keys.phone = switches ? (phone.on ? 'on' : 'off') : undefined;
     keys.phoneDue = loft.phoneDue || this.deep.phoneDue || this.mine.phoneDue;
-    keys.zoom = this.zooms && mode !== 'diary';
+    keys.zoom = (this.zooms && mode !== 'diary') || mode === 'ledger' || mode === 'reading';
     keys.count = mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
     return keys;
   }
@@ -780,23 +786,42 @@ export class Game {
     view.z = player.position.z;
     view.yaw = this.yaw;
     view.pitch = this.pitch;
-    const wasPast = align.pastVisible;
+    const wasPast = align.pastVisible, miners = align.setup === MINERS_SETUP, sought = align.phase === 'seeking';
     const event = align.update(dt, view);
-    if (align.pastVisible !== wasPast) this.world.setPast(align.pastVisible);
-    if (event === 'past') this.story.send({ type: 'clue:found', id: 'familyPhoto' });
+    if (miners && sought && align.phase === 'snapping') this.story.send({ type: 'photo:aligned' });
+    if (align.pastVisible !== wasPast) {
+      this.world.setPast(align.pastVisible);
+      if (miners) this.stepIntoPast(align.pastVisible);
+    }
+    if (event === 'past' && !miners) this.story.send({ type: 'clue:found', id: 'familyPhoto' });
     this.director.alignHum(align.phase === 'seeking' || align.phase === 'snapping' ? align.score : 0);
     this.pipeline.setPast(align.blend);
     if (event === 'done') this.endAlign();
   }
 
-  private startAlign(): void {
-    this.align.open();
+  /** SPEC-4 6.3: a múltban a játékos a fényképezőgép helyén áll, körülnézhet, és kampót választ. Elejétől a végéig a kép nézete fedi, így az átmenet nem látszik. */
+  private stepIntoPast(on: boolean): void {
+    const { phone } = this.hunt, { yaw, pitch } = this.align.setup;
+    this.yaw = yaw;
+    this.pitch = pitch;
+    this.hud.setVisible(on);
+    if (on) { this.phoneBefore = phone.on; phone.on = false; } else if (this.phoneBefore !== undefined) { phone.on = this.phoneBefore; this.phoneBefore = undefined; }
+  }
+
+  private pickTag(): void {
+    const number = aimedTag(this.camera.position, this.yaw, this.pitch);
+    if (number !== undefined) this.story.send({ type: 'tag:picked', number });
+  }
+
+  private startAlign(setup: AlignSetup = FAMILY_SETUP): void {
+    this.align.open(setup);
     this.pipeline.setAligning(true);
     this.setBlocking(true);
     this.syncTakeables();
   }
 
   private endAlign(): void {
+    if (this.phoneBefore !== undefined) this.stepIntoPast(false);
     this.world.setPast(false);
     this.pipeline.setPast(0);
     this.pipeline.setAligning(false);
@@ -872,13 +897,14 @@ export class Game {
   private look(dx: number, dy: number): void {
     if (this.notebook.isOpen || this.scripted) return;
     if (this.loft.diary.isOpen) { this.loft.diary.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
+    if (this.mine.frozen) { this.mine.ledger.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
     if (this.loft.frozen || this.deep.frozen) return;
     if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
       return;
     }
-    if (this.align.cinematic || this.prologue.reading) return;
+    if ((this.align.cinematic && !this.align.choosing) || this.prologue.reading) return;
     const speed = (CAMERA.lookSpeed * this.settings.sensitivity) / this.zoom;
     this.yaw -= dx * speed;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * speed * (this.settings.invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
@@ -890,8 +916,9 @@ export class Game {
     if (this.stage.frozen) { this.stage.press(code); return; }
     if (this.loft.frozen) { this.loft.press(code); return; }
     if (this.deep.frozen) { this.deep.press(code); return; }
+    if (this.mine.frozen) { this.mine.press(code); return; }
     const { state } = this.story;
-    if (code === 'KeyQ' && (isChapter4(state) || (isChapter3(state) ? state.flags['phone'] : this.hunt.ready))) { this.switchPhone(); return; }
+    if (code === 'KeyQ' && !this.align.cinematic && (isChapter4(state) || (isChapter3(state) ? state.flags['phone'] : this.hunt.ready))) { this.switchPhone(); return; }
     if (this.hunt.frozen) { if (this.hunt.hiding && (code === 'KeyE' || code === 'Mouse0')) this.hunt.toggleHide(); return; }
     if (this.prologue.onSite) {
       if (code === 'KeyE' || code === 'Mouse0') this.prologue.act(code === 'KeyE');
@@ -903,17 +930,19 @@ export class Game {
       if (this.loft.holding) this.loft.press(code);
       else if (code === 'KeyE' || (code === 'KeyF' && this.inspector.active === 'photo')) this.closeInspector();
     } else if (this.align.active) {
-      if (code === 'KeyE' && this.align.close()) this.endAlign();
+      if (this.align.choosing) { if (code === 'KeyE' || code === 'Mouse0') this.pickTag(); }
+      else if ((code === 'KeyE' || (code === 'KeyF' && this.align.setup === MINERS_SETUP)) && this.align.close()) this.endAlign();
     } else if (this.measure.active) {
       if (code === 'KeyE') this.measure.close();
     } else if (code === 'Tab') this.openNotebook();
-    else if (code === 'KeyF') { if (this.story.state.clues.includes('photo')) this.openInspector('photo'); }
+    else if (code === 'KeyF') { if (this.story.state.clues.includes('photo')) { if (this.mine.inCorridor) this.startAlign(MINERS_SETUP); else this.openInspector('photo'); } }
     else if (code === 'KeyE' || code === 'Mouse0') this.act();
   }
 
   private act(): void {
     const door = this.target?.door, lamp = this.target?.lamp, second = isChapter2(this.story.state);
-    if (this.target?.site) this.story.send({ type: 'shaft:tried' });
+    if (this.target?.site === 'shaft') this.story.send({ type: 'shaft:tried' });
+    else if (this.target?.site) this.mine.use(this.target.site);
     else if (this.target?.person) this.stage.talk();
     else if (this.target?.print) this.startMeasure(this.target.print);
     else if (this.target?.thing === 'wardrobe') this.hunt.toggleHide();
@@ -922,6 +951,7 @@ export class Game {
       this.switchLamp(lamp);
     } else if (door) {
       if (this.stage.refuses(door)) return;
+      if (this.mine.refuses(door)) { this.director.locked(door); return; }
       if (door.id === 'front' && this.visit.unlock(door)) this.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } });
       if (!door.toggle()) {
         this.director.locked(door);
@@ -1009,7 +1039,7 @@ export class Game {
 
   private readMove(): void {
     const { input, move } = this;
-    const free = !this.inspector.active && !this.measure.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen && !this.hunt.frozen && !this.loft.frozen && !this.deep.frozen;
+    const free = !this.inspector.active && !this.measure.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen && !this.hunt.frozen && !this.loft.frozen && !this.deep.frozen && !this.mine.frozen;
     move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
     move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
@@ -1018,7 +1048,14 @@ export class Game {
 
   private aim(): void {
     this.actWord = '';
-    if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.loft.frozen || this.deep.frozen || this.opening) { this.target = undefined; return; }
+    if (this.align.choosing) {
+      this.target = undefined;
+      const on = aimedTag(this.camera.position, this.yaw, this.pitch) !== undefined;
+      if (on) this.actWord = TEXTS4['action.mark']!;
+      this.hud.setTarget(on, this.actWord);
+      return;
+    }
+    if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.loft.frozen || this.deep.frozen || this.mine.frozen || this.opening) { this.target = undefined; return; }
     if (this.hunt.frozen) {
       this.target = undefined;
       if (this.hunt.hiding) this.actWord = TEXTS3['action.leave']!;
@@ -1032,7 +1069,7 @@ export class Game {
       this.hud.setTarget(prompt !== undefined, this.actWord);
       return;
     }
-    this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow());
+    this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow(), this.mine.targets());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
     const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
@@ -1082,16 +1119,17 @@ export class Game {
     else if (this.measure.active) this.blendCamera(this.measure.blend, this.measure.camera, this.measure.pose, MEASURE.camera.verticalFovDeg);
     else if (this.loft.blend > 0) this.blendCamera(this.loft.blend, this.loft.camera, this.loft.pose, this.loft.fov ?? this.fov);
     else if (this.deep.blend > 0) this.blendCamera(this.deep.blend, this.deep.camera, this.deep.pose, CELLAR.listen.verticalFovDeg);
-    else this.blendCamera(this.align.blend, FAMILY_PHOTO_ALIGN.camera, PHOTO_POSE, FAMILY_PHOTO_ALIGN.verticalFovDeg);
+    else { const { align } = this, { setup } = align; this.blendCamera(align.blend, setup.camera, align.choosing ? this : setup, setup.verticalFovDeg); }
     this.ruler.update(this.measure, this.world.printMaterials.marci);
     this.familyPhoto.update(this.align, this.camera);
+    this.minersOverlay.update(this.align, this.camera);
     if (closing) this.inspector.hold(this.camera, closing.photoUp, closing.photoBeside);
     else if (this.opening?.photo) this.inspector.hold(this.camera, 1 - THREE.MathUtils.smoothstep(this.opening.time, CHAPTER2.open.photoDown, CHAPTER2.open.photoDown + CHAPTER2.open.photoTime), 0);
   }
 
   /** A jobb gombbal bármire ráközelíthet, kivéve ahol a jelenet vagy az illesztés viszi a képet. */
   private get zooms(): boolean {
-    return !this.scripted && !this.opening && !this.closing && !this.ended && !this.align.active && this.align.blend === 0 && !this.measure.active && !this.notebook.isOpen;
+    return !this.scripted && !this.opening && !this.closing && !this.ended && (this.align.choosing || (!this.align.active && this.align.blend === 0)) && !this.measure.active && !this.mine.frozen && !this.notebook.isOpen;
   }
 
   private updateZoom(dt: number): void {

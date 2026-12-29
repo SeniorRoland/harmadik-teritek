@@ -8,7 +8,7 @@ const L = GROUND.level, deg = Math.PI / 180;
 /** Hová áll és hová néz a játékos: x, z, fordulás, dőlés, magasság. A legnehezebb a diszpécserszoba ablaka. */
 const SCENES: Record<string, readonly number[]> = {
   'út': [187, mineRoad(187), -58 * deg, -0.05, L], kapu: [266, 3.6, -Math.PI / 2, 0, L], udvar: [275, 3, -110 * deg, 0, L], 'konténer felé': [294, 5, 140 * deg, 0, L],
-  'folyosó': [288.55, -10.9, 0, -0.1, 0], 'ablak': [293.3, -12.2, Math.PI, -0.2, 3.3], 'ablak a szobával': [294.6, -15.9, 150 * deg, -0.14, 3.3], 'konténer': [287.6, 14, -65 * deg, -0.14, 0],
+  'folyosó': [288.55, -10.9, 0, -0.1, 0], 'folyosó fala': [288.25, -14.95, 0, -0.08, 0], 'lámpakamra': [285.6, -12.2, -100 * deg, -0.1, 0], 'ablak': [293.3, -12.2, Math.PI, -0.2, 3.3], 'ablak a szobával': [294.6, -15.9, 150 * deg, -0.14, 3.3], 'konténer': [287.6, 14, -65 * deg, -0.14, 0],
 };
 
 test('az üzem képkockaideje közepes minőségen', async ({ page }) => {

@@ -820,6 +820,8 @@ export const TUNNEL = {
 } as const;
 
 /** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
+/** A kinyitott könyvek az üzemben: a lap képének szélessége, a nagyítás, a mutató kezdőhelye és a gerinc sávja a lap arányában. */
+export const LEDGER_UI = { pixels: 2400, zoom: 2.6, pointer: { x: 0.45, y: 0.6 }, margin: 0.06 } as const;
 export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 
 /** A 3. fejezet ideje (docs/SPEC-3.md 4. fejezet), másodpercben, és a kezdőhelye: az előszobában, a bezárt bejáratnál. */
@@ -848,12 +850,14 @@ export const CHAPTER3 = {
 export const CHAPTER4 = {
   start: { x: 187, z: 5.84, yawDeg: -58 }, startLine: 2.5, thinkLine: 11,
   hintSay: 90, hintNotebook: 180,
+  /** SPEC-4 6.1: az első segítség ennyi idő vagy ennyi rossz válasz után jön, a második ennyivel később. */
+  help: { first: 90, wrong: 3, second: 90 },
   /** Ennyi út után veszi észre a hókotró nyomát. */
   plowSeen: 199,
   /** SPEC-4 8.1: a fák közt haladó fehér láng. A játékos innen indítja; az úttól ennyire oldalt, ennyi ideig, és közben ennyit halad. */
   wanderer: { from: 214, ahead: 11, aside: 17, height: 1.15, time: 7.5, distance: 11, fade: 0.8, color: 0xfff0d2, halo: 1.5, bob: 0.05, pace: 5.6 },
-  /** Ilyen közelről látja meg a sisakokat, illetve a feltört pecsétet. */
-  sights: { shelves: -13.6, helmets: 3.2, seal: 1.7 },
+  /** Ilyen közelről látja meg a sisakokat, illetve a feltört pecsétet; a pecsétről csak akkor szól, ha legfeljebb ennyire néz el mellette. */
+  sights: { shelves: -13.6, helmets: 3.2, seal: 1.7, sealAngleDeg: 50 },
   /** Ennyivel a kapun belül már az udvaron jár; ilyen közel számít visszafordulásnak, és ennyire kell ellépnie, hogy újra szóljon. */
   gate: { entered: 1.2, near: 0.4, away: 2 },
   /** Átmeneti vég az M24-ig: ennyi idő a kompresszorházban, utána elsötétülés, cím, főmenü. */
@@ -1207,6 +1211,7 @@ export const REFLECTION = {
  * a tábla és az óra helye a kép arányában van.
  */
 export const MINERS_PHOTO = {
+  /** A kamera elé tartva ennyire világos. */ overlayLevel: 1.15,
   width: 1664, height: 1152, border: 0.035, backgroundBlur: 1.6, grain: 0.09, vignette: 0.55, black: 0.07, white: 0.9,
   camera: { verticalFovDeg: 21, distance: 2, y: -0.07 },
   flash: { x: 0.5, y: 0.7, z: 2, intensity: 2.6, fill: 0.7 },
@@ -1220,7 +1225,7 @@ export const MINERS_PHOTO = {
     lamp: { radius: 0.021, depth: 0.04, y: 0.04, forward: -0.012 },
   },
   clock: { hour: 13, minute: 30, x: 0.47, y: 0.13, radius: 0.085 },
-  board: { first: 301, columns: 6, rows: 5, missing: 317, x: 0.76, y: 0.07, width: 0.215, height: 0.5 },
+  /** A 4. fejezet folyosójával egyezik (`MINE.corridor`). */ board: { first: 301, columns: 6, rows: 5, missing: 317, x: 0.6, y: 0.07, width: 0.371, height: 0.505 }, rack: { x: 0, y: 0.1, width: 0.3, height: 0.62 },
 } as const;
 
 /** 8.2 jelenet, másodpercben a kezdetétől. A mondat után két másodperc csend, aztán egyetlen koppanás. */
@@ -1319,4 +1324,18 @@ export const MINE = {
   lightmap: { size: 2048, range: 2, ground: 0.42, padding: 3, layers: ['base', 'lamp'], sky: { color: 0x5f6f8f, intensity: 0.045 }, fill: [0.0016, 0.0018, 0.0022] },
   probes: { plant: { x: 288.55, y: 1.5, z: -13.5 }, dispatch: { x: 293.5, y: 4.8, z: -13.4 }, container: { x: 290, y: 1.4, z: 13.2 }, compressor: { x: 317.4, y: 1.5, z: 2 }, dark: 0.7, lit: 1 },
   hum: { x: 297.5, y: 7, z: 3.5 },
+  /**
+   * A felvételi folyosó északi fala. A helyek a bányászfotó hátterével egyeznek (SPEC-4 8.3): a `photo` a fényképezőgép, a fal síkjában `height` magas a kép.
+   * A `board.y` és a `rack.y` az aljuk, a többi hely a közepük.
+   */
+  corridor: {
+    photo: { x: 288.25, y: 1.482, z: -14.95, height: 1.94 },
+    clock: { x: 288.166, y: 2.2, radius: 0.165 }, board: { x: 289.05, y: 1.336 }, rack: { x: 287.27, y: 1.055, w: 0.84, h: 1.2, depth: 0.2 },
+    /** 1986-ban ég a villany: a folyosó és a lámpakamra izzója. A `duration`: ennyi ideje van a játékosnak a nevet megtalálni. */
+    past: { duration: 10, bulbs: [[288.6, 2.44, -15.6], [285, 2.44, -13.6]], color: 0xffdcae, intensity: 7, glow: 9, lens: 3.4, /** Ennyire kopott a fal akkor a maihoz képest. */ wear: 0.2 },
+  },
+  /** A kulcsszekrény a lámpakamrában, a kiadóablak mellett. Az `y` az alja. */
+  keys: { z: -14.35, y: 1.22, w: 0.62, h: 0.62, depth: 0.09, columns: 5, rows: 3, /** A „Kutatótáró” kampója: oszlop és sor. */ research: [2, 1] },
+  /** A két könyv az asztalokon; észak felől olvasható. A `page` egy lap szélessége. */
+  books: { lampBook: { x: 285.75, y: 0.8, z: -11.2, yawDeg: 4 }, guardBook: { x: 293.25, y: 0.77, z: -10.9, yawDeg: -6 }, page: 0.3 },
 } as const;

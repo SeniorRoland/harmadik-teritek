@@ -3,7 +3,7 @@ export interface KeyHint { key: string; word: string; due?: boolean }
 
 /** Mit csinál most a játékos: ettől függ, melyik gomb mire jó. */
 export type KeyMode =
-  | 'walk' | 'align' | 'inspect' | 'book' | 'notebook' | 'diary' | 'lock' | 'listen' | 'hide'
+  | 'walk' | 'align' | 'tags' | 'ledger' | 'reading' | 'inspect' | 'book' | 'notebook' | 'diary' | 'lock' | 'listen' | 'hide'
   | 'seat' | 'stuck' | 'stroll' | 'sms' | 'speech' | 'choose' | 'sliding' | 'lowering' | 'wait';
 
 export interface KeyContext {
@@ -30,6 +30,9 @@ export function keyHints(c: KeyContext): KeyHint[] {
   if (c.act) list.push({ key: 'E', word: c.act });
   switch (mode) {
     case 'align': case 'listen': case 'lowering': list.push(back); break;
+    // Az üzem könyvei: az egyikben sort jelöl, a másik mellé odateheti a fényképet.
+    case 'ledger': list.push({ key: 'keys.mouse', word: 'keys.pointer' }, { key: 'E', word: 'action.mark' }, { key: 'Tab', word: 'menu.back' }); break;
+    case 'reading': list.push(back, { key: 'keys.mouse', word: 'keys.pointer' }); if (c.photo) list.push({ key: 'F', word: 'keys.photo' }); break;
     case 'inspect': list.push(back, { key: 'keys.left', word: 'keys.rotate' }, { key: 'keys.wheel', word: 'keys.closer' }); break;
     case 'book': list.push({ key: 'E', word: 'action.open' }, { key: 'Tab', word: 'menu.back' }, { key: 'keys.left', word: 'keys.rotate' }, { key: 'keys.wheel', word: 'keys.closer' }); break;
     case 'notebook': if (c.count > 1) list.push(turn); list.push({ key: 'Tab', word: 'menu.back' }); break;

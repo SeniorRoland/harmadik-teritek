@@ -60,7 +60,7 @@ describe('4. fejezet: a váz', () => {
     expect(r.said()).toContain('hint.keyHook');
     expect(clueLog4(r.state).hint).toBeUndefined();
     expect(clueLog4(r.wait(C.hintNotebook - C.hintSay).state).hint).toBe('hint.keyHook');
-    expect(hintOf4(inPlant().state)).toBeUndefined();
+    expect(hintOf4(inPlant().state)).toBe('hint.keyHook');
   });
   it('átmeneti vég: csak az üzemépület után, a kompresszorházban, beszéd közben nem', () => {
     expect(runner().send({ type: 'yard:entered' }, { type: 'compressor', inside: true }).wait(60).state.beat).toBe('yard');
@@ -74,7 +74,9 @@ describe('4. fejezet: a váz', () => {
 describe('4. fejezet: szövegek és mentés', () => {
   it('minden szöveg szó szerint a specifikációé', () => {
     const rows = new Map(SPEC.split(/\r?\n/).flatMap((l) => { const m = /^\| `([\w.]+)` \| (.*?) \|(?:.*\|)?$/.exec(l); return m ? [[m[1]!, m[2]!.replaceAll('<br>', '\n')] as const] : []; }));
-    for (const [id, text] of Object.entries(TEXTS4)) if (id !== 'gate.sign') expect(rows.get(id), id).toBe(text);
+    const signs = ['gate.sign', 'key.label', 'key.note', 'lampBook.back'];
+    for (const id of signs.slice(1)) expect(SPEC).toContain(TEXTS4[id]);
+    for (const [id, text] of Object.entries(TEXTS4)) if (!signs.includes(id)) expect(rows.get(id), id).toBe(text);
     expect(SPEC).toContain(`„${TEXTS4['gate.sign']!.replace('\n', ' · ')}”`);
   });
   it('minden elhangzó mondat megvan', () => {

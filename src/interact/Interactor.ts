@@ -7,10 +7,11 @@ import type { Door } from '../world/Door';
 import { type Box, floorHeight } from '../world/layout';
 import { type Found, nearestPrint, type PrintOffers } from './PrintMeasure';
 import { clueTargets, type ThingId, thingTargets } from '../world/propLayout';
+import { type MineSpot, spotBoxes } from '../world/mine/pieces';
 import type { World } from '../world/World';
 
 /** Amire a játékos néz: ajtó (zárt is lehet), villanykapcsoló vagy még meg nem talált nyom. */
-export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined; /** Hely a bányaüzemnél, amelyet meg lehet nézni. */ site?: 'shaft' | undefined }
+export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined; /** Hely a bányaüzemnél, amelyet meg lehet nézni. */ site?: 'shaft' | MineSpot | undefined }
 
 /** Amit a 2. fejezet hozzátesz: a most megnézhető tárgyak, és akivel beszélni lehet. */
 export interface Extras { things: ReadonlySet<ThingId>; person: { x: number; z: number } | undefined; prints: PrintOffers | undefined }
@@ -37,6 +38,7 @@ export class Interactor {
   private readonly items = clueTargets().map(({ clue, box }) => ({ clue, collider: new CapsuleCollider(boxesGeometry([box])) }));
   private readonly things = thingTargets().map(({ thing, box }) => ({ thing, collider: new CapsuleCollider(boxesGeometry([box])) }));
   private readonly shaft = new CapsuleCollider(boxesGeometry([shaftBox()]));
+  private readonly spots = spotBoxes().map(({ spot, box }) => ({ spot, collider: new CapsuleCollider(boxesGeometry([box])) }));
   private readonly target: Target = {};
   /** A bányaüzemnél külön: ott a ház tárgyai nem lehetnek célok. */
   private readonly away: Target = {};
@@ -44,10 +46,10 @@ export class Interactor {
   constructor(private readonly world: World) {}
 
   /** A legközelebbi cél a sugár mentén, ha elérhető és nem takarja semmi. A visszaadott objektum újrahasznosul. */
-  pick(from: Vector3Like, yaw: number, pitch: number, found: readonly string[], extras?: Extras): Target | undefined {
+  pick(from: Vector3Like, yaw: number, pitch: number, found: readonly string[], extras?: Extras, spots?: ReadonlySet<MineSpot>): Target | undefined {
     origin.copy(from);
     direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-    if (this.world.away) return this.pickAway();
+    if (this.world.away) return this.pickAway(spots);
     let nearest = Math.min(INTERACT.range, this.world.solid.raycast(origin, direction, INTERACT.range));
     const reach = nearest;
     this.target.print = undefined;
@@ -97,7 +99,7 @@ export class Interactor {
     return this.target;
   }
 
-  private pickAway(): Target | undefined {
+  private pickAway(spots?: ReadonlySet<MineSpot>): Target | undefined {
     const { away, world } = this;
     let nearest = world.solidHere.raycast(origin, direction, INTERACT.range);
     away.door = away.site = undefined;
@@ -107,7 +109,13 @@ export class Interactor {
       const distance = d.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; away.door = d; }
     }
-    return away.door && away;
+    for (const s of this.spots) {
+      if (!spots?.has(s.spot)) continue;
+      const distance = s.collider.raycast(origin, direction, INTERACT.range);
+      // A tárgy a bútor dobozába is beleérhet: egy kis ráhagyással ő az első.
+      if (distance < nearest + INTERACT.targetMargin) { nearest = distance; away.site = s.spot; away.door = undefined; }
+    }
+    return away.door || away.site ? away : undefined;
   }
 
   /** A fejezet tárgyai és szereplői elsőbbséget kapnak a mögöttük lévőkkel szemben. */

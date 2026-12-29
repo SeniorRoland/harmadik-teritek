@@ -69,6 +69,10 @@ test.describe('M20: az üzem', () => {
     await go(page, [288.3, -15.5]);
     await door(page, 'mine-lamps');
     expect((await go(page, [285.6, -15.5], [285.2, -13.6])).join(' ') + await said(page)).toContain('A sisakok és a lámpák');
+    // A lámpakamra nyomai nélkül Dani nem megy be: azokat az M21 tesztje keresi meg.
+    await page.evaluate(() => { for (const id of ['keyHook', 'lampBook', 'board']) (window as any).__game.findClue(id); });
+    expect((await now(page)).beat).toBe('dispatch');
+    await expect.poll(async () => { await advance(page, 2); return said(page); }, { timeout: 40_000 }).toBe('');
     await go(page, [285.6, -15.5], [288.4, -15.5], [288.55, -16.9], [290.2, -17.07], [296.05, -17.07]);
     await door(page, 'mine-dispatch');
     await go(page, [296.05, -15.4]);

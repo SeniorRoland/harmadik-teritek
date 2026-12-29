@@ -54,7 +54,9 @@ export interface DebugApi {
   fov(): number;
   skipTo(beat: BeatId | Beat2Id | Beat3Id | Beat4Id): void;
   /** A bányaüzem: hol jár a játékos, mi látszik, ég-e a fák közt a fény, és mire néz. */
-  mine(): { away: boolean; room: string; wanderer: boolean; flags: string[]; target: string; phone: boolean; phoneDue: boolean };
+  mine(): { away: boolean; room: string; wanderer: boolean; flags: string[]; target: string; phone: boolean; phoneDue: boolean; /** A nyitott könyv. */ ledger: string | undefined; past: boolean };
+  /** Az 1986-os folyosó képe, illesztés nélkül. */
+  past(on: boolean): void;
   /** Az udvari lámpa kapcsolása. */
   yardLamp(on: boolean): void;
   /** A padlás (3. fejezet): fent van-e a játékos, a zár számjegyei, a napló oldala. */
@@ -164,7 +166,8 @@ export function installDebug(game: Game): void {
     fov: () => game.camera.fov,
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
-    mine: () => { const { x, y, z } = game.player.position, { flags } = game.story.state, { aimed } = game; return { away: game.world.away, room: roomAt(x, z, y), wanderer: game.world.mine.wanderer?.visible ?? false, flags: Object.keys(flags).filter((f) => flags[f]), target: aimed?.site ?? aimed?.door?.id ?? '', phone: game.hunt.phone.on, phoneDue: game.mine.phoneDue }; },
+    mine: () => { const { x, y, z } = game.player.position, { flags } = game.story.state, { aimed } = game; return { away: game.world.away, room: roomAt(x, z, y), wanderer: game.world.mine.wanderer?.visible ?? false, flags: Object.keys(flags).filter((f) => flags[f]), target: aimed?.site ?? aimed?.door?.id ?? '', phone: game.hunt.phone.on, phoneDue: game.mine.phoneDue, ledger: game.mine.ledger.id, past: game.world.mine.isPast }; },
+    past(on) { game.world.setPast(on); },
     yardLamp(on) { game.world.mine.setLamp(game.pipeline.renderer, on); },
     loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], holding: game.inspector.active, page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),
     advance(seconds) { for (let i = 0; i < Math.round(seconds / STEP); i++) game.update(STEP); },
