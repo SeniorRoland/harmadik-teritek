@@ -5,9 +5,12 @@ export const BOX_CODE: readonly number[] = [8, 8, 0, 3, 1, 9];
 export class DialLock {
   readonly digits: number[];
   selected = 0;
-  open = false;
+  open: boolean;
 
-  constructor(start: readonly number[]) { this.digits = [...start]; }
+  /** A jó számokkal kezdve nyitva van: így áll a mentésből folytatott játékban. */
+  constructor(start: readonly number[]) { this.digits = [...start]; this.open = this.solved; }
+
+  private get solved(): boolean { return this.digits.every((d, i) => d === BOX_CODE[i]); }
 
   /** Lép a következő vagy az előző tárcsára. Igaz, ha elmozdult. */
   move(by: number): boolean {
@@ -21,7 +24,7 @@ export class DialLock {
   turn(by: number): boolean {
     if (this.open || by === 0) return false;
     this.digits[this.selected] = (((this.digits[this.selected]! + by) % 10) + 10) % 10;
-    this.open = this.digits.every((d, i) => d === BOX_CODE[i]);
+    this.open = this.solved;
     return true;
   }
 }

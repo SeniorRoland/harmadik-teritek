@@ -3,6 +3,7 @@ import { ART, SMALL_PROPS } from '../config';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { handwriting, letterFace } from '../world/LockBox';
+import { hearingPage, letterPage } from '../world/papers';
 import type { InspectMaterials } from './Inspector';
 
 const PIXELS = 1024;
@@ -38,6 +39,7 @@ export function createInspectMaterials(): InspectMaterials {
     g.fillRect(x, y, w, h);
   };
   return {
+    letter: paint(SMALL_PROPS.letter, letterPage), hearing: paint(SMALL_PROPS.hearing, hearingPage), paper: new MeshStandardMaterial({ color: 0xd6d0c0, roughness: 0.9 }),
     // Két alak egy lámpakamra előtt, mögöttük óra és bilétatábla.
     photoFront: paint(SMALL_PROPS.photo, (g, w, h) => {
       rect(g, '#d8d2c4', 0, 0, w, h);

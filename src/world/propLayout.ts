@@ -1,10 +1,12 @@
-import { DECOR, FALLEN_CHAIR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
+import { COAL_PRINTS, DECOR, FALLEN_CHAIR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
+import { COAL_STANDS, type CoalStand } from './Footprints';
 import { atticTargets, ladderTargets } from './atticLayout';
 import { cellarTargets } from './cellarLayout';
 import { bathShelfBoards } from './decor/layout';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
 import type { Box } from './layout';
+import { type PaperId, paperBoxes } from './papers';
 
 type Size = readonly [number, number, number];
 interface Place { x: number; y: number; z: number }
@@ -144,7 +146,7 @@ export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(S
 /** A 2. fejezet megnézhető tárgyai. */
 export type Thing2 = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
 /** A 3. fejezeté: a szekrény bújóhely, a többi a kislány képe, a létra és a padlás. */
-export type Thing3 = 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | 'pipe' | 'twoPrints' | 'sign';
+export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | 'pipe' | 'twoPrints' | 'sign';
 export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 'coat', 'woodshed', 'well'].includes(t);
 export type ThingId = Thing2 | Thing3 | 'wardrobe';
 
@@ -165,7 +167,8 @@ export function thingTargets(): { thing: ThingId; box: Box }[] {
     { thing: 'wardrobe' as const, box: standing({ x: FURNITURE.wardrobe.x, y: 0, z: FURNITURE.wardrobe.z }, FURNITURE.wardrobe.size) },
     { thing: 'girl' as const, box: centered(girl, [0.04, girl.h + 0.08, girl.w + 0.08]) },
     { thing: 'chairUp' as const, box: rightedChairBox() },
-    ...ladderTargets(), ...atticTargets(), ...cellarTargets(),
+    ...COAL_STANDS.map((id) => { const { at: { x, z } } = COAL_PRINTS.stands[id], r = COAL_PRINTS.reach; return { thing: id, box: { x0: x - r, x1: x + r, y0: 0, y1: 0.02, z0: z - r, z1: z + r } }; }),
+    ...paperBoxes(), ...ladderTargets(), ...atticTargets(), ...cellarTargets(),
     { thing: 'well' as const, box: standing({ x: w.x, y: y + 0.3, z: w.z }, [w.size, 1.3, w.size]) },
   ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
 }

@@ -1,5 +1,5 @@
 import { type Vector3, Vector3 as Vec } from 'three';
-import { CHAPTER3 as C, HUNT_TRIAL } from '../config';
+import { CHAPTER3 as C, COAL_PRINTS, HUNT_TRIAL } from '../config';
 import type { AnyStory } from '../core/StoryRunner';
 import type { PlayerController } from '../player/PlayerController';
 import { isAfterVisit, isChapter3, isHunted, type Story3Event } from '../story/chapter3/types';
@@ -21,6 +21,10 @@ export interface VisitHost {
 }
 
 const CELLAR = new Vec(C.cellar.x, 1.2, C.cellar.z + 0.5);
+
+const spot = ({ x, z }: { x: number; z: number }): Vec => new Vec(x, COAL_PRINTS.eye, z);
+/** A két megállóhely, és ahonnan a nyomok odavezetnek. */
+const STANDS = (['coalGirl', 'coalFront'] as const).map((id) => ({ id, at: spot(COAL_PRINTS.stands[id].at), via: spot(COAL_PRINTS.stands[id].via) }));
 
 /** Az éjszakai látogatás a történetben (SPEC-3 8.2–8.4): eláll a szél, jön az alak, és utána nyitva marad a pinceajtó. */
 export class Visit {
@@ -59,6 +63,8 @@ export class Visit {
     const { chair } = world.props, { x, y, z } = player.position, { cellar } = C, away = Math.hypot(x - cellar.x, z - cellar.z);
     // Ha a körbejárás elmaradt, a széket akkor igazította meg, amikor Dani nem látta.
     if (!chair.up && roomAt(x, z, y) !== 'living' && !world.sees(eye, world.props.chair.object.position)) { chair.set(true); world.shadowsDirty = true; }
+    // A megállóhelyek nyomai is így kerülnek a padlóra.
+    for (const { id, at, via } of STANDS) if (!world.coalPrints.has(id) && !world.sees(eye, at) && !world.sees(eye, via)) world.coalPrints.stand(id);
     if (story.beat !== 'open' || world.inAttic || world.underground) return;
     if (away < cellar.seen && !story.flags['cellarSeen'] && world.sees(eye, CELLAR)) host.send({ type: 'cellar:seen' });
   }

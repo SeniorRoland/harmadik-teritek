@@ -1,10 +1,11 @@
 import { MathUtils, type Object3D } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { AnyStory } from '../core/StoryRunner';
-import { ATTIC, CHAPTER3, HOUSE, LADDER as L, LOCK } from '../config';
+import { ATTIC, CHAPTER3, HOUSE, LADDER as L, LOCK, PHONE_LIGHT } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { DiarySaying } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
+import { mayClimb } from '../story/chapter3/machine';
 import { isAfterVisit, isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
 import { Diary } from '../ui/Diary';
 import { lockBox } from '../world/atticLayout';
@@ -14,6 +15,7 @@ import { aloft, isUnderground, LOFT, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 import { Floor } from '../world/characters/navigate';
 import { climbPath } from './climbPath';
+import { COAL_STANDS } from '../world/Footprints';
 import { retrace } from './coalTrail';
 
 export interface AtticHost {
@@ -30,7 +32,7 @@ export interface AtticHost {
   /** Az alak a létrán van: Dani nem mehet le. */
   ladderTaken(): boolean;
   /** Kézbe vesz egy tárgyat, illetve leteszi, ami nála van. */
-  inspect(id: 'girlPhoto' | 'envelope' | 'diary'): void;
+  inspect(id: 'letter' | 'hearing' | 'girlPhoto' | 'envelope' | 'diary'): void;
   release(): void;
   say(textId: string): void;
   /** A játékos átkerült a ház és a padlás között. */
@@ -99,6 +101,7 @@ export class AtticStage {
     this.atBox = false;
     this.saying = undefined;
     this.letGo();
+    world.papers.show(true);
     this.lock = new DialLock(open ? BOX_CODE : LOCK.start);
     world.attic.box.set(this.lock.digits, open);
     world.ladder.set(flags['ladder'] === true);
@@ -120,8 +123,9 @@ export class AtticStage {
     this.saying = undefined;
     this.letGo();
     this.climbing = -1;
-    this.near = this.blend = phone.close = 0;
+    this.near = this.blend = phone.close = phone.soft = 0;
     this.atBox = phone.on = false;
+    world.papers.show(false);
     world.ladder.set(false);
     world.doors.find((d) => d.id === 'front')!.bolted = false;
     world.doors.find((d) => d.id === 'cellar')!.shut();
@@ -144,8 +148,11 @@ export class AtticStage {
       if (s.beat === 'diary' || isAfterVisit(s)) things.add('diary').add('envelope');
       return things;
     }
-    if (!hunted) things.add('phone').add('girl');
+    if (!hunted) things.add('phone').add('girl').add('letter').add('hearing');
+    // A naptárt a napló után érdemes még egyszer megnézni.
+    if (!hunted && (!s.clues.includes('calendar') || (s.clues.includes('diary') && !s.flags['calendarRead']))) things.add('calendar');
     if (isAfterVisit(s) && world.props.chair.up && !s.clues.includes('chairUp')) things.add('chairUp');
+    if (isAfterVisit(s)) for (const id of COAL_STANDS) if (world.coalPrints.has(id) && !s.clues.includes(id)) things.add(id);
     if (ladder.ready) things.add('climb'); else if (!ladder.moving) things.add('ladder');
     return things;
   }
@@ -154,7 +161,10 @@ export class AtticStage {
     const { host } = this, { world, audio } = host;
     switch (thing) {
       case 'girl': host.inspect('girlPhoto'); break;
+      case 'letter': case 'hearing': host.inspect(thing); audio.play('page', { volume: 0.5 }); break;
       case 'ladder':
+        // Előbb idelent keres; ha épp beszél, nem vág a szavába.
+        if (!mayClimb(this.state()!)) { if (!host.talking()) host.send({ type: 'ladder:tried' }); break; }
         world.ladder.pull();
         audio.play('ladder', { at: LADDER_AT });
         host.send({ type: 'ladder:pulled' });
@@ -177,7 +187,7 @@ export class AtticStage {
         audio.play('page', { volume: 0.5 });
         if (thing === 'envelope') this.tell('envelope');
         break;
-      case 'helmet': case 'chairUp': host.send({ type: 'clue:found', id: thing }); break;
+      case 'helmet': case 'chairUp': case 'calendar': case 'coalGirl': case 'coalFront': host.send({ type: 'clue:found', id: thing }); break;
     }
   }
 
@@ -322,10 +332,20 @@ export class AtticStage {
     this.blend = smooth(0, 1, this.near);
     this.fov = LOCK.camera.verticalFovDeg;
     this.host.phone.close = this.blend;
+    this.soften(dt);
     camera.x = CLICK.x; camera.y = CLICK.y + up; camera.z = CLICK.z - back;
     pose.yaw = Math.PI;
     pose.pitch = MathUtils.degToRad(pitchDeg);
     if (was > 0 && this.near === 0) this.host.busy(false);
+  }
+
+  /** A ládikát közelről nézve visszafogja a fényt: a papír különben kiégne, és nem látszana rajta az írás. */
+  private soften(dt: number): void {
+    const { player: { position: { x, z }, eyeY }, view, phone } = this.host, { from, to, apart, follow } = PHONE_LIGHT.soft;
+    const dx = CLICK.x - x, dy = CLICK.y - eyeY, dz = CLICK.z - z, far = Math.hypot(dx, dy, dz);
+    const toward = (-Math.sin(view.yaw) * Math.cos(view.pitch) * dx + Math.sin(view.pitch) * dy - Math.cos(view.yaw) * Math.cos(view.pitch) * dz) / far;
+    const wanted = this.upstairs ? (1 - MathUtils.smoothstep(far, to, from)) * (this.held ? 1 : MathUtils.smoothstep(toward, apart[0], apart[1])) : 0;
+    phone.soft = MathUtils.damp(phone.soft, wanted, follow, dt);
   }
 
   /** Vezetett mászás, megszakítás nélkül: a létrához lép, a fokokon végigmegy a nyíláson át, és a másik szinten leszáll róla. */

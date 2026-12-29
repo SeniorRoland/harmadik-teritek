@@ -1,11 +1,12 @@
 import { Light, MathUtils, type Object3D, SpotLight, Vector3 } from 'three';
-import { ATTIC, CARBIDE_LAMP, HUNTER as H, INTRUDER as I, LADDER, PLAYER } from '../config';
+import { ATTIC, CARBIDE_LAMP, COAL_PRINTS, HUNTER as H, INTRUDER as I, LADDER, PLAYER } from '../config';
 import type { SoundOutput } from '../audio/SoundDirector';
 import type { PlayerController } from '../player/PlayerController';
 import { createHunter, type Hunter, type Noise, type NoiseKind, type Orders, type Quarry, stepHunter } from '../story/chapter3/hunter';
 import type { Figure } from '../world/characters/loadFigure';
 import { Floor } from '../world/characters/navigate';
 import { type Point, turnBetween, yawTo } from '../world/characters/walk';
+import { COAL_STANDS } from '../world/Footprints';
 import { UNSEEN } from '../world/hatchView';
 import { showerBox } from '../world/propLayout';
 import { LOFT, OUTSIDE, roomAt } from '../world/rooms';
@@ -52,6 +53,8 @@ export class Intruder {
   private readonly doors: { open: boolean; pending: boolean }[];
   private lit = 0;
   private noise: Noise | undefined;
+  /** Mióta áll az egyik megállóhelyén, másodperc. */
+  private standing = 0;
   private playerSteps = 0;
   private steps = 0;
   private shadowIn = 0;
@@ -187,6 +190,7 @@ export class Intruder {
     // Akit nem érhet el, az nem áll az útjában.
     stepFigure(world, who, quarry.hidden || quarry.outside || up ? NOWHERE : host.eye, dt);
     world.coalPrints.update(walk.x, walk.z, who.strides);
+    this.linger(dt);
     this.shutBehind(orders);
     this.syncDoors();
     this.sound(dt, orders);
@@ -194,6 +198,13 @@ export class Intruder {
     // A deszkák réseiben vele vándorol a fény.
     const { from } = ATTIC.lampBelow;
     world.attic.showLamp(walk.x, walk.z, this.facing, up ? MathUtils.smoothstep(hunter.time, from[0], from[1]) * (1 - this.climb) * this.beam.intensity / I.beam.intensity : 0);
+  }
+
+  /** Ahol sokáig áll, ott egyik lábáról a másikra nehezedik, és újabb nyomokat hagy. */
+  private linger(dt: number): void {
+    const { x, z, path } = this.who.walk, id = path.length ? undefined : COAL_STANDS.find((s) => { const { at } = COAL_PRINTS.stands[s]; return Math.hypot(at.x - x, at.z - z) < COAL_PRINTS.still; });
+    this.standing = id ? this.standing + dt : 0;
+    if (id) this.host.world.coalPrints.stand(id, Math.floor(this.standing / COAL_PRINTS.shift));
   }
 
   /** Fent a létrán: a teste a padlás nyílásában emelkedik, és onnan fordul körbe. */

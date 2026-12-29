@@ -2,13 +2,16 @@ import { Light, Mesh, PointLight, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { COAL_PRINTS, DOOR, ATTIC, EVICTION as E, FALLEN_CHAIR, FIGURES, HIDING, HUNTER as H, HUNT_TRIAL, PLACEMENTS, PLAYER } from '../../src/config';
 import { PlayerController } from '../../src/player/PlayerController';
+import type { HuntStage } from '../../src/sequences/HuntStage';
+import { Visit } from '../../src/sequences/Visit';
+import { initialChapter3 } from '../../src/story/chapter3/machine';
 import { Eviction } from '../../src/sequences/Eviction';
 import { Intruder } from '../../src/sequences/Intruder';
 import { StandIn } from '../../src/world/characters/loadFigure';
 import { createCloset } from '../../src/sequences/HuntStage';
 import { retrace } from '../../src/sequences/coalTrail';
 import { Floor } from '../../src/world/characters/navigate';
-import { CoalPrints } from '../../src/world/Footprints';
+import { COAL_STANDS, CoalPrints } from '../../src/world/Footprints';
 import { roomAt } from '../../src/world/rooms';
 import { World } from '../../src/world/World';
 
@@ -58,6 +61,8 @@ describe('az alak a házban', () => {
     expect(Math.cos(prints[0]!.yaw)).toBeLessThan(-0.9);
     expect(new Set(prints.map((p) => roomAt(p.x, p.z)))).toEqual(new Set(['pantry', 'kitchen', 'hall', 'living', 'bedroom', 'bath']));
     expect(prints.length).toBeLessThan(COAL_PRINTS.max);
+    // Ahol sokáig állt, az a szekrényből kilépőnek is azonnal látszik.
+    for (const id of COAL_STANDS) expect(n.world.coalPrints.has(id), id).toBe(true);
     expect(n.played.filter((id) => id === 'mask_in').length).toBeGreaterThan(15);
   });
   it('aki a nappali sarkában áll, azt kiteszi, és utána lemegy', () => {
@@ -216,9 +221,27 @@ describe('a szekrény belseje és a szénporos nyomok', () => {
     expect(prints.count).toBeGreaterThan(60);
     expect(prints.count).toBeLessThan(COAL_PRINTS.max);
     for (const p of prints.prints) expect(roomAt(p.x, p.z)).not.toBe('outside');
-    const last = prints.prints.at(-1)!;
+    const last = prints.prints.at(-1 - 2 * Object.values(COAL_PRINTS.stands).reduce((n, s) => n + s.feet.length, 0))!;
     expect(Math.hypot(last.x - 4, last.z)).toBeLessThan(1);
+    expect(COAL_STANDS.every((id) => prints.has(id))).toBe(true);
     prints.clear();
     expect(prints.count).toBe(0);
+    expect(prints.has('coalGirl')).toBe(false);
+  });
+  it('ha a kiutasítás félbeszakította a körutat, a hiányzó nyomok akkor kerülnek a padlóra, amikor Dani nem látja', () => {
+    const world = new World(), player = new PlayerController(world.colliders), eye = new Vector3(), story = { ...initialChapter3(), beat: 'open' as const };
+    const visit = new Visit({ world, player, eye, hunt: {} as HuntStage, story: () => story, send: () => {}, say: () => {}, wind: () => {}, lampOff: () => {} });
+    const look = (x: number, z: number) => { player.teleport(x, z); world.update(DT, player, STILL, 0); eye.set(x, player.eyeY, z); visit.update(DT); return COAL_STANDS.filter((id) => world.coalPrints.has(id)); };
+    expect(look(6, 7)).toEqual(['coalGirl']);
+    expect(look(6, 12)).toEqual(['coalGirl', 'coalFront']);
+  });
+  it('ahová a félbeszakadt körút nem ért el, oda a lépések is odavezetnek; kétszer nem kerül oda', () => {
+    const prints = new CoalPrints(), { at, via, feet } = COAL_PRINTS.stands.coalGirl, near = (p: { x: number; z: number }) => prints.prints.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.6).length;
+    prints.stand('coalGirl');
+    expect(near(at)).toBeGreaterThanOrEqual(feet.length * 2);
+    expect(prints.prints.some((q) => Math.hypot(q.x - via.x, q.z - via.z) < 0.9)).toBe(true);
+    const { count } = prints;
+    prints.stand('coalGirl');
+    expect(prints.count).toBe(count);
   });
 });

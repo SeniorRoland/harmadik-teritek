@@ -16,6 +16,7 @@ import { arrivalPrints, CoalPrints, createArrivalPrints, createPrintMaterials, W
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { Ladder } from './Ladder';
+import { Papers } from './papers';
 import { LAMP_ROOMS, Lamps } from './Lamps';
 import type { ModelId } from '../core/assetManifest';
 import { floorHeight, houseLayout, isInsideHouse, solidWalls, yardLayout } from './layout';
@@ -75,7 +76,9 @@ export class World {
   readonly coalPrints = new CoalPrints();
   /** A 3. fejezet padlása a födém fölött: csak akkor látszik, ha a játékos fent van, vagy a nyitott feljárón át fellát. */
   readonly attic = new Attic(this.surfaces);
-  readonly ladder = new Ladder();
+  readonly ladder = new Ladder(this.surfaces);
+  /** Papa papírjai a földszinten. */
+  readonly papers = new Papers();
   /** A 3. fejezet pincéje és tárója: csak lentről és a nyitott pinceajtón át látszik. */
   readonly cellar = new Cellar(this.surfaces);
   /** A játékos a padláson van. */
@@ -102,11 +105,11 @@ export class World {
     this.front = house.doors.find((d) => d.id === 'front');
     this.cellarDoor = house.doors.find((d) => d.id === 'cellar')!;
     this.props.present.add(this.steam.object);
-    this.indoors = new Set([house.object, this.props.object, this.switches.object, this.cabinets.object, this.decor.object, this.ladder.object, this.coalPrints.mesh.object]);
+    this.indoors = new Set([house.object, this.props.object, this.switches.object, this.cabinets.object, this.decor.object, this.papers.object, this.ladder.object, this.coalPrints.mesh.object]);
     this.object.add(
       house.object, this.yard.object, this.props.object, this.fire.object, this.lamps.object, this.snowfall.object,
       this.switches.object, this.smoke.object, this.cabinets.object, this.decor.object,
-      this.attic.object, this.ladder.object, this.cellar.object, this.cellar.tunnel,
+      this.papers.object, this.attic.object, this.ladder.object, this.cellar.object, this.cellar.tunnel,
       createArrivalPrints(this.arrival, this.printMaterials.marci), this.ownPrints.mesh.object, this.bootPrints.mesh.object, this.gaborPrints.mesh.object, this.coalPrints.mesh.object,
     );
 
@@ -201,7 +204,7 @@ export class World {
   /** Ami a padlásról nézve kimaradhat, ha a nyíláson át nem látszik. A falak és az ajtók mindig kellenek: azok fogják meg a fényt. */
   private readonly fittings = (): Object3D[] => {
     const kept = new Set<Object3D>([...this.house.shellMeshes, ...this.doors.map((d) => d.object)]);
-    return [this.props.object, this.cabinets.object, this.decor.object, this.switches.object, ...this.house.object.children.filter((o) => !kept.has(o))];
+    return [this.props.object, this.cabinets.object, this.decor.object, this.papers.object, this.switches.object, ...this.house.object.children.filter((o) => !kept.has(o))];
   };
 
   /** A betöltött ajtó- vagy ablakmodell minden helyére bekerül. */
@@ -268,6 +271,7 @@ export class World {
     this.lamps.setEnvironment(room, map);
     this.furniture.setEnvironment(room, map);
     this.decor.setEnvironment(room, map);
+    this.papers.setEnvironment(room, map);
     const use = (m: { envMap: Texture | null; envMapIntensity: number; needsUpdate: boolean }, intensity: number) => {
       if (!m.envMap) m.needsUpdate = true;
       m.envMap = map;

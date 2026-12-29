@@ -17,6 +17,7 @@ test('a padlás képkockaideje, és hogy a felmászás nem akad, közepes minős
   await load(page, 'medium');
   await press(page, 'Új játék');
   await page.evaluate(() => (window as any).__game.skipTo('papers'));
+  await page.evaluate(() => { const g = (window as any).__game; g.findClue('letter'); g.findClue('hearing'); });
   await expect.poll(() => page.evaluate(() => (window as any).__game.state().opening), { timeout: 60_000 }).toBe(false);
   await page.evaluate(() => { const g = (window as any).__game; g.teleport(6, 6.8, 0); g.look(0, 0.55); g.advance(0.2); });
   await page.keyboard.press('KeyE');

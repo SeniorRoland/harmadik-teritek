@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { ATTIC, CAMERA, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL } from '../config';
-import { Inspector, type Inspectable } from '../interact/Inspector';
+import { ATTIC, CAMERA, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL, ZOOM } from '../config';
+import { Inspector, type Inspectable, isSheet } from '../interact/Inspector';
 import { type Extras, Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
 import { type Found, PrintMeasure } from '../interact/PrintMeasure';
 import { Ruler } from '../interact/Ruler';
 import { createInspectMaterials, paintGirl } from '../interact/photoTextures';
-import { verticalFov } from '../player/fov';
+import { verticalFov, zoomedFov } from '../player/fov';
 import { PlayerBody } from '../player/PlayerBody';
 import { headBobOffset } from '../player/HeadBob';
 import { type MoveInput, PlayerController } from '../player/PlayerController';
@@ -127,6 +127,8 @@ export class Game {
   /** Fut-e a záró jelenet képe, és mennyire látszik előtte az alak az ablakban. */
   private wasClosing = false;
   /** A 2. fejezet eleje: a kép feketéből nyílik. `ready` előtt a szereplő még töltődik; `photo`: Dani most teszi el a fényképet. */
+  /** Hányszoros most a nagyítás. */
+  private zoom = 1;
   private opening: { time: number; ready: boolean; photo: boolean } | undefined;
   private figure = 0;
   private readonly mixers: LightmapMixer[] = [];
@@ -266,7 +268,7 @@ export class Game {
       else {
         const art = drawWallArt(renderer, faces.antal);
         this.world.decor.setArt(art);
-        this.world.ladder.setArt(art);
+        this.world.papers.draw();
         this.world.attic.drawLabels();
         this.world.cellar.drawLabels();
         paintGirl(this.inspector.girlFront, art);
@@ -445,6 +447,7 @@ export class Game {
     this.updateAlign(dt);
     this.updateMeasure(dt);
 
+    this.updateZoom(dt);
     this.placeCamera();
     this.fadeFigure(dt);
     this.updateScreen();
@@ -770,7 +773,7 @@ export class Game {
       return;
     }
     if (this.align.cinematic || this.prologue.reading) return;
-    const speed = CAMERA.lookSpeed * this.settings.sensitivity;
+    const speed = (CAMERA.lookSpeed * this.settings.sensitivity) / this.zoom;
     this.yaw -= dx * speed;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * speed * (this.settings.invertY ? -1 : 1), -MAX_PITCH, MAX_PITCH);
     if (this.prologue.seated) this.yaw = this.prologue.limitYaw(this.yaw);
@@ -862,6 +865,9 @@ export class Game {
   }
 
   private closeInspector(): void {
+    // Aki hamar leteszi a lapot, az is látta, mi áll rajta.
+    const { active } = this.inspector;
+    if (isSheet(active)) this.story.send({ type: 'clue:found', id: active });
     this.inspector.close();
     this.pipeline.setInspecting(false);
     this.setBlocking(false);
@@ -877,6 +883,7 @@ export class Game {
   /** A kézben lévő tárgy nincs a helyén; az elolvasott fénykép Daninál marad. */
   private syncTakeables(): void {
     this.world.decor.girl.visible = this.inspector.active !== 'girlPhoto';
+    this.world.papers.sync(this.inspector.active);
     for (const [clue, mesh] of Object.entries(this.world.props.takeable)) {
       const held = clue === 'familyPhoto' ? this.align.active : this.inspector.active === clue;
       mesh.visible = !held && !(clue === 'photo' && this.story.state.clues.includes('photo'));
@@ -969,6 +976,13 @@ export class Game {
     else if (this.opening?.photo) this.inspector.hold(this.camera, 1 - THREE.MathUtils.smoothstep(this.opening.time, CHAPTER2.open.photoDown, CHAPTER2.open.photoDown + CHAPTER2.open.photoTime), 0);
   }
 
+  /** A jobb gombbal bármire ráközelíthet, kivéve ahol a jelenet vagy az illesztés viszi a képet. */
+  private updateZoom(dt: number): void {
+    const free = !this.scripted && !this.opening && !this.closing && !this.ended && !this.align.active && this.align.blend === 0 && !this.measure.active && !this.notebook.isOpen;
+    const wanted = free && this.input.keys.has('Mouse2') ? ZOOM.times : 1;
+    this.zoom = Math.abs(wanted - this.zoom) < ZOOM.still ? wanted : THREE.MathUtils.damp(this.zoom, wanted, ZOOM.follow, dt);
+  }
+
   /** Dani teste csak akkor látszik, amikor a kamera a szemében van. */
   private moveBody(delta: number): void {
     const { body, player, world } = this;
@@ -989,7 +1003,7 @@ export class Game {
   /** A játékos szemétől a megadott nézőpontig viszi a kamerát, a látószöggel együtt. */
   private blendCamera(t: number, at: THREE.Vector3Like, pose: { yaw: number; pitch: number }, fov: number): void {
     const { camera } = this;
-    const next = THREE.MathUtils.lerp(this.fov, fov, t);
+    const next = zoomedFov(THREE.MathUtils.lerp(this.fov, fov, t), this.zoom);
     if (camera.fov !== next) { camera.fov = next; camera.updateProjectionMatrix(); }
     if (t === 0) return;
     const { position, rotation } = camera;

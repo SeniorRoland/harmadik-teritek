@@ -183,7 +183,7 @@ export class Attic {
     const { x0, x1, z0, z1 } = A.hatch, t = 0.04, depth = A.rise - HOUSE.ceiling, wood = 0xc8ae90, { width: w, thickness } = LADDER, x = (x0 + x1) / 2;
     for (const [a, b] of [[x0 - t, x0], [x1, x1 + t]] as const) kit.boxOf('timber', { x0: a, x1: b, y0: -depth, y1: 0.05, z0: z0 - t, z1: z1 + t }, wood);
     for (const [a, b] of [[z0 - t, z0], [z1, z1 + t]] as const) kit.boxOf('timber', { x0, x1, y0: -depth, y1: 0.05, z0: a, z1: b }, wood);
-    for (const s of [-1, 1]) kit.bar('timber', [x + s * w / 2, 0.32, z0 + 0.02], [x + s * w / 2, -depth, z0 + 0.05], thickness * 1.6, 0.06, 0xf0d8b0);
+    for (const s of [-1, 1]) kit.bar('timber', [x + s * w / 2, 0.32, z0 + 0.02], [x + s * w / 2, -depth, z0 + 0.05], thickness * 1.6, 0.06, LADDER.tones.rail, 0.002);
   }
 
   /** A lenti lámpák fénye a résekben és a feljáró fölötti porban. */

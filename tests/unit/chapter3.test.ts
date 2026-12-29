@@ -8,7 +8,7 @@ import { TEXTS2 } from '../../src/story/chapter2/texts.hu';
 import { BOX_CODE, DialLock } from '../../src/story/chapter3/box';
 import { clueLog3 } from '../../src/story/chapter3/clues';
 import { DIARY, RIBBON } from '../../src/story/chapter3/diary';
-import { initialChapter3, reduceChapter3, resumeChapter3 } from '../../src/story/chapter3/machine';
+import { initialChapter3, mayClimb, reduceChapter3, resumeChapter3 } from '../../src/story/chapter3/machine';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
 import { CLUE3_IDS, type Clue3Id, type Story3Command, type Story3Event, type Story3State } from '../../src/story/chapter3/types';
 import { initialStory } from '../../src/story/StoryMachine';
@@ -38,7 +38,7 @@ describe('3. fejezet: lépések', () => {
   });
   it('Dani bezárja az ajtót, és a papírokat keresi; betöltés után nem mondja el újra', () => {
     const r = runner().wait(C.startLine + 1);
-    expect(r.said()).toEqual(['papers.start', 'papers.think']);
+    expect(r.said()).toEqual(['papers.start', 'papers.think', 'papers.search']);
     expect(runner(r.state).wait(5).said()).toEqual([]);
   });
   it('a padláson a telefon lámpája jelzőt kap, és csak egyszer szól az első mondat', () => {
@@ -60,10 +60,60 @@ describe('3. fejezet: lépések', () => {
     expect(r.saves()).toBe(before + 3);
   });
   it('elakadásnál a lépés szerinti súgó szól', () => {
-    expect(runner().wait(C.hintSay + 1).said()).toContain('hint.attic');
+    expect(runner().wait(C.hintSay + 1).said()).toContain('hint.papers');
+    expect(runner().find('letter', 'hearing').wait(C.hintSay + 1).said()).toContain('hint.attic');
     expect(attic().wait(C.hintSay + 1).said()).toContain('hint.box');
     expect(opened().wait(C.hintSay + 1).said()).toContain('hint.diary');
   });
+});
+
+it('a jó számokkal folytatott zár nyitva van, a nullákon álló nem', () => {
+  expect(new DialLock(BOX_CODE).open).toBe(true);
+  expect(new DialLock([0, 0, 0, 0, 0, 0]).open).toBe(false);
+});
+
+describe('3. fejezet: a papírok keresése', () => {
+  const pairs = [['letter', 'hearing'], ['hearing', 'calendar'], ['calendar', 'letter']] as const;
+  it('bármelyik két lelet után jut eszébe a padlás, egyszer, és addig a létra marad', () => {
+    for (const [a, b] of pairs) {
+      const r = runner().find(a);
+      expect(mayClimb(r.state)).toBe(false);
+      expect(r.send({ type: 'ladder:tried' }).said().at(-1)).toBe('papers.notYet');
+      r.find(b);
+      expect(mayClimb(r.state)).toBe(true);
+      expect(r.said().slice(-2)).toEqual([`clue.${b}.say`, 'papers.attic']);
+      r.find('letter', 'hearing', 'calendar');
+      expect(r.said().filter((t) => t === 'papers.attic')).toHaveLength(1);
+    }
+  });
+  it('a régi mentéseknél nem kötelező: aki lehúzta a létrát, vagy járt fent, mehet', () => {
+    expect(mayClimb(runner().send({ type: 'ladder:pulled' }).state)).toBe(true);
+    expect(mayClimb(attic().state)).toBe(true);
+    expect(attic().find('letter', 'hearing').said()).not.toContain('papers.attic');
+  });
+  it('a naptár a napló után kap értelmet, akkor is, ha Dani már látta', () => {
+    const early = runner().find('calendar'), note = (s: Story3State) => clueLog3(s).notes.filter((n) => n.startsWith('clue.calendar'));
+    expect(note(early.state)).toEqual(['clue.calendar.note']);
+    early.send({ type: 'attic:entered' }, { type: 'box:opened' }).find('diary', 'calendar', 'calendar');
+    expect(note(early.state)).toEqual(['clue.calendar.after']);
+    expect(early.said().filter((t) => t === 'calendar.after')).toHaveLength(1);
+    const late = opened().find('diary', 'calendar', 'calendar').said();
+    expect(late).toContain('calendar.after');
+    expect(late).not.toContain('clue.calendar.say');
+  });
+});
+
+describe('3. fejezet: az álarcos útja', () => {
+  const after = () => opened().find('diary', 'confession').wait(C.intruderAfter + 1).send({ type: 'intruder:hall' }, { type: 'intruder:gone' });
+  it('mindhárom nyom után összefoglalja, és új kérdés nyílik', () => {
+    const r = after().find('coalFront', 'chairUp');
+    expect(r.said()).not.toContain('route.conclude');
+    expect(clueLog3(r.state).questions).not.toContain('question.whyOut');
+    r.find('coalGirl');
+    expect(r.said().slice(-2)).toEqual(['clue.coalGirl.say', 'route.conclude']);
+    expect(clueLog3(r.state).questions).toContain('question.whyOut');
+  });
+  it('nem kötelező: a pincébe nélküle is le lehet menni', () => expect(after().send({ type: 'cellar:entered' }).state.beat).toBe('cellar'));
 });
 
 describe('3. fejezet: a látogató', () => {

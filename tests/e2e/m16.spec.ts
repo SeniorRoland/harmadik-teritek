@@ -2,7 +2,7 @@ import { CHAPTER3 as C, PLAYER, TUNNEL as T } from '../../src/config';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
 import { FLOOR_Y, tunnelAt, tunnelFloor } from '../../src/world/cellarPlan';
 import { expect, type Page, test } from './fixtures';
-import { advance, load, PLAIN, press, state, watchErrors } from './helpers';
+import { advance, load, nextFrame, PLAIN, press, state, watchErrors } from './helpers';
 
 const now = (page: Page) => state(page) as Promise<any>;
 const below = (page: Page) => page.evaluate(() => (window as any).__game.below());
@@ -128,6 +128,8 @@ test('M16: aki mindent átugrik, annak a kötelező nyomok maguktól tűnnek fel
   expect((await now(page)).clues).toEqual(expect.arrayContaining(['pipe', 'twoPrints']));
   const at = tunnelAt(T.length + T.glasses.beyond, T.glasses.off), y = tunnelFloor(T.length + T.glasses.beyond);
   await page.keyboard.press('KeyQ');
+  // A telefon fénye a következő kirajzolt képpel alszik el.
+  await nextFrame(page);
   await face(page, at.x, y, at.z);
   await advance(page, 0.5);
   expect((await below(page)).glint).toBe(0);

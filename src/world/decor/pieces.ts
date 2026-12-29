@@ -1,6 +1,6 @@
 import { type ArtId, DECOR as D, PLACEMENTS as P } from '../../config';
 import { type Kit, shade, type Spot } from './Kit';
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, PlaneGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { BoxGeometry, type BufferGeometry, CatmullRomCurve3, CylinderGeometry, PlaneGeometry, RingGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 
 const OAK = 0xa8794c, WALNUT = 0x7a5233, WHITE = 0xe6e0d0;
 const FRAMES = { gold: 0xa5803c, dark: 0x4d3424, light: 0xb08a5c } as const;
@@ -205,6 +205,38 @@ export function pantryGoods(k: Kit): void {
   k.lathe('matte', -0.28, top, mid, [[0, 0.005], [0.13, 0], [0.165, 0.12], [0.175, 0.125], [0.155, 0.12], [0.125, 0.02]], 0x9a7440, 20);
   for (let i = 1; i < 5; i++) k.add('matte', new TorusGeometry(0.131 + i * 0.0078, 0.006, 5, 24).rotateX(Math.PI / 2).translate(-0.28, top + i * 0.024, mid), i % 2 ? 0x7a5830 : 0xb08a50);
   k.lathe('gloss', 0.26, top, mid, [[0, 0], [0.11, 0], [0.13, 0.06], [0.125, 0.15], [0.04, 0.23], [0.026, 0.25], [0.026, 0.3], [0, 0.3]], 0x2c4030, 20);
+}
+
+/** Régi kulcs: karika, szár, toll. A karikája felső éle a (x, y) szögön lóg. */
+function key(k: Kit, x: number, y: number, z: number, s: number, tilt: number, color: number): void {
+  const put = (g: BufferGeometry) => k.add('gloss', g.rotateZ(tilt).translate(x, y, z), color), r = 0.0125 * s, end = -r * 2 - 0.048 * s;
+  put(new TorusGeometry(r, 0.0022 * s, 4, 10).translate(0, -r, 0));
+  put(new CylinderGeometry(0.0026 * s, 0.0026 * s, 0.048 * s, 6).translate(0, -r * 2 - 0.024 * s, 0));
+  put(new CylinderGeometry(0.0042 * s, 0.0042 * s, 0.004 * s, 6).translate(0, -r * 2 - 0.004 * s, 0));
+  put(new BoxGeometry(0.013 * s, 0.006 * s, 0.0025 * s).translate(0.0075 * s, end + 0.004 * s, 0));
+  put(new BoxGeometry(0.009 * s, 0.005 * s, 0.0025 * s).translate(0.0055 * s, end + 0.012 * s, 0));
+}
+
+/** Fali kulcstartó: sötét deszka szögekkel és kulcsokkal. Az üres szög alatt a fa világosabb maradt: ott lógott a pincekulcs. */
+export function keyRack(k: Kit): void {
+  const { w, h, nails, step, empty } = D.keyRack, front = 0.018, hang = h / 2 - 0.045;
+  const knob = (x: number, y: number, z: number, r: number) => k.add('gloss', new CylinderGeometry(r, r, 0.004, 6).rotateX(Math.PI / 2).translate(x, y, z), 0x3a342e);
+  k.at(D.keyRack);
+  k.wood({ x0: -w / 2, x1: w / 2, y0: -h / 2, y1: h / 2, z0: 0, z1: front }, 0x6e4a30);
+  k.wood({ x0: -w / 2 - 0.01, x1: w / 2 + 0.01, y0: h / 2, y1: h / 2 + 0.014, z0: 0, z1: front + 0.018 }, WALNUT);
+  k.wood({ x0: -w / 2 - 0.005, x1: w / 2 + 0.005, y0: -h / 2 - 0.009, y1: -h / 2, z0: 0, z1: front + 0.006 }, WALNUT);
+  for (const e of [-1, 1]) knob(e * (w / 2 - 0.018), 0, front, 0.0055);
+  for (let i = 0; i < nails; i++) {
+    const x = (i - (nails - 1) / 2) * step;
+    // Ferdén felfelé vert kovácsolt szög.
+    k.add('gloss', new CylinderGeometry(0.0022, 0.0026, 0.026, 5).rotateX(Math.PI / 2 - 0.35).translate(x, hang + 0.004, front + 0.011), 0x3a342e);
+    knob(x, hang + 0.009, front + 0.023, 0.0045);
+    if (i !== empty) { key(k, x, hang + 0.004, front + 0.008, [1, 0.8, 1, 1.15, 0.7][i % 5]!, (k.rnd() - 0.5) * 0.16, [0x5a5048, 0x9a7a3c, 0, 0x4a423a, 0x8a6a34][i % 5]!); continue; }
+    const pale = 0x8c6443, z = front + 0.0004, s = 1.5, r = 0.0125 * s;
+    k.add('matte', new RingGeometry(r * 0.72, r * 1.2, 16).translate(x, hang - r, z), pale);
+    k.add('matte', new PlaneGeometry(0.0062 * s, 0.05 * s).translate(x, hang - r * 2 - 0.024 * s, z), pale);
+    k.add('matte', new PlaneGeometry(0.014 * s, 0.013 * s).translate(x + 0.007 * s, hang - r * 2 - 0.041 * s, z), pale);
+  }
 }
 
 /** Zsineg két pont között. */

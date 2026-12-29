@@ -63,13 +63,16 @@ export const INTERACT = {
   inspectDistance: 0.35, inspectZoomMin: 0.8, inspectZoomMax: 2, backgroundDim: 0.6,
 } as const;
 
+/** Nagyítás nyomva tartott jobb egérgombbal: ennyiszeres, és ennyi idő alatt ér oda (a lecsengés gyorsasága). A nézelődés ugyanennyivel lassul. */
+export const ZOOM = { times: 3, follow: 12, still: 0.002 } as const;
+
 export const INSPECT = {
   /** Radián képpontonként, illetve nagyítás görgőegységenként. */
   dragSpeed: 0.008, wheelSpeed: 0.0012,
   /** A fénykép hátlapja akkor elolvasott, ha ennyire szemből és ennyi ideig látszik. */
-  readAngleDeg: 40, readTime: 0.8,
+  readAngleDeg: 40, readTime: 0.8, /** Egy teleírt lapot ennyi ideig olvas, mielőtt megszólal. */ paperTime: 6,
   /** A becsukott napló és a boríték így fekszik a kézben: fokban, Y és Z körül. */
-  tilt: { diary: [-16, 4], envelope: [5, -3] },
+  tilt: { diary: [-16, 4], envelope: [5, -3], letter: [4, 1.5], hearing: [-4, -2] },
 } as const;
 
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
@@ -190,7 +193,7 @@ export const PLACEMENTS = {
   chairThird: { x: 2.6, y: 0, z: 5.8 },
   radio: { x: 4.6, y: 0.9, z: 3.5 },
   familyPhoto: { x: 4.93, y: 1.55, z: 8.0 },
-  cellarHook: { x: 4.85, y: 1.5, z: 0.6 },
+  cellarHook: { x: 4.92, y: 1.5, z: 0.6 },
   dresser: { x: 4.715, y: 0, z: 3.57 },
   armchair: { x: 0.77, y: 0, z: 8.2 },
   firewood: { x: 0.46, y: 0, z: 5.8 },
@@ -247,8 +250,15 @@ export const TABLECLOTH = { thickness: 0.003, inset: 0.12, drop: 0.16 } as const
 
 /** Saját geometriájú kis tárgyak: szélesség, magasság, vastagság. */
 export const SMALL_PROPS = {
-  photo: [0.13, 0.09, 0.002], girlPhoto: [0.135, 0.18, 0.008], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.03, 0.06, 0.05],
+  photo: [0.13, 0.09, 0.002], girlPhoto: [0.135, 0.18, 0.008], familyPhoto: [0.3, 0.22, 0.03], cellarHook: [0.4, 0.21, 0.04],
+  letter: [0.21, 0.297, 0.001], hearing: [0.148, 0.21, 0.001], calendar: [0.27, 0.5, 0.004],
   envelope: [0.17, 0.115, 0.002], diary: [0.144, 0.2, 0.023],
+} as const;
+
+/** Papa papírjai: a levél a rádió, a lelet az éjjeliszekrényen fekvő könyv alól lóg ki, a naptár a konyha nyugati falán. `october`: a megjelölt napok. */
+export const PAPERS = {
+  letter: { x: 4.68, y: 0.9012, z: 3.72, yaw: -78 }, hearing: { x: 10.4, y: 0.6012, z: 4.36, yaw: 9 }, calendar: { x: 5.06, y: 1.52, z: 2.86, yaw: 90 },
+  pixels: { letter: 768, hearing: 512, calendar: 1024 }, october: [19, 20, 23, 26, 27, 30, 31] as readonly number[],
 } as const;
 
 /** Saját geometriájú bútorok a hálóban, dél felé nézve. A hely az aljuk közepe. */
@@ -350,6 +360,8 @@ export const DECOR = {
   pantryShelf: { room: 'pantry', x: 3.07, z: 1.6, yaw: 90, w: 1.06, d: 0.3, boards: [0.35, 0.6, 0.86, 1.12, 1.37, 1.63, 1.9] },
   /** Füstölt áru rúdon, a déli fal előtt, alatta ládák, hogy ne lehessen belesétálni. */
   smokedRod: { room: 'pantry', x: 4, y: 2.24, z: 2.94, yaw: 180, w: 1.86, out: 0.24 },
+  /** Fali kulcstartó a kamra keleti falán: ennyi szög, ekkora közzel; az `empty` üres, az a pincekulcs helye. */
+  keyRack: { room: 'pantry', x: 4.94, y: 1.5, z: 0.6, yaw: -90, w: 0.38, h: 0.17, nails: 5, step: 0.07, empty: 2 },
   crates: { room: 'pantry', x: 3.88, z: 2.94, yaw: 180, w: 1.5, h: 0.36, d: 0.46 },
   paprika: { room: 'kitchen', x: 8.94, y: 1.95, z: 1.16, yaw: -90 },
   /** A fürdő: polc a nyitott ajtó mögött, bojler a mosógép fölött, radiátor és szennyeskosár a déli falnál. */
@@ -577,7 +589,15 @@ export const MEASURE = {
 } as const;
 export type SoleId = keyof typeof FOOTPRINTS.soles;
 /** Az álarcos szénporos nyomai a házban: ugyanaz a csizma, mint a hóban. A talpáról `over` lépés alatt kopik le a por `worn`-ig. */
-export const COAL_PRINTS = { sole: 'marci', texture: 'footprint_coal', color: 0x0a0908, max: 700, opacity: 1, worn: 0.68, over: 60, /** A szőnyegek fölött. */ lift: 0.016, /** Az első lépés a pinceajtó küszöbén. */ from: { x: 4, z: -0.25 } } as const;
+export const COAL_PRINTS = { sole: 'marci', texture: 'footprint_coal', color: 0x0a0908, max: 700, /** Ennyi hely marad a körút után a két megállóhelynek. */ reserve: 60, opacity: 1, worn: 0.68, over: 60, /** A szőnyegek fölött. */ lift: 0.016, /** Az első lépés a pinceajtó küszöbén. */ from: { x: 4, z: -0.25 },
+  /** Ahol az álarcos sokáig állt. `via`: ha a körútja nem ért el idáig, innen vezetnek oda a nyomai; `near`: ennyin belüli lépés után nem kell odavezetni;
+   *  `feet`: a párok eltolása (oldalra, előre) és elfordulása fokban, ahogy egyik lábáról a másikra állt; `reach`: a célfelület fele. */
+  stands: {
+    coalGirl: { at: { x: 8.72, z: 5.2 }, face: { x: 11.8, z: 6.85 }, via: { x: 7.4, z: 6.55 }, feet: [[0, 0, 0], [0.03, -0.05, 7], [-0.04, 0.03, -9], [0.02, 0.06, 4]] },
+    coalFront: { at: { x: 5.55, z: 8.1 }, face: { x: 6, z: 9.6 }, via: { x: 5.9, z: 6.5 }, feet: [[0, 0.12, 0], [0.03, 0.06, -6], [0.12, -0.2, 160]] },
+  },
+  near: 0.7, reach: 0.3, eye: 0.05, /** Állás közben ennyi másodpercenként lép egyet helyben. */ shift: 1.6, still: 0.2,
+} as const;
 
 /** Hó a kerítésen: sapka a léceken és az oszlopokon, csík a tartókon, hófúvás a tövében. */
 export const FENCE_SNOW = {
@@ -709,6 +729,8 @@ export const ATTIC = {
 export const LADDER = {
   angleDeg: 65, section: 1.06, reach: 3.02, width: 0.42, rungs: 0.27, thickness: 0.02, cord: { x: 6.24, z: 5.45, length: 0.62 },
   /** A panel lefordul, aztán csúsznak ki a fokok; másodperc. */
+  /** Öreg, kézzel ácsolt darab: a deszkák, a hevederek, a szárak és a fokok színe, és hogy mennyire egyenetlenek, méterben. */
+  tones: { board: 0xd6c0a6, batten: 0xb39c84, rail: 0xcdb497, rung: 0xead2b4, frame: 0xb9a28a, iron: 0x8c8278, rope: 0xd9c9a4 }, worn: 0.0028, boards: [0.155, 0.19, 0.13, 0.217],
   drop: 0.9, slide: 0.9, foot: { x: 6, z: 6.25 }, clear: 0.55,
   /**
    * A mászás: odalép, a fokokon végigmegy, és fent lelép a deszkára. A szem a létrától mindig ugyanolyan messze van.
@@ -720,13 +742,18 @@ export const LADDER = {
   hint: 9,
 } as const;
 
+/** A padlás hordója: a dongák száma, köztük a rés (radián), a sugár a peremen, és amennyivel a hasa nagyobb. `hoops`: magasság és szélesség. */
+export const BARREL = { staves: 18, height: 0.74, end: 0.235, belly: 0.05, thick: 0.02, seam: 0.012, head: 0.045, hoops: [[0.05, 0.036], [0.2, 0.03], [0.54, 0.03], [0.69, 0.036]] } as const;
+
 /** A doboz zárja: közelkép, tárcsák. A tárcsák párban állnak: év, hónap, nap. */
 export const LOCK = {
-  start: [0, 0, 0, 0, 0, 0], camera: { back: 0.235, up: 0.165, pitchDeg: -32, verticalFovDeg: 42 }, blendTime: 0.55, wheelStep: 40,
-  /** Rúdlakat: hat számgyűrű egymás mellett, párban. A `y` a lakat közepe a ládika aljától, az `out` a távolsága az elejétől. */
-  dial: { radius: 0.0185, width: 0.0135, pitch: 0.0156, pair: 0.0075, y: 0.088, out: 0.029 }, spin: 14,
+  start: [0, 0, 0, 0, 0, 0], camera: { back: 0.185, up: 0.118, pitchDeg: -28, verticalFovDeg: 42 }, blendTime: 0.55, wheelStep: 40,
+  /** Rozsdás lakat: a fekvő, hengeres házban hat számgyűrű, párban. A `y` a ház közepe a ládika aljától, az `out` a távolsága az elejétől. */
+  dial: { radius: 0.0165, width: 0.0086, pitch: 0.0091, pair: 0.0016, y: 0.064, out: 0.024 }, spin: 14, /** A rozsda képe méterenként ennyiszer ismétlődik. */ rust: 14,
+  /** A ház két vége a számgyűrűk szélétől: távolság és a gyűrűkhöz mért sugár. A kengyel vastagsága, és hogy a szára mennyivel van a gyűrűkön túl. */
+  end: [[0, 0.96], [0, 1.1], [0.001, 1.16], [0.007, 1.17], [0.013, 1.1], [0.0185, 0.94], [0.0225, 0.7], [0.0245, 0.4], [0.025, 0]], bail: { thick: 0.0044, off: 0.0085, sag: 0.0052, boss: 0.0075 },
   /** Nyitáskor előbb a lakat pattan le (`fall` másodperc), aztán emelkedik a fedél (`lift`). */
-  fall: 0.42, lift: 1.1, shackle: 38, askew: 9, lid: { open: 104 }, opened: 2.4,
+  fall: 0.42, lift: 1.1, /** A kengyel felugrik, és elfordul az egyik szárán. */ shackle: { up: 0.011, turn: 62 }, askew: 14, lies: -84, lid: { open: 104 }, opened: 2.4,
 } as const;
 
 /**
@@ -781,6 +808,8 @@ export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 export const CHAPTER3 = {
   start: { x: 6, z: 7.9, yawDeg: 180 }, startLine: 2.2,
   hintSay: 90, hintNotebook: 180,
+  /** Ennyi lelet kell a földszinten, mielőtt Dani a padlásra gondol. */
+  papersNeeded: 2,
   /** Az utolsó lap után ennyivel jön a látogató. */
   intruderAfter: 12,
   /** Ennyi teljes sötétben töltött idő után jelenik meg a képernyő szélén a telefon gombja a pincében és a táróban. */
@@ -1076,7 +1105,9 @@ export const FALLEN_CHAIR = {
 /** Dani telefonjának lámpája. */
 export const PHONE_LIGHT = { color: 0xdbe7ff, intensity: 26, distance: 14, angleDeg: 21, penumbra: 0.6, reach: 4, follow: 11, hand: { right: 0.16, down: 0.22 }, clickVolume: 0.35,
   /** Közelképnél a kéz a zár fölé emeli a telefont, és arra irányítja. */
-  close: { reach: 0.32, right: 0.1, down: -0.08, intensity: 0.95 } } as const;
+  close: { reach: 0.26, right: 0.1, down: -0.08, intensity: 0.6 },
+  /** A ládikához közel Dani visszább fogja a fényt, hogy olvasni lehessen: ettől a távolságtól (m) kezdve, eddig, ennyire; `apart`: ennyire kell felé néznie (koszinusz). */
+  soft: { from: 2.4, to: 1.5, intensity: 4.6, follow: 5, apart: [0.75, 0.93] } } as const;
 /** M13 próbajelenet. A `seed` rögzíti az éjszakát; `undefined`: mindig más. */
 export const HUNT_TRIAL: { player: { x: number; z: number }; before: number; between: number; lamps: readonly string[]; seed: number | undefined } =
   { player: { x: 5.9, z: 7.4 }, before: 6, between: 18, lamps: ['living', 'hall', 'kitchen', 'bedroom', 'bath'], seed: undefined };

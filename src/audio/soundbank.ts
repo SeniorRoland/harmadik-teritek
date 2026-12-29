@@ -1,4 +1,5 @@
-export type SoundGroup = 'ambient' | 'radio' | 'voice' | 'sfx';
+/** `dry`: olyan, mint az `sfx`, de a föld alatti visszhang nem ismétli. */
+export type SoundGroup = 'ambient' | 'radio' | 'voice' | 'sfx' | 'dry';
 export interface SoundDef { files: readonly string[]; group: SoundGroup; loop: boolean; spatial: boolean; caption?: string }
 
 const variants = (name: string, n: number) => Array.from({ length: n }, (_, i) => `audio/${name}_${i + 1}.ogg`);
@@ -56,7 +57,7 @@ export const SOUNDS = {
   roof_creak: { files: variants('roof_creak', 3), group: 'ambient', loop: false, spatial: true },
   steps_plank: { files: variants('steps_plank', 4), group: 'sfx', loop: false, spatial: false },
   /** A pince és a táró: csepegés, a táró levegője, lépések, és a három koppanás közelről. */
-  drip: { files: variants('drip', 4), group: 'sfx', loop: false, spatial: true },
+  drip: { files: variants('drip', 4), group: 'dry', loop: false, spatial: true },
   tunnel_air: { files: one('tunnel_air'), group: 'ambient', loop: true, spatial: true },
   steps_stone: { files: variants('steps_stone', 6), group: 'sfx', loop: false, spatial: false },
   steps_mud: { files: variants('steps_mud', 6), group: 'sfx', loop: false, spatial: false },

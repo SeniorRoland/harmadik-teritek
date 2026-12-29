@@ -3,6 +3,9 @@ import { ATTIC as A, HOUSE, LIGHTS } from '../config';
 import { NOISE_GLSL } from './noise';
 
 const f = (v: number) => v.toFixed(5), moonward = new Vector3(LIGHTS.moon.x, LIGHTS.moon.y, LIGHTS.moon.z).normalize(), { window: W, hatch: H } = A;
+const corner = (x: number, y: number, z: number) => `vec3(${f(x)}, ${f(y)}, ${f(z)})`;
+/** Ami a derengést eltakarja: a két falazott tömb sarkai. */
+const SOLID = [{ ...A.chimney, height: A.ridge }, A.smoker].map((b) => [corner(b.x0, 0, b.z0), corner(b.x1, b.height, b.z1)] as const);
 
 /** Ami a porból világít: a telefon fénykúpja, az ablakon beeső holdfény és a feljáró derengése. A magasságok a padlás padlójától értendők. */
 const LIT_GLSL = /* glsl */ `
@@ -74,6 +77,11 @@ export class AtticAir {
         uniform vec3 phoneAt, phoneTo, phoneColor;
         uniform vec2 phoneCone;
         ${NOISE_GLSL}
+        float blocked(vec3 from, vec3 pace, vec3 low, vec3 high) {
+          vec3 a = (low - from) * pace, b = (high - from) * pace, near = min(a, b), away = max(a, b);
+          float enter = max(near.x, max(near.y, near.z));
+          return enter > 0.0 && enter < min(away.x, min(away.y, away.z)) ? enter : 1e3;
+        }
         void main() {
           vec3 eye = cameraPosition - vec3(0.0, ${f(A.rise)}, 0.0), ray = vAt - eye;
           float far = length(ray);
@@ -83,6 +91,9 @@ export class AtticAir {
             float gap = ${f(A.ridge)} - (eye.y + n.x * (eye.z - ${f(HOUSE.depth / 2)})), into = dir.y + n.x * dir.z;
             if (into > 1e-4) far = min(far, max(0.0, gap / into));
           }
+          // A kémény és a füstölő takar: mögöttük nem dereng semmi.
+          vec3 pace3 = 1.0 / mix(dir, vec3(1e-5), vec3(lessThan(abs(dir), vec3(1e-5))));
+${SOLID.map(([low, high]) => `          far = min(far, blocked(eye, pace3, ${low}, ${high}));`).join('\n')}
           far = min(far, ${f(reach)});
           float jitter = hash(gl_FragCoord.xy * 0.37 + fract(time) * 61.0);
           // A telefon: a minták a lámpához közel sűrűbbek, ezért kevés is elég.

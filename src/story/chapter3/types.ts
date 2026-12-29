@@ -1,7 +1,7 @@
 import type { AnyClueId } from '../chapter2/types';
 import type { CommonEvent, StoryBase, StoryCommand } from '../types';
 
-export const CLUE3_IDS = ['girlPhoto', 'helmet', 'diary', 'confession', 'envelope', 'chairUp', 'pipe', 'twoPrints', 'sign', 'glasses'] as const;
+export const CLUE3_IDS = ['letter', 'hearing', 'calendar', 'girlPhoto', 'helmet', 'diary', 'confession', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'pipe', 'twoPrints', 'sign', 'glasses'] as const;
 export type Clue3Id = (typeof CLUE3_IDS)[number];
 export type EveryClueId = AnyClueId | Clue3Id;
 
@@ -20,6 +20,8 @@ export type DiaryRemark = 'silence' | 'dani';
 
 export type Story3Event = CommonEvent
   | { type: 'clue:found'; id: EveryClueId }
+  /** A zsinórhoz nyúlt, mielőtt idelent körülnézett volna. */
+  | { type: 'ladder:tried' }
   /** Lehúzta a létrát; onnantól lent marad. */
   | { type: 'ladder:pulled' }
   /** Felért a padlásra. */

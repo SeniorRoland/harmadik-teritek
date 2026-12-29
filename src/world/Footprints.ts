@@ -1,5 +1,5 @@
-import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Material, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
-import { COAL_PRINTS as COAL, FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Material, MathUtils, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { COAL_PRINTS as COAL, FIGURES, FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
 import { floorHeight } from './layout';
 import { OUTSIDE, roomAt } from './rooms';
 
@@ -146,14 +146,48 @@ export class WalkPrints {
   }
 }
 
+/** Ahol az álarcos hosszan megállt. */
+export type CoalStand = keyof typeof COAL.stands;
+export const COAL_STANDS: readonly CoalStand[] = ['coalGirl', 'coalFront'];
+
 /** Az álarcos szénporos nyomai a ház padlóján: a pinceajtónál a legfeketébbek, és ahogy lekopik a talpáról a por, halványulnak. */
 export class CoalPrints extends WalkPrints {
+  private limit: number = COAL.max - COAL.reserve;
+  /** Hány lábpár van már meg az egyes helyeken. */
+  private readonly stood = new Map<CoalStand, number>();
+
   constructor(readonly material = createCoalMaterial()) {
     super(COAL.sole, material, COAL.max);
     this.mesh.object.name = 'coalPrints';
   }
+  override clear(): void { super.clear(); this.stood.clear(); }
+
+  /** Látszik-e, hogy itt sokáig állt. */
+  has(id: CoalStand): boolean { return this.stood.get(id) === COAL.stands[id].feet.length; }
+
+  /** Lerakja, ahol sokáig állt: egymásra taposott, friss fekete nyomok. Ha a körútja nem ért el odáig, a hozzá vezető lépéseket is. `pairs`: ennyi lábpárig. */
+  stand(id: CoalStand, pairs: number = COAL.stands[id].feet.length): void {
+    const { at, face, via, feet } = COAL.stands[id], done = this.stood.get(id) ?? 0, upTo = Math.min(pairs, feet.length);
+    if (upTo <= done) return;
+    this.stood.set(id, upTo);
+    if (!done && !this.prints.some((p) => Math.hypot(p.x - at.x, p.z - at.z) < COAL.near)) {
+      this.limit = COAL.max;
+      this.trail([via, at], FIGURES.masked.stride);
+      this.limit = COAL.max - COAL.reserve;
+    }
+    const toward = Math.atan2(at.x - face.x, at.z - face.z);
+    for (const [right, ahead, turn] of feet.slice(done, upTo)) for (const side of [1, -1] as const) {
+      const yaw = toward + MathUtils.degToRad(turn), across = right + side * F.spread, print: Print = {
+        x: at.x + Math.cos(yaw) * across - Math.sin(yaw) * ahead, z: at.z - Math.sin(yaw) * across - Math.cos(yaw) * ahead, yaw, side,
+      };
+      const index = this.total++;
+      this.prints[index] = print;
+      this.mesh.set(index, print, COAL.lift);
+    }
+  }
+
   // A legelső nyomok mutatják, honnan jött: azokat sosem írja felül.
-  protected override marks(x: number, z: number): boolean { return this.total < COAL.max && roomAt(x, z) !== OUTSIDE; }
+  protected override marks(x: number, z: number): boolean { return this.total < this.limit && roomAt(x, z) !== OUTSIDE; }
   protected override put(index: number, print: Print): void {
     this.mesh.set(index, print, COAL.lift, Math.max(COAL.worn, 1 - ((1 - COAL.worn) * index) / COAL.over));
   }

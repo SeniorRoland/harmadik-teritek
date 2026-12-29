@@ -1,4 +1,4 @@
-/** Billentyűk (KeyboardEvent.code szerint), egérgomb (`Mouse0`), görgő és egérzár. */
+/** Billentyűk (KeyboardEvent.code szerint), egérgomb (`Mouse0`, a jobb `Mouse2`), görgő és egérzár. */
 export class Input {
   readonly keys = new Set<string>();
   onLook: (dx: number, dy: number) => void = () => {};
@@ -15,11 +15,15 @@ export class Input {
       if (!e.repeat) this.onPress(e.code);
     });
     addEventListener('mousedown', (e) => {
-      if (!this.locked || e.button !== 0) return;
+      if (!this.locked) return;
+      if (e.button === 2) this.keys.add('Mouse2');
+      if (e.button !== 0) return;
       this.keys.add('Mouse0');
       this.onPress('Mouse0');
     });
-    addEventListener('mouseup', (e) => { if (e.button === 0) this.keys.delete('Mouse0'); });
+    addEventListener('mouseup', (e) => { if (e.button === 0) this.keys.delete('Mouse0'); else if (e.button === 2) this.keys.delete('Mouse2'); });
+    // A jobb gomb nagyít: a böngésző menüje közben nem kell.
+    addEventListener('contextmenu', (e) => { if (this.locked) e.preventDefault(); });
     addEventListener('wheel', (e) => { if (this.locked) this.onWheel(e.deltaY); }, { passive: true });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());

@@ -108,8 +108,17 @@ describe('tárgyvizsgálat', () => {
     const plain = new MeshBasicMaterial();
     const camera = new PerspectiveCamera();
     camera.position.set(1, 1.7, 2);
-    return { i: new Inspector({ photoFront: plain, photoBack: plain, girlFront: plain, girlBack: plain, envelopeFront: plain, envelopeBack: plain, diaryFront: plain, diaryBack: plain, diaryPages: plain, edge: plain }), camera };
+    return { i: new Inspector({ letter: plain, hearing: plain, paper: plain, photoFront: plain, photoBack: plain, girlFront: plain, girlBack: plain, envelopeFront: plain, envelopeBack: plain, diaryFront: plain, diaryBack: plain, diaryPages: plain, edge: plain }), camera };
   };
+  it('a teleírt lap az elejéről olvasható, és csak egy idő után számít elolvasottnak', () => {
+    const { i, camera } = setup();
+    i.open('letter', camera);
+    let read: string | undefined;
+    for (let t = 0; t < INSPECT.paperTime - 0.5; t += 0.1) read = i.update(0.1) ?? read;
+    expect(read).toBeUndefined();
+    for (let t = 0; t < 1; t += 0.1) read = i.update(0.1) ?? read;
+    expect(read).toBe('letter');
+  });
   it('0,35 m-re kerül, a görgő 0,8 és 2,0 között közelít', () => {
     const { i, camera } = setup();
     i.open('photo', camera);

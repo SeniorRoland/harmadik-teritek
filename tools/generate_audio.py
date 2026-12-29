@@ -486,16 +486,13 @@ def roof_creak():
     return fade_out(small_room(norm(conv(force, board(.4, [(75, .6, .08), (140, 1, .06), (260, .9, .045), (480, .6, .025), (900, .3, .012)]))[:n], 1), .5, .16), .2)
 
 def drip():
-    """Vízcsepp álló vízbe: rövid koccanás, utána a buborék felfelé csúszó hangja."""
-    s = .9; k = t(s); f = rng.uniform(700, 1500); rise = rng.uniform(.25, .7)
+    """Vízcsepp álló vízbe: rövid koccanás, utána a buborék felfelé csúszó hangja. Szárazon, visszhang és második csepp nélkül."""
+    s = .32; k = t(s); f = rng.uniform(700, 1500); rise = rng.uniform(.25, .7)
     x = np.zeros(int(s * SR)); push(x, .004, .0007, .6)
     x = band(x, 900, 9000) * 6
     i = int(rng.uniform(.012, .03) * SR); q = k[:len(x) - i]
     x[i:] += np.sin(2 * np.pi * f * (q + rise * q ** 2 * 6)) * np.exp(-q / rng.uniform(.02, .045)) * np.minimum(q / .002, 1)
-    if rng.random() < .6:
-        j = i + int(rng.uniform(.05, .12) * SR); q = k[:len(x) - j]
-        x[j:] += .35 * np.sin(2 * np.pi * f * 1.6 * q) * np.exp(-q / .02) * np.minimum(q / .002, 1)
-    return fade_out(small_room(x, .8, .35, 4200)[:int(1.5 * SR)], .3)
+    return fade_out(x, .1)
 
 def tunnel_air():
     """A táró levegője: mély, lassan hullámzó zúgás, amelyben egy-egy sáv alig hallhatóan felerősödik."""

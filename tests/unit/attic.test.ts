@@ -92,7 +92,7 @@ it('a betöltött padlásmodell a szürke doboza helyére kerül, és ott is mar
   expect(size.y).toBeCloseTo(box.y1 - box.y0);
 });
 
-describe('a rúdlakat', () => {
+describe('a számzáras lakat', () => {
   const { box } = new Attic(new Surfaces()), digits = [8, 8, 0, 3, 1, 9];
   const lid = () => box.object.children.find((o) => o.getObjectByName('label'))!.rotation.x, lock = () => box.object.getObjectByName('dial:0')!.parent!.position.y;
   it('nyitáskor előbb a lakat esik le, csak aztán emelkedik a fedél', () => {

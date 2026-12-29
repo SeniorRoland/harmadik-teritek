@@ -3,7 +3,7 @@ import { REQUIRED_CLUES } from '../chapter1/clues';
 import { REQUIRED2 } from '../chapter2/clues';
 import type { Story2State } from '../chapter2/types';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
-import { hintOf3 } from './clues';
+import { hintOf3, routeKnown, searched } from './clues';
 import { type Beat3Id, type EveryClueId, isHunted, type Story3Command, type Story3Event, type Story3Result, type Story3State } from './types';
 
 const keep = (state: Story3State): Story3Result => ({ state, commands: [] });
@@ -15,6 +15,9 @@ export function initialChapter3(from?: Story2State): Story3State {
     playSeconds: from?.playSeconds ?? 0, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0, cooldown: 0,
   };
 }
+
+/** Lehúzható-e a létra: előbb idelent kell körülnézni. Aki régi mentésből jön, és már lehúzta, azt nem állítja meg. */
+export const mayClimb = (s: Story3State): boolean => s.beat !== 'papers' || s.flags['ladder'] === true || searched(s);
 
 /** Kezdéskor és betöltés után egyszer kell végrehajtani. */
 export function resumeChapter3(saved: Story3State): Story3Result {
@@ -40,6 +43,7 @@ function reduce(state: Story3State, event: Story3Event): Story3Result {
     case 'zone:enter': return keep(zoneChanged(state, event.zone, true));
     case 'zone:leave': return keep(zoneChanged(state, event.zone, false));
     case 'ui:blocking': return keep({ ...withFlag(state, 'uiBlocking', event.on), cooldown: event.on ? state.cooldown : STORY.cooldownAfterUi });
+    case 'ladder:tried': return mayClimb(state) ? keep(state) : { state, commands: [{ type: 'say', textId: 'papers.notYet' }] };
     case 'ladder:pulled': return once(state, 'ladder');
     case 'attic:entered':
       // A telefon lámpája fent kapcsol be először, onnantól mindenhol használható.
@@ -76,9 +80,15 @@ function once(state: Story3State, flag: string, textId?: string): Story3Result {
 }
 
 function foundClue(state: Story3State, id: EveryClueId): Story3Result {
-  if (isHunted(state) || state.beat === 'glasses' || state.beat === 'end' || state.clues.includes(id)) return keep(state);
-  const lines = id === 'twoPrints' ? [`clue.${id}.say`, 'twoPrints.measure'] : [`clue.${id}.say`];
-  return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, commands: [...lines.map((textId) => ({ type: 'say', textId }) as const), { type: 'save' }] };
+  if (isHunted(state) || state.beat === 'glasses' || state.beat === 'end') return keep(state);
+  const known = state.clues.includes('diary');
+  if (state.clues.includes(id)) return id === 'calendar' && known ? once(state, 'calendarRead', 'calendar.after') : keep(state);
+  const found: Story3State = { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, lines = [`clue.${id}.say`];
+  if (id === 'calendar' && known) { lines[0] = 'calendar.after'; found.flags = { ...found.flags, calendarRead: true }; }
+  if (id === 'twoPrints') lines.push('twoPrints.measure');
+  if (!mayClimb(state) && searched(found)) lines.push('papers.attic');
+  if (!routeKnown(state) && routeKnown(found)) lines.push('route.conclude');
+  return { state: found, commands: [...lines.map((textId) => ({ type: 'say', textId }) as const), { type: 'save' }] };
 }
 
 function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
@@ -97,7 +107,7 @@ function tick(prev: Story3State, dt: number, talking?: boolean): Story3Result {
     return state.beatSeconds >= C.glasses.end ? go(state, 'end', ...commands) : { state, commands };
   }
   if (state.beat === 'hunt' || state.beat === 'end') return { state, commands };
-  if (state.beat === 'papers' && prev.beatSeconds < C.startLine && state.beatSeconds >= C.startLine) commands.push({ type: 'say', textId: 'papers.start' }, { type: 'say', textId: 'papers.think' });
+  if (state.beat === 'papers' && prev.beatSeconds < C.startLine && state.beatSeconds >= C.startLine) commands.push({ type: 'say', textId: 'papers.start' }, { type: 'say', textId: 'papers.think' }, { type: 'say', textId: 'papers.search' });
   if (state.flags['uiBlocking']) return { state, commands };
 
   const before = state.idleSeconds, hint = hintOf3(state);

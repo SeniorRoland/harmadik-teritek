@@ -49,6 +49,8 @@ export interface DebugApi {
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
   findClue(id: EveryClueId): void;
+  /** A kamera függőleges látószöge most, nagyítással együtt. */
+  fov(): number;
   skipTo(beat: BeatId | Beat2Id | Beat3Id): void;
   /** A padlás (3. fejezet): fent van-e a játékos, a zár számjegyei, a napló oldala. */
   loft(): { up: boolean; frozen: boolean; digits: number[]; /** A kézben tartott tárgy. */ holding: string | undefined; page: number; ladder: boolean };
@@ -154,6 +156,7 @@ export function installDebug(game: Game): void {
     teleport(x, z, yaw, up = false) { game.player.teleport(x, z, up === true ? ATTIC.rise : Number(up)); game.yaw = yaw; game.pitch = 0; },
     below: () => { const { x, y, z } = game.player.position; return { room: roomAt(x, z, y), y, s: alongTunnel(x, z).s, phone: game.hunt.phone.on, glint: game.world.cellar.glasses.lens.emissiveIntensity }; },
     lamp(room) { game.world.toggleLamp(room); },
+    fov: () => game.camera.fov,
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
     loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], holding: game.inspector.active, page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),

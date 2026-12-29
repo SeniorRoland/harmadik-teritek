@@ -10,7 +10,7 @@ import type { Box } from './layout';
 import { createPast1994 } from './Past1994';
 import { RoomMaterials } from './RoomMaterials';
 import { roomAt } from './rooms';
-import { cellarHookBox, familyPhotoBox, isCoat, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
+import { familyPhotoBox, isCoat, isTea, isTodayOnly, past1994Boxes, photoBox, type PropBox, propBoxes, tableclothBoxes } from './propLayout';
 
 interface Slot { parent: Group; boxes: PropBox[]; placeholder: Mesh; room?: string }
 /** Átlátszó vagy túl apró tárgyak: az árnyékuk csak zavarna. */
@@ -63,7 +63,6 @@ export class Props {
       this.materials.track(roomOf(boxes[0]!), mesh.material);
       return mesh;
     };
-    add([cellarHookBox()], 0x6b655c, 0.5, this.object);
     // Csengőgomb a bejárat mellett, kívül: réz lap, fehér gomb.
     const bell = DECOR.bell, plate = (w: number, h: number, d: number): Box => ({ x0: bell.x - w, x1: bell.x + w, y0: bell.y - h, y1: bell.y + h, z0: bell.z, z1: bell.z + d });
     add([plate(0.026, 0.04, 0.008)], 0x8a6a34, 0.45, this.object);

@@ -65,6 +65,11 @@ describe('hangtompítás', () => {
   });
 });
 
+it('a csepegést a föld alatti visszhang nem ismétli, a lépéseket igen', () => {
+  expect(SOUNDS.drip.group).toBe('dry');
+  expect(SOUNDS.steps_mud.group).toBe('sfx');
+});
+
 describe('jelenetek hangjelei', () => {
   const run = (beat: 'rumble' | 'knock', seconds: number) => {
     const at: [number, SequenceEffect][] = [];

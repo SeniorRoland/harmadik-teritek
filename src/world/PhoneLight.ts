@@ -12,6 +12,8 @@ export class PhoneLight {
   private fresh = true;
   /** 0: Dani előre világít; 1: közelről egy apró tárgyra. */
   close = 0;
+  /** 0: teljes fény; 1: olvasáshoz visszafogva. */
+  soft = 0;
 
   constructor() {
     const { light } = this;
@@ -36,7 +38,7 @@ export class PhoneLight {
     light.position.y -= MathUtils.lerp(P.hand.down, P.close.down, close);
     light.target.position.copy(camera.position).addScaledVector(this.aim, MathUtils.lerp(P.reach, P.close.reach, close));
     light.target.updateMatrixWorld();
-    light.intensity = this.on && present ? MathUtils.lerp(P.intensity, P.close.intensity, close) : 0;
+    light.intensity = this.on && present ? MathUtils.lerp(MathUtils.lerp(P.intensity, P.soft.intensity, this.soft), P.close.intensity, close) : 0;
   }
 
   get lit(): boolean { return this.light.intensity > 0; }

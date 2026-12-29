@@ -1,5 +1,5 @@
-import { type BufferGeometry, BufferGeometry as Geometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, SphereGeometry, TorusGeometry } from 'three';
-import { ATTIC as A } from '../config';
+import { type BufferGeometry, BufferGeometry as Geometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, LatheGeometry, PlaneGeometry, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
+import { ATTIC as A, BARREL } from '../config';
 import { boxStand } from './atticLayout';
 import type { LoftKit } from './decor/LoftKit';
 import { shade } from './decor/Kit';
@@ -148,17 +148,35 @@ function stand(k: LoftKit): void {
   for (const x of [b.x0 + 0.035, b.x1 - 0.035]) k.nails([x, 0.05, b.z0 + 0.01], [x, 0.38, b.z0 + 0.01], 4, 0.004);
 }
 
-/** Dongás hordó, vasabroncsokkal. */
+/** Dongás hordó: élükkel összeérő, hasas dongák, besüllyesztett deszkafenék, szegecselt vasabroncsok. */
 function barrel(k: LoftKit): void {
   k.at(C.barrel);
-  const staves = 18, h = 0.74, R = (y: number) => 0.235 + 0.055 * (1 - (2 * y / h - 1) ** 2);
-  k.lathe('timber', 0, 0, 0, [[R(0) - 0.012, 0.02], ...[0.12, 0.25, 0.37, 0.5, 0.62].map((y) => [R(y) - 0.01, y] as const), [R(h) - 0.012, h - 0.02]], 0x4c3f34, staves);
+  const { staves, height: h, end, belly, thick, seam, head } = BARREL, turn = (Math.PI * 2) / staves, R = (y: number) => end + belly * (1 - (2 * y / h - 1) ** 2);
+  const rows = Array.from({ length: 9 }, (_, i) => (i * h) / 8);
   for (let i = 0; i < staves; i++) {
-    const a = (i / staves) * Math.PI * 2, tone = shade(0xb8967a, 0.75 + k.rnd() * 0.4), w = 0.088;
-    for (let j = 0; j < 4; j++) { const y0 = (j * h) / 4, y1 = ((j + 1) * h) / 4; k.bar('timber', [Math.cos(a) * R(y0), y0, Math.sin(a) * R(y0)], [Math.cos(a) * R(y1), y1 + 0.004, Math.sin(a) * R(y1)], 0.02, w, tone); }
+    // Kívül fel, a peremen át, belül le: zárt keresztmetszet, két lapra törve.
+    const top = h - k.rnd() * 0.006, ys = rows.map((y) => Math.min(y, top)), profile = [...ys.map((y) => [R(y), y] as const), ...[...ys].reverse().map((y) => [R(y) - thick, y] as const), [R(0), 0] as const];
+    const g = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), 2, i * turn + seam / 2, turn - seam).toNonIndexed();
+    g.computeVertexNormals();
+    k.add('timber', g, shade(0xb8967a, 0.72 + k.rnd() * 0.4));
   }
-  for (const y of [0.07, 0.24, 0.5, 0.67]) k.lathe('iron', 0, y, 0, [[R(y) + 0.017, -0.018], [R(y) + 0.018, 0.018]], IRON, 28);
-  k.tube('timber', 0, h - 0.06, 0, 0.23, 0.23, 0.02, 0x8f7660, 24);
+  // A rések mögött sötét van.
+  k.lathe('timber', 0, 0, 0, rows.map((y) => [R(y) - thick * 0.7, y * 0.98 + 0.004] as const), 0x2a221b, staves);
+  // A fenék deszkái a körív szerint vágva.
+  const y = h - head, r = R(y) - thick * 0.6, boards = 5;
+  for (let i = 0; i < boards; i++) {
+    const at = (t: number) => Math.max(-r, Math.min(r, -r + ((i + t) * 2 * r) / boards + (t ? -0.001 : 0.001))), xs = Array.from({ length: 7 }, (_, n) => at(n / 6)), arc = (x: number) => Math.sqrt(Math.max(0, r * r - x * x));
+    const shape = new Shape([...xs.map((x) => new Vector2(x, -arc(x))), ...[...xs].reverse().map((x) => new Vector2(x, arc(x)))]);
+    k.add('timber', new ExtrudeGeometry(shape, { depth: 0.018, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y - 0.018 - k.rnd() * 0.002, 0), shade(0x9c8068, 0.8 + k.rnd() * 0.3));
+  }
+  for (const [at, wide] of BARREL.hoops) {
+    const low = R(at - wide / 2) + 0.0005, high = R(at + wide / 2) + 0.0005, t = 0.003;
+    const hoop = new LatheGeometry(([[low, -wide / 2], [low + t, -wide / 2], [high + t, wide / 2], [high, wide / 2]] as const).map(([q, v]) => new Vector2(q, at + v)), staves * 2).toNonIndexed();
+    hoop.computeVertexNormals();
+    k.add('iron', hoop, IRON);
+    // Az abroncs átlapolása két szegeccsel.
+    for (const e of [-1, 1]) k.ball('iron', Math.sin(at * 9 + e * 0.05) * (R(at) + t), at, Math.cos(at * 9 + e * 0.05) * (R(at) + t), 0.006, 0x8a8580, 1, 6);
+  }
 }
 
 /** Bőrönd: bőr, sarokvasak, csatok, fogantyú. A lapja fekszik. */

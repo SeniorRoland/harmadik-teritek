@@ -5,10 +5,12 @@ import {
 import { INSPECT, INTERACT, REFLECTION, SMALL_PROPS } from '../config';
 import type { EveryClueId } from '../story/chapter3/types';
 
-export type Inspectable = Extract<EveryClueId, 'photo' | 'girlPhoto' | 'envelope' | 'diary'>;
-export interface InspectMaterials { photoFront: Material; photoBack: Material; girlFront: Material; girlBack: Material; envelopeFront: Material; envelopeBack: Material; diaryFront: Material; diaryBack: Material; diaryPages: Material; edge: Material }
+export type Inspectable = Extract<EveryClueId, 'photo' | 'girlPhoto' | 'envelope' | 'diary' | 'letter' | 'hearing'>;
+export interface InspectMaterials { letter: Material; hearing: Material; paper: Material; photoFront: Material; photoBack: Material; girlFront: Material; girlBack: Material; envelopeFront: Material; envelopeBack: Material; diaryFront: Material; diaryBack: Material; diaryPages: Material; edge: Material }
 /** Ezeknek a hátlapján van az, amiért nyomnak számítanak. */
 const TURNED: readonly Inspectable[] = ['photo', 'girlPhoto'];
+/** Ezek teleírt lapok: az elejüket kell elolvasni. */
+export const isSheet = (id: Inspectable | undefined): id is 'letter' | 'hearing' => id === 'letter' || id === 'hearing';
 
 const RIGHT = new Vector3(1, 0, 0);
 const UP = new Vector3(0, 1, 0);
@@ -33,6 +35,7 @@ export class Inspector {
       new Mesh(new BoxGeometry(...size), [m.edge, m.edge, m.edge, m.edge, front, back]);
     this.meshes = {
       photo: card(SMALL_PROPS.photo, m.photoFront, m.photoBack), girlPhoto: card(SMALL_PROPS.girlPhoto, m.girlFront, m.girlBack),
+      letter: card(SMALL_PROPS.letter, m.letter, m.paper), hearing: card(SMALL_PROPS.hearing, m.hearing, m.paper),
       envelope: card(SMALL_PROPS.envelope, m.envelopeFront, m.envelopeBack),
       // A gerince balra van, a többi élén a lapok látszanak.
       diary: new Mesh(new BoxGeometry(...SMALL_PROPS.diary), [m.diaryPages, m.edge, m.diaryPages, m.diaryPages, m.diaryFront, m.diaryBack]),
@@ -69,7 +72,7 @@ export class Inspector {
     this.rig.position.copy(camera.position);
     this.rig.quaternion.copy(camera.quaternion);
     for (const [key, mesh] of Object.entries(this.meshes)) mesh.visible = key === id;
-    const { quaternion } = this.meshes[id], tilt = id === 'diary' || id === 'envelope' ? INSPECT.tilt[id] : undefined;
+    const { quaternion } = this.meshes[id], tilt = id === 'photo' || id === 'girlPhoto' ? undefined : INSPECT.tilt[id];
     quaternion.identity();
     if (tilt) quaternion.setFromAxisAngle(UP, MathUtils.degToRad(tilt[0])).multiply(turn.setFromAxisAngle(FORWARD, MathUtils.degToRad(tilt[1])));
     this.placeMesh();
@@ -112,11 +115,11 @@ export class Inspector {
 
   /** Egyszer adja vissza a képet: amikor a játékos elolvasta a hátlapját. */
   update(dt: number): Inspectable | undefined {
-    if (!this.active || this.read || !TURNED.includes(this.active)) return undefined;
+    if (!this.active || this.read || !(TURNED.includes(this.active) || isSheet(this.active))) return undefined;
     facing.set(0, 0, 1).applyQuaternion(this.meshes[this.active].quaternion);
-    const backVisible = facing.z < -Math.cos(MathUtils.degToRad(INSPECT.readAngleDeg));
-    this.readSeconds = backVisible ? this.readSeconds + dt : 0;
-    this.read = this.readSeconds >= INSPECT.readTime;
+    const sheet = isSheet(this.active), visible = (sheet ? -facing.z : facing.z) < -Math.cos(MathUtils.degToRad(INSPECT.readAngleDeg));
+    this.readSeconds = visible ? this.readSeconds + dt : 0;
+    this.read = this.readSeconds >= (sheet ? INSPECT.paperTime : INSPECT.readTime);
     return this.read ? this.active : undefined;
   }
 

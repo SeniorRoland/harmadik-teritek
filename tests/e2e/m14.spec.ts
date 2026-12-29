@@ -27,6 +27,8 @@ async function point(page: Page, textId: string): Promise<void> {
 const talked = (page: Page) => expect.poll(async () => { await advance(page, 1); return page.locator('.diary .saying').count(); }, { timeout: 30_000 }).toBe(0);
 
 async function climb(page: Page): Promise<void> {
+  // A földszinti keresést az M18 tesztje játssza végig.
+  await page.evaluate(() => { const g = (window as any).__game; g.findClue('letter'); g.findClue('hearing'); });
   await stand(page, 6, 6.8, 0, 0.55);
   await use(page, TEXTS3['action.ladder']!);
   await advance(page, LADDER.drop + LADDER.slide + 0.2);

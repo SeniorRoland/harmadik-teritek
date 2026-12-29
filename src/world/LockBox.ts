@@ -1,4 +1,4 @@
-import { type BufferGeometry, CanvasTexture, CatmullRomCurve3, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { type BufferGeometry, CanvasTexture, type Curve, CurvePath, LatheGeometry, LineCurve3, Vector2, CatmullRomCurve3, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { ATTIC, LOCK as L, SMALL_PROPS } from '../config';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { lockBox as B } from './atticLayout';
@@ -19,6 +19,19 @@ function sheet(width: number, height: number, draw: (g: CanvasRenderingContext2D
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
   return map;
+}
+
+/** Rozsda: sötét és narancsos foltok, gödrök, itt-ott a régi vörös festék maradéka. A szélein átfolyik, hogy ismétlődhessen. */
+function rusty(g: CanvasRenderingContext2D, w: number, h: number, paint: number): void {
+  const blot = (x: number, y: number, r: number, color: string) => {
+    g.fillStyle = color;
+    for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) if (x + dx > -r && x + dx < w + r && y + dy > -r && y + dy < h + r) { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * (0.5 + ((x * 7) % 5) / 10), x, 0, Math.PI * 2); g.fill(); }
+  };
+  const many = (n: number, size: number, colors: readonly string[]) => { for (let i = 0; i < (n * w * h) / 262144; i++) blot(Math.random() * w, Math.random() * h, size * (0.3 + Math.random()), colors[i % colors.length]!); };
+  many(40 * paint, 30, ['rgb(112 26 20 / 0.4)', 'rgb(90 22 17 / 0.4)']);
+  many(260, 30, ['rgb(44 24 15 / 0.3)', 'rgb(122 62 28 / 0.2)', 'rgb(28 18 13 / 0.3)']);
+  many(1500, 6, ['rgb(32 18 11 / 0.28)', 'rgb(150 80 36 / 0.22)', 'rgb(74 38 21 / 0.35)']);
+  many(5000, 1.7, ['rgb(20 12 8 / 0.4)', 'rgb(176 104 52 / 0.26)', 'rgb(60 32 18 / 0.4)']);
 }
 
 /** Kézírás egy lapra, soronként. */
@@ -52,7 +65,7 @@ function dialGeometry(): BufferGeometry {
   return flat;
 }
 
-/** Antal ládikája: vasalt, durva deszkából, rúdlakattal az elején; a fedelén felirat, benne a napló és a boríték. A helye a ház alaprajza szerinti. */
+/** Antal ládikája: vasalt, durva deszkából, rozsdás számzáras lakattal az elején; a fedelén felirat, benne a napló és a boríték. A helye a ház alaprajza szerinti. */
 export class LockBox {
   readonly object = new Group();
   readonly materials: MeshStandardMaterial[];
@@ -61,8 +74,9 @@ export class LockBox {
   private readonly shackle = new Group();
   private readonly dials: Mesh[] = [];
   private readonly angles: number[] = [];
-  private readonly plain = new MeshStandardMaterial({ color: 0xa89c88, roughness: 0.42, metalness: 0.25 });
-  private readonly chosen = new MeshStandardMaterial({ color: 0xc8b898, roughness: 0.42, metalness: 0.25, emissive: 0xffc27a, emissiveIntensity: 0.9 });
+  private readonly plain = new MeshStandardMaterial({ color: 0xb4aca0, roughness: 0.72, metalness: 0.2 });
+  private readonly chosen = new MeshStandardMaterial({ color: 0xd8c8a8, roughness: 0.72, metalness: 0.2, emissive: 0xffc27a, emissiveIntensity: 0.9 });
+  private readonly rust = new MeshStandardMaterial({ roughness: 0.86, metalness: 0.18, vertexColors: true });
   private readonly paper = new MeshStandardMaterial({ color: 0x9c9080, roughness: 0.9 });
   private readonly letter = new MeshStandardMaterial({ color: 0xb4a894, roughness: 0.85 });
   private readonly diary = new Group();
@@ -74,8 +88,7 @@ export class LockBox {
     const { object, lid, padlock, shackle } = this, [w, h, d] = ATTIC.box.size, X = w / 2, t = 0.015, lidH = 0.045, y1 = h - lidH, { dial } = L;
     object.name = 'lockBox';
     object.position.set((B.x0 + B.x1) / 2, B.y0, B.z0);
-    const brass = new MeshStandardMaterial({ color: 0x8f7440, roughness: 0.42, metalness: 0.45, vertexColors: true });
-    this.materials = [brass, this.plain, this.chosen, this.paper, this.letter];
+    this.materials = [this.rust, this.plain, this.chosen, this.paper, this.letter];
     const put = (parent: Group, kit: LoftKit, over?: MeshStandardMaterial) => {
       for (const [kind, g] of kit.merged()) {
         const mesh = new Mesh(g, over ?? use(kind));
@@ -135,23 +148,31 @@ export class LockBox {
     label.name = 'label';
     lid.add(label);
 
-    // A lakat: hat gyűrű egy rúdon, két végén gomb, fölötte a kengyel, amely átbújik a zárfülön.
+    // A lakat: fekvő, hengeres ház, a közepén hat számgyűrű; a két vállából a félkör alakú kengyel átbújik a zárfülön.
     const at = (i: number) => (2.5 - i) * dial.pitch + (i < 2 ? dial.pair : i < 4 ? 0 : -dial.pair), end = at(0) + dial.width / 2, r = dial.radius;
     padlock.position.set(0, dial.y, -dial.out);
     const bar = kit(90), disc = (x: number, wide: number, radius: number, tone: number) => bar.add('iron', new CylinderGeometry(radius, radius, wide, 32).rotateZ(Math.PI / 2).translate(x, 0, 0), tone);
     disc(0, end * 2, r * 0.995, 0x3a3632);
+    const { bail } = L, leg = end + bail.off, thick = L.end[3][1] * r;
     for (const s of [-1, 1]) {
-      disc(s * (end + 0.0065), 0.011, r * 1.12, 0xffffff); disc(s * (end + 0.0145), 0.005, r * 0.8, 0xd8d0c4);
-      disc(s * dial.pitch + s * (dial.pair / 2 - 0.0001), 0.0032, r * 1.05, 0xe8e0d4);
+      disc(s * dial.pitch + s * (dial.pair / 2), 0.0011, r * 1.05, 0xb8a898);
+      const half = new LatheGeometry(L.end.map(([along, wide]) => new Vector2(wide * r, along)), 36).rotateZ(-s * Math.PI / 2);
+      bar.add('iron', half.translate(s * end, 0, 0), 0xffffff);
+      bar.add('iron', new CylinderGeometry(bail.boss, bail.boss * 1.12, thick * 0.55, 20).translate(s * leg, thick * 0.96, 0), 0xe6dcd2);
       // Rovátka jelzi, melyik számjegy számít.
-      bar.box('iron', s * (end + 0.0065) - 0.004, s * (end + 0.0065) + 0.004, Math.sin(READ) * r * 1.12 - 0.0009, Math.sin(READ) * r * 1.12 + 0.0009, -Math.cos(READ) * r * 1.12 - 0.001, -Math.cos(READ) * r * 1.12 + 0.002, 0x2a2622);
+      const cut = L.end[2][1] * r;
+      bar.box('iron', s * (end + 0.0036) - 0.0024, s * (end + 0.0036) + 0.0024, Math.sin(READ) * cut - 0.0007, Math.sin(READ) * cut + 0.0007, -Math.cos(READ) * cut - 0.0012, -Math.cos(READ) * cut + 0.002, 0xfff0d0);
     }
-    put(padlock, bar, brass);
-    const leg = end + 0.0065, up = EYE - dial.y + 0.004, arch = kit(91);
-    const curve = new CatmullRomCurve3([[-leg, 0.01], [-leg, up * 0.62], [-leg * 0.86, up * 0.93], [-leg * 0.55, up], [0, up], [leg * 0.55, up], [leg * 0.86, up * 0.93], [leg, up * 0.62], [leg, 0.01]].map(([x, y]) => new Vector3(x! + leg, y!, 0)), false, 'catmullrom', 0.4);
-    arch.add('iron', new TubeGeometry(curve, 48, 0.0036, 10), 0xc8c2ba, [0.2, 0.05]);
+    put(padlock, bar, this.rust);
+    const rise = EYE - dial.y - bail.sag, straight = rise - leg, arch = kit(91), path = new CurvePath<Vector3>();
+    const at3 = (x: number, y: number) => new Vector3(x + leg, y, 0);
+    path.add(new LineCurve3(at3(-leg, 0.004), at3(-leg, straight)) as Curve<Vector3>);
+    path.add(new CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1 - i / 12); return at3(Math.cos(a) * leg, straight + Math.sin(a) * leg); })));
+    path.add(new LineCurve3(at3(leg, straight), at3(leg, thick)) as Curve<Vector3>);
+    arch.add('iron', new TubeGeometry(path, 72, bail.thick, 14), 0xb0a49a, [0.2, 0.03]);
     shackle.position.x = -leg;
-    put(shackle, arch);
+    put(shackle, arch, this.rust);
+    padlock.rotation.order = 'YXZ';
     padlock.add(shackle);
     const wheel = dialGeometry();
     for (let i = 0; i < L.start.length; i++) {
@@ -186,24 +207,29 @@ export class LockBox {
 
   /** A feliratok és a számjegyek képe. */
   drawLabels(): void {
-    const [W, H] = [256, 220], strip = sheet(W, H * 10, (g) => {
-      g.fillStyle = '#a68a52'; g.fillRect(0, 0, W, H * 10);
-      // Kopás és patina.
-      for (let i = 0; i < 900; i++) { g.fillStyle = i % 3 ? 'rgb(60 42 18 / 0.10)' : 'rgb(235 210 150 / 0.10)'; g.fillRect(Math.random() * W, Math.random() * H * 10, 2 + Math.random() * 46, 1 + Math.random() * 3); }
-      g.font = '700 168px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const [W, H] = [256, 312], strip = sheet(W, H * 10, (g) => {
+      g.fillStyle = '#2b2420'; g.fillRect(0, 0, W, H * 10);
+      rusty(g, W, H * 10, 0.5);
+      g.font = '700 262px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (let d = 0; d < 10; d++) {
         // A vászon felülről lefelé, a szalag alulról felfelé számol.
         const y = H * 10 - (d + 0.5) * H;
-        g.fillStyle = 'rgb(240 220 170 / 0.55)'; g.fillText(String(d), W / 2 + 3, y + 12);
-        g.fillStyle = '#1c130a'; g.fillText(String(d), W / 2, y + 8);
-        g.fillStyle = 'rgb(30 20 8 / 0.7)'; g.fillRect(0, y - H / 2 - 3, W, 6);
+        g.fillStyle = '#120d0a'; g.fillText(String(d), W / 2 + 4, y + 19);
+        g.fillStyle = '#ddd2b8'; g.fillText(String(d), W / 2, y + 14);
+        g.fillStyle = 'rgb(8 5 3 / 0.8)'; g.fillRect(0, y - H / 2 - 4, W, 8);
       }
-      g.fillStyle = 'rgb(35 22 8 / 0.55)'; g.fillRect(0, 0, 14, H * 10); g.fillRect(W - 14, 0, 14, H * 10);
+      // A festék a számokról is lepattogott, de olvashatók maradtak.
+      for (let i = 0; i < 520; i++) { g.fillStyle = i % 2 ? 'rgb(70 38 20 / 0.55)' : 'rgb(28 20 16 / 0.6)'; g.fillRect(Math.random() * W, Math.random() * H * 10, 2 + Math.random() * 9, 2 + Math.random() * 7); }
+      g.fillStyle = 'rgb(10 6 4 / 0.75)'; g.fillRect(0, 0, 12, H * 10); g.fillRect(W - 12, 0, 12, H * 10);
     });
     // A szalag körbeér: az alsó félkör képpontjai a 0 alá esnek.
     strip.wrapT = RepeatWrapping;
     for (const m of [this.plain, this.chosen]) m.map = strip;
     this.chosen.emissiveMap = strip;
+    const rust = this.rust.map = this.rust.bumpMap = sheet(512, 512, (g) => { g.fillStyle = '#54301f'; g.fillRect(0, 0, 512, 512); rusty(g, 512, 512, 1); });
+    rust.wrapS = rust.wrapT = RepeatWrapping;
+    rust.repeat.set(L.rust, L.rust);
+    this.rust.bumpScale = 1.4;
     this.paper.map = sheet(1024, 322, (g) => {
       g.fillStyle = '#d6c9a6'; g.fillRect(0, 0, 1024, 322);
       g.strokeStyle = '#8d7a55'; g.lineWidth = 5; g.strokeRect(12, 12, 1000, 298);
@@ -236,12 +262,14 @@ export class LockBox {
 
   /** Kipattan a kengyel, a lakat a ládika elé esik, aztán nyílik a fedél. */
   private pose(): void {
-    const { padlock, shackle, lid, since } = this, drop = Math.min(1, since / L.fall), rest = L.dial.radius * 1.12;
-    shackle.rotation.z = MathUtils.degToRad(L.shackle) * MathUtils.smoothstep(drop, 0, 0.45);
+    const { padlock, shackle, lid, since } = this, drop = Math.min(1, since / L.fall), rest = L.dial.radius * L.end[3][1], sprung = MathUtils.smoothstep(drop, 0, 0.35);
+    shackle.position.y = L.shackle.up * sprung;
+    shackle.rotation.y = MathUtils.degToRad(L.shackle.turn) * sprung;
     const down = Math.max(0, (drop - 0.3) / 0.7) ** 2;
     padlock.position.y = MathUtils.lerp(L.dial.y, rest, down);
-    padlock.position.z = -L.dial.out - 0.004 * down;
-    padlock.rotation.y = MathUtils.degToRad(L.askew) * down;
+    padlock.position.z = -L.dial.out - 0.002 * down;
+    // Esés közben előredől, és a hátán fekve marad, a kengyele a szoba felé.
+    padlock.rotation.set(MathUtils.degToRad(L.lies) * down, MathUtils.degToRad(L.askew) * down, 0);
     lid.rotation.x = MathUtils.degToRad(L.lid.open) * MathUtils.smoothstep(since - L.fall, 0, L.lift);
   }
 

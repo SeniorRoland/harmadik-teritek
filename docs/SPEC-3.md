@@ -497,6 +497,8 @@ Dani kimondja, hogy ő akarja előbb látni a papírokat, de a padlás még nem 
 - A levél és a lelet kézbe vehető, mint a boríték. A naptárat a falon lehet megnézni.
 - Két lelet után, amikor Dani épp nem beszél, elhangzik a padlásról szóló mondat, és a feljáró lehúzható.
 - Aki előbb nyúl a zsinórhoz, annak Dani megmondja, mit tegyen (`papers.notYet`). A zsinór tehát sosem hat hibásnak.
+- A lap akkor számít elolvasottnak, ha a játékos 6 másodpercig nézi, vagy leteszi.
+- A naptár a napló után még egyszer megnézhető, ekkor szól a `calendar.after`.
 - A kimaradt lelet később is megtalálható, a látogatás alatt nem.
 - Mellékhaszon: a játékos bejárja a nappalit, a hálót és a konyhát, mielőtt bujkálnia kellene bennük.
 
@@ -512,6 +514,7 @@ Az `open` lépéstől a szénporos nyomok három helyen árulják el, mit csiná
 
 - Mindhárom után Dani összefoglalja, mit gondol, és a naplóba új kérdés kerül.
 - Ha az alak körútja félbeszakadt, a hiányzó nyomok akkor kerülnek a helyükre, amikor Dani nem látja. A szék ugyanígy működik.
+- Ha az alak végigállja a két megállóját, a nyomai közben gyűlnek alatta: a szekrényből kilépő Dani rögtön ott találja őket.
 - A pinceajtó közben végig nyitva áll, tehát aki nem akar nyomozni, rögtön lemehet.
 
 ### 14.3 Papa hallgatózóhelye

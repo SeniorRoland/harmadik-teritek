@@ -59,6 +59,9 @@ class Walker {
         g.look(Math.atan2(s.x - x, s.z - z), -0.15);
         g.advance(0.05);
       }
+      // Itt helyben engedi el, és megvárja, amíg megáll: különben csúszás közben célozna, és mellénézne.
+      dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+      g.advance(0.5);
       return '';
     }, path);
     await this.page.keyboard.up('KeyW');
@@ -76,7 +79,7 @@ class Walker {
 
   async key(word: string): Promise<void> {
     await this.wait(NOTICE);
-    await expect(this.page.locator('.crosshair')).toContainText(word);
+    await expect(this.page.locator('.crosshair'), JSON.stringify(await now(this.page))).toContainText(word);
     await this.page.keyboard.press('KeyE');
     await this.wait(0.1);
   }
@@ -101,6 +104,37 @@ class Walker {
     if (word === 'action.climb') { await this.go([6, 6.75]); await this.face(0, 0.4); } else { await this.go([LADDER.top.x, LADDER.top.z]); await this.face(-Math.PI / 2, -1); }
     await this.key(TEXTS3[word]!);
     await this.wait(LADDER.climb.time + 0.2);
+  }
+  /** Kézbe veszi a lapot, végigolvassa, meghallgatja, és leteszi. */
+  async readSheet(id: 'letter' | 'hearing'): Promise<void> {
+    await this.use(middle(id), 'Megnéz');
+    await this.wait(READ);
+    await this.listen();
+    await this.page.keyboard.press('KeyE');
+    await this.wait(0.5);
+    expect((await now(this.page)).clues).toContain(id);
+  }
+  /** A földszinti keresés: a levél a nappaliban, a lelet a hálóban, és ha mindent megnéz, a naptár a konyhában. */
+  async search(all: boolean): Promise<void> {
+    await this.go([5.9, 6.5]);
+    await this.open('hall-living');
+    await this.go([4.2, 6.55], [3.95, 4.3]);
+    if (all) await this.wait(LOOK);
+    await this.readSheet('letter');
+    await this.go([4.2, 6.55], [6.2, 6.6]);
+    await this.open('hall-bedroom');
+    await this.go([7.4, 6.55], [8.9, 5.4], [10.4, 5.1]);
+    if (all) await this.wait(LOOK);
+    await this.readSheet('hearing');
+    await this.go([8.9, 5.4], [7.4, 6.55], [6.2, 6.6]);
+    if (!all) return;
+    await this.go([5.3, 5.3], [5.9, 4.6]);
+    await this.open('hall-kitchen');
+    await this.go([6, 3.4], [5.9, 2.86]);
+    await this.wait(LOOK);
+    await this.use(middle('calendar'), 'Megnéz');
+    await this.listen();
+    await this.go([6, 3.4], [5.9, 4.6], [5.3, 5.3]);
   }
   /** Fent a feljárótól a ládikához. */
   async toBox(): Promise<void> { await this.go([4.4, 4.5], [0.5, 4.5], [0.5, 5.4]); }
@@ -135,6 +169,7 @@ async function play(page: Page, all: boolean): Promise<number> {
   await w.wait(C.startLine + 0.5);
   await w.listen();
 
+  await w.search(all);
   await w.go([6, 6.75]);
   await w.face(0, 0.55);
   await w.key(TEXTS3['action.ladder']!);
@@ -230,9 +265,17 @@ async function play(page: Page, all: boolean): Promise<number> {
     await w.wait(LOOK);
     await page.keyboard.press('KeyE');
     await w.wait(1);
+    // Az álarcos útja: a kép előtt, a bejáratnál, végül Papa széke.
+    await w.listen();
+    await w.go([8.6, 6.1]);
+    await w.use(middle('coalGirl'), 'Megnéz');
+    await w.listen();
     await w.go([8.4, 6.45]);
     await w.open('hall-bedroom');
-    await w.go([6.2, 6.6], [5.7, 6.55]);
+    await w.go([6.2, 6.6], [5.8, 7.3]);
+    await w.use(middle('coalFront'), 'Megnéz');
+    await w.listen();
+    await w.go([5.7, 6.55]);
     await w.open('hall-living');
     await w.go([4.2, 6.55], [3.2, 6.9], [1.6, 6.4]);
     await w.use(middle('chairUp'), 'Megnéz');
@@ -280,7 +323,7 @@ async function play(page: Page, all: boolean): Promise<number> {
   await w.wait(C.end.title);
   await expect(page.getByText(TEXTS3['title.chapter3']!)).toBeVisible();
   const { clues } = await now(page);
-  expect(clues).toEqual(expect.arrayContaining(['girlPhoto', 'diary', 'confession', 'pipe', 'twoPrints', 'sign', 'glasses', ...(all ? ['helmet', 'envelope', 'chairUp'] : [])]));
+  expect(clues).toEqual(expect.arrayContaining(['letter', 'hearing', 'girlPhoto', 'diary', 'confession', 'pipe', 'twoPrints', 'sign', 'glasses', ...(all ? ['helmet', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'calendar'] : [])]));
   const times = await w.times(), minutes = Object.values(times).reduce((a, b) => a + b, 0) / 60;
   console.log(`${all ? 'alapos' : 'célratörő'}: ${minutes.toFixed(1)} perc`, JSON.stringify(times));
   expect(errors).toEqual([]);
