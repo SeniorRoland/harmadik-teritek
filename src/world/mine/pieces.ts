@@ -1,0 +1,359 @@
+import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
+import { GROUND, MINE as M } from '../../config';
+import { shade } from '../decor/Kit';
+import type { LoftKit } from '../decor/LoftKit';
+import { doorSteps, M_TRESTLES, stairBoxes } from './plan';
+
+const IRON = 0x6a625c, RUST = 0x8a5236, PAINT = 0x5d6a60, OLD = 0xa08a72, DARK = 0x35302c, L = GROUND.level;
+const { plant: P, stairs: S, container: C, compressor: K, windows: W, tower: T, rails: R, gate: G, yard: Y, lamp, stove } = M, IX0 = P.x0 + P.wall, IZ0 = P.z0 + P.wall, IZ1 = P.z1 - P.wall, IX1 = P.x1 - P.wall;
+type P3 = readonly [number, number, number];
+
+/** Ablakkeret osztóval a falban. `bars`: rács kívül. */
+function sash(k: LoftKit, w: { x0: number; x1: number; y0: number; y1: number }, z: number, columns: number, rows: number, bars = 0, color = 0x8f9488): void {
+  k.at({ x: 0, z: 0, yaw: 0 });
+  const t = 0.045, d = 0.03;
+  for (const y of [w.y0 + t / 2, w.y1 - t / 2]) k.box('timber', w.x0, w.x1, y - t / 2, y + t / 2, z - d, z + d, color);
+  for (const x of [w.x0 + t / 2, w.x1 - t / 2]) k.box('timber', x - t / 2, x + t / 2, w.y0, w.y1, z - d, z + d, color);
+  for (let i = 1; i < columns; i++) { const x = w.x0 + ((w.x1 - w.x0) * i) / columns; k.box('timber', x - 0.02, x + 0.02, w.y0, w.y1, z - d * 0.8, z + d * 0.8, shade(color, 0.9)); }
+  for (let i = 1; i < rows; i++) { const y = w.y0 + ((w.y1 - w.y0) * i) / rows; k.box('timber', w.x0, w.x1, y - 0.016, y + 0.016, z - d * 0.7, z + d * 0.7, shade(color, 0.95)); }
+  for (let i = 1; i <= bars; i++) { const x = w.x0 + ((w.x1 - w.x0) * i) / (bars + 1); k.bar('iron', [x, w.y0, z + 0.12], [x, w.y1, z + 0.12], 0.016, 0.016, RUST); }
+}
+/** Ajtótok a nyílás körül. */
+function casing(k: LoftKit, id: string, thick: number, color: number): void {
+  const d = M.doors.find((x) => x.id === id)!, w = d.width / 2, t = 0.05;
+  k.at({ x: d.x, y: d.y ?? 0, z: d.z, yaw: d.wall === 'x' ? 0 : 90 });
+  for (const s of [-1, 1]) for (const face of [-1, 1]) k.box('timber', s * w - (s < 0 ? 0.07 : 0), s * w + (s > 0 ? 0.07 : 0), 0, d.height + 0.07, face * (thick / 2) - 0.012, face * (thick / 2) + 0.012, color);
+  for (const face of [-1, 1]) k.box('timber', -w - 0.07, w + 0.07, d.height, d.height + 0.07, face * (thick / 2) - 0.012, face * (thick / 2) + 0.012, color);
+  k.box('timber', -w, w, 0.001, 0.012, -t, t, shade(color, 0.5));
+}
+
+/** Bányászsisak: kemény héj, karima, elöl a lámpatartó. */
+function helmet(k: LoftKit, x: number, y: number, z: number, yaw: number, color: number): void {
+  k.at({ x, y, z, yaw });
+  k.lathe('gloss', 0, 0, 0, [[0.135, 0], [0.122, 0.012], [0.118, 0.05], [0.1, 0.095], [0.06, 0.125], [0, 0.135]], color, 16);
+  k.box('leather', -0.03, 0.03, 0.05, 0.1, 0.095, 0.125, DARK);
+}
+/** Akkumulátoros fejlámpa a töltőállványon: a telep, a lámpafej és a kábel. */
+function capLamp(k: LoftKit, x: number, y: number, z: number, yaw: number): void {
+  k.at({ x, y, z, yaw });
+  k.box('leather', -0.045, 0.045, 0, 0.17, -0.03, 0.03, 0x6a625c);
+  k.box('iron', -0.047, 0.047, 0.15, 0.185, -0.032, 0.032, 0x9a948a);
+  k.add('gloss', new CylinderGeometry(0.031, 0.026, 0.045, 14).rotateX(Math.PI / 2).translate(0, 0.225, 0.02), DARK);
+  k.add('gloss', new CylinderGeometry(0.026, 0.026, 0.004, 14).rotateX(Math.PI / 2).translate(0, 0.225, 0.044), 0xc9cfca);
+  k.bar('leather', [0.03, 0.17, 0], [0.012, 0.215, -0.004], 0.009, 0.009, DARK);
+}
+/** Egyszerű támlás szék. */
+function chair(k: LoftKit, x: number, y: number, z: number, yaw: number, tone = OLD): void {
+  k.at({ x, y, z, yaw });
+  k.box('timber', -0.2, 0.2, 0.42, 0.45, -0.2, 0.2, tone);
+  for (const sx of [-0.17, 0.17]) { k.box('timber', sx - 0.018, sx + 0.018, 0, 0.42, 0.14, 0.18, tone); k.bar('timber', [sx, 0, -0.17], [sx, 0.92, -0.23], 0.036, 0.036, tone); }
+  for (const y0 of [0.62, 0.78]) k.box('timber', -0.18, 0.18, y0, y0 + 0.07, -0.225, -0.2, shade(tone, 0.9));
+}
+function table(k: LoftKit, x: number, y: number, z: number, yaw: number, w: number, d: number, h: number, tone = OLD): void {
+  k.at({ x, y, z, yaw });
+  k.box('timber', -w / 2, w / 2, h - 0.035, h, -d / 2, d / 2, tone);
+  k.box('timber', -w / 2 + 0.05, w / 2 - 0.05, h - 0.12, h - 0.035, -d / 2 + 0.05, d / 2 - 0.05, shade(tone, 0.75));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('timber', sx * (w / 2 - 0.07) - 0.03, sx * (w / 2 - 0.07) + 0.03, 0, h - 0.12, sz * (d / 2 - 0.07) - 0.03, sz * (d / 2 - 0.07) + 0.03, shade(tone, 0.7));
+}
+/** Kartondoboz, néha félig nyitva. */
+function carton(k: LoftKit, x: number, y: number, z: number, yaw: number, w: number, h: number, d: number, tone: number, open = false): void {
+  k.at({ x, y, z, yaw });
+  k.box('card', -w / 2, w / 2, 0, h, -d / 2, d / 2, tone);
+  if (open) for (const s of [-1, 1]) k.bar('card', [0, h, (s * d) / 2], [0, h + 0.09, s * (d / 2 + 0.08)], w * 0.96, 0.006, shade(tone, 1.1));
+  else k.box('card', -w / 2 - 0.004, w / 2 + 0.004, h - 0.06, h + 0.004, -d / 2 - 0.004, d / 2 + 0.004, shade(tone, 0.85));
+  k.box('linen', -w * 0.2, w * 0.2, h * 0.35, h * 0.62, d / 2, d / 2 + 0.003, 0xb8b09a);
+}
+/** Hengeres cső két pont közt. */
+function round(k: LoftKit, from: P3, to: P3, r: number, color: number, sides = 12): void {
+  const [ax, ay, az] = from, [bx, by, bz] = to, dx = bx - ax, dy = by - ay, dz = bz - az, length = Math.hypot(dx, dy, dz);
+  const g = new CylinderGeometry(r, r, length, sides, Math.max(1, Math.round(length / 2)));
+  if (Math.abs(dx) >= Math.max(Math.abs(dy), Math.abs(dz))) g.rotateZ(-Math.PI / 2 + Math.atan2(dy, Math.abs(dx)) * Math.sign(dx)); else if (Math.abs(dz) >= Math.abs(dy)) g.rotateX(Math.PI / 2 - Math.atan2(dy, dz));
+  k.at({ x: 0, z: 0, yaw: 0 });
+  k.add('iron', g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), color, [Math.PI * 2 * r, length]);
+}
+
+/** A tábla és az akasztók helye a felvételi folyosó északi falán; a bányászfotó hátterével egyezik (SPEC-4 8.3). */
+export const TAG_BOARD = { x: 289.15, y: 1.12, z: IZ0, columns: 6, rows: 5, dx: 0.155, dy: 0.17, w: 1.04, h: 0.98, /** Az első kampó ennyivel van a tábla teteje alatt. */ first: 0.13, from: 301, painted: 16, ribbons: [8, 21] };
+const EMPTY: readonly number[] = [TAG_BOARD.painted, ...TAG_BOARD.ribbons];
+
+/** Az üzemépület földszintje: a folyosó, a lámpakamra, az őrszoba és a lépcső. */
+export function furnishPlant(k: LoftKit): void {
+  sash(k, W.lamps, P.z1 - 0.2, 2, 2, 5); sash(k, W.guard, P.z1 - 0.2, 3, 2);
+  casing(k, 'mine-front', P.wall, PAINT); casing(k, 'mine-lamps', P.partition, PAINT); casing(k, 'mine-guard', P.partition, PAINT);
+  k.at({ x: 0, z: 0, yaw: 0 });
+  for (const b of stairBoxes()) { k.boxOf('rock', { ...b, y0: Math.max(0, b.y1 - 0.4) }, 0xb7b1a6); k.box('iron', b.x0 - 0.004, b.x0 + 0.03, b.y1 - 0.03, b.y1 + 0.003, S.z0, S.z1, RUST); }
+  round(k, [S.x0 + 0.2, 0.98, S.z0 + 0.09], [S.x1, P.upper + 0.95, S.z0 + 0.09], 0.02, IRON);
+  // A kiadóablak pultja és rácsa.
+  k.at({ x: 0, z: 0, yaw: 0 });
+  const { z0, z1, y0, y1 } = W.issue;
+  k.box('timber', P.lampRoom - 0.24, P.lampRoom + 0.3, y0 - 0.05, y0, z0 - 0.06, z1 + 0.06, 0x9c8468);
+  for (const z of [z0 + 0.02, (z0 + z1) / 2, z1 - 0.02]) k.box('timber', P.lampRoom - 0.05, P.lampRoom + 0.05, y0, y1, z - 0.02, z + 0.02, PAINT);
+  k.box('timber', P.lampRoom + 0.05, P.lampRoom + 0.07, y1 + 0.03, y1 + 0.24, z0, z1, 0x3b4a42);
+  // A bilétatábla: harminc akasztó, három üresen.
+  const B = TAG_BOARD;
+  k.at({ x: B.x, y: B.y, z: B.z, yaw: 0 });
+  k.box('timber', -B.w / 2, B.w / 2, 0, B.h, 0.002, 0.03, 0x7c6a54);
+  for (const s of [-1, 1]) { k.box('timber', s * (B.w / 2 + 0.02) - 0.02, s * (B.w / 2 + 0.02) + 0.02, -0.02, B.h + 0.02, 0, 0.045, 0x54483a); k.box('timber', -B.w / 2, B.w / 2, s > 0 ? B.h : -0.03, s > 0 ? B.h + 0.03 : 0, 0, 0.045, 0x54483a); }
+  for (let i = 0; i < B.columns * B.rows; i++) {
+    const x = ((i % B.columns) - (B.columns - 1) / 2) * B.dx, y = B.h - B.first - Math.floor(i / B.columns) * B.dy;
+    k.bar('iron', [x, y, 0.03], [x, y + 0.012, 0.06], 0.007, 0.007, 0x9a948a);
+    if (!EMPTY.includes(i)) k.add('iron', new CylinderGeometry(0.024, 0.024, 0.003, 18).rotateX(Math.PI / 2).rotateZ(k.rnd() * 0.6 - 0.3).translate(x, y - 0.026, 0.05), shade(0xc8a860, 0.75 + k.rnd() * 0.5), [0.1, 0.1]);
+    // A halottak kampóján fekete szalag: hurok és két lelógó szár.
+    if (B.ribbons.includes(i)) for (const s of [-1, 1]) k.bar('linen', [x, y + 0.004, 0.056], [x + s * 0.02, y - 0.058, 0.05], 0.014, 0.003, 0x0b0a0b);
+    k.box('linen', x - 0.045, x + 0.045, y - 0.085, y - 0.062, 0.03, 0.032, 0xb8b09a);
+  }
+  // Az óra: fél kettőkor állt meg, mint a képen.
+  k.at({ x: 287.75, y: 2.2, z: IZ0, yaw: 0 });
+  k.add('gloss', new CylinderGeometry(0.19, 0.19, 0.07, 32).rotateX(Math.PI / 2).translate(0, 0, 0.035), 0x2c2a28);
+  k.add('linen', new CylinderGeometry(0.165, 0.165, 0.004, 32).rotateX(Math.PI / 2).translate(0, 0, 0.073), 0xcfc8b4);
+  for (let i = 0; i < 12; i++) { const a = (i * Math.PI) / 6, r = 0.14; k.box('leather', Math.sin(a) * r - 0.005, Math.sin(a) * r + 0.005, Math.cos(a) * r - 0.013, Math.cos(a) * r + 0.013, 0.074, 0.077, 0x15110e); }
+  const hand = (turn: number, length: number, w: number) => k.bar('leather', [0, 0, 0.08], [Math.sin(turn * Math.PI * 2) * length, Math.cos(turn * Math.PI * 2) * length, 0.08], w, 0.004, 0x15110e);
+  hand(1.5 / 12, 0.085, 0.012); hand(0.5, 0.13, 0.008);
+  // Pad a folyosón, fölötte ruhafogas elhagyott kabáttal.
+  k.at({ x: 290.12, z: -14.7, yaw: -90 });
+  k.box('timber', -0.75, 0.75, 0.42, 0.46, -0.16, 0.16, OLD);
+  for (const s of [-0.62, 0.62]) k.box('timber', s - 0.03, s + 0.03, 0, 0.42, -0.14, 0.14, shade(OLD, 0.7));
+  k.box('timber', -0.8, 0.8, 1.68, 1.78, -0.18, -0.155, shade(OLD, 0.8));
+  for (let i = 0; i < 6; i++) k.bar('iron', [-0.65 + i * 0.26, 1.72, -0.155], [-0.65 + i * 0.26, 1.75, -0.08], 0.012, 0.012, IRON);
+  k.lathe('linen', 0.13, 0.86, -0.1, [[0.15, 0], [0.13, 0.3], [0.15, 0.62], [0.05, 0.86], [0, 0.88]], 0x4a4a44, 12);
+
+  // A lámpakamra: a nyugati és az északi fal polcain sorban a sisakok és a lámpák.
+  const shelf = (x: number, z: number, yaw: number, w: number, seed: number) => {
+    k.at({ x, z, yaw });
+    for (const s of [-1, 0, 1]) k.box('timber', (s * w) / 2 - 0.02, (s * w) / 2 + 0.02, 0, 2.05, 0, 0.32, shade(PAINT, 0.9));
+    for (const y of [0.35, 0.8, 1.25, 1.7]) k.box('timber', -w / 2, w / 2, y - 0.025, y, 0, 0.33, shade(PAINT, 1.05));
+    const a = (yaw * Math.PI) / 180, put = (u: number, d: number): [number, number] => [x + Math.cos(a) * u + Math.sin(a) * d, z - Math.sin(a) * u + Math.cos(a) * d];
+    const colors = [0xb9ab88, 0xa99a72, 0x7a3a28, 0xc4bca8, 0x8f8a7c];
+    for (let row = 0; row < 4; row++) for (let u = -w / 2 + 0.2; u < w / 2 - 0.12; u += row % 2 ? 0.15 : 0.31) {
+      if (k.rnd() < 0.07) continue;
+      const y = [0.35, 0.8, 1.25, 1.7][row]!, [px, pz] = put(u + (k.rnd() - 0.5) * 0.02, 0.17);
+      if (row % 2) capLamp(k, px, y, pz, yaw + (k.rnd() - 0.5) * 8); else helmet(k, px, y, pz, yaw + (k.rnd() - 0.5) * 16, shade(colors[(Math.floor(u * 7) + row + seed + 40) % 5]!, 0.7 + k.rnd() * 0.35));
+      k.at({ x, z, yaw });
+    }
+  };
+  shelf(IX0, -13.4, 90, 4.6, 1); shelf(284.95, IZ0, 0, 2.6, 3);
+  table(k, 285.7, 0, -11.15, 0, 1.5, 0.7, 0.8, 0x8c7a62);
+  k.at({ x: 285.7, y: 0.8, z: -11.15, yaw: 4 });
+  k.box('leather', -0.2, 0.2, 0, 0.035, -0.14, 0.14, 0x3a4a3e); k.box('linen', -0.19, 0.19, 0.004, 0.031, -0.135, 0.143, 0xb9ae94);
+  chair(k, 285.6, 0, -11.85, 168);
+  k.at({ x: 284, z: -10.75, yaw: 0 });
+  for (let i = 0; i < 3; i++) { k.tube('iron', i * 0.36, 0, 0, 0.14, 0.14, 0.44, shade(0x5a6a74, 0.8 + i * 0.12)); k.tube('iron', i * 0.36, 0.44, 0, 0.05, 0.04, 0.05, RUST); }
+
+  // Az őrszoba: asztal az ablaknál, szekrény, pecsétes falinaptár helye, sezlon.
+  table(k, 293.3, 0, -10.85, 0, 1.5, 0.72, 0.77, 0x7c654c); chair(k, 293.2, 0, -11.65, 172);
+  k.at({ x: 293.3, y: 0.77, z: -10.85, yaw: -6 });
+  k.box('leather', -0.17, 0.17, 0, 0.03, -0.12, 0.12, 0x5a2c22); k.tube('gloss', 0.5, 0, 0.1, 0.035, 0.04, 0.09, 0xb7ae98);
+  k.at({ x: IX1, z: -14.4, yaw: -90 });
+  k.box('timber', -0.55, 0.55, 0, 1.95, 0, 0.5, 0x6d6250); for (const s of [-1, 1]) { k.box('timber', s * 0.27 - 0.25, s * 0.27 + 0.25, 0.08, 1.88, 0.5, 0.52, 0x7a6e5a); k.ball('iron', s * 0.06, 1, 0.535, 0.016, IRON); }
+  k.at({ x: 292.2, z: -16, yaw: 0 });
+  k.box('timber', -0.95, 0.95, 0.12, 0.3, -0.36, 0.36, 0x5d4c3a); k.box('linen', -0.94, 0.94, 0.3, 0.45, -0.35, 0.35, 0x59604f); k.box('linen', -0.9, -0.55, 0.45, 0.55, -0.28, 0.28, 0x8d8673);
+  for (const x of [-0.85, 0.85]) k.box('timber', x - 0.04, x + 0.04, 0, 0.12, -0.3, 0.3, DARK);
+  // Fűtőtestek, csövek és lámpaburák: a hidegben egyik sem jár.
+  const radiator = (x: number, z: number, yaw: number, y = 0) => { k.at({ x, y, z, yaw }); for (let i = 0; i < 9; i++) k.box('iron', -0.36 + i * 0.09, -0.3 + i * 0.09, 0.12, 0.72, 0.05, 0.17, 0xa9a694); };
+  radiator(293.3, IZ1, 180); radiator(290.12 - 3.2, -11.3, 90); radiator(294.6, IZ1, 180, P.upper);
+  round(k, [287.05, 2.86, IZ0 + 0.1], [287.05, 2.86, IZ1 - 0.1], 0.035, 0x8b8778); round(k, [287.2, 2.86, IZ0 + 0.1], [287.2, 2.86, IZ1 - 0.1], 0.024, RUST);
+  for (const [x, z, y] of [[288.6, -12.2, 3], [288.6, -15.6, 3], [285, -13.6, 3], [293.6, -13.2, 3], [293.5, -13.4, P.upperCeiling]] as const) {
+    k.at({ x, y, z, yaw: 0 }); k.tube('leather', 0, -0.42, 0, 0.008, 0.008, 0.42, DARK, 6); k.lathe('gloss', 0, -0.56, 0, [[0.19, 0], [0.18, 0.02], [0.06, 0.12], [0.04, 0.16]], 0x47564c, 20); k.ball('gloss', 0, -0.53, 0, 0.035, 0x8d8f86);
+  }
+  // Lehullott vakolat és szemét a sarkokban.
+  for (let i = 0; i < 90; i++) {
+    const wall = k.rnd(), x = wall < 0.5 ? 286.9 + k.rnd() * 0.35 : 287 + k.rnd() * 3.2, z = wall < 0.5 ? IZ0 + k.rnd() * 7 : IZ0 + k.rnd() * 0.4, r = 0.01 + k.rnd() ** 3 * 0.05;
+    k.at({ x, z, yaw: k.rnd() * 360 }); k.box('rock', -r, r, 0, r * 0.6, -r * 0.8, r * 0.8, shade(0xc8c2b0, 0.6 + k.rnd() * 0.4));
+  }
+}
+
+/** A diszpécserszoba az emeleten: hosszú pult az ablaknál, falitérkép, irattartó. A gépek a 4. fejezet rejtvényeihez tartoznak. */
+export function furnishDispatch(k: LoftKit): void {
+  sash(k, W.dispatch, P.z1 - 0.2, 5, 1); casing(k, 'mine-dispatch', P.partition, 0x54604f);
+  const y = P.upper;
+  // Vezérlőpult: ferde lap műszerekkel és kapcsolókkal. Nem kap áramot.
+  k.at({ x: 292.6, y, z: -10.75, yaw: 0 });
+  k.box('iron', -1.15, 1.15, 0, 0.72, -0.28, 0.36, 0x6f7a70);
+  k.box('iron', -1.18, 1.18, 0.72, 0.76, -0.42, 0.38, 0x59635a);
+  for (let i = 0; i < 6; i++) {
+    const x = -0.95 + i * 0.38;
+    k.add('gloss', new CylinderGeometry(0.075, 0.075, 0.02, 20).rotateX(-0.25).translate(x, 0.775, 0.16), 0x22211f); k.add('linen', new CylinderGeometry(0.064, 0.064, 0.004, 20).rotateX(-0.25).translate(x, 0.787, 0.157), 0xb9b39e);
+    for (const s of [-0.06, 0.06]) { k.tube('iron', x + s, 0.76, -0.08, 0.012, 0.012, 0.02, 0xa49c8c, 8); k.bar('gloss', [x + s, 0.775, -0.08], [x + s, 0.81, -0.095], 0.01, 0.01, 0x201e1c); }
+    k.add('gloss', new SphereGeometry(0.014, 10, 8).translate(x, 0.768, -0.24), i % 3 ? 0x5a1612 : 0x174a26);
+  }
+  // Kagylós telefon.
+  k.at({ x: 293.95, y: y + 0.765, z: -10.75, yaw: 170 });
+  k.lathe('gloss', 0, 0, 0, [[0.11, 0], [0.105, 0.05], [0.05, 0.1], [0, 0.1]], 0x171513, 16); k.bar('gloss', [-0.11, 0.125, -0.01], [0.11, 0.125, -0.01], 0.032, 0.026, 0x171513); for (const s of [-0.1, 0.1]) k.ball('gloss', s, 0.112, -0.01, 0.03, 0x171513, 0.8);
+  k.at({ x: 294, y, z: -10.75, yaw: 0 }); k.box('iron', -0.22, 0.25, 0, 0.72, -0.26, 0.34, 0x667067); k.box('iron', -0.24, 0.27, 0.72, 0.76, -0.4, 0.36, 0x59635a);
+  // A falitérkép kerete a nyugati falon, iratszekrény, polc dossziékkal, fogas.
+  k.at({ x: P.upperFrom + P.wall, y: y + 0.9, z: -13.1, yaw: 90 });
+  k.box('timber', -1.1, 1.1, 0, 1.5, 0, 0.025, 0x6b5a45); k.box('linen', -1.05, 1.05, 0.05, 1.45, 0.025, 0.03, 0xa69c80);
+  for (const s of [-1, 1]) k.box('timber', s * 1.08 - 0.025, s * 1.08 + 0.025, -0.02, 1.52, 0.02, 0.045, 0x4a3d2f);
+  k.at({ x: IX1, y, z: -13.6, yaw: -90 });
+  for (let i = 0; i < 2; i++) for (let d = 0; d < 4; d++) { const x = -0.26 + i * 0.52; k.box('iron', x - 0.24, x + 0.24, 0.03 + d * 0.32, 0.33 + d * 0.32, 0, 0.55, shade(0x68756a, 0.9 + k.rnd() * 0.15)); k.box('iron', x - 0.06, x + 0.06, 0.2 + d * 0.32, 0.215 + d * 0.32, 0.55, 0.575, 0xa49c8c); }
+  k.at({ x: 292.3, y, z: P.stairs + P.partition / 2, yaw: 0 });
+  for (const h of [0.4, 0.8, 1.2, 1.6]) k.box('timber', -0.8, 0.8, h - 0.025, h, 0, 0.3, 0x74634e);
+  for (const s of [-0.8, 0.8]) k.box('timber', s - 0.02, s + 0.02, 0, 1.75, 0, 0.3, 0x65553f);
+  for (const h of [0.4, 0.8, 1.2]) for (let x = -0.72; x < 0.7; x += 0.075) if (k.rnd() < 0.72) k.box('card', x - 0.03, x + 0.03, h, h + 0.29 + k.rnd() * 0.03, 0.03, 0.27, shade([0x8b7a5a, 0x5d4a3a, 0x54604f, 0x6f3c30][Math.floor(k.rnd() * 4)]!, 0.8 + k.rnd() * 0.4));
+  // A felfordult szék helyett csak egy karosláda: a pecsét feltörése óta járt itt valaki.
+  carton(k, 294.6, y, -16, 12, 0.44, 0.3, 0.34, 0xa89878, true);
+}
+
+/** A feltört ólompecsét az emeleti ajtón: két fül, közte elvágott drót, a végén ólom. */
+export function brokenSeal(k: LoftKit): void {
+  const d = M.doors.find((x) => x.id === 'mine-dispatch')!, y = P.upper + 1.28, z = d.z - 0.055, x = d.x - d.width / 2;
+  k.at({ x: 0, z: 0, yaw: 0 });
+  k.add('iron', new TorusGeometry(0.016, 0.003, 8, 16).translate(x - 0.03, y, z), 0xa49c8c, [0.1, 0.02]);
+  const drop = [[0, 0], [-0.01, -0.05], [0.012, -0.1], [0.004, -0.15]] as const;
+  drop.forEach(([dx, dy], i) => { if (i) k.bar('iron', [x - 0.03 + drop[i - 1]![0], y + drop[i - 1]![1], z], [x - 0.03 + dx, y + dy, z], 0.0028, 0.0028, 0xe8e2d4); });
+  k.add('iron', new CylinderGeometry(0.017, 0.017, 0.008, 14).rotateX(Math.PI / 2).translate(x - 0.026, y - 0.165, z), 0x6d6f74, [0.05, 0.05]);
+}
+
+/** Gábor konténere. Az íróasztal és a szék letöltött modell. */
+export function furnishContainer(k: LoftKit): void {
+  sash(k, W.container, C.z0 + 0.03, 2, 1, 0, 0xb9bcb4);
+  const inX1 = C.x1 - C.wall, inZ1 = C.z1 - C.wall, inX0 = C.x0 + C.wall;
+  // Vaskályha: a rácsán kilátszik a tűz, a füstcsöve a tetőn megy ki.
+  const { x, z } = stove;
+  k.at({ x, z, yaw: -90 });
+  k.box('iron', -0.21, 0.21, 0.12, 0.66, -0.2, 0.2, 0x4b4643); k.box('iron', -0.24, 0.24, 0.66, 0.69, -0.23, 0.23, 0x3b3735);
+  for (const sx of [-0.17, 0.17]) for (const sz of [-0.16, 0.16]) k.box('iron', sx - 0.02, sx + 0.02, 0, 0.12, sz - 0.02, sz + 0.02, DARK);
+  k.box('iron', -0.15, 0.15, 0.5, 0.6, 0.2, 0.22, 0x5a5450); k.box('iron', -0.15, 0.15, 0.2, 0.26, 0.2, 0.22, 0x5a5450); for (const s of [-1, 1]) k.box('iron', s * 0.14 - 0.02, s * 0.14 + 0.02, 0.26, 0.5, 0.2, 0.22, 0x5a5450);
+  for (let i = -2; i <= 2; i++) k.box('iron', i * 0.045 - 0.007, i * 0.045 + 0.007, 0.26, 0.5, 0.208, 0.22, DARK);
+  k.lathe('iron', 0, 0.69, 0.02, [[0.09, 0], [0.1, 0.1], [0.1, 0.11], [0.02, 0.17], [0, 0.17]], 0x6a6f78, 16);
+  k.tube('iron', 0, 0.69, -0.14, 0.055, 0.055, 2.6, 0x55504c); k.tube('iron', 0, 3.2, -0.14, 0.1, 0.03, 0.1, 0x55504c);
+  k.at({ x: 291.62, z: 14.08, yaw: 5 }); for (let i = 0; i < 9; i++) k.add('timber', new CylinderGeometry(0.045, 0.05, 0.42, 8).rotateX(Math.PI / 2).translate(-0.2 + (i % 4) * 0.105 + (i > 3 ? 0.05 : 0), 0.05 + Math.floor(i / 4) * 0.09, 0), shade(0x9a7c58, 0.7 + k.rnd() * 0.5), [0.3, 0.42]);
+  // Iratosdobozok a nyugati végében, a kulcstábla a hátsó falon.
+  k.at({ x: inX0, z: 13.7, yaw: 90 });
+  for (const h of [0.55, 1.15, 1.75]) k.box('iron', -0.6, 0.6, h - 0.02, h, 0.01, 0.42, 0x7c837c); for (const s of [-0.6, 0.6]) for (const d of [0.03, 0.4]) k.box('iron', s - 0.015, s + 0.015, 0, 1.95, d - 0.015, d + 0.015, 0x7c837c);
+  for (const h of [0, 0.55, 1.15, 1.75]) for (let u = -0.4; u < 0.5; u += 0.4) if (k.rnd() < 0.86) carton(k, inX0 + 0.22, h, 13.7 - u, 90 + (k.rnd() - 0.5) * 8, 0.36, 0.26 + k.rnd() * 0.1, 0.32, shade(0xb39c78, 0.75 + k.rnd() * 0.35), k.rnd() < 0.2);
+  carton(k, 289.9, 0, 14.08, 8, 0.42, 0.32, 0.34, 0xa58e6a, true); carton(k, 290.4, 0, 14.12, -5, 0.4, 0.3, 0.32, 0xb8a27e);
+  k.at({ x: 290.75, y: 1.25, z: inZ1, yaw: 180 });
+  k.box('timber', -0.3, 0.3, 0, 0.42, 0.002, 0.025, 0x8b7458);
+  for (let i = 0; i < 10; i++) {
+    const u = -0.23 + (i % 5) * 0.115, v = i < 5 ? 0.33 : 0.15;
+    k.bar('iron', [u, v, 0.025], [u, v + 0.008, 0.05], 0.006, 0.006, 0xb0a898);
+    if (i === 7 || i === 3) continue;
+    k.add('iron', new TorusGeometry(0.013, 0.003, 6, 14).translate(u, v - 0.012, 0.045), 0xa89a78, [0.08, 0.02]); k.box('iron', u - 0.004, u + 0.004, v - 0.08, v - 0.025, 0.042, 0.048, 0xa89a78); k.box('iron', u, u + 0.014, v - 0.078, v - 0.062, 0.043, 0.047, 0xa89a78);
+  }
+  // Fogas a kabátnak, szeméttel teli vödör, gumiszőnyeg az ajtónál, a neoncső foglalata.
+  k.at({ x: inX1, y: 1.6, z: 12.75, yaw: -90 }); k.box('timber', -0.3, 0.3, 0, 0.08, 0.002, 0.025, 0x8b7458); for (const s of [-0.2, 0, 0.2]) k.bar('iron', [s, 0.04, 0.02], [s, 0.07, 0.08], 0.01, 0.01, 0xb0a898);
+  k.at({ x: 291.75, z: 12.75, yaw: 0 }); k.box('leather', -0.4, 0.4, 0.001, 0.012, -0.25, 0.3, 0x34322e);
+  const { neon: N } = M; k.at({ x: N.x, y: C.ceiling, z: N.z, yaw: 0 }); k.box('iron', -N.length / 2 - 0.05, N.length / 2 + 0.05, -0.05, 0, -0.05, 0.05, 0xc9ccc6);
+}
+
+/** A kompresszorház: a gép, a légtartály és a csőhíd vége. */
+export function furnishCompressor(k: LoftKit): void {
+  casing(k, 'mine-compressor', K.wall, PAINT);
+  k.at({ x: 319.4, z: 2.9, yaw: 90 });
+  k.box('rock', -0.6, 0.6, 0, 0.22, -0.95, 0.95, 0x9b958a);
+  k.add('iron', new CylinderGeometry(0.42, 0.42, 1.5, 24).rotateX(Math.PI / 2).translate(0, 0.78, 0), 0x4f6a5c, [2.6, 1.5]);
+  for (const s of [-1, 1]) k.add('iron', new SphereGeometry(0.42, 20, 12).scale(1, 1, 0.35).translate(0, 0.78, s * 0.75), 0x4a6256, [2.6, 0.6]);
+  k.box('iron', -0.28, 0.28, 1.15, 1.6, -0.35, 0.3, 0x5b5f58); for (let i = 0; i < 7; i++) k.box('iron', -0.31, 0.31, 1.2 + i * 0.05, 1.215 + i * 0.05, -0.38, 0.33, 0x77736a);
+  k.add('iron', new TorusGeometry(0.34, 0.045, 10, 32).rotateY(Math.PI / 2).translate(-0.44, 1.32, 0.55), RUST, [2.1, 0.28]);
+  for (let i = 0; i < 5; i++) { const a = (i * Math.PI * 2) / 5; k.bar('iron', [-0.44, 1.32, 0.55], [-0.44, 1.32 + Math.sin(a) * 0.33, 0.55 + Math.cos(a) * 0.33], 0.035, 0.03, RUST); }
+  // A csővég: térdmagasságból jön ki a tetőről, rajta kerekes szelep.
+  const px = 318.4, pz = K.z0 + K.wall + 0.18;
+  round(k, [px, 0.55, pz], [px, K.ceiling, pz], M.bridge.radius * 0.8, 0x7b6f64, 18);
+  round(k, [px, 0.7, pz], [px, 0.7, pz + 0.38], M.bridge.radius * 0.7, 0x7b6f64, 18);
+  k.at({ x: px, y: 0.7, z: pz + 0.38, yaw: 0 }); k.add('iron', new CylinderGeometry(0.15, 0.15, 0.035, 20).rotateX(Math.PI / 2), 0x6a5c50, [0.9, 0.1]);
+  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; k.add('iron', new CylinderGeometry(0.013, 0.013, 0.02, 6).rotateX(Math.PI / 2).translate(Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.025), 0x9a8f80); }
+  k.at({ x: px, y: 1.45, z: pz + 0.16, yaw: 0 }); k.add('iron', new TorusGeometry(0.12, 0.012, 8, 24).translate(0, 0, 0.08), 0x8a2f22, [0.7, 0.08]); for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; k.bar('iron', [0, 0, 0.08], [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0.08], 0.014, 0.012, 0x8a2f22); }
+  k.add('iron', new CylinderGeometry(0.02, 0.02, 0.12, 10).rotateX(Math.PI / 2).translate(0, 0, 0.03), IRON);
+  table(k, 317.2, 0, 3.45, 0, 1.1, 0.45, 0.78, 0x6d5a46);
+  k.at({ x: 317, y: 0.78, z: 3.45, yaw: 20 }); k.box('iron', -0.16, 0.16, 0, 0.13, -0.09, 0.09, 0x6b3a2a); k.bar('iron', [0.3, 0.012, -0.05], [0.56, 0.012, 0.06], 0.03, 0.012, IRON);
+  for (let i = 0; i < 3; i++) { k.at({ x: 320.35, z: 0.55 + i * 0.42, yaw: i * 40 }); k.tube('iron', 0, 0, 0, 0.17, 0.17, 0.5 - i * 0.06, shade(0x6a4c3a, 0.8 + i * 0.15)); }
+}
+
+/** Ami a szabad ég alatt áll: aknatorony, csőhíd, sínek, kapu, kerítés, lámpaoszlop, ajtók előtti fokok. */
+export function furnishYard(k: LoftKit): void {
+  const o: P3 = [T.x, L, T.z], h = T.height;
+  // Az aknatorony: négy láb, rácsozás, fent két kötéltárcsa, hátul a támasz.
+  const leg = (sx: number, sz: number, t: number): P3 => { const r = T.base + (T.top - T.base) * t; return [o[0] + sx * r, L + h * t, o[2] + sz * r]; };
+  k.at({ x: 0, z: 0, yaw: 0 });
+  const around = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const, floors = 6;
+  for (const [sx, sz] of around) k.bar('iron', leg(sx, sz, 0), leg(sx, sz, 1), 0.24, 0.24, RUST);
+  for (let i = 0; i < floors; i++) for (let s = 0; s < 4; s++) {
+    const [ax, az] = around[s]!, [bx, bz] = around[(s + 1) % 4]!, t0 = i / floors, t1 = (i + 1) / floors;
+    k.bar('iron', leg(ax, az, t1), leg(bx, bz, t1), 0.14, 0.14, shade(RUST, 0.9));
+    if (i || s !== 2) { k.bar('iron', leg(ax, az, t0), leg(bx, bz, t1), 0.08, 0.08, shade(RUST, 0.8)); k.bar('iron', leg(bx, bz, t0), leg(ax, az, t1), 0.08, 0.08, shade(RUST, 0.8)); }
+  }
+  k.box('iron', o[0] - 1.7, o[0] + 1.7, L + h, L + h + 0.18, o[2] - 1.7, o[2] + 1.7, shade(RUST, 0.7));
+  for (const s of [-0.55, 0.55]) {
+    k.add('iron', new TorusGeometry(1.35, 0.08, 8, 36).translate(o[0], L + h + 1.75, o[2] + s), shade(IRON, 0.8), [8, 0.5]);
+    for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; k.bar('iron', [o[0], L + h + 1.75, o[2] + s], [o[0] + Math.cos(a) * 1.35, L + h + 1.75 + Math.sin(a) * 1.35, o[2] + s], 0.05, 0.05, IRON); }
+  }
+  for (const s of [-1.2, 1.2]) k.bar('iron', [o[0], L + h + 0.1, o[2] + s], [o[0], L + h + 2.1, o[2] + s], 0.16, 0.16, RUST);
+  for (const s of [-1, 1]) { k.bar('iron', [o[0] - 0.9, L + h, o[2] + s], [o[0] - 0.9, L + h + 3.3, o[2] + s], 0.12, 0.12, RUST); k.bar('iron', [o[0] - 0.9, L + h + 3.3, o[2] + s], [o[0] + 1.6, L + h + 3.6, o[2] + s], 0.12, 0.12, RUST); k.bar('iron', [o[0] + 1, L + h, o[2] + s * 0.9], [o[0] + 9, L, o[2] + s * 1.6], 0.2, 0.2, RUST); }
+  // Az akna szája: beton gallér, rajta hegesztett vaslemez.
+  const c = T.collar.half; k.box('rock', o[0] - c, o[0] + c, L, L + T.collar.height, o[2] - c, o[2] + c, 0xa39d92);
+  k.box('iron', o[0] - c + 0.12, o[0] + c - 0.12, L + T.collar.height, L + T.collar.height + 0.03, o[2] - c + 0.12, o[2] + c - 0.12, 0x7a5644);
+  for (const s of [-0.6, 0.6]) k.box('iron', o[0] - c + 0.05, o[0] + c - 0.05, L + T.collar.height + 0.03, L + T.collar.height + 0.1, o[2] + s - 0.05, o[2] + s + 0.05, 0x6a4c3e);
+
+  // A csőhíd: két cső a bakokon, az üzemépülettől a kompresszorházig.
+  const { path, y, radius, gap } = M.bridge;
+  for (let i = 1; i < path.length; i++) for (const s of [-1, 1]) {
+    const [ax, az] = path[i - 1]!, [bx, bz] = path[i]!, along = ax !== bx, off = (s * gap) / 2;
+    // A sarkon a két cső egymás mellett fordul.
+    const from: P3 = along ? [ax - 0.2, y, az + off] : [ax - off, y, az + off], to: P3 = along ? [bx - off, y, bz + off] : [bx - off, y, bz + 0.6];
+    round(k, from, to, radius * (s < 0 ? 1 : 0.7), s < 0 ? 0x7b6f64 : 0x6a625c, 14);
+  }
+  k.at({ x: 0, z: 0, yaw: 0 });
+  for (const { x, z, along } of M_TRESTLES) for (const s of [-1, 1]) {
+    const dx = along === 'z' ? s : 0, dz = along === 'x' ? s : 0;
+    k.bar('iron', [x + dx * 0.75, L, z + dz * 0.75], [x + dx * 0.35, y - radius - 0.06, z + dz * 0.35], 0.11, 0.11, RUST);
+    if (s > 0) { k.bar('iron', [x - dx * 0.55, y - radius - 0.06, z - dz * 0.55], [x + dx * 0.55, y - radius - 0.06, z + dz * 0.55], 0.12, 0.12, RUST); k.bar('iron', [x - dx * 0.62, L + 1.5, z - dz * 0.62], [x + dx * 0.62, L + 1.5, z + dz * 0.62], 0.07, 0.07, RUST); k.bar('iron', [x - dx * 0.62, L + 1.5, z - dz * 0.62], [x + dx * 0.4, L + 3.6, z + dz * 0.4], 0.05, 0.05, RUST); }
+  }
+  // Rövid sín talpfákkal, a végén ütközőbak.
+  for (const s of [-1, 1]) k.box('iron', R.x0, R.x1, L + 0.03, L + 0.13, R.z + (s * R.gauge) / 2 - 0.025, R.z + (s * R.gauge) / 2 + 0.025, 0x7d7168);
+  for (let x = R.x0 + 0.3; x < R.x1; x += 0.72) k.box('timber', x - 0.09, x + 0.09, L, L + 0.06, R.z - 0.52, R.z + 0.52, 0x5f5344);
+  const b = R.bumper; for (const s of [-0.3, 0.3]) { k.bar('timber', [b, L, R.z + s], [b, L + 0.85, R.z + s], 0.16, 0.16, 0x6b5c49); k.bar('timber', [b - 0.75, L, R.z + s], [b, L + 0.7, R.z + s], 0.12, 0.12, 0x6b5c49); }
+  k.box('timber', b + 0.02, b + 0.16, L + 0.42, L + 0.66, R.z - 0.6, R.z + 0.6, 0x7a6850);
+
+  // A kapu: két beton oszlop, felnyitott sorompó ellensúllyal, a tábla rúdjai.
+  const z0 = G.z - G.width / 2, z1 = G.z + G.width / 2;
+  for (const z of [z0 - 0.2, z1 + 0.2]) k.box('rock', G.x - 0.2, G.x + 0.2, L, L + 2.3, z - 0.2, z + 0.2, 0xa49e92);
+  k.box('iron', G.x - 0.75, G.x - 0.45, L, L + 1.05, z0 - 0.42, z0 - 0.12, 0x8d9086);
+  const up = (d: number): P3 => [G.x - 0.6, L + 0.95 + d * Math.sin(1.32), z0 - 0.27 + d * Math.cos(1.32)];
+  for (let i = 0; i < 9; i++) k.bar('iron', up(-0.2 + i * 0.6), up(0.4 + i * 0.6), 0.09, 0.06, i % 2 ? 0xc9c3b4 : 0x9c2a1e);
+  k.bar('iron', up(-0.75), up(-0.2), 0.24, 0.16, DARK);
+  for (const z of [z1 + 0.75, z1 + 2.25]) k.bar('iron', [G.x - 0.35, L, z], [G.x - 0.35, L + 2.55, z], 0.06, 0.06, 0x75786f);
+  // Kerítés: betonoszlopok, közöttük drót.
+  const F = M.fence, line = (ax: number, az: number, bx: number, bz: number) => {
+    const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / F.post));
+    for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; k.box('rock', x - 0.06, x + 0.06, L, L + F.height, z - 0.06, z + 0.06, shade(0x9a958a, 0.8 + k.rnd() * 0.3)); }
+    for (let w = 0; w < F.wires; w++) { const y0 = L + 0.35 + (w * (F.height - 0.45)) / (F.wires - 1); k.bar('iron', [ax, y0, az], [bx, y0, bz], F.radius * 2, F.radius * 2, IRON); }
+  };
+  line(Y.x0, z0 - 0.4, Y.x0, Y.z0); line(Y.x0, z1 + 0.4, Y.x0, Y.z1); line(Y.x0, Y.z0, Y.x1, Y.z0); line(Y.x0, Y.z1, Y.x1, Y.z1); line(Y.x1, Y.z0, Y.x1, Y.z1);
+  // A higanygőzlámpa oszlopa.
+  k.at({ x: 0, z: 0, yaw: 0 });
+  round(k, [lamp.x, L, lamp.z], [lamp.x, L + lamp.height + 0.35, lamp.z], 0.1, 0x7c7f7a, 12); round(k, [lamp.x, L + lamp.height + 0.2, lamp.z], [lamp.x, L + lamp.height + 0.28, lamp.z + lamp.arm], 0.035, 0x7c7f7a, 8);
+  k.at({ x: lamp.x, y: L + lamp.height, z: lamp.z + lamp.arm, yaw: 0 }); k.lathe('iron', 0, 0.02, 0, [[0.24, 0], [0.23, 0.03], [0.1, 0.16], [0.07, 0.28]], 0x59605a, 20);
+  // Küszöbök, a gépház vasajtaja és rácsos ablaka, a konténer talpfái, egy rakás bányafa.
+  k.at({ x: 0, z: 0, yaw: 0 }); for (const s of doorSteps()) k.boxOf('rock', s, 0xb3ada0);
+  const { pumps: q } = M, z = q.door;
+  k.box('iron', q.x0 - 0.06, q.x0 + 0.02, L, 1.9, z - 0.6, z + 0.6, 0x5a4438); k.box('iron', q.x0 - 0.075, q.x0 - 0.05, L + 0.06, 1.84, z - 0.52, z + 0.52, 0x5f6a62);
+  for (const y0 of [0, 0.75, 1.5]) k.box('iron', q.x0 - 0.095, q.x0 - 0.07, y0, y0 + 0.07, z - 0.52, z + 0.52, 0x54503f); for (const [y0, zz] of [[1.45, 0.47], [0.25, 0.47]] as const) k.box('iron', q.x0 - 0.12, q.x0 - 0.06, y0, y0 + 0.16, z + zz, z + zz + 0.08, DARK);
+  k.box('iron', q.x0 - 0.15, q.x0 - 0.07, 0.72, 0.76, z - 0.45, z - 0.28, 0xa09a8a);
+  for (const y0 of [2.15, 2.75]) k.box('rock', q.x0 - 0.04, q.x0 + 0.02, y0, y0 + 0.06, z - 1.1, z + 1.1, 0x9b958a);
+  k.box('gloss', q.x0 - 0.02, q.x0 + 0.02, 2.2, 2.76, z - 1.02, z + 1.02, 0x0b0d0e); for (let i = 0; i < 11; i++) k.bar('iron', [q.x0 - 0.05, 2.18, z - 1 + i * 0.2], [q.x0 - 0.05, 2.78, z - 1 + i * 0.2], 0.018, 0.018, RUST);
+  for (const x of [C.x0 + 0.5, 289, 291, C.x1 - 0.5]) k.box('timber', x - 0.12, x + 0.12, L, -0.14, C.z0 + 0.05, C.z1 - 0.05, 0x5a4e40);
+  for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) k.add('timber', new CylinderGeometry(0.12, 0.13, 3.1, 10).rotateX(Math.PI / 2).translate(278.4 + i * 0.27 + row * 0.135, L + 0.13 + row * 0.235, -13.2 + k.rnd() * 0.2), shade(0x8a745a, 0.75 + k.rnd() * 0.4), [0.8, 3.1]);
+  for (const [x, zz] of [[299.2, -16.2], [299.9, -16.6], [299.5, -15.5]] as const) { k.at({ x, y: L, z: zz, yaw: 0 }); k.tube('iron', 0, 0, 0, 0.29, 0.29, 0.88, shade(0x6d4a38, 0.8 + k.rnd() * 0.4)); }
+}
+
+/** Az épületek bútorai, amelyeken nem lehet átmenni: ugyanazok a helyek, mint a fenti tárgyaké. */
+export function pieceSolids(): { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }[] {
+  const box = (x0: number, x1: number, z0: number, z1: number, y0: number, h: number) => ({ x0, x1, z0, z1, y0, y1: y0 + h }), U = P.upper;
+  return [
+    box(IX0, IX0 + 0.34, -15.7, -11.1, 0, 2.05), box(IX0, 286.25, IZ0, IZ0 + 0.34, 0, 2.05), box(284.95, 286.45, -11.5, -10.8, 0, 0.8), box(285.4, 285.8, -12.05, -11.65, 0, 0.9), box(283.85, 284.9, -10.9, -10.6, 0, 0.5),
+    box(P.lampRoom, P.lampRoom + 0.3, W.issue.z0, W.issue.z1, W.issue.y0 - 0.05, 0.05), box(289.95, 290.3, -15.45, -13.95, 0, 0.46), box(292.55, 294.05, -11.21, -10.49, 0, 0.77), box(293, 293.4, -11.85, -11.45, 0, 0.9),
+    box(IX1 - 0.52, IX1, -14.95, -13.85, 0, 1.95), box(291.25, 293.15, -16.36, -15.64, 0, 0.5),
+    box(291.42, 294.27, -11.17, IZ1, U, 0.76), box(IX1 - 0.57, IX1, -14.12, -13.08, U, 1.3), box(291.5, 293.1, P.stairs, P.stairs + 0.36, U, 1.75), box(294.36, 294.84, -16.2, -15.8, U, 0.4),
+    box(C.x0, C.x0 + 0.5, 13.08, 14.34, 0, 1.95), box(stove.x - 0.24, stove.x + 0.24, stove.z - 0.25, stove.z + 0.25, 0, 2.3), box(289.68, 290.62, 13.88, 14.34, 0, 0.4), box(291.38, 291.85, 13.85, 14.34, 0, 0.3),
+    box(318.4, 320.4, 2.3, 3.5, 0, 1.7), box(318.22, 318.58, 0.3, 0.92, 0, 2.7), box(316.65, 317.75, 3.22, 3.7, 0, 0.8), box(320.15, 320.7, 0.35, 1.6, 0, 0.5),
+    box(278.25, 279.65, -14.8, -11.5, L, 0.9), box(298.9, 300.2, -16.9, -15.2, L, 0.9), box(G.x - 0.8, G.x - 0.4, G.z - G.width / 2 - 0.45, G.z - G.width / 2 - 0.1, L, 1.1),
+  ];
+}
+/** A letöltött modellek helye. */
+export const MINE_MODELS = {
+  deskOffice: [{ x: 288.35, y: 0, z: 12.6, yawDeg: 0 }, { x: 295.4, y: P.upper, z: -13.1, yawDeg: -90 }],
+  officeChair: [{ x: 288.4, y: 0, z: 13.35, yawDeg: 172 }, { x: 293.2, y: P.upper, z: -11.75, yawDeg: 25 }],
+  tapeRecorder: [{ x: 295.35, y: P.upper + 0.79, z: -12.85, yawDeg: -90 }],
+  mineCart: R.carts.map(([x, turn]) => ({ x, y: L + 0.13, z: R.z, yawDeg: 90 + turn })),
+} as const;

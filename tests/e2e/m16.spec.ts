@@ -34,7 +34,7 @@ const face = async (page: Page, x: number, y: number, z: number) => {
   await page.evaluate(([yaw, pitch]) => { const g = (window as any).__game; g.look(yaw, pitch); g.advance(0.05); }, [Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz))] as const);
 };
 
-test('M16: a kamrából gyalog a rácsig: pince, táró, szemüveg, három koppanás, cím, főmenü', async ({ page }) => {
+test('M16: a kamrából gyalog a rácsig: pince, táró, szemüveg, három koppanás, cím, és jön a 4. fejezet', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page), echoed = () => page.evaluate(() => (window as any).__echoed as number);
   // Hány hang kapcsolódik a visszhangra: a gondolat nem, a kimondott szó igen.
@@ -107,10 +107,7 @@ test('M16: a kamrából gyalog a rácsig: pince, táró, szemüveg, három koppa
   await advance(page, C.glasses.end - C.glasses.knock + C.end.title);
   expect((await now(page)).beat).toBe('end');
   await shown(page, 'title.chapter3');
-  await Promise.all([page.waitForEvent('load'), page.evaluate((s) => (window as any).__game.advance(s), C.end.leave).catch(() => undefined)]);
-  await page.waitForFunction(() => (window as any).__game?.state().loaded, undefined, { timeout: 60_000 });
-  await expect(page.getByRole('button', { name: TEXTS3['menu.chapter3']! })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
+  await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('road');
   expect(errors).toEqual([]);
 });
 

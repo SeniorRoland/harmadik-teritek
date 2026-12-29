@@ -1,6 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, Fog, Group, HemisphereLight, type Light, MathUtils, type Scene, type Vector3Like } from 'three';
 import { ATTIC, CELLAR, FOG, LIGHTS } from '../config';
 import { below } from './cellarPlan';
+import { atMine } from './mine/plan';
 import '../render/atmosphere';
 
 const WINTER = new Color(FOG.color), INDOOR = new Color(ATTIC.air.color), DEEP = new Color(CELLAR.air.color);
@@ -27,6 +28,7 @@ export class Lighting {
   /** A padláson sötét, tiszta, a pincében sötét, nedves levegő van a téli köd helyett. A szem helye szerint; mászás és lépcsőzés közben fokozatosan vált át. */
   setPlace({ x, y, z }: Vector3Like): void {
     const { air, sky } = this, deep = below(x, z, y), own = deep ? CELLAR.air : ATTIC.air, [from, to] = own.between, t = MathUtils.clamp((y - from) / (to - from), 0, 1), k = t * t * (3 - 2 * t);
+    if (atMine(x)) { air.near = FOG.density; sky.copy(air.color.copy(WINTER)); return; }
     air.near = MathUtils.lerp(FOG.density, own.density, k);
     air.color.lerpColors(WINTER, deep ? DEEP : INDOOR, k);
     sky.copy(air.color);

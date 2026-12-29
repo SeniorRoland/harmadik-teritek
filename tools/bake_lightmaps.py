@@ -86,6 +86,9 @@ shell = [add_mesh('shell', s['position'], s['index'], s['color'], s['uv']) for s
 ground = add_mesh('ground', data['ground']['position'], data['ground']['index'], data['ground']['color'], data['ground']['uv'])
 attic = [add_mesh('attic', s['position'], s['index'], s['color'], s['uv']) for s in data['attic']['shell']]
 cellar = [add_mesh('cellar', s['position'], s['index'], s['color'], s['uv']) for s in data['cellar']['shell']]
+mine = [add_mesh('mine', s['position'], s['index'], s['color'], s['uv']) for s in data['mine']['shell']]
+for m in data['mine']['meshes']:
+    add_mesh('works', m['position'], m['index'], (0.2, 0.17, 0.14))
 for m in data['cellar']['meshes']:
     add_mesh('jars', m['position'], m['index'], (0.12, 0.09, 0.06))
 for m in data['attic']['meshes']:
@@ -123,7 +126,14 @@ stairs = add_light('POINT', data['cellar']['glow'], 4 * math.pi * data['cellar']
 stairs.data.shadow_soft_size = 0.15
 dim = add_light('POINT', data['cellar']['spill'], 4 * math.pi * data['cellar']['spill']['intensity'])
 dim.data.shadow_soft_size = 0.5
-every_light = [stairs, dim, glow, moon, fire, tree, lamp, *bulbs.values()]
+mine_lights = {}
+for layer, lights in data['mine']['lights'].items():
+    mine_lights[layer] = []
+    for s in lights:
+        o = add_light('POINT', s, 4 * math.pi * s['intensity'])
+        o.data.shadow_soft_size = s['size']
+        mine_lights[layer].append(o)
+every_light = [*(o for list_ in mine_lights.values() for o in list_), stairs, dim, glow, moon, fire, tree, lamp, *bulbs.values()]
 
 world = bpy.data.worlds.new('w')
 scene.world = world
@@ -135,10 +145,11 @@ background.inputs['Color'].default_value = (*linear(data['sky']['color']), 1)
 size = data['size']
 
 
-def bake(objects, lights, passes, sky):
+def bake(objects, lights, passes, sky, sky_color=data['sky']['color']):
     for o in every_light:
         o.hide_render = o not in lights
     background.inputs['Strength'].default_value = sky
+    background.inputs['Color'].default_value = (*linear(sky_color), 1)
     image = bpy.data.images.new('bake', size, size, float_buffer=True, alpha=True)
     image.colorspace_settings.name = 'Non-Color'
     image.generated_color = (0, 0, 0, 0)
@@ -193,15 +204,18 @@ def save(layers, path, range_):
 
 # Az alapréteg a hold, az ég, a tűz és a karácsonyfa; a lámpák külön rétegek, hogy a játékban kapcsolhatók legyenek.
 everything, sky = {'DIRECT', 'INDIRECT'}, data['sky']['intensity']
-for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic), ('cellar', cellar)):
-    own = data.get(name) if name in ('attic', 'cellar') else data
+for name, objects in (('house', shell), ('ground', [ground]), ('attic', attic), ('cellar', cellar), ('mine', mine)):
+    own = data.get(name) if name in ('attic', 'cellar', 'mine') else data
     size = own['size']
     # A valós idejű tűz és étkezőlámpa házon belüli közvetlen fényét a játék adja.
     live = {'INDIRECT'} if name == 'house' else everything
     for layer in data['layers'][name]:
         if data['only'] and layer not in data['only'] and name not in data['only']:
             continue
-        if name == 'attic':
+        if name == 'mine':
+            glow_sky = own['sky'] if layer == 'base' else {'intensity': 0, 'color': 0}
+            passes = [bake(objects, mine_lights[layer], everything, glow_sky['intensity'], glow_sky['color'])]
+        elif name == 'attic':
             passes = [bake(objects, [moon], everything, sky) * data['attic']['gain'], bake(objects, [glow], everything, 0)]
         elif name == 'cellar':
             passes = [bake(objects, [stairs], everything, 0), bake(objects, [dim], everything, 0)]

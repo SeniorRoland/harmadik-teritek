@@ -1,5 +1,5 @@
 // A ház és az udvar beégetett fénye Blenderrel, fej nélkül.
-// Használat: node tools/bake_lightmaps.mjs [mintaszám [réteg...]]   pl. 256 kitchen hall: csak ezek a rétegek; 256 attic, 256 cellar: csak a padlás, illetve a pince
+// Használat: node tools/bake_lightmaps.mjs [mintaszám [réteg...]]   pl. 256 kitchen hall: csak ezek a rétegek; 256 attic, 256 cellar, 256 mine: csak a padlás, a pince, illetve a bányaüzem
 // A Blender helye a BLENDER környezeti változóval adható meg.
 // Akkor kell újra futtatni, ha változik az alaprajz, a bútorok helye vagy a config LIGHTS része.
 import { spawnSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const samples = process.argv[2] ?? '256';
 
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true }, cacheDir: join(tmpdir(), 'harmadik-bake-vite'), logLevel: 'error' });
 const load = (file) => vite.ssrLoadModule(file);
-const { ATTIC, CELLAR, DOOR, DOORS, GROUND, HOUSE, LIGHTMAP, LIGHTS, YARD } = await load('/src/config.ts');
+const { ATTIC, CELLAR, DOOR, DOORS, GROUND, HOUSE, LIGHTMAP, LIGHTS, MINE, YARD } = await load('/src/config.ts');
 const { createShell } = await load('/src/world/Shell.ts');
 const { Surfaces } = await load('/src/world/surfaces.ts');
 const { yardLayout } = await load('/src/world/layout.ts');
@@ -67,6 +67,25 @@ deep.traverse((o) => {
   else cellar.meshes.push({ position: attribute(g, 'position'), index });
 });
 
+// A bányaüzem is külön áll. A neoncső, a kályha és az ég az alaprétegé, az udvari lámpa külön réteg, hogy ki lehessen kapcsolni.
+const { Mine } = await load('/src/world/mine/Mine.ts');
+const mine = { shell: [], meshes: [] };
+const works = new Mine(new Surfaces()).object, SNOW = [0.62, 0.68, 0.78];
+const MINE_ALBEDO = { brick: [0.2, 0.09, 0.06], plaster: [0.42, 0.42, 0.36], concrete: [0.25, 0.24, 0.22], steel: [0.2, 0.24, 0.23], panel: [0.35, 0.27, 0.17], snow: SNOW, ground: SNOW };
+works.position.set(0, 0, 2 * APART);
+works.updateMatrixWorld(true);
+works.traverse((o) => {
+  if (!o.isMesh || o.isInstancedMesh || /glass|track|lampBulb|neon|ember/.test(o.name)) return;
+  const g = o.geometry.clone().applyMatrix4(o.matrixWorld), index = g.index ? Array.from(g.index.array) : null;
+  if (g.getAttribute('uv1')) mine.shell.push({ position: attribute(g, 'position'), uv: attribute(g, 'uv1'), index, color: MINE_ALBEDO[o.name.split(':')[1]] });
+  else mine.meshes.push({ position: attribute(g, 'position'), index });
+});
+const far = (l) => ({ ...l, z: l.z + 2 * APART }), { neon, stove, lamp: mast } = MINE;
+const mineLights = {
+  base: [...[-0.4, 0, 0.4].map((d) => far({ ...neon, x: neon.x + d * neon.length, y: 2.2, intensity: neon.intensity / 3, size: 0.12 })), far({ ...stove, x: stove.x - 0.35, size: 0.1 })],
+  lamp: [far({ ...mast, y: GROUND.level + mast.height, z: mast.z + mast.arm, size: 0.12 })],
+};
+
 // A padlásfeljáró csukva van: a mennyezet nyílását a lapja takarja.
 const boxes = [...bakeOccluders(), { ...ATTIC.hatch, y0: HOUSE.ceiling, y1: ATTIC.rise }];
 for (const d of DOORS) if (d.state !== 'ajar') {
@@ -92,7 +111,8 @@ writeFileSync(input, JSON.stringify({
   bulbs: bulbs.map((l) => ({ ...l, color: lamp.color })), fire: { ...fire, x: fx, y: fire.height, z: fz }, lamp, tree, moon, sky,
   attic: { ...attic, size: ATTIC.lightmap, range: ATTIC.lightRange, gain: ATTIC.nightGain, glow: { ...ATTIC.spill, x: APART + ATTIC.spill.x } },
   cellar: { ...cellar, size: CELLAR.lightmap, range: CELLAR.lightRange, glow: { ...CELLAR.glow, x: CELLAR.glow.x - APART }, spill: { ...CELLAR.spill, x: CELLAR.spill.x - APART } },
-  layers: LIGHTMAP.layers, out: resolve('public/textures'),
+  mine: { ...mine, size: MINE.lightmap.size, range: MINE.lightmap.range, sky: MINE.lightmap.sky, lights: mineLights },
+  layers: { ...LIGHTMAP.layers, mine: MINE.lightmap.layers }, out: resolve('public/textures'),
 }));
 await vite.close();
 const run = spawnSync(BLENDER, ['-b', '--factory-startup', '-P', 'tools/bake_lightmaps.py', '--', input], { stdio: 'inherit' });

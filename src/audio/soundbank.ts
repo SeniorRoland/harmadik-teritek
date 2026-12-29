@@ -64,6 +64,14 @@ export const SOUNDS = {
   steps_mud: { files: variants('steps_mud', 6), group: 'sfx', loop: false, spatial: false },
   knock_near: { files: variants('knock_pipe', 3), group: 'sfx', loop: false, spatial: true, caption: 'caption.knockNear' },
   boom_near: { files: variants('knock_boom', 3), group: 'sfx', loop: false, spatial: true },
+  /** A bányaüzem (4. fejezet): az erdő szele, az udvari lámpa zúgása, Gábor kályhája, vasajtók, lépések betonon és a konténerben. */
+  forest_wind: { files: one('forest_wind'), group: 'ambient', loop: true, spatial: false },
+  mercury_hum: { files: one('mercury_hum'), group: 'ambient', loop: true, spatial: true },
+  stove_iron: { files: one('stove_iron'), group: 'ambient', loop: true, spatial: true },
+  iron_door: { files: one('iron_door'), group: 'sfx', loop: false, spatial: true },
+  container_door: { files: one('container_door'), group: 'sfx', loop: false, spatial: true },
+  steps_metal: { files: variants('steps_metal', 4), group: 'sfx', loop: false, spatial: false },
+  steps_concrete: { files: variants('steps_concrete', 6), group: 'sfx', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

@@ -6,6 +6,7 @@ import type { SequenceEffect } from '../sequences/Sequencer';
 import type { ClueId } from '../story/types';
 import type { Door } from '../world/Door';
 import { CELLAR_ROOM, isUnderground, LOFT, OUTSIDE, roomAt, TUNNEL_ROOM } from '../world/rooms';
+import { atMine, COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, PLANT_ROOM } from '../world/mine/plan';
 import type { World } from '../world/World';
 import type { SoundGroup, SoundId } from './soundbank';
 
@@ -41,12 +42,14 @@ export class SoundDirector {
   /** Padlás, pince vagy táró; a házban és az udvaron üres. */
   private level = '';
   private seated = false;
+  /** A bányaüzemnél jár. */
+  private away = false;
   /** Mennyire fúj a szél, 0..1. */
   private wind = 1;
   private readonly doors: { door: Door; open: boolean; shut: boolean }[];
 
   constructor(world: World, private readonly player: PlayerController, private readonly out: SoundOutput) {
-    this.doors = world.doors.map((door) => ({ door, open: door.isOpen, shut: door.angle === 0 }));
+    this.doors = [...world.doors, ...world.mine.doors].map((door) => ({ door, open: door.isOpen, shut: door.angle === 0 }));
   }
 
   /** Betöltés után: a mostani állapot az új kiindulás, nem szólal meg. */
@@ -58,15 +61,16 @@ export class SoundDirector {
   update(): void {
     const { x, y, z } = this.player.position;
     const room = roomAt(x, z, y);
-    this.updateWind(room === OUTSIDE);
+    this.updateWind(room === OUTSIDE, atMine(x));
     this.updateLevel(room === LOFT || isUnderground(room) ? room : '');
     this.updateSteps(room);
     for (const d of this.doors) {
       // A pinceajtónak saját hangja van.
       if (d.door.id === 'cellar') continue;
       const open = d.door.isOpen, shut = d.door.angle === 0;
-      if (open && !d.open) this.playDoor('door_open', d.door);
-      if (shut && !d.shut) this.playDoor('door_close', d.door);
+      const iron = d.door.def.outside === undefined ? undefined : d.door.id === 'mine-container' ? 'container_door' : 'iron_door';
+      if (open && !d.open) this.playDoor(iron ?? 'door_open', d.door);
+      if (iron ? d.open && !open : shut && !d.shut) this.playDoor(iron ?? 'door_close', d.door);
       d.open = open;
       d.shut = shut;
     }
@@ -143,7 +147,7 @@ export class SoundDirector {
   }
 
   private playDoor(id: SoundId, door: Door): void {
-    this.out.play(id, { at: { x: door.x, y: DOOR_HEIGHT, z: door.z } });
+    this.out.play(id, { at: { x: door.x, y: DOOR_HEIGHT + (door.def.y ?? 0), z: door.z } });
   }
 
   /** A szél erőssége; 0 közelében elül. */
@@ -151,16 +155,21 @@ export class SoundDirector {
     if (level === this.wind) return;
     this.wind = level;
     if (this.outside === undefined) return;
+    if (this.away) return;
     this.out.setLoop('wind_out', this.outside ? level : 0, seconds);
     this.out.setLoop('wind_in', this.outside ? 0 : level * this.shelter, seconds);
     if (this.level === LOFT) this.out.setLoop('attic_wind', level, seconds);
   }
 
-  private updateWind(outside: boolean): void {
-    if (outside === this.outside) return;
+  /** Az erdő szele mélyebb, mint a falué; az üzem gépei és Gábor kályhája csak a bányánál szólnak. */
+  private updateWind(outside: boolean, away: boolean): void {
+    if (outside === this.outside && away === this.away) return;
+    if (away !== this.away) for (const id of ['mercury_hum', 'stove_iron'] as const) this.out.setLoop(id, away ? 1 : 0, AUDIO.windFade);
+    if (away || this.away) this.out.setLoop('forest_wind', away && outside ? 1 : 0, AUDIO.windFade);
+    this.away = away;
     const seconds = this.outside === undefined ? 0 : AUDIO.windFade;
     this.outside = outside;
-    this.out.setLoop('wind_out', outside ? this.wind : 0, seconds);
+    this.out.setLoop('wind_out', outside && !away ? this.wind : 0, seconds);
     this.out.setLoop('wind_in', outside ? 0 : this.wind * this.shelter, seconds);
   }
 
@@ -185,7 +194,7 @@ export class SoundDirector {
     const crouched = eyeY - position.y < (PLAYER.eyeHeight + PLAYER.crouchEyeHeight) / 2;
     const volume = crouched ? AUDIO.crouchStepVolume : speed > (PLAYER.walkSpeed + PLAYER.fastSpeed) / 2 ? AUDIO.fastStepVolume : 1;
     const tile = (AUDIO.tileRooms as readonly string[]).includes(room);
-    this.out.play(room === OUTSIDE ? 'steps_snow' : room === LOFT ? 'steps_plank' : room === CELLAR_ROOM ? 'steps_stone' : room === TUNNEL_ROOM ? 'steps_mud' : tile ? 'steps_tile' : 'steps_wood', { volume, rate: 1 + (Math.random() * 2 - 1) * AUDIO.stepRateSpread });
+    this.out.play(room === OUTSIDE ? 'steps_snow' : room === CONTAINER_ROOM ? 'steps_metal' : room === PLANT_ROOM || room === COMPRESSOR_ROOM || room === DISPATCH_ROOM ? 'steps_concrete' : room === LOFT ? 'steps_plank' : room === CELLAR_ROOM ? 'steps_stone' : room === TUNNEL_ROOM ? 'steps_mud' : tile ? 'steps_tile' : 'steps_wood', { volume, rate: 1 + (Math.random() * 2 - 1) * AUDIO.stepRateSpread });
   }
 
   private stepCount(): number { return Math.floor(this.player.strides); }

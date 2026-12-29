@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FOG, GROUND, HOUSE, STREET as S, STREET_LAMP as L, STREET_LAMPS, TREE, TREES, VILLAGE as V, type VillageHouse, VILLAGE_HOUSES, YARD } from '../config';
 import { OUTDOOR_FADE_GLSL } from '../render/atmosphere';
 import { NOISE_GLSL } from './noise';
+import { bumps } from './random';
 import { Smoke } from './Smoke';
 import { lampHead, litByStreet, snowOnTop } from './streetLight';
 import type { Surfaces } from './surfaces';
@@ -13,12 +14,6 @@ import { bareTree, spruce, spruceTrunk } from './trees';
 import { Buckets, type BucketId, buildHouse } from './villageHouse';
 import { pickets } from './Yard';
 
-/** Simított értékzaj a talajhoz, 0..1. */
-export function bumps(x: number, z: number): number {
-  const at = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-  return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
-}
 const bell = (d: number, width: number) => Math.exp(-((d / width) ** 2));
 const step = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 

@@ -1,6 +1,7 @@
 import { questionOf } from '../story/chapter2/dialogues';
 import { BEAT2_IDS, CLUE2_IDS, type Story2State } from '../story/chapter2/types';
 import { BEAT3_IDS, CLUE3_IDS, type Story3State } from '../story/chapter3/types';
+import { BEAT4_IDS, CLUE4_IDS, type Story4State } from '../story/chapter4/types';
 import { BEAT_IDS, CLUE_IDS, type StoryState } from '../story/types';
 
 export const SAVE_KEY = 'harmadik-teritek:save:v1';
@@ -18,13 +19,15 @@ export interface SaveV1 extends SavedWorld { version: 1; chapter: 1; story: Stor
 /** A 2. fejezettől: a történet a fejezet számát és a feltett kérdéseket is őrzi. */
 export interface SaveV2 extends SavedWorld { version: 2; chapter: 2; story: Story2State }
 export interface SaveV3 extends SavedWorld { version: 3; chapter: 3; story: Story3State }
-export type Save = SaveV1 | SaveV2 | SaveV3;
+export interface SaveV4 extends SavedWorld { version: 4; chapter: 4; story: Story4State }
+export type Save = SaveV1 | SaveV2 | SaveV3 | SaveV4;
 
 /** Mentésverziónként a fejezet lépései és nyomai. */
 const KNOWN = {
   1: { beats: BEAT_IDS, clues: CLUE_IDS },
   2: { beats: BEAT2_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS] },
   3: { beats: BEAT3_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS, ...CLUE3_IDS] },
+  4: { beats: BEAT4_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS, ...CLUE3_IDS, ...CLUE4_IDS] },
 } as const satisfies Record<number, { beats: readonly string[]; clues: readonly string[] }>;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -35,7 +38,7 @@ export function parseSave(raw: string | null): Save | null {
   if (!raw) return null;
   try {
     const d: unknown = JSON.parse(raw);
-    if (!isObj(d) || (d['version'] !== 1 && d['version'] !== 2 && d['version'] !== 3) || d['chapter'] !== d['version'] || typeof d['savedAt'] !== 'string') return null;
+    if (!isObj(d) || (d['version'] !== 1 && d['version'] !== 2 && d['version'] !== 3 && d['version'] !== 4) || d['chapter'] !== d['version'] || typeof d['savedAt'] !== 'string') return null;
     const known: { beats: readonly unknown[]; clues: readonly unknown[] } = KNOWN[d['version']];
     const s = d['story'], p = d['player'], doors = d['openDoors'];
     if (!isObj(s) || !isObj(p) || !Array.isArray(doors) || !doors.every((x) => typeof x === 'string')) return null;

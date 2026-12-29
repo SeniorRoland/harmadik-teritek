@@ -1,16 +1,16 @@
 import { type Vector3Like, Vector3 } from 'three';
-import { CHAPTER2, GROUND, INTERACT } from '../config';
+import { CHAPTER2, GROUND, INTERACT, MINE } from '../config';
 import { CapsuleCollider } from '../player/CapsuleCollider';
 import type { ClueId } from '../story/types';
 import { boxesGeometry } from '../world/boxes';
 import type { Door } from '../world/Door';
-import { floorHeight } from '../world/layout';
+import { type Box, floorHeight } from '../world/layout';
 import { type Found, nearestPrint, type PrintOffers } from './PrintMeasure';
 import { clueTargets, type ThingId, thingTargets } from '../world/propLayout';
 import type { World } from '../world/World';
 
 /** Amire a játékos néz: ajtó (zárt is lehet), villanykapcsoló vagy még meg nem talált nyom. */
-export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined }
+export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined; /** Hely a bányaüzemnél, amelyet meg lehet nézni. */ site?: 'shaft' | undefined }
 
 /** Amit a 2. fejezet hozzátesz: a most megnézhető tárgyak, és akivel beszélni lehet. */
 export interface Extras { things: ReadonlySet<ThingId>; person: { x: number; z: number } | undefined; prints: PrintOffers | undefined }
@@ -27,13 +27,19 @@ export function rayToFigure(from: Vector3Like, d: Vector3Like, at: { x: number; 
   return t > 0 && y > floor && y < floor + height ? t : Infinity;
 }
 
+const SHAFT_RANGE = MINE.tower.reach;
+function shaftBox(): Box { const { x, z, collar: { half, height } } = MINE.tower; return { x0: x - half, x1: x + half, z0: z - half, z1: z + half, y0: GROUND.level, y1: GROUND.level + height }; }
+
 const origin = new Vector3();
 const direction = new Vector3();
 
 export class Interactor {
   private readonly items = clueTargets().map(({ clue, box }) => ({ clue, collider: new CapsuleCollider(boxesGeometry([box])) }));
   private readonly things = thingTargets().map(({ thing, box }) => ({ thing, collider: new CapsuleCollider(boxesGeometry([box])) }));
+  private readonly shaft = new CapsuleCollider(boxesGeometry([shaftBox()]));
   private readonly target: Target = {};
+  /** A bányaüzemnél külön: ott a ház tárgyai nem lehetnek célok. */
+  private readonly away: Target = {};
 
   constructor(private readonly world: World) {}
 
@@ -41,6 +47,7 @@ export class Interactor {
   pick(from: Vector3Like, yaw: number, pitch: number, found: readonly string[], extras?: Extras): Target | undefined {
     origin.copy(from);
     direction.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+    if (this.world.away) return this.pickAway();
     let nearest = Math.min(INTERACT.range, this.world.solid.raycast(origin, direction, INTERACT.range));
     const reach = nearest;
     this.target.print = undefined;
@@ -88,6 +95,19 @@ export class Interactor {
     this.target.clue = clue;
     this.target.door = clue === undefined ? door : undefined;
     return this.target;
+  }
+
+  private pickAway(): Target | undefined {
+    const { away, world } = this;
+    let nearest = world.solidHere.raycast(origin, direction, INTERACT.range);
+    away.door = away.site = undefined;
+    // Az akna galléra a torony lábai közt van, ahová nem lehet bemenni: a tekintet a rács közt átér.
+    if (this.shaft.raycast(origin, direction, SHAFT_RANGE) < SHAFT_RANGE) { away.site = 'shaft'; return away; }
+    for (const d of world.doorsHere) {
+      const distance = d.collider.raycast(origin, direction, INTERACT.range);
+      if (distance < nearest) { nearest = distance; away.door = d; }
+    }
+    return away.door && away;
   }
 
   /** A fejezet tárgyai és szereplői elsőbbséget kapnak a mögöttük lévőkkel szemben. */

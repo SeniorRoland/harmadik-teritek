@@ -16,6 +16,8 @@ import { arrivalPrints, CoalPrints, createArrivalPrints, createPrintMaterials, W
 import { createFurniture, furnitureBoxes } from './Furniture';
 import { House } from './House';
 import { Ladder } from './Ladder';
+import { Mine } from './mine/Mine';
+import { atMine } from './mine/plan';
 import { Papers } from './papers';
 import { LAMP_ROOMS, Lamps } from './Lamps';
 import type { ModelId } from '../core/assetManifest';
@@ -81,6 +83,10 @@ export class World {
   readonly papers = new Papers();
   /** A 3. fejezet pincéje és tárója: csak lentről és a nyitott pinceajtón át látszik. */
   readonly cellar = new Cellar(this.surfaces);
+  /** A 4. fejezet helyszíne, a háztól távol. A jelenetbe külön kerül, mert ott a ház nem látszik. */
+  readonly mine = new Mine(this.surfaces);
+  /** A játékos a bányaüzemnél jár: a ház ott sem az ütközésben, sem a képen nincs jelen. */
+  away = false;
   /** A játékos a padláson van. */
   inAttic = false;
   /** A játékos a pincelépcsőn, a pincében vagy a táróban van. */
@@ -89,7 +95,9 @@ export class World {
   private readonly house: House;
   private readonly yard = createYard(this.surfaces);
   readonly doors: readonly Door[];
-  readonly colliders: readonly CapsuleCollider[];
+  /** Az itteni ütközők. A tömb állandó, a tartalma a helyszínnel változik. */
+  readonly colliders: CapsuleCollider[];
+  private readonly home: readonly CapsuleCollider[];
   /** Minden, ami nem mozog. */
   readonly solid: CapsuleCollider;
   /** Csak a falak és az üveg: a bútor nem fogja fel a hangot. */
@@ -120,24 +128,55 @@ export class World {
       ...propBoxes().filter((p) => p.solid && !p.lying).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...prologueSolids(), ...atticSolids(),
     ])));
     this.walls = new CapsuleCollider(boxesGeometry([...walls, ...h.glass]));
-    this.colliders = [this.solid, ...house.doors.map((d) => d.collider), this.ladder.collider, ...this.props.chair.colliders];
+    this.home = [this.solid, ...house.doors.map((d) => d.collider), this.ladder.collider, ...this.props.chair.colliders];
+    this.colliders = [...this.home];
+    this.mine.object.visible = false;
     this.furniture.track('hall', ...this.ladder.materials);
     this.syncLamps();
+  }
+
+  /** Az ajtók, amelyek közt a játékos jár. */
+  get doorsHere(): readonly Door[] { return this.away ? this.mine.doors : this.doors; }
+  get solidHere(): CapsuleCollider { return this.away ? this.mine.solid : this.solid; }
+
+  /** Helyszínváltás a ház és a bányaüzem között. */
+  goToMine(on: boolean): void {
+    if (this.away === on) return;
+    if (on) this.showLevels(true, false);
+    this.away = on;
+    this.inAttic = this.underground = this.wholeHouse = false;
+    this.object.visible = !on;
+    this.mine.object.visible = on;
+    // A hóesés és Dani nyomai vele mennek.
+    (on ? this.mine.object : this.object).add(this.snowfall.object, this.ownPrints.mesh.object);
+    this.ownPrints.clear();
+    this.mine.shine(on);
+    this.closeGate(false);
+    this.shadowsDirty = true;
+  }
+
+  /** Aki átment a bánya kapuján, mögötte bezárul az út. */
+  closeGate(on: boolean): void {
+    const here = this.away ? this.mine.colliders : this.home;
+    this.colliders.length = 0;
+    this.colliders.push(...here);
+    if (this.away && on) this.colliders.push(this.mine.barrier);
   }
 
   update(dt: number, player: PlayerController, input: MoveInput, yaw: number): void {
     const time = Math.min(dt, PHYSICS.maxFrameDelta);
     const n = Math.ceil(time / PHYSICS.maxStep);
     for (let i = 0; i < n; i++) {
-      for (const d of this.doors) {
+      for (const d of this.doorsHere) {
         const { angle } = d;
         d.step(time / n, player.position, this.colliders, scratch);
         if (d.angle !== angle) this.shadowsDirty = true;
       }
       player.substep(time / n, input, yaw);
       // Aki a másik szinten van, az nem áll az útban.
-      if (!player.held && !aloft(player.position.y) && !sunken(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
+      if (!this.away && !player.held && !aloft(player.position.y) && !sunken(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
+    if (this.away) { this.ownPrints.update(player.position.x, player.position.z, player.strides); return; }
     this.closeFrontBehind(player.position);
     if (this.ladder.update(time) || this.props.chair.update(time)) this.shadowsDirty = true;
     if (this.props.showSmall(Math.hypot(player.position.x - SMALL.x, player.position.z - SMALL.z) < SMALL.distance)) this.shadowsDirty = true;
@@ -157,6 +196,7 @@ export class World {
 
   /** Ami csak látvány: tűz, gőz, hóesés. `reflecting`: a tűz az ablakban is látszik. */
   animate(dt: number, camera: Camera, phone: SpotLight, viewHeight: number, reflecting: boolean, flare = 1): void {
+    if (this.away) { this.snowfall.update(dt, camera.position, viewHeight); this.mine.update(dt, this.fire.steady); return; }
     if (this.attic.object.visible) this.attic.animate(dt, camera, phone, viewHeight);
     this.fire.update(dt, reflecting, flare);
     this.steam.update(dt);
@@ -166,6 +206,7 @@ export class World {
 
   /** Képkockánként, a kamera beállítása után: a két szint közül az látszik, amelyiken a szem van, és a nyitott nyíláson át a másik is. */
   viewLevels(camera: PerspectiveCamera): void {
+    if (this.away) { this.mine.view(camera.position); return; }
     const { position } = camera, { x, y, z } = position, up = aloft(y) && isInsideHouse(x, z, 0), through = this.ladder.open && seesHatch(camera);
     const shaft = inShaft(x, z), deep = sunken(y) && !shaft;
     // A nyitott pinceajtón csak a kamrából és a konyhából lehet belátni.
@@ -294,11 +335,11 @@ export class World {
     this.doors.find((d) => d.id === 'hall-living')?.lookClosed(on);
   }
 
-  openDoors(): string[] { return this.doors.filter((d) => d.isOpen).map((d) => d.id); }
+  openDoors(): string[] { return this.doorsHere.filter((d) => d.isOpen).map((d) => d.id); }
 
   /** Betöltéskor: a felsorolt ajtók nyitva állnak, és az sem csukva, amelyiknek a helyén a játékos áll. */
   restoreDoors(open: readonly string[], player: Vector3): void {
-    for (const d of this.doors) if (!d.locked && (open.includes(d.id) || d.collider.overlaps(player))) { d.setOpen(); this.shadowsDirty = true; }
+    for (const d of atMine(player.x) ? this.mine.doors : this.doors) if (!d.locked && (open.includes(d.id) || d.collider.overlaps(player))) { d.setOpen(); this.shadowsDirty = true; }
   }
 
   /** Fal vagy ajtólap van-e a két pont között, a megadott magasságban. */

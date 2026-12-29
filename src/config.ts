@@ -105,6 +105,10 @@ export interface DoorDef {
   /** A fal iránya, amelyben az ajtó van. */
   wall: 'x' | 'z';
   width: number; height: number;
+  /** A küszöb magassága, ha nem a ház földszintjén van. */
+  y?: number;
+  /** Merre van a szabad ég a fal síkjától; elhagyva a házhoz képest kifelé. */
+  outside?: -1 | 1;
   state: 'closed' | 'ajar' | 'locked';
   /** A zsanér a nyílás kisebb vagy nagyobb koordinátájú szélén van. */
   hinge: 'min' | 'max';
@@ -840,6 +844,24 @@ export const CHAPTER3 = {
   end: { title: 1.1, leave: 6.5 },
 } as const;
 
+/** A 4. fejezet ideje (másodperc) és helyei (docs/SPEC-4.md). A helyek a bányaüzemben, a `MINE` szerint. */
+export const CHAPTER4 = {
+  start: { x: 187, z: 5.84, yawDeg: -58 }, startLine: 2.5, thinkLine: 11,
+  hintSay: 90, hintNotebook: 180,
+  /** Ennyi út után veszi észre a hókotró nyomát. */
+  plowSeen: 199,
+  /** SPEC-4 8.1: a fák közt haladó fehér láng. A játékos innen indítja; az úttól ennyire oldalt, ennyi ideig, és közben ennyit halad. */
+  wanderer: { from: 214, ahead: 11, aside: 17, height: 1.15, time: 7.5, distance: 11, fade: 0.8, color: 0xfff0d2, halo: 1.5, bob: 0.05, pace: 5.6 },
+  /** Ilyen közelről látja meg a sisakokat, illetve a feltört pecsétet. */
+  sights: { shelves: -13.6, helmets: 3.2, seal: 1.7 },
+  /** Ennyivel a kapun belül már az udvaron jár; ilyen közel számít visszafordulásnak, és ennyire kell ellépnie, hogy újra szóljon. */
+  gate: { entered: 1.2, near: 0.4, away: 2 },
+  /** Átmeneti vég az M24-ig: ennyi idő a kompresszorházban, utána elsötétülés, cím, főmenü. */
+  compressorStay: 6, end: { fade: 2.5, title: 3.4, leave: 9 },
+  /** Hibakereséshez: a lépések kezdőhelye. */
+  places: { yard: { x: 276.5, z: 3, yawDeg: -90 }, lamps: { x: 288.55, z: -11.4, yawDeg: 0 }, dispatch: { x: 296, z: -15.6, y: 3.3, yawDeg: 180 }, office: { x: 291.6, z: 13.3, yawDeg: 90 }, signal: { x: 317.2, z: 2, yawDeg: -90 } },
+} as const;
+
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
 export const NEAR_ONLY = { models: ['telephone', 'towelRack', 'toiletPaperHolder', 'toiletPaperRoll'], x: 4.5, z: 4.5, distance: 8.5 } as const;
 
@@ -1226,6 +1248,8 @@ export const AUDIO = {
   hintVolume: 0.5,
   /** A pincében a ház tompán, halkan szól, a táróban sehogy; a szélből ennyi marad a pincében. A visszhang: késés, ismétlés, és mennyi hallatszik belőle. */
   cellar: { cutoff: 420, gain: 0.5, wind: 0.3 }, echo: { delay: 0.31, repeat: 0.52, cutoff: 1500, cellar: 0.16, tunnel: 0.6, fade: 0.4 },
+  /** A bányaüzem falain át ennyi hallatszik; ilyen közel egy ajtóhoz a hang az ajtóé. */
+  works: { gain: 0.35, door: 0.5 },
   /** Csepegés: ennyi időnként, a játékostól eddig. */
   drip: { min: 0.8, max: 3.4, reach: 9, soft: 0.5, spread: 0.17 }, /** A táró levegője ennyivel a játékos előtt szól; a pincében a kibontott falból. */ airAhead: 4,
   /** Hangerő, és térbeli hangnál az a távolság, amelyen belül nem halkul. */
@@ -1246,6 +1270,53 @@ export const AUDIO = {
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
     drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, pipe_hum: { volume: 0.8 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
+    forest_wind: { volume: 0.5 }, mercury_hum: { volume: 0.42, refDistance: 3 }, stove_iron: { volume: 0.8, refDistance: 0.9 }, iron_door: { volume: 0.8, refDistance: 1.8 }, container_door: { volume: 0.75, refDistance: 1.6 }, steps_metal: { volume: 0.38 }, steps_concrete: { volume: 0.34 },
     mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
+} as const;
+
+/**
+ * A 4. fejezet bányaüzeme: saját hely, a háztól és a prológustól távol. X kelet, Z dél, Y fel; a hó a `GROUND.level` magasságában van, a padlók 0-n.
+ * Az épületek falai a külső síkjukkal vannak megadva (SPEC-4 3.1).
+ */
+export const MINE = {
+  /** Ettől keletre minden pont a bányaüzemé. */
+  from: 150,
+  road: { x0: 164, x1: 262, half: 2.6, ruts: 0.95, ridge: 3.3, walk: 3.05, bend: 9, turns: 2.2, step: 0.5, trees: 26, treesFrom: 6.4, segment: 24.5, back: 183.5 },
+  yard: { x0: 273, x1: 323, z0: -18.5, z1: 17, margin: 11, step: 0.4 },
+  gate: { x: 273, z: 3, width: 5.4, /** A tábla a két oszlopán, a bejárat mellett. */ sign: { x: 272.6, z: 7.2, y: 1.72, size: [1.72, 0.78] } },
+  fence: { post: 2.5, height: 2.1, wires: 5, radius: 0.012 },
+  /** Az üzemépület: földszint, fölötte az emelet a keleti felén. */
+  plant: { x0: 283, x1: 297, z0: -18, z1: -10, wall: 0.35, ceiling: 3, upper: 3.3, upperFrom: 290, upperCeiling: 6.1, roof: 0.35, eave: 0.2,
+    lampRoom: 286.75, guard: 290.35, stairs: -16.45, partition: 0.1 },
+  stairs: { x0: 290.6, x1: 295.46, z0: -17.65, z1: -16.5, count: 18, open: 291.6 },
+  container: { x0: 287, x1: 293, z0: 12, z1: 14.4, wall: 0.06, ceiling: 2.35, roof: 0.15 },
+  pumps: { x0: 303, x1: 308, z0: 6, z1: 11, height: 3.2, door: 8.5 },
+  compressor: { x0: 316, x1: 321, z0: 0, z1: 4, wall: 0.3, ceiling: 2.8 },
+  windows: {
+    lamps: { x0: 284.3, x1: 285.7, y0: 1.1, y1: 2.1 }, guard: { x0: 292.3, x1: 294.3, y0: 0.95, y1: 2.15 }, dispatch: { x0: 291.3, x1: 295.9, y0: 4.15, y1: 5.65 },
+    container: { x0: 287.7, x1: 289.3, y0: 0.95, y1: 1.85 }, issue: { z0: -13.6, z1: -12.2, y0: 1.02, y1: 2 },
+  },
+  doors: [
+    { id: 'mine-front', wall: 'x', x: 288.55, z: -10.17, width: 1, height: 2.1, outside: 1, state: 'closed', hinge: 'min', swing: -1 },
+    { id: 'mine-lamps', wall: 'z', x: 286.75, z: -15.5, width: 0.9, height: 2.1, state: 'closed', hinge: 'max', swing: -1 },
+    { id: 'mine-guard', wall: 'z', x: 290.35, z: -12.5, width: 0.9, height: 2.1, state: 'ajar', hinge: 'min', swing: 1 },
+    { id: 'mine-dispatch', wall: 'x', x: 296.05, z: -16.45, y: 3.3, width: 0.9, height: 2.1, state: 'closed', hinge: 'max', swing: 1 },
+    { id: 'mine-container', wall: 'x', x: 291.75, z: 12.03, width: 0.9, height: 2.05, outside: -1, state: 'closed', hinge: 'max', swing: -1 },
+    { id: 'mine-compressor', wall: 'z', x: 316.15, z: 2, width: 1, height: 2.1, outside: -1, state: 'closed', hinge: 'min', swing: -1 },
+  ] as readonly DoorDef[],
+  /** Lépcsőfok a bejáratok előtt: a hó és a padló közt félúton. */
+  steps: [{ x0: 287.55, x1: 289.55, z0: -10, z1: -9.35 }, { x0: 291.05, x1: 292.45, z0: 11.4, z1: 12 }, { x0: 315.35, x1: 316, z0: 1.3, z1: 2.7 }],
+  tower: { x: 305, z: -9.2, base: 2.6, top: 1.1, height: 21, collar: { half: 1.7, height: 0.62 }, /** Innen már meg lehet nézni az akna száját. */ reach: 3.4 },
+  bridge: { path: [[297, -14.6], [319, -14.6], [319, 0.2]], y: 4.3, radius: 0.15, gap: 0.42, trestle: 5.4 },
+  rails: { x0: 299.6, x1: 313.4, z: -3.4, gauge: 0.6, carts: [[303.2, 0], [305.3, 2], [311.4, -3]], bumper: 299.9 },
+  plow: { x: 281.4, z: 11.6, yawDeg: 68, halo: 0.35, lens: 0.5 },
+  /** Higanygőzlámpa az oszlopon. A fénye a fénytérképen is ugyanez; a fákat, a csilléket és a havazást ez világítja. */
+  lamp: { x: 297.5, z: 2.2, height: 7.6, arm: 1.3, color: 0xd6f0e2, intensity: 125, halo: 4.4, glow: 26 },
+  neon: { x: 290, z: 13.2, length: 1.2, color: 0xdcebff, intensity: 9, glow: 5, /** Hó az ablakon: a fényessége, a párkányi kupac magassága középen és a sarkokban, a zúzmara sűrűsége. */ window: { snow: 0.85, drift: 0.13, corner: 0.2, haze: 0.5 } },
+  stove: { x: 292.35, z: 13.85, y: 0.42, color: 0xff7a2c, intensity: 0.85, glow: 3.2, halo: 0.75 },
+  /** Fénytérkép: `ground` ennyiszer kisebb felbontást kap. A `sky` a havas felhők derengése. */
+  lightmap: { size: 2048, range: 2, ground: 0.42, padding: 3, layers: ['base', 'lamp'], sky: { color: 0x5f6f8f, intensity: 0.045 }, fill: [0.0016, 0.0018, 0.0022] },
+  probes: { plant: { x: 288.55, y: 1.5, z: -13.5 }, dispatch: { x: 293.5, y: 4.8, z: -13.4 }, container: { x: 290, y: 1.4, z: 13.2 }, compressor: { x: 317.4, y: 1.5, z: 2 }, dark: 0.7, lit: 1 },
+  hum: { x: 297.5, y: 7, z: 3.5 },
 } as const;

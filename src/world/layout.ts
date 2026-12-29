@@ -1,5 +1,6 @@
 import { ATTIC, BATH_TILES, DOOR, DOORS, GROUND, HOUSE, ROOMS, STEP, STREET, STRUCTURE, TREE, TREES, WINDOWS, YARD, YARD_OBJECTS, CELLAR } from '../config';
 import { below, cellarFloor } from './cellarPlan';
+import { atMine, mineFloor } from './mine/plan';
 
 /** Tengelypárhuzamos téglatest, méterben. */
 export interface Box { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
@@ -176,6 +177,7 @@ const STEP_BOX: Box = {
 
 /** A járható felület magassága azon a szinten, ahol az `y` van: padló, padlás, pince, lépcső vagy hó. */
 export function floorHeight(x: number, z: number, y = 0): number {
+  if (atMine(x)) return mineFloor(x, z, y);
   const o = HOUSE.outerWall / 2;
   if (below(x, z, y)) return cellarFloor(x, z);
   if (x >= -o && x <= HOUSE.width + o && z >= -o && z <= HOUSE.depth + o) return y > HOUSE.ceiling ? ATTIC.rise : 0;

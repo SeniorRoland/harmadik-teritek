@@ -1,12 +1,15 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Points, ShaderMaterial, Vector3 } from 'three';
 import { CAR_LIGHT, STREET_LIGHT_GLSL } from './streetLight';
-import { CELLAR, GROUND, HOUSE, ROOF, SNOWFALL } from '../config';
+import { CELLAR, GROUND, HOUSE, MINE, ROOF, SNOWFALL } from '../config';
 
 /** Hóesés a kamera körüli dobozban. A mozgást a videókártya számolja, a házban nem látszik. */
 export class Snowfall {
   readonly object: Points<BufferGeometry, ShaderMaterial>;
 
   constructor() {
+    const { plant: P, container: C, pumps: G, compressor: K } = MINE, up = 0.45;
+    /** A bányaüzem tetői alatt sem esik: a doboz alaprajza és a teteje. */
+    const roofs = [[P.x0, P.x1, P.z0, P.z1, P.ceiling + up], [P.upperFrom, P.x1, P.z0, P.z1, P.upperCeiling + up], [C.x0, C.x1, C.z0, C.z1, C.ceiling + C.roof], [G.x0, G.x1, G.z0, G.z1, G.height], [K.x0, K.x1, K.z0, K.z1, K.ceiling + up]] as const, f = (v: number) => v.toFixed(2);
     const { count, box, speed, wind, drift, size, opacity } = SNOWFALL;
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(Float32Array.from({ length: count * 3 }, () => Math.random() * box), 3));
@@ -34,6 +37,9 @@ export class Snowfall {
           bool inside = all(greaterThan(world, houseMin)) && all(lessThan(world, houseMax));
           // A pincelejáró is ház: a teteje alatt nem esik.
           inside = inside || (world.x > ${CELLAR.hut.x0.toFixed(2)} && world.x < ${CELLAR.hut.x1.toFixed(2)} && world.z > ${CELLAR.hut.z0.toFixed(2)} && world.z < 0.0 && world.y < ${CELLAR.hut.low.toFixed(2)} + (world.z - ${CELLAR.hut.z0.toFixed(2)}) * ${((CELLAR.hut.high - CELLAR.hut.low) / -CELLAR.hut.z0).toFixed(4)});
+          if (world.x > ${f(MINE.from)}) {${roofs.map(([x0, x1, z0, z1, y]) => `
+            inside = inside || (world.x > ${f(x0)} && world.x < ${f(x1)} && world.z > ${f(z0)} && world.z < ${f(z1)} && world.y < ${f(y)});`).join('')}
+          }
           // Az autó utasterében sem esik: a doboz a saját terében egység méretű.
           vec3 seat = abs((cabin * vec4(world, 1.0)).xyz);
           inside = inside || (cabin[3][3] > 0.5 && max(seat.x, max(seat.y, seat.z)) < 1.0);

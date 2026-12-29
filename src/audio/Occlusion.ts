@@ -1,10 +1,13 @@
 import type { Vector3Like } from 'three';
 import { AUDIO, HOUSE } from '../config';
 import { sunken } from '../world/cellarPlan';
+import { atMine, COMPRESSOR_ROOM, CONTAINER_ROOM, mineRoom, PLANT_ROOM } from '../world/mine/plan';
 import { CELLAR_ROOM, DOOR_LINKS as LINKS, aloft, isUnderground, LOFT, OUTSIDE, roomAt } from '../world/rooms';
 import type { World } from '../world/World';
 
 const reached = new Set<string>();
+/** A bányaüzem külső ajtói melyik épületé. */
+const DOOR_OF: Readonly<Record<string, string>> = { 'mine-front': PLANT_ROOM, 'mine-container': CONTAINER_ROOM, 'mine-compressor': COMPRESSOR_ROOM };
 
 /** Eljut-e a hang a két helyiség között nyitott (akár résnyire nyitott) ajtókon át. */
 function openPath(world: World, from: string, to: string): boolean {
@@ -32,10 +35,25 @@ export const fromBelow = (from: Vector3Like, at: Vector3Like): boolean => roomAt
 /** Hogyan hallatszik egy hang a játékosnál: a szűrő határfrekvenciája, és mennyi jut át belőle. */
 export interface Heard { cutoff: number; gain: number }
 const heard: Heard = { cutoff: 0, gain: 1 };
+/** A bányaüzemnél: egy téren belül tisztán, falon át tompán; nyitott ajtón át alig fogja a fal. A ház innen nem hallatszik. */
+function atWorks(world: World, from: Vector3Like, at: Vector3Like): Heard {
+  const { gain, door: near } = AUDIO.works, a = mineRoom(from.x, from.z, from.y), b = mineRoom(at.x, at.z, at.y);
+  heard.cutoff = AUDIO.clearCutoff;
+  heard.gain = atMine(at.x) ? 1 : 0;
+  // Az ajtó hangja a falban szól: mindkét oldalán hallatszik.
+  const doors = world.mine.doors;
+  if (heard.gain === 0 || a === b || doors.some((d) => Math.hypot(d.x - at.x, d.z - at.z) < near)) return heard;
+  const open = doors.some((d) => d.angle > 0 && d.def.outside !== undefined && [a, b].includes(DOOR_OF[d.id]));
+  heard.cutoff = open ? AUDIO.openDoorCutoff : AUDIO.occludedCutoff;
+  if (!open) heard.gain = gain;
+  return heard;
+}
+
 /** Padlás és pince is lehet a hallgató helye. A visszaadott objektum újrahasznosul. */
 export function hearing(world: World, from: Vector3Like, at: Vector3Like): Heard {
   const room = roomAt(from.x, from.z, from.y);
   heard.gain = 1;
+  if (atMine(from.x)) return atWorks(world, from, at);
   if (isUnderground(room)) {
     // Lent minden hang a helyéről szól. A ház tompán hallatszik le, a kibontott falon túl már sehogy.
     heard.cutoff = AUDIO.clearCutoff;

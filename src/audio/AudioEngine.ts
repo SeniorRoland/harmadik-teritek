@@ -1,5 +1,5 @@
 import { Audio, AudioListener, type Camera, Group, PositionalAudio, type Vector3Like } from 'three';
-import { AUDIO, MUMBLE, PLACEMENTS, SPEAKERS } from '../config';
+import { AUDIO, MINE, MUMBLE, PLACEMENTS, SPEAKERS } from '../config';
 import type { World } from '../world/World';
 import { tunnelAt, tunnelFloor } from '../world/cellarPlan';
 import { CELLAR_ROOM, roomAt, TUNNEL_ROOM } from '../world/rooms';
@@ -19,9 +19,10 @@ const IDS = Object.keys(SOUNDS) as SoundId[];
 const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
   tunnel_air: { ...tunnelAt(2), y: tunnelFloor(2) + 1 },
+  mercury_hum: MINE.hum, stove_iron: MINE.stove,
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air', 'pipe_hum'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air', 'pipe_hum', 'forest_wind', 'mercury_hum', 'stove_iron'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -46,7 +47,7 @@ export class AudioEngine implements SoundOutput {
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1, dry: 1, pipe: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0], ['pipe_hum', 0]]);
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0], ['pipe_hum', 0], ['forest_wind', 0], ['mercury_hum', 0], ['stove_iron', 0]]);
   /** A föld alatti visszhang: mennyi hallatszik belőle. */
   private echo: GainNode | undefined;
   private echoInput: AudioNode | undefined;

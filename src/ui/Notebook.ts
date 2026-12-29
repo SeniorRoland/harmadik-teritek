@@ -4,9 +4,10 @@ import type { ClueLog } from '../story/ClueLog';
 import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
+import { TEXTS4 } from '../story/chapter4/texts.hu';
 import { paginate } from './pages';
 
-const textOf = (id: string): string => TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id] ?? '';
+const textOf = (id: string): string => TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id] ?? TEXTS4[id] ?? '';
 const element = (tag: string, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 
 /**

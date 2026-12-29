@@ -3,13 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GROUND, PROLOGUE as P } from '../config';
 import type { Box } from './layout';
 import { NOISE_GLSL } from './noise';
-import { seeded } from './random';
+import { bumps, seeded } from './random';
 import { roadCenter } from './road';
 import { Smoke } from './Smoke';
 import { litByStreet, snowOnTop } from './streetLight';
 import type { Surfaces } from './surfaces';
 import { bareTree, spruce, spruceTrunk } from './trees';
-import { bumps, coneMaterial, houseMeshes, placeHouses, streetLamps } from './Village';
+import { coneMaterial, houseMeshes, placeHouses, streetLamps } from './Village';
 import { Buckets } from './villageHouse';
 import { mound } from './yardObjects';
 

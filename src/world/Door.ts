@@ -40,11 +40,11 @@ export class Door {
     const pivot = -along * (def.width - DOOR.thickness) / 2;
     const inset = (def.inset ?? 0) * def.swing;
     if (def.wall === 'x') {
-      this.object.position.set(def.x + pivot, 0, def.z + inset);
+      this.object.position.set(def.x + pivot, def.y ?? 0, def.z + inset);
       this.closedYaw = along === 1 ? 0 : Math.PI;
       this.turn = along * def.swing === 1 ? -1 : 1;
     } else {
-      this.object.position.set(def.x + inset, 0, def.z + pivot);
+      this.object.position.set(def.x + inset, def.y ?? 0, def.z + pivot);
       this.closedYaw = along === 1 ? -Math.PI / 2 : Math.PI / 2;
       this.turn = along * def.swing === 1 ? 1 : -1;
     }
@@ -54,7 +54,8 @@ export class Door {
     const geometry = metricUv(mergeGeometries([leaf, handle]));
     if (outdoor) {
       // A lap kinti oldala az éjszaka fényét kapja. A doboz utolsó két lapja néz +Z és −Z felé, laponként hat index.
-      const start = (def.z > HOUSE.depth / 2) === (this.closedYaw === 0) ? 24 : 30, end = geometry.index!.count;
+      const facing = def.wall === 'x' ? Math.cos(this.closedYaw) : Math.sin(this.closedYaw), open = def.outside ?? (def.z > HOUSE.depth / 2 ? 1 : -1);
+      const start = facing * open > 0 ? 24 : 30, end = geometry.index!.count;
       geometry.addGroup(0, start, 0);
       geometry.addGroup(start, 6, 1);
       geometry.addGroup(start + 6, end - start - 6, 0);

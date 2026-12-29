@@ -17,7 +17,7 @@ const f = (v: number) => v.toFixed(4);
 
 /** A telefon fénye a szűk falak közt visszaverődik: közel a játékoshoz a fénykörön kívül is dereng valami. */
 const BOUNCE = { value: 0 };
-function bounced<M extends MeshStandardMaterial>(material: M, lift = 1): M {
+export function bounced<M extends MeshStandardMaterial>(material: M, lift = 1): M {
   const { onBeforeCompile } = material, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     onBeforeCompile.call(material, shader, renderer);

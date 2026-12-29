@@ -4,7 +4,8 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
-a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud
+a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud,
+a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -536,7 +537,53 @@ def plank_step():
     squeak = mix(s, (.07, creak(.22)))[:len(force)]
     return fade_out(small_room(hollow + rng.uniform(.03, .2) * squeak, .28, .1)[:len(force)], .08)
 
+def forest_wind():
+    """Szél a fenyvesben: mély, hosszan felzúgó morajlás, a tűlevelek sziszegésével."""
+    s = 25.5; gust = slow(s, .22, .25, 1); x = norm(band(noise(s), 35, 190), 1) * gust
+    x += .5 * norm(band(noise(s), 220, 900), 1) * gust ** 2 * slow(s, .9, .5, 1)
+    return loop(x + .2 * norm(band(noise(s), 1800, 5200), 1) * gust ** 3 * slow(s, 1.4, .4, 1))
+
+def mercury_hum():
+    """Higanygőzlámpa előtéte: a hálózat száz hertze és a felharmonikusai, alig hullámzó erővel, halk sercegéssel."""
+    s = 11.5; k = t(s); x = sum(a * np.sin(2 * np.pi * f * k + p) for f, a, p in ((100, 1, 0), (200, .55, .7), (300, .34, 1.9), (400, .2, .4), (600, .12, 2.2), (900, .05, 1.1)))
+    return loop(x * slow(s, 1.1, .82, 1) + .1 * norm(band(noise(s), 2400, 6000), 1) * slow(s, 6, 0, 1) ** 3)
+
+def stove_iron():
+    """Vaskályha: duruzsol a huzata, benne ropog a fa, néha megkoppan a táguló lemez."""
+    s = 19.5; n = int(s * SR); x = .55 * norm(band(noise(s), 45, 260), 1)[:n] * slow(s, 1.6, .55, 1)[:n]; force = np.zeros(n); tick = np.zeros(n)
+    for _ in range(70): push(force, rng.uniform(.1, s - 2.2), rng.uniform(.0006, .0025), rng.exponential(.35))
+    for _ in range(6): push(tick, rng.uniform(.1, s - 2.2), .0012, rng.uniform(.4, 1))
+    crack = conv(force, board(.12, [(420, 1, .012), (900, .9, .008), (1900, .6, .005), (3600, .3, .003)]))[:n]
+    plate = conv(tick, board(.6, [(610, 1, .09), (1370, .6, .06), (2310, .35, .04), (3840, .15, .02)]))[:n]
+    return loop(x + .5 * norm(crack, 1) + .16 * norm(plate, 1))
+
+def sheet(sec, base, ring): return board(sec, [(base, 1, ring), (base * 1.62, .8, ring * .8), (base * 2.71, .55, ring * .6), (base * 4.3, .3, ring * .4), (base * 7.1, .14, ring * .25)])
+
+def iron_door():
+    """Vasajtó: a nyelv kattan, a rozsdás pánt fölvisít, a lemez utána döngve lecseng."""
+    s = 2.6; force = np.zeros(int(.5 * SR)); push(force, .002, .003, 1); push(force, .05, .004, .4)
+    groan = creak(1.2, 1); low = np.interp(np.arange(int(1.6 * SR)) * len(groan) / int(1.6 * SR), np.arange(len(groan)), groan)
+    return fade_out(small_room(mix(s, (0, .45 * norm(conv(force, sheet(.5, 310, .05)), 1)), (.12, .6 * low), (.2, .28 * creak(1)), (1.5, .55 * norm(conv(force, sheet(.9, 78, .2)), 1))), .8, .25, 3000), .25)
+
+def container_door():
+    """A konténer vékony lemezajtaja: kilincs, rövid nyikkanás, bádogos csattanás."""
+    s = 1.25; force = np.zeros(int(.3 * SR)); push(force, .002, .002, 1)
+    return fade_out(small_room(mix(s, (0, .5 * latch(.05)), (.1, .3 * creak(.45)), (.55, .6 * norm(conv(force, sheet(.5, 165, .07)), 1))), .3, .14, 3400), .1)
+
+def metal_step():
+    """Lépés a konténer lemezpadlóján: üreges, bádogos döndülés."""
+    s = .5; force = np.zeros(int(s * SR)); push(force, .006, .004, 1); push(force, rng.uniform(.09, .12), .008, rng.uniform(.4, .6))
+    return fade_out(small_room(norm(conv(force, sheet(.35, rng.uniform(92, 104), .045))[:len(force)], 1), .3, .14, 2400)[:len(force)], .08)
+
+def concrete_step():
+    """Lépés betonon, üres épületben: kemény koppanás, por és vakolat csikordul, a falak visszaverik."""
+    s = .55; force = np.zeros(int(s * SR)); push(force, .008, rng.uniform(.004, .006), 1); push(force, rng.uniform(.085, .115), .009, rng.uniform(.4, .6))
+    body = conv(force, board(.12, [(130, 1, .018), (310, .8, .012), (820, .45, .008), (2100, .22, .004)]))[:len(force)]
+    dust = band(grit(np.zeros(len(force)), 85, .01, .2, .05, .35), 1500, 6500)
+    return fade_out(small_room(norm(body, 1) + .2 * norm(dust, 1), .9, .3, 2800), .2)
+
 SOUNDS = {
+    'forest_wind': (forest_wind, .5), 'mercury_hum': (mercury_hum, .35), 'stove_iron': (stove_iron, .55), 'iron_door': (iron_door, .7), 'container_door': (container_door, .6),
     'ladder': (ladder, .65), 'dial_click': (dial_click, .4), 'box_open': (box_open, .55), 'attic_wind': (attic_wind, .5),
     'lock_turn': (lock_turn, .7), 'cellar_door': (cellar_door, .75), 'wardrobe': (wardrobe, .45),
     'plow_loop': (plow, .7), 'lamp_light': (lamp_light, .5), 'lamp_out': (lamp_out, .5),
@@ -559,6 +606,8 @@ for i in range(1, 7):
     SOUNDS[f'steps_stone_{i}'], SOUNDS[f'steps_mud_{i}'] = (stone_step, .5), (mud_step, .5)
     SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
 for i in range(1, 4): SOUNDS[f'page_{i}'], SOUNDS[f'roof_creak_{i}'] = (page, .35), (roof_creak, .5)
+for i in range(1, 5): SOUNDS[f'steps_metal_{i}'] = (metal_step, .5)
+for i in range(1, 7): SOUNDS[f'steps_concrete_{i}'] = (concrete_step, .5)
 for i in range(1, 5): SOUNDS[f'steps_plank_{i}'], SOUNDS[f'drip_{i}'] = (plank_step, .5), (drip, .5)
 SOUNDS['tunnel_air'], SOUNDS['pipe_hum'] = (tunnel_air, .5), (pipe_hum, .6)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)

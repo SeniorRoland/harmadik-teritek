@@ -125,6 +125,18 @@ export class Plow {
   arrive(): void { this.start('arriving'); }
   /** Már a kapu előtt áll. */
   park(): void { this.start('parked'); this.along = STRAIGHT + TURN; this.follow(); }
+  /** A bányaudvaron áll, leállított motorral: csak a helyzetfénye dereng (4. fejezet). */
+  rest({ x, z, yawDeg, halo, lens }: { x: number; z: number; yawDeg: number; halo: number; lens: number }): void {
+    this.hide();
+    this.object.position.set(x, GROUND.level, z);
+    this.object.rotation.y = MathUtils.degToRad(yawDeg);
+    this.object.visible = true;
+    this.halos.forEach((h, i) => { h.visible = i < 2; h.scale.setScalar(halo); h.material.opacity = 0.5; });
+    this.beacon.visible = false;
+    this.dome.color.setRGB(0.05, 0.02, 0.002);
+    this.glowing.get('lens')?.color.setRGB(...PROLOGUE.head.color).multiplyScalar(lens);
+    this.object.updateMatrixWorld(true);
+  }
   leave(): void { if (this.phase === 'parked') { this.phase = 'pausing'; this.time = 0; } }
 
   hide(): void {

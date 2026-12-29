@@ -1,5 +1,6 @@
 import { CELLAR, DOORS, HOUSE, ROOMS } from '../config';
 import { below, inTunnel } from './cellarPlan';
+import { atMine, mineRoom } from './mine/plan';
 
 export const OUTSIDE = 'outside';
 /** A 3. fejezet padlása, a födém fölött. */
@@ -16,6 +17,7 @@ const onSill = (x: number, z: number): boolean => x > CELLAR.hut.x0 && x < CELLA
 
 /** A helyiség azonosítója, vagy `outside`. Az `y` magasság dönti el, melyik szinten van. */
 export function roomAt(x: number, z: number, y = 0): string {
+  if (atMine(x)) return mineRoom(x, z, y) ?? OUTSIDE;
   if (aloft(y)) return x > 0 && x < HOUSE.width && z > 0 && z < HOUSE.depth ? LOFT : OUTSIDE;
   if (below(x, z, y)) return inTunnel(x, z, y) ? TUNNEL_ROOM : CELLAR_ROOM;
   for (const r of ROOMS) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return r.id;

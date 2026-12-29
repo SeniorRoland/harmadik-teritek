@@ -1,9 +1,9 @@
-import { CHAPTER2, CHAPTER3 } from '../../src/config';
+import { CHAPTER2, CHAPTER3, CHAPTER4 } from '../../src/config';
 import { expect, test } from '../e2e/fixtures';
 import { load, press } from '../e2e/helpers';
 
 /** Valós időben: a fekete kép alatt minden elkészül, így a nyitás után nem fordul új árnyaló, és nem áll meg a kép. */
-for (const [chapter, beat, start] of [[2, 'call', CHAPTER2.start], [3, 'papers', CHAPTER3.start]] as const) test(`a ${chapter}. fejezet eleje nem akad`, async ({ page }) => {
+for (const [chapter, beat, start] of [[2, 'call', CHAPTER2.start], [3, 'papers', CHAPTER3.start], [4, 'road', CHAPTER4.start]] as const) test(`a ${chapter}. fejezet eleje nem akad`, async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => {
     const w = window as any, P = WebGL2RenderingContext.prototype as any, link = P.linkProgram;

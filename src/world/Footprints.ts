@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, type Material, MathUtils, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
 import { COAL_PRINTS as COAL, FIGURES, FOOTPRINTS as F, GROUND, HOUSE, PLAYER, type SoleId, STEP, YARD } from '../config';
 import { floorHeight } from './layout';
+import { atMine, mineSnow } from './mine/plan';
 import { OUTSIDE, roomAt } from './rooms';
 
 /** `yaw`: merre mutat az orra; 0 = észak, a ház felé. */
@@ -110,7 +111,7 @@ export class WalkPrints {
 
   /** Hagy-e nyomot itt. */
   protected marks(x: number, z: number): boolean { return roomAt(x, z) === OUTSIDE && floorHeight(x, z) === GROUND.level; }
-  protected put(index: number, print: Print): void { this.mesh.set(index, print); }
+  protected put(index: number, print: Print): void { this.mesh.set(index, print, atMine(print.x) ? GROUND.level + mineSnow(print.x, print.z) + F.lift : undefined); }
 
   clear(): void { this.total = this.mesh.object.count = this.prints.length = 0; }
 
