@@ -49,7 +49,7 @@ Ez a teljes igazság. A játékos csak darabokban és rossz sorrendben ismeri me
 ### 2026: mi borította fel a csendet
 
 - **Október:** Ottó meghal. Pált többé semmi nem köti. A kutatótárón át bejár Antal pincéjébe, és éjszakánként a táróból kopog a csövön. Antal azt hiszi, Imre az.
-- **November:** Gábor megtalálja apja széfjében a papírokat. Cége december 27-én kezdené elárasztani a bányát, és ezzel minden bizonyíték víz alá kerülne.
+- **November:** Gábor megtalálja apja széfjében a papírokat és egy zárt vaskazettát, amelyet nem tud kinyitni. Feltöri az 1986 óta lepecsételt diszpécserszobát, és elviszi a decemberi szalagokat. Azt nem veszi észre, hogy a szentestei a tartalék gépben maradt. Cége december 27-én kezdené elárasztani a bányát, és ezzel minden bizonyíték víz alá kerülne.
 - **December közepe:** Antal eldönti, hogy idén mindent elmond Daninak. Az üzenetet napokig halogatja, végül szenteste délután küldi el.
 
 ### A mai este, percre pontosan
@@ -116,16 +116,19 @@ Már a falu utcáján jár, amikor a kapunál meglátja az egyetlen, befelé tar
 
 ### 4. Borbála-akna (21:00)
 
-- Út az erdőn át a felhagyott bányaüzemhez. Az ablakok mögött néha megjelenik a lámpafény.
-- **Lámpakamra:** a fényképet a helyszínre illesztve kiderül, hogy Imre 317-es bilétája hiányzott a tábláról. Lent volt tehát, nem disszidált.
-- **Diszpécserszoba:** a szalagon az 1986-os este. „A nyugati mező üres” – 18 perccel Ottó parancsa előtt.
-- **Gábor konténerirodája:** Ottó széfjének iratai. Köztük a decemberi feljegyzés: „H. P. kijött. V. I. él. K. A. nem tudhat róla.”
-- 21:40-kor beindulnak a szivattyúk. Gábor rajtakapja Danit, és először kedvesen alkudozik: Antal nyugodt öregsége a papírokért. Odakint nagyot csattan valami, Gábor kinéz, Dani pedig elmenekül. A zajt a lámpás alak okozta.
-- **Fejezetzárás:** Dani felismeri a kopogás mintáját a falra festett bányászjelzések közt. Három ütés, szünet, három ütés: **„Élünk. Segítség.”**
+- Út az erdőn át a felhagyott bányaüzemhez. Az aknatorony ablakában néha megjelenik a lámpafény. Az udvaron, egy konténerben Gábor papírokat éget.
+- **Lámpakamra:** a rács kulcsa nincs a helyén, Gábor az irodájába vitte. A lámpakiadó könyv szerint a 317-es lámpa visszakerült, de Dani észreveszi, hogy ezt a sort más írta. A fényképet a helyszínre illesztve kiderül a táblán lefestett név: **Vass Imre, 317**. A bilétája ma is hiányzik. Lent volt tehát, nem disszidált. A tábla két fekete szalagos kampója Bodó Lajosé és Hegedűs Pálé.
+- Az éjjeliőr könyvéből kiderülhet, hogy Marci bácsi délután nem volt szolgálatban, és hogy a fénykép hátulját ő írta.
+- **Diszpécserszoba:** a szalagon az 1986-os este. „A nyugati mező kiürült” – 18 perccel Ottó parancsa előtt. Antal jelentése is rajta van a kopogásról, és Ottó válasza: „Hűl a cső.” A szobát Ottó 1986-ban lepecsételtette, ezért Pál sosem hallotta a szalagot. A falitérkép szerint Antal csak a gát előtti, III. mentőkamrában lehet.
+- 21:40-kor beindulnak a szivattyúk. Gábor a gépházba megy, Dani bejut a konténerébe.
+- **Gábor konténerirodája:** itt a rács kulcsa, és az ütemterv, amely szerint a víz hajnali egykor éri el Antalt. Ottó vaskazettáját Gábor nem tudta kinyitni. A kód 18:52, az a perc, „amikor még megállíthattam volna”. Benne a decemberi feljegyzés: „H. P. kijött. V. I. él. K. A. nem tudhat róla.”
+- Gábor rajtakapja Danit, és először kedvesen alkudozik. Amikor megtudja, hogy Antal odalent van, nem ijed meg: a szivattyúk leállítását és Antal nyugodt öregségét kínálja a papírokért. Dani azt kéri, előbb állítsa le őket, de Gábor nem hajlandó. Dani közben elszólja magát, hogy Antal mindent leírt. Odakint nagyot csattan valami, Gábor kinéz, Dani pedig elmenekül. A zajt a lámpás alak okozta: egy csillét engedett neki az ütközőbaknak.
+- Gábor a hókotróval Antal háza felé hajt el.
+- **Fejezetzárás:** a kompresszorházban, a cső végénél Dani felismeri a kopogás mintáját a falra festett bányászjelzések közt. Három ütés, szünet, három ütés: **„Élünk. Segítség.”**
 
 ### 5. Tűz a házban (22:30)
 
-- Dani visszafut a kulccsal. Gábor megelőzte: felgyújtotta a dolgozószobát, hogy a napló elégjen.
+- Dani visszafut a kulccsal. Gábor megelőzte: Dani elszólásából tudja, hogy létezik egy napló, ezért felgyújtotta a dolgozószobát, hogy elégjen.
 - Csöng a telefon a füstben: Anna az. A játékos eldönti, mit mond neki. **Első nagy döntés.**
 - Egyetlen dolgot lehet kimenteni: a kopogásnaplót, az örökbefogadási iratot vagy a családi albumot. **Második nagy döntés.**
 - A főbejárat beomlik. Az egyetlen út lefelé vezet.
@@ -162,7 +165,7 @@ Nyolc fő bizonyíték van. A Pállal folytatott párbajhoz a 4., 5. és 6. kell
 | 3 | A 317-es biléta üres helye | Lámpakamra | Imre nem jött fel a műszakból | Imre lent bujkál |
 | 4 | Diszpécserszalag | Diszpécserszoba | A gátra nem volt szükség, Ottó tudta | Antal tudott róla |
 | 5 | Antal vallomása a naplóban | A napló utolsó lapja | Antal hallotta a kopogást, és jelentette | Antal hagyta ott őket |
-| 6 | Ottó feljegyzése | Gábor konténere | Ottó tudta, hogy Imre él, és elhallgatta Antal elől | – |
+| 6 | Ottó feljegyzése | Gábor konténere, Ottó zárt vaskazettájában | Ottó tudta, hogy Imre él, és elhallgatta Antal elől | – |
 | 7 | Örökbefogadási irat, lezárt borítékban | Padlás | Anna Imre lánya | Antal titkol valamit Anna elől |
 | 8 | Imre bádogdoboza | A gát mögött | A gázjelentés és a búcsúlevél | – |
 
@@ -197,12 +200,13 @@ Négy befejezés van. A bizonyításpárbaj és a harmadik döntés választ kö
 
 ## Játékmechanika és félelemkeltés
 
-Négy mechanika viszi a játékot, és mindegyik a történetből következik.
+Öt mechanika viszi a játékot, és mindegyik a történetből következik.
 
 - **Fotóillesztés:** Dani felemeli a régi képet, és a valódi helyszínhez igazítja. Ha egyezik, a múlt rövid időre rávetül a jelenre, és kiderül, mi változott. Az 1. fejezetben az 1994-es családi kép tanítja meg. Ugyanaz a helyszín két állapotban használható, ami kevés munkát igényel.
 - **Kopogás:** a csöveken jelezni lehet. Eleinte csak hallod, a 4. fejezettől érted, a 6.-ban használod: Antal irányt mutat vele, az üldözőt elcsalja.
 - **Lámpa:** a fény segít látni, de elárul. A bányában a láng a gázt is mutatja.
-- **Elmélettábla:** a bizonyítékokat össze lehet kötni. Téves elméletet is fel lehet állítani, és Dani monológjai ahhoz igazodnak.
+- **Elmélettábla:** a bizonyítékokat össze lehet kötni. Téves elméletet is fel lehet állítani, és Dani monológjai ahhoz igazodnak. Első, egyszerű változata a 4. fejezetben jelenik meg: tudta-e Antal, hogy a nyugati mező üres?
+- **Rejtvények:** mindig a történetről szólnak, és új tudást adnak, nem csak ajtót nyitnak. Rossz válasznak nincs büntetése.
 
 ### A félelem adagolása
 

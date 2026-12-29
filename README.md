@@ -19,7 +19,7 @@ Játék közben a képernyő jobb alsó szélén mindig látszik, mely gombok ha
 
 ## Folytatás Claude Code-dal
 
-Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható, az M12 csiszolása is kész. Hátravan, hogy külső játékosok is kipróbálják: meg tudják-e mondani, ki járt a házban délután. A 3. fejezet (`docs/SPEC-3.md`) az elejétől a végéig játszható, az M17 csiszolása is kész. A bővítéséből (SPEC-3 14.) az M18 és az M19 is elkészült. Hátravan, hogy külső játékosok kipróbálják: elakadnak-e, mennyi idő alatt érnek a végére, és meg tudják-e mondani, hogyan tűnt el Antal nyom nélkül.
+Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották, érdemi észrevétel nélkül. Hátravan a sebesség mérése a célgépen. A 2. fejezet (`docs/SPEC-2.md`) az elejétől a végéig játszható, az M12 csiszolása is kész. Hátravan, hogy külső játékosok is kipróbálják: meg tudják-e mondani, ki járt a házban délután. A 3. fejezet (`docs/SPEC-3.md`) az elejétől a végéig játszható, az M17 csiszolása is kész. A bővítéséből (SPEC-3 14.) az M18 és az M19 is elkészült. Hátravan, hogy külső játékosok kipróbálják: elakadnak-e, mennyi idő alatt érnek a végére, és meg tudják-e mondani, hogyan tűnt el Antal nyom nélkül. A 4. fejezet terve (`docs/SPEC-4.md`) jóváhagyva, a megvalósítása az M20-szal kezdődik.
 
 ## Állapot
 
