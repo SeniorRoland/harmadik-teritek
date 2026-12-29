@@ -204,6 +204,35 @@ describe('3. fejezet: az éjszaka', () => {
   });
 });
 
+describe('a föld alatt', () => {
+  const below = (clues: Story3State['clues'] = []) => runner({ ...initialChapter3(), beat: 'cellar', clues: [...initialChapter3().clues, ...clues] });
+  it('a karácsonyokat csak az említi, aki a krétavonásokat is látta; ismételve nem mond újat', () => {
+    const r = below().find('pipe').send({ type: 'pipe:listened' }, { type: 'pipe:listened' });
+    expect(r.said().filter((t) => t.startsWith('pipe.listen'))).toEqual(['pipe.listen']);
+    r.find('stool').send({ type: 'pipe:listened' }, { type: 'pipe:listened' });
+    expect(r.said().filter((t) => t.startsWith('pipe.listen'))).toEqual(['pipe.listen', 'pipe.listen.years']);
+    expect(below(['stool', 'pipe']).send({ type: 'pipe:listened' }).said()).toEqual(['pipe.listen', 'pipe.listen.years']);
+  });
+  it('hallgatózás közben és utána semmi sem kopog', () => {
+    const r = below().find('pipe', 'stool'), from = r.log.length;
+    r.send({ type: 'pipe:listened' }).wait(120);
+    expect(r.log.slice(from).filter((c) => c.type !== 'say' && c.type !== 'save')).toEqual([]);
+  });
+  it('Marci bácsi csak akkor jut Dani eszébe, ha a 2. fejezetben is észrevette nála', () => {
+    const tunnel = (clues: Story3State['clues']) => below(clues).send({ type: 'tunnel:entered' }).find('carbideTin', 'crumbs').said().slice(-4);
+    expect(tunnel([])).not.toContain('carbideTin.marci');
+    expect(tunnel([])).not.toContain('crumbs.marci');
+    expect(tunnel(['carbide', 'bejgli'])).toEqual(['clue.carbideTin.say', 'carbideTin.marci', 'clue.crumbs.say', 'crumbs.marci']);
+    expect(tunnel(['bejgli'])).not.toContain('carbideTin.marci');
+  });
+  it('a fülkét egyszer említi, és csak ha még semmit sem talált benne; a táróban a súgó továbbküld', () => {
+    const r = below().send({ type: 'niche:seen' }, { type: 'tunnel:entered' }, { type: 'niche:seen' }, { type: 'niche:seen' });
+    expect(r.said().filter((t) => t === 'niche.see')).toHaveLength(1);
+    expect(below().send({ type: 'tunnel:entered' }).find('dents').send({ type: 'niche:seen' }).said()).not.toContain('niche.see');
+    expect(clueLog3({ ...r.state, idleSeconds: C.hintNotebook })).toMatchObject({ hint: 'hint.forward' });
+  });
+});
+
 describe('számzár', () => {
   const orders = [[0, 1, 2, 3, 4, 5], [5, 4, 3, 2, 1, 0], [3, 0, 5, 1, 4, 2]];
   it.each(orders.map((o) => [o]))('bármilyen sorrendben csak a helyes számokra nyílik: %j', (order) => {

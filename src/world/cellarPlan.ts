@@ -35,6 +35,11 @@ export const sunken = (y: number): boolean => y < C.under;
 export const inShaft = (x: number, z: number): boolean => x > hut.x0 && x < hut.x1 && z < OUT && z > hut.z0;
 /** A lépcsőt, a pincét vagy a tárót méri-e ez a pont. */
 export const below = (x: number, z: number, y: number): boolean => sunken(y) || inShaft(x, z);
+/** A pihenőfülke: a táró egyenes szakaszán van, ezért a határai tengelyirányúak. A `mouth` a táró fala, a `back` a hátfal. */
+const N = T.niche;
+export const NICHE = { from: N.s - N.width / 2, to: N.s + N.width / 2, z0: Z0 + N.s - N.width / 2, z1: Z0 + N.s + N.width / 2, z: Z0 + N.s, mouth: T.x - T.half, back: T.x - T.half - N.depth, floor: tunnelFloor(N.s) } as const;
+export const inNiche = (x: number, z: number): boolean => x < NICHE.mouth && z > NICHE.z0 && z < NICHE.z1;
+
 /** A kibontott falon túl. */
 export const inTunnel = (x: number, z: number, y: number): boolean => sunken(y) && z > R.z1 && alongTunnel(x, z).s > 0;
 
@@ -66,5 +71,5 @@ export function vaultAt(x: number): number {
 export function cellarHeadroom(x: number, z: number, y: number): number {
   if (!sunken(y) || z < R.z0) return Infinity;
   if (z < R.z1) return vaultAt(x) - C.clearance;
-  return z < R.z1 + C.wall ? H.height - H.sill - C.clearance : Infinity;
+  return z < R.z1 + C.wall ? H.height - H.sill - C.clearance : inNiche(x, z) ? N.height - C.clearance : Infinity;
 }

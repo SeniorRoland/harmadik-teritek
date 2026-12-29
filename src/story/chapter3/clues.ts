@@ -20,6 +20,7 @@ export function hintOf3(s: Story3State): string | undefined {
   if (s.beat === 'attic') return 'hint.box';
   if (s.beat === 'open') return 'hint.cellar';
   if (s.beat === 'cellar') return 'hint.tunnel';
+  if (s.beat === 'tunnel') return 'hint.forward';
   return s.beat === 'diary' && !(s.clues.includes('diary') && s.clues.includes('confession')) ? 'hint.diary' : undefined;
 }
 

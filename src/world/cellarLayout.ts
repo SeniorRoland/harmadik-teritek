@@ -2,7 +2,7 @@ import { BoxGeometry, BufferGeometry, Float32BufferAttribute, MathUtils, Matrix4
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELLAR as C, HOUSE, PLAYER, TUNNEL as T } from '../config';
 import { boxesGeometry } from './boxes';
-import { FLOOR_Y, FOOT_Z, LANDING_Y, LANDING_Z, SHAFT, tunnelAt, tunnelFloor } from './cellarPlan';
+import { FLOOR_Y, FOOT_Z, LANDING_Y, LANDING_Z, NICHE, SHAFT, tunnelAt, tunnelFloor } from './cellarPlan';
 import type { Box } from './layout';
 
 const { stairs: S, landing: L, passage: P, room: R, hole: H, hut, wall: W } = C, UNDER = FLOOR_Y - 0.3, SLAB = -0.6, OUT = -HOUSE.outerWall / 2;
@@ -31,6 +31,8 @@ export function cellarSolids(): Box[] {
     thick({ x0: R.x0, x1: P.x0, z0: R.z0 - W, z1: R.z0 }), thick({ x0: P.x1, x1: R.x1, z0: R.z0 - W, z1: R.z0 }),
     thick({ x0: R.x0, x1: H.x0, z0: R.z1, z1: R.z1 + W }), thick({ x0: H.x1, x1: R.x1, z0: R.z1, z1: R.z1 + W }),
     { x0: H.x0, x1: H.x1, ...door, z0: R.z1, z1: R.z1 + W }, { x0: H.x0, x1: H.x1, y0: UNDER, y1: FLOOR_Y + H.sill, z0: R.z1, z1: R.z1 + W },
+    // A fülke padja.
+    { x0: NICHE.back - 0.1, x1: NICHE.back + T.niche.bench.depth, y0: NICHE.floor - 0.2, y1: NICHE.floor + T.niche.bench.height, z0: NICHE.z0 - 0.1, z1: NICHE.z1 + 0.1 },
     { x0: C.crock.x - C.crock.radius, x1: C.crock.x + C.crock.radius, y0: FLOOR_Y, y1: FLOOR_Y + C.crock.height, z0: C.crock.z - C.crock.radius, z1: C.crock.z + C.crock.radius },
   ];
 }
@@ -48,8 +50,15 @@ function tunnelSolid(): BufferGeometry {
   for (let i = 0; i < n; i++) {
     const s0 = W + ((T.length - W) * i) / n, s1 = W + ((T.length - W) * (i + 1)) / n, y0 = tunnelFloor(s0), y1 = tunnelFloor(s1), up = PLAYER.capsuleHeight + 0.4;
     quad(at(s0, -side, y0), at(s0, side, y0), at(s1, side, y1), at(s1, -side, y1));
-    for (const off of [-T.clear, T.clear]) quad(at(s0, off, y0 - 0.2), at(s1, off, y1 - 0.2), at(s1, off, y1 + up), at(s0, off, y0 + up));
+    quad(at(s0, T.clear, y0 - 0.2), at(s1, T.clear, y1 - 0.2), at(s1, T.clear, y1 + up), at(s0, T.clear, y0 + up));
   }
+  // A nyugati fal a pihenőfülkénél megszakad: ott a fülke két oldala és hátfala zár.
+  const { from, to, back } = NICHE, deep = back - T.x, inset = 0.05, low = tunnelFloor(to) - 0.2, high = tunnelFloor(from) + PLAYER.capsuleHeight + 0.4;
+  const west = (s0: number, s1: number) => { const k = Math.ceil((s1 - s0) / (2 * T.step)); for (let i = 0; i < k; i++) { const a = s0 + ((s1 - s0) * i) / k, b = s0 + ((s1 - s0) * (i + 1)) / k; quad(at(a, -T.clear, tunnelFloor(a) - 0.2), at(b, -T.clear, tunnelFloor(b) - 0.2), at(b, -T.clear, tunnelFloor(b) + high - tunnelFloor(from)), at(a, -T.clear, tunnelFloor(a) + high - tunnelFloor(from))); } };
+  west(W, from + inset); west(to - inset, T.length);
+  for (const s of [from + inset, to - inset]) quad(at(s, -T.clear, low), at(s, deep, low), at(s, deep, high), at(s, -T.clear, high));
+  quad(at(from, deep, low), at(to, deep, low), at(to, deep, high), at(from, deep, high));
+  quad(at(from, deep, tunnelFloor(from)), at(from, -side, tunnelFloor(from)), at(to, -side, tunnelFloor(to)), at(to, deep, tunnelFloor(to)));
   const y = tunnelFloor(T.length), end = T.length - 0.05;
   quad(at(end, -side, y - 0.2), at(end, side, y - 0.2), at(end, side, y + T.height), at(end, -side, y + T.height));
   const g = new BufferGeometry();
@@ -62,18 +71,30 @@ function tunnelSolid(): BufferGeometry {
 
 /** A ház és az udvar ütközőhálója a pincével és a táróval kiegészítve. */
 export function cellarCollision(house: BufferGeometry): BufferGeometry {
-  const parts = [house, boxesGeometry(cellarSolids()), standing(C.shelf), standing(C.potatoes), standing(C.coal), tunnelSolid()], merged = mergeGeometries(parts);
+  const parts = [house, boxesGeometry(cellarSolids()), standing(C.shelf), standing(C.potatoes), standing(C.coal), standing(C.stool), tunnelSolid()], merged = mergeGeometries(parts);
   for (const p of parts) p.dispose();
   return merged;
 }
 
+/** Ami a föld alatt megnézhető. A csövet utána meg is lehet hallgatni. */
+export const BELOW_THINGS = ['pipe', 'stool', 'twoPrints', 'carbideTin', 'crumbs', 'dents', 'sign'] as const;
+export type BelowThing = (typeof BELOW_THINGS)[number];
+export const isBelowThing = (t: string): t is BelowThing => (BELOW_THINGS as readonly string[]).includes(t);
+
 /** A pince és a táró célfelületei. */
-export function cellarTargets(): { thing: 'pipe' | 'twoPrints' | 'sign'; box: Box }[] {
+export function cellarTargets(): { thing: BelowThing; box: Box }[] {
+  const { niche: { bench, tin, cloth, lime }, dents } = T, { stool, chalk } = C, top = NICHE.floor + bench.height, shelf = NICHE.back + bench.depth / 2, dent = tunnelFloor(T.niche.s) + C.pipe.height, first = tunnelAt(dents[0][0], C.pipe.off), last = tunnelAt(dents.at(-1)![0], C.pipe.off);
   const { pipe } = C, { sign, prints: { look, high } } = T, at = tunnelAt(sign.s, sign.off), y = tunnelFloor(sign.s) + sign.y, [w, h] = sign.size, reach = 0.09;
   const c = Math.abs(Math.cos(at.yaw)) * w * 0.5 + 0.03, s = Math.abs(Math.sin(at.yaw)) * w * 0.5 + 0.03;
   return [
     { thing: 'pipe', box: { x0: pipe.x - reach, x1: pipe.x + reach, y0: pipe.y - 0.16, y1: pipe.y + 0.2, z0: pipe.z - pipe.reach - 0.1, z1: pipe.z } },
     { thing: 'twoPrints', box: { x0: T.x - T.clear, x1: T.x + T.clear, y0: tunnelFloor(look[1]), y1: tunnelFloor(look[0]) + high, z0: R.z1 + look[0], z1: R.z1 + look[1] } },
+    { thing: 'stool', box: { x0: stool.x - 0.2, x1: stool.x + 0.2, y0: FLOOR_Y, y1: FLOOR_Y + stool.size[1] + 0.08, z0: stool.z - 0.2, z1: stool.z + 0.2 } },
+    { thing: 'stool', box: { x0: R.x1 - 0.02, x1: R.x1, y0: FLOOR_Y + chalk.y - chalk.size[1] / 2, y1: FLOOR_Y + chalk.y + chalk.size[1] / 2, z0: chalk.z - chalk.size[0] / 2, z1: chalk.z + chalk.size[0] / 2 } },
+    { thing: 'carbideTin', box: { x0: shelf - tin.radius, x1: shelf + tin.radius, y0: top, y1: top + tin.height, z0: NICHE.z + tin.at - tin.radius, z1: NICHE.z + tin.at + tin.radius } },
+    { thing: 'carbideTin', box: { x0: NICHE.back + bench.depth + lime.out - 0.15, x1: NICHE.back + bench.depth + lime.out + 0.15, y0: NICHE.floor, y1: NICHE.floor + 0.06, z0: NICHE.z + lime.at - 0.17, z1: NICHE.z + lime.at + 0.17 } },
+    { thing: 'crumbs', box: { x0: shelf - cloth.size / 2, x1: shelf + cloth.size / 2, y0: top, y1: top + 0.05, z0: NICHE.z + cloth.at - cloth.size / 2, z1: NICHE.z + cloth.at + cloth.size / 2 } },
+    { thing: 'dents', box: { x0: first.x - C.pipe.radius - 0.02, x1: first.x + C.pipe.radius, y0: dent - 0.07, y1: dent + 0.07, z0: first.z, z1: last.z } },
     { thing: 'sign', box: { x0: at.x - c, x1: at.x + c, y0: y - h / 2, y1: y + h / 2, z0: at.z - s, z1: at.z + s } },
   ];
 }

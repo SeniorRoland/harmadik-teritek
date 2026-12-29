@@ -473,7 +473,7 @@ Ezeket te töltöd le. A pontos fájllistát a mérföldkő elején adom meg, fo
 
 ## 14. Bővítés: hosszabb fejezet
 
-Állapot: **jóváhagyva** · 2026-12-28, a szövegekkel együtt. Kód még nincs belőle. Ahol eltér a fenti fejezetektől, ez a rész az irányadó.
+Állapot: **jóváhagyva** · 2026-12-28, a szövegekkel együtt. Az M18 és az M19 elkészült. Ahol eltér a fenti fejezetektől, ez a rész az irányadó.
 
 **Cél:** az alapos végigjátszás automatával mérve 10,5 percről legalább 15 percre nőjön. Aki csak a kötelezőt teszi, annak kb. 10–11 perc. A látogatás (8.2–8.4) hossza nem változik.
 
@@ -524,6 +524,7 @@ A pincei cső alatt sámli áll, rajta összehajtott pokróc. A falon **harmincn
 - `stool`: a sámli és a vonások megnézhetők.
 - A cső megnézése után a cső új művelete: **Hallgatózik**. A kép 8 mp-re a csőhöz hajol, minden más hang elhalkul. Csak mély, távoli zúgás hallatszik. Koppanás nincs: az első a zárójelenetben szól.
 - Bármikor félbehagyható, és többször is megtehető. A `pipe.listen` második mondata csak akkor hangzik el, ha Dani már látta a vonásokat.
+- Dani csak a végighallgatás után szólal meg, és mindkét mondatot egyszer mondja el.
 
 ### 14.4 Oldalfülke a táróban
 
@@ -538,6 +539,7 @@ A táró nyugati falában, a kibontott faltól kb. 7,6 m-re, két ácsolat köz�
 - **Bizonyíték továbbra sincs.** Dani csak kérdez, nevet nem mond ki biztosra.
 - Ha a játékos a 2. fejezetben megtalálta a `carbide`, illetve a `bejgli` nyomot, Dani hosszabb mondatot mond. Enélkül az általános változat szól.
 - A `dents` nem oldja meg a rejtélyt, hanem fordít rajta: Papának innen kopogtak, a záró három koppanás viszont a rácson túlról jön.
+- A `niche.see` egyszer hangzik el, amikor Dani belát a fülkébe, és csak akkor, ha még semmit sem nézett meg benne. A sáros nyomokat ezért csak a fülke után veszi észre magától (addig 5,2 m-nél tette), hogy a két mondat ne torlódjon.
 - A `STORY.md` ehhez igazodik: októbertől a táróból, a csövön kopogtak.
 
 ### 14.5 Új szövegek

@@ -2,8 +2,8 @@ import { type BufferGeometry, CanvasTexture, DoubleSide, Group, MathUtils, Mesh,
 import { CELLAR as C, PROBES, TUNNEL as T } from '../config';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { loftMaterial } from './atticMaterials';
-import { furnishCellar, furnishTunnel, grate } from './cellarPieces';
-import { tunnelAt, tunnelFloor } from './cellarPlan';
+import { furnishCellar, furnishNiche, furnishTunnel, grate } from './cellarPieces';
+import { FLOOR_Y, tunnelAt, tunnelFloor } from './cellarPlan';
 import { cellarShell } from './cellarShell';
 import { LoftKit } from './decor/LoftKit';
 import { PrintMesh } from './Footprints';
@@ -93,6 +93,31 @@ function signTexture(): CanvasTexture {
   return map;
 }
 
+/** Papa krétavonásai: ötösével áthúzva, soronként négy csoport, itt-ott elkenve. */
+function chalkTexture(): CanvasTexture {
+  const { strokes, size: [w, h], color } = C.chalk, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, rnd = seeded(1988), k = 1280;
+  canvas.width = Math.round(w * k); canvas.height = Math.round(h * k);
+  const line = (x0: number, y0: number, x1: number, y1: number, strong: number) => {
+    // A kréta a tégla szemcséin megszakad.
+    for (let i = 0, n = Math.round(Math.hypot(x1 - x0, y1 - y0) * 3); i < n; i++) {
+      const t = i / n, bend = Math.sin(t * 3 + x0) * 3;
+      g.globalAlpha = strong * (0.25 + rnd() * 0.6);
+      g.fillStyle = color;
+      g.fillRect(x0 + (x1 - x0) * t + bend + (rnd() - 0.5) * 11, y0 + (y1 - y0) * t + (rnd() - 0.5) * 3, 1 + rnd() * 3, 1 + rnd() * 3);
+    }
+  };
+  const step = 44, group = 236, tall = 172;
+  for (let i = 0; i < strokes; i++) {
+    const five = Math.floor(i / 5), n = i % 5, x = 48 + (five % 4) * group, y = 36 + Math.floor(five / 4) * 246 + (rnd() - 0.5) * 12, strong = 0.5 + 0.5 * (i / strokes);
+    if (n < 4) line(x + n * step + (rnd() - 0.5) * 8, y + rnd() * 14, x + n * step + (rnd() - 0.5) * 12, y + tall - rnd() * 14, strong);
+    else line(x - 26, y + tall * 0.76, x + 3 * step + 28, y + tall * 0.2, strong);
+  }
+  const map = new CanvasTexture(canvas);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
+
 export type MudSole = 'antal' | 'stranger';
 
 /** A 3. fejezet pincéje és tárója a ház alatt. Csak akkor látszik, ha a játékos lent van, vagy a nyitott pinceajtón át lelát. */
@@ -106,6 +131,7 @@ export class Cellar {
   private readonly near: MeshStandardMaterial[] = [];
   private readonly deep: MeshStandardMaterial[] = [];
   private readonly sign: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  private readonly chalk: Mesh<PlaneGeometry, MeshStandardMaterial>;
   private lit = true;
 
   constructor(surfaces: Surfaces) {
@@ -132,6 +158,7 @@ export class Cellar {
     this.add(tunnel, flood, pools, 'tunnel:water').castShadow = false;
     furnishTunnel(mine);
     grate(mine);
+    furnishNiche(mine);
     for (const [kind, geometry] of mine.merged()) this.add(tunnel, geometry, this.keep(this.deep, loftMaterial(surfaces, kind, 0.12)), `tunnel:${kind}`);
     // Ahová már a lámpa sem ér el.
     const p = tunnelAt(T.dark - 0.05), end = new Mesh(new PlaneGeometry(3, 3), new MeshBasicMaterial({ color: 0 }));
@@ -145,6 +172,16 @@ export class Cellar {
     this.sign.rotation.set(0, at.yaw + Math.PI, MathUtils.degToRad(-2.5), 'YXZ');
     this.sign.name = 'sign';
     this.sign.castShadow = this.sign.receiveShadow = true;
+
+    // A krétavonások a téglafalon; amíg nincs megrajzolva, nem látszik.
+    const { chalk, room } = C;
+    this.chalk = new Mesh(new PlaneGeometry(...chalk.size), this.keep(this.near, new MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name: 'chalk' })));
+    this.chalk.position.set(room.x1 - 0.004, FLOOR_Y + chalk.y, chalk.z);
+    this.chalk.rotation.y = -Math.PI / 2;
+    this.chalk.name = 'chalk';
+    this.chalk.receiveShadow = true;
+    this.chalk.visible = false;
+    object.add(this.chalk);
 
     const { antal, stranger, max } = T.prints, print = (name: string) => this.keep(this.deep, new MeshStandardMaterial({ color: 0x2a211a, roughness: 0.55, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, name }));
     this.prints = { antal: new PrintMesh(max, antal.size, print('mudAntal')), stranger: new PrintMesh(max, stranger.size, print('mudStranger')) };
@@ -225,5 +262,8 @@ export class Cellar {
     material.map = signTexture();
     material.color.set(T.sign.paint);
     material.needsUpdate = true;
+    this.chalk.material.map = chalkTexture();
+    this.chalk.material.needsUpdate = true;
+    this.chalk.visible = true;
   }
 }

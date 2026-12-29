@@ -2,7 +2,8 @@ import { propBoxes } from '../../../src/world/propLayout';
 import { GROUND, PLAYER, ROOMS, STREET, YARD } from '../../../src/config';
 import { PlayerController } from '../../../src/player/PlayerController';
 import { floorHeight, houseLayout } from '../../../src/world/layout';
-import { roomAt } from '../../../src/world/rooms';
+import { inNiche } from '../../../src/world/cellarPlan';
+import { roomAt, TUNNEL_ROOM } from '../../../src/world/rooms';
 import { World } from '../../../src/world/World';
 
 const DT = 1 / 60;
@@ -75,6 +76,7 @@ export function rushBelow(start: { x: number; y: number; z: number }, seed: numb
     world.update(DT, player, { ...RUN, right: rnd() < 0.2 ? 1 : 0 }, yaw);
     const at = `t=${t.toFixed(2)} x=${p.x} y=${p.y} z=${p.z}`, room = roomAt(p.x, p.z, p.y);
     seen.add(room);
+    if (room === TUNNEL_ROOM) seen.add(inNiche(p.x, p.z) ? 'fülke' : 'járat');
     if (!inside(room)) throw new Error(`Kijutott (${room}): ${at}`);
     if (Math.abs(p.y - floorHeight(p.x, p.z, p.y)) > 0.35) throw new Error(`Nem a padlón áll: ${at}`);
     if (frames % 60 === 0 && !canMove(world, p.x, p.z, p.y)) throw new Error(`Elakadt: ${at}`);

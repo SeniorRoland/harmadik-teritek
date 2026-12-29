@@ -6,6 +6,7 @@ import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
 import { hintOf3, routeKnown, searched } from './clues';
 import { type Beat3Id, type EveryClueId, isHunted, type Story3Command, type Story3Event, type Story3Result, type Story3State } from './types';
 
+const NICHE = ['carbideTin', 'crumbs', 'dents'] as const;
 const keep = (state: Story3State): Story3Result => ({ state, commands: [] });
 
 /** A 2. fejezet végéről minden megtalált nyommal, a menüből kezdve a kötelezőkkel, jelzők nélkül. */
@@ -64,6 +65,9 @@ function reduce(state: Story3State, event: Story3Event): Story3Result {
     case 'cellar:entered': return state.beat === 'open' ? go(state, 'cellar') : keep(state);
     case 'cellar:wall': return state.beat === 'cellar' ? once(state, 'wallSeen', 'cellar.wall') : keep(state);
     case 'tunnel:entered': return state.beat === 'open' || state.beat === 'cellar' ? go(state, 'tunnel') : keep(state);
+    case 'pipe:listened': return listened(state);
+    // Aki már talált itt valamit, annak nem kell bemutatni a helyet.
+    case 'niche:seen': return state.beat === 'tunnel' ? once(state, 'nicheSeen', NICHE.some((c) => state.clues.includes(c)) ? undefined : 'niche.see') : keep(state);
     // A tábla nélkül Dani nem tudná, merre tovább: előbb azt veszi észre.
     case 'glasses:seen':
       if (state.beat !== 'tunnel') return keep(state);
@@ -79,6 +83,14 @@ function once(state: Story3State, flag: string, textId?: string): Story3Result {
   return { state: { ...withFlag(state, flag, true), idleSeconds: 0 }, commands: [...(textId ? [{ type: 'say', textId } as const] : []), { type: 'save' }] };
 }
 
+/** A csövet többször is meghallgathatja, de csak az újat mondja ki. A karácsonyokat csak a krétavonásokból tudhatja. */
+function listened(state: Story3State): Story3Result {
+  const first = once(state, 'listened', 'pipe.listen');
+  if (!state.clues.includes('stool')) return first;
+  const { state: next, commands } = once(first.state, 'listenedYears', 'pipe.listen.years');
+  return { state: next, commands: [...first.commands, ...commands] };
+}
+
 function foundClue(state: Story3State, id: EveryClueId): Story3Result {
   if (isHunted(state) || state.beat === 'glasses' || state.beat === 'end') return keep(state);
   const known = state.clues.includes('diary');
@@ -86,6 +98,9 @@ function foundClue(state: Story3State, id: EveryClueId): Story3Result {
   const found: Story3State = { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, lines = [`clue.${id}.say`];
   if (id === 'calendar' && known) { lines[0] = 'calendar.after'; found.flags = { ...found.flags, calendarRead: true }; }
   if (id === 'twoPrints') lines.push('twoPrints.measure');
+  // Marci bácsira csak az gyanakszik, aki nála is észrevette ugyanezt.
+  if (id === 'carbideTin' && state.clues.includes('carbide')) lines.push('carbideTin.marci');
+  if (id === 'crumbs' && state.clues.includes('bejgli')) lines.push('crumbs.marci');
   if (!mayClimb(state) && searched(found)) lines.push('papers.attic');
   if (!routeKnown(state) && routeKnown(found)) lines.push('route.conclude');
   return { state: found, commands: [...lines.map((textId) => ({ type: 'say', textId }) as const), { type: 'save' }] };

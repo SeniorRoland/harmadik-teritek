@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CELLAR as C, DOORS, GROUND, PHYSICS, PLAYER, TUNNEL as T } from '../../src/config';
 import { Interactor } from '../../src/interact/Interactor';
 import { PlayerController } from '../../src/player/PlayerController';
-import { alongTunnel, cellarFloor, FLOOR_Y, LANDING_Y, LANDING_Z, tunnelAt, tunnelFloor, vaultAt } from '../../src/world/cellarPlan';
+import { alongTunnel, cellarFloor, FLOOR_Y, inNiche, LANDING_Y, LANDING_Z, NICHE, tunnelAt, tunnelFloor, vaultAt } from '../../src/world/cellarPlan';
 import { floorHeight } from '../../src/world/layout';
 import { CELLAR_ROOM, OUTSIDE, roomAt, TUNNEL_ROOM } from '../../src/world/rooms';
 import { World } from '../../src/world/World';
@@ -74,6 +74,17 @@ describe('pince és táró: járás', () => {
     expect(walk(player, [{ x: 4, z: 1 }])).toBe(true);
     expect(player.position.y).toBeCloseTo(0);
   });
+  it('a fülkébe be lehet lépni a padig, és ki is; a pad és a hátfal megállít', () => {
+    const player = new PlayerController([world.solid]), at = tunnelAt(T.niche.s);
+    player.teleport(at.x, at.z, tunnelFloor(T.niche.s));
+    expect(walk(player, [{ x: NICHE.back + T.niche.bench.depth + PLAYER.capsuleRadius + 0.1, z: NICHE.z }])).toBe(true);
+    expect(inNiche(player.position.x, player.position.z)).toBe(true);
+    expect(roomAt(player.position.x, player.position.z, player.position.y)).toBe(TUNNEL_ROOM);
+    for (let i = 0; i < 200; i++) player.step(PHYSICS.maxStep, { forward: 1, right: 0, fast: true, crouch: false }, Math.PI / 2);
+    expect(player.position.x).toBeGreaterThan(NICHE.back + T.niche.bench.depth);
+    expect(player.position.y).toBeCloseTo(NICHE.floor, 1);
+    expect(walk(player, [at, tunnelAt(T.niche.s + 3)])).toBe(true);
+  });
   it('csukott pinceajtón nem lehet lemenni', () => {
     cellarDoor.shut();
     const player = new PlayerController([world.solid, cellarDoor.collider]);
@@ -95,4 +106,16 @@ it('a sárnyomok állva, másfél méterről is megnézhetők', () => {
   const eye = { x: from.x, y: tunnelFloor(1) + PLAYER.eyeHeight, z: from.z }, dx = at.x - eye.x, dz = at.z - eye.z;
   const target = interactor.pick(eye, Math.atan2(-dx, -dz), Math.atan2(tunnelFloor(2.6) - eye.y, Math.hypot(dx, dz)), [], { things: new Set(['twoPrints'] as const), person: undefined, prints: undefined });
   expect(target?.thing).toBe('twoPrints');
+});
+
+it.each([
+  ['stool', { x: 5.1, z: 2.5, y: FLOOR_Y }, { x: C.stool.x, y: FLOOR_Y + 0.4, z: C.stool.z }],
+  ['stool', { x: 5.1, z: 2.5, y: FLOOR_Y }, { x: C.room.x1, y: FLOOR_Y + C.chalk.y, z: C.chalk.z }],
+  ['carbideTin', { x: 2, z: NICHE.z, y: NICHE.floor }, { x: NICHE.back + 0.2, y: NICHE.floor + 0.48, z: NICHE.z + T.niche.tin.at }],
+  ['crumbs', { x: 2, z: NICHE.z, y: NICHE.floor }, { x: NICHE.back + 0.2, y: NICHE.floor + 0.42, z: NICHE.z + T.niche.cloth.at }],
+  ['dents', { x: 3.1, z: NICHE.z, y: NICHE.floor }, { x: tunnelAt(T.niche.s, C.pipe.off).x, y: NICHE.floor + C.pipe.height, z: NICHE.z }],
+] as const)('állva megnézhető: %s', (thing, from, at) => {
+  const eye = { x: from.x, y: from.y + PLAYER.eyeHeight, z: from.z }, dx = at.x - eye.x, dz = at.z - eye.z;
+  const target = new Interactor(world).pick(eye, Math.atan2(-dx, -dz), Math.atan2(at.y - eye.y, Math.hypot(dx, dz)), [], { things: new Set([thing]), person: undefined, prints: undefined });
+  expect(target?.thing).toBe(thing);
 });

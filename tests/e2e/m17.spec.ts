@@ -1,9 +1,9 @@
-import { CHAPTER3 as C, DOORS, HIDING, LADDER, LOCK, TUNNEL as T } from '../../src/config';
+import { CELLAR as L, CHAPTER3 as C, DOORS, HIDING, LADDER, LOCK, TUNNEL as T } from '../../src/config';
 import { BOX_CODE } from '../../src/story/chapter3/box';
 import { DIARY, RIBBON } from '../../src/story/chapter3/diary';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
 import { thingTargets } from '../../src/world/propLayout';
-import { tunnelAt, tunnelFloor } from '../../src/world/cellarPlan';
+import { FLOOR_Y, NICHE, tunnelAt, tunnelFloor } from '../../src/world/cellarPlan';
 import { expect, type Page, test } from './fixtures';
 import { advance, load, PLAIN, press, state, watchErrors } from './helpers';
 
@@ -163,6 +163,8 @@ async function play(page: Page, all: boolean): Promise<number> {
   const errors = watchErrors(page), w = new Walker(page);
   await load(page, PLAIN);
   await press(page, 'Új játék');
+  // Aki mindent megnéz, a 2. fejezet mellékes nyomait is ismeri; a célratörő a főmenüből indul, ezek nélkül.
+  if (all) await page.evaluate(() => { const g = (window as any).__game; g.skipTo('aloneAgain'); g.findClue('carbide'); g.findClue('bejgli'); });
   await page.evaluate(() => (window as any).__game.skipTo('papers'));
   await expect.poll(async () => { await advance(page, 0.2); return (await now(page)).opening; }, { timeout: 60_000 }).toBe(false);
   await w.record();
@@ -302,7 +304,15 @@ async function play(page: Page, all: boolean): Promise<number> {
   await w.listen();
   await w.go([4, -0.4], [4, -3.72], [5.2, -3.72], [5.2, 0.9], [5.05, 2.4]);
   await w.wait(all ? LOOK : 2);
-  if (all) { await w.listen(); await w.use([5.62, -2.25, 3.6], 'Megnéz'); }
+  if (all) {
+    await w.listen();
+    await w.use([L.stool.x, FLOOR_Y + 0.4, L.stool.z], 'Megnéz');
+    await w.listen();
+    await w.use([5.62, -2.25, 3.6], 'Megnéz');
+    await w.listen();
+    await w.use([5.62, -2.25, 3.6], TEXTS3['action.listen']!);
+    await w.until(`g.state().beat !== 'cellar' || !g.below().listening`, 30);
+  }
   await w.listen();
   await w.go([3.4, 2], [3.3, 2.6], [3.3, 4.4]);
   const along = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => { const p = tunnelAt(from + i); return [p.x, p.z] as const; });
@@ -312,7 +322,21 @@ async function play(page: Page, all: boolean): Promise<number> {
     await w.use([p.x, tunnelFloor(2.1), p.z], 'Megnéz');
     await w.listen();
   }
-  await w.go(...along(2, 28));
+  if (all) {
+    // A fülke: körülnéz, megnézi a padot, aztán szemben a csövet.
+    const { x, z } = tunnelAt(T.niche.s), top = NICHE.floor + T.niche.bench.height;
+    await w.go(...along(2, 7), [x, z], [NICHE.mouth - 0.5, z]);
+    await w.wait(LOOK);
+    await w.listen();
+    await w.use([NICHE.back + 0.2, top + 0.08, z + T.niche.tin.at], 'Megnéz');
+    await w.listen();
+    await w.use([NICHE.back + 0.2, top + 0.02, z + T.niche.cloth.at], 'Megnéz');
+    await w.listen();
+    await w.go([x - 0.2, z]);
+    await w.use([tunnelAt(T.niche.s, L.pipe.off).x, NICHE.floor + L.pipe.height, z], 'Megnéz');
+    await w.listen();
+    await w.go(...along(9, 28));
+  } else await w.go(...along(2, 28));
   const sign = tunnelAt(T.sign.s, T.sign.off), glasses = tunnelAt(T.length + T.glasses.beyond, T.glasses.off);
   await w.listen();
   if (all) { await w.use([sign.x, tunnelFloor(T.sign.s) + T.sign.y, sign.z], 'Megnéz'); await w.listen(); }
@@ -323,7 +347,7 @@ async function play(page: Page, all: boolean): Promise<number> {
   await w.wait(C.end.title);
   await expect(page.getByText(TEXTS3['title.chapter3']!)).toBeVisible();
   const { clues } = await now(page);
-  expect(clues).toEqual(expect.arrayContaining(['letter', 'hearing', 'girlPhoto', 'diary', 'confession', 'pipe', 'twoPrints', 'sign', 'glasses', ...(all ? ['helmet', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'calendar'] : [])]));
+  expect(clues).toEqual(expect.arrayContaining(['letter', 'hearing', 'girlPhoto', 'diary', 'confession', 'pipe', 'twoPrints', 'sign', 'glasses', ...(all ? ['carbide', 'bejgli', 'helmet', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'calendar', 'stool', 'carbideTin', 'crumbs', 'dents'] : [])]));
   const times = await w.times(), minutes = Object.values(times).reduce((a, b) => a + b, 0) / 60;
   console.log(`${all ? 'alapos' : 'célratörő'}: ${minutes.toFixed(1)} perc`, JSON.stringify(times));
   expect(errors).toEqual([]);
@@ -332,11 +356,12 @@ async function play(page: Page, all: boolean): Promise<number> {
 
 test.describe('M17: a 3. fejezet egyben', () => {
   // Az automata tudja, hová kell mennie; aki maga jön rá a dátumra és az útra, annak ennél hosszabb.
-  test('aki mindent megnéz, legalább 9 perc alatt ér a végére', async ({ page }) => {
+  test('aki mindent megnéz, kb. 15 perc alatt ér a végére', async ({ page }) => {
     test.setTimeout(240_000);
     const minutes = await play(page, true);
-    expect(minutes).toBeGreaterThan(9);
-    expect(minutes).toBeLessThan(20);
+    // Mérve 15,0 perc; az üldözés hossza futásonként egy-két másodpercet ingadozik.
+    expect(minutes).toBeGreaterThan(14.8);
+    expect(minutes).toBeLessThan(22);
   });
   test('aki csak a kötelezőt teszi, az sem akad el, és megtalálja a megoldást', async ({ page }) => {
     test.setTimeout(240_000);

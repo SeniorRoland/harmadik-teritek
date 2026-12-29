@@ -1,6 +1,6 @@
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, DodecahedronGeometry, Matrix4, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, DodecahedronGeometry, Matrix4, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
 import { CELLAR as C, TUNNEL as T } from '../config';
-import { FLOOR_Y, tunnelAt, tunnelFloor } from './cellarPlan';
+import { FLOOR_Y, NICHE, tunnelAt, tunnelFloor } from './cellarPlan';
 import { shade } from './decor/Kit';
 import { type LoftKit } from './decor/LoftKit';
 
@@ -114,9 +114,32 @@ function pipeEnd(k: LoftKit): void {
   for (let i = 0; i < 2; i++) k.add('iron', new BoxGeometry(0.12, 0.008, 0.012).rotateY((i * Math.PI) / 2 + 0.4).translate(0, r + 0.115, v), 0x9c3a2a);
 }
 
+/** Összehajtott pokróc: egymásra hajtott, a hajtásnál gömbölyű rétegek. */
+function folded(k: LoftKit, w: number, d: number, y: number, layers: number, color: number): void {
+  const t = 0.024;
+  for (let i = 0; i < layers; i++) {
+    const at = y + i * (t + 0.001), dx = (k.rnd() - 0.5) * 0.012, wide = w - k.rnd() * 0.016, tone = shade(color, 0.85 + k.rnd() * 0.25);
+    k.box('linen', dx - wide / 2, dx + wide / 2, at, at + t, -d / 2, d / 2, tone);
+    k.add('linen', new CylinderGeometry(t / 2, t / 2, wide, 8).rotateZ(Math.PI / 2).translate(dx, at + t / 2, (i % 2 ? 1 : -1) * (d / 2)), tone);
+  }
+}
+
+/** Papa sámlija a cső szájánál, rajta pokróc. */
+function stool(k: LoftKit): void {
+  const { size: [w, h, d] } = C.stool, X = w / 2, Z = d / 2;
+  k.at({ ...C.stool, y: FLOOR_Y });
+  k.box('timber', -X, X, h - 0.03, h, -Z, Z, OLD);
+  for (const x of [-1, 1]) {
+    k.bar('timber', [x * (X - 0.02), 0, -Z + 0.01], [x * (X - 0.06), h - 0.03, -Z + 0.045], 0.036, 0.036, shade(OLD, 0.8), 0.0015);
+    k.bar('timber', [x * (X - 0.02), 0, Z - 0.01], [x * (X - 0.06), h - 0.03, Z - 0.045], 0.036, 0.036, shade(OLD, 0.85), 0.0015);
+    k.box('timber', x * (X - 0.045) - 0.011, x * (X - 0.045) + 0.011, 0.14, 0.17, -Z + 0.03, Z - 0.03, shade(OLD, 0.75));
+  }
+  folded(k, w * 0.84, d * 0.86, h, 4, 0x7d6a58);
+}
+
 /** A pince holmija. */
 export function furnishCellar(k: LoftKit): void {
-  shelf(k); potatoes(k); coal(k); crock(k); bricks(k); pipeEnd(k);
+  shelf(k); potatoes(k); coal(k); crock(k); bricks(k); pipeEnd(k); stool(k);
   // Kopott korlát a lépcső mellett, vaskampókon.
   const { stairs: S, hut } = C, x = hut.x1 - hut.wall - 0.06, z1 = S.from - (S.first - 1) * S.run, y1 = -(S.first - 1) * S.rise + 0.86;
   k.at({ x: 0, z: 0, yaw: 0 });
@@ -171,6 +194,56 @@ export function furnishTunnel(k: LoftKit): void {
     const s = 0.4 + k.rnd() * (T.dark - 1), e = k.rnd() < 0.5 ? -1 : 1, r = 0.012 + k.rnd() ** 3 * 0.09, p = tunnelAt(s, e * (half - 0.2 * k.rnd() ** 2 - 0.02));
     k.at({ x: p.x, y: tunnelFloor(s), z: p.z, yaw: k.rnd() * 360 }, k.rnd() * 90);
     k.add('rock', new DodecahedronGeometry(r, 0).scale(1.2, 0.8, 1), shade(0xb8b0a6, 0.6 + k.rnd() * 0.5));
+  }
+}
+
+/** A pihenőfülke: pad két kövön, karbidos doboz a kiöntött mésszel, kockás kendő morzsákkal; szemben a csövön friss ütésnyomok. */
+export function furnishNiche(k: LoftKit): void {
+  const { bench, tin, cloth, lime, width } = T.niche, x = bench.depth / 2, top = bench.height;
+  // A helyi X a hátfaltól kifelé, a Z a táró hosszában mutat.
+  k.at({ x: NICHE.back, y: NICHE.floor, z: NICHE.z, yaw: 0 });
+  for (const z of [-0.42, 0.4]) for (let i = 0; i < 3; i++) k.add('rock', new DodecahedronGeometry(0.115, 1).scale(1.35 - i * 0.08, 0.72, 1.15).rotateY(k.rnd() * 6).translate(x + (k.rnd() - 0.5) * 0.03, 0.07 + i * 0.118, z + (k.rnd() - 0.5) * 0.04), shade(0xb8b0a6, 0.6 + k.rnd() * 0.3));
+  for (let i = 0; i < 2; i++) k.box('timber', 0.03 + i * 0.185, 0.21 + i * 0.185, top - 0.034, top - i * 0.002, -width / 2 + 0.07 + i * 0.03, width / 2 - 0.05 - i * 0.04, shade(0xa5988a, 0.75 + k.rnd() * 0.3));
+  // Zsákvászon ülőke középen, belapulva.
+  k.at({ x: NICHE.back + x + 0.01, y: NICHE.floor + top, z: NICHE.z - 0.06, yaw: 86 });
+  folded(k, 0.3, 0.3, 0, 2, 0x8a7a60);
+
+  // A doboz, a fedele mellé támasztva; benne szürke karbiddarabok.
+  k.at({ x: NICHE.back + x, y: NICHE.floor + top, z: NICHE.z + tin.at, yaw: 0 });
+  const r = tin.radius, h = tin.height, paint = 0x5c6a62;
+  k.lathe('iron', 0, 0, 0, [[0, 0.002], [r, 0.002], [r, 0.02], [r * 1.03, 0.024], [r, 0.028], [r, h - 0.03], [r * 1.03, h - 0.026], [r, h - 0.022], [r, h], [r * 0.96, h], [r * 0.95, 0.03], [0, h * 0.62]], paint, 24);
+  for (let i = 0; i < 22; i++) { const a = k.rnd() * 6.3, q = Math.sqrt(k.rnd()) * r * 0.78; k.add('rock', new DodecahedronGeometry(0.011 + k.rnd() * 0.012, 0).rotateX(k.rnd() * 6).rotateY(k.rnd() * 6).translate(Math.cos(a) * q, h * 0.68 + k.rnd() * 0.02, Math.sin(a) * q), shade(0xa8a8a4, 0.7 + k.rnd() * 0.5)); }
+  k.add('iron', new CylinderGeometry(r * 1.05, r * 1.05, 0.016, 24).rotateX(1.25).translate(0.03, r * 1.0, -r - 0.045), shade(paint, 0.85));
+
+  // Kiöntött mész a padlón: nedves folt, benne fehér, rögös kupac.
+  k.at({ x: NICHE.back + bench.depth + lime.out, y: NICHE.floor, z: NICHE.z + lime.at, yaw: 0 });
+  k.add('gloss', new SphereGeometry(0.2, 22, 8).scale(1, 0.035, 1.08).translate(0, 0.006, 0), 0x57534b);
+  for (let i = 0; i < 70; i++) {
+    const a = k.rnd() * 6.3, q = k.rnd() ** 0.8 * 0.15, s = 0.012 + (1 - q / 0.15) * 0.03 * k.rnd() + 0.006;
+    k.add('linen', new SphereGeometry(s, 7, 5).scale(1.4, 0.75, 1.2).rotateY(a).translate(Math.cos(a) * q, 0.012 + 0.03 * (1 - q / 0.15), Math.sin(a) * q), shade(0xe8e6de, 0.8 + k.rnd() * 0.3));
+  }
+
+  // A kendő kockánként színezve, laza ráncokkal; közepén a morzsák.
+  k.at({ x: NICHE.back + x + 0.005, y: NICHE.floor + top, z: NICHE.z + cloth.at, yaw: 21 });
+  const n = 18, size = cloth.size, lift = (u: number, v: number) => 0.007 + 0.008 * (1 + Math.sin(u * 9 + v * 4)) * Math.max(Math.abs(u), Math.abs(v)) + 0.01 * Math.max(0, Math.abs(u) + Math.abs(v) - 1.25) * (1 + Math.sin(v * 11));
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const g = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), p = g.getAttribute('position');
+    for (let q = 0; q < p.count; q++) { const u = ((i + p.getX(q) + 0.5) / n) * 2 - 1, v = ((j + p.getZ(q) + 0.5) / n) * 2 - 1; p.setXYZ(q, (u * size) / 2, lift(u, v), (v * size) / 2); }
+    g.computeVertexNormals();
+    const bars = (i % 3 === 0 ? 1 : 0) + (j % 3 === 0 ? 1 : 0);
+    k.add('linen', g, [0xe2d8c6, 0xb0605a, 0x7e2a2a][bars]);
+  }
+  for (let i = 0; i < 130; i++) {
+    const a = k.rnd() * 6.3, q = k.rnd() ** 0.7 * 0.105, big = k.rnd() < 0.09, s = big ? 0.0055 + k.rnd() * 0.004 : 0.0018 + k.rnd() * 0.003, poppy = !big && k.rnd() < 0.45;
+    k.add('linen', new DodecahedronGeometry(s, 0).scale(1.2, 0.7, 1).rotateY(a * 3).translate(Math.cos(a) * q, lift(0, 0) + 0.0045 + s * 0.4, Math.sin(a) * q), poppy ? 0x1c1a22 : shade(big ? 0x9a5a26 : 0xc88a48, 0.7 + k.rnd() * 0.5));
+  }
+
+  // Az ütésnyomok a cső fülke felőli oldalán: behorpadt, csupasz fém, körülötte lepattogzott rozsda.
+  const { off, height, radius } = PIPE;
+  for (const [s, wide] of T.dents) {
+    const p = tunnelAt(s, off), a = 0.15 + (k.rnd() - 0.5) * 0.7;
+    k.at({ x: p.x, y: tunnelFloor(s) + height + 0.012 * Math.sin(s * 1.9), z: p.z, yaw: 0 });
+    for (const [size, out, color] of [[1.5, 0.0004, 0x4a2c20], [1, 0.0016, 0x5f5a55]] as const) k.add(size > 1 ? 'iron' : 'gloss', new SphereGeometry(wide * size, 12, 8).scale(0.14, 1, 1.25).rotateZ(-a).translate(-Math.cos(a) * (radius + out), Math.sin(a) * (radius + out), 0), color);
   }
 }
 

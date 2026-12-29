@@ -4,7 +4,8 @@ import { AUDIO, CELLAR, CHAPTER3, KNOCK_TIMELINE as K, PHONE_LIGHT, TUNNEL as T 
 import type { AnyStory } from '../core/StoryRunner';
 import type { PlayerController } from '../player/PlayerController';
 import { isChapter3, type Story3Event, type Story3State } from '../story/chapter3/types';
-import { alongTunnel, FLOOR_Y, sunken, tunnelAt, tunnelFloor } from '../world/cellarPlan';
+import { BELOW_THINGS, type BelowThing } from '../world/cellarLayout';
+import { alongTunnel, FLOOR_Y, NICHE, sunken, tunnelAt, tunnelFloor } from '../world/cellarPlan';
 import type { PhoneLight } from '../world/PhoneLight';
 import type { ThingId } from '../world/propLayout';
 import { CELLAR_ROOM, roomAt, TUNNEL_ROOM } from '../world/rooms';
@@ -22,14 +23,18 @@ export interface CellarHost {
   send(event: Story3Event): void;
   say(textId: string): void;
   talking(): boolean;
+  /** A játékos keze foglalt: nincs célkereszt, és a súgó hallgat. */
+  busy(on: boolean): void;
 }
 /** A telefon gombja, ha Dani a sötétben maradt. */
 const PHONE_KEY: KeyHint = [['Q', 'action.lampOn']];
-type Below = 'pipe' | 'twoPrints' | 'sign';
+const LISTEN_KEYS: KeyHint = [['E', 'menu.back']];
 
-const { hole } = CELLAR, { glasses: G } = CHAPTER3;
+const { hole, listen: L } = CELLAR, { glasses: G } = CHAPTER3;
 /** A kibontott nyílás közepe, kicsit a pince felől. */
 const WALL = new Vector3((hole.x0 + hole.x1) / 2, FLOOR_Y + 1.1, CELLAR.room.z1 - 0.15);
+/** A pihenőfülke közepe, a pad fölött. */
+const REST = new Vector3(NICHE.mouth - T.niche.depth / 2, NICHE.floor + 0.9, NICHE.z);
 /** A koppanások a rácson túli sötétből jönnek. */
 const KNOCK = { ...tunnelAt(T.dark - 4), y: tunnelFloor(T.dark - 4) + 1 };
 
@@ -44,6 +49,13 @@ export class CellarStage {
   private dark = 0;
   /** A zárójelenet órája az előző képkockában. */
   private clock = 0;
+  /** Mióta hallgatja a csövet, másodperc; negatív, ha nem hallgatózik. */
+  private heard = -1;
+  private near = 0;
+  /** Hová hajol a kamera a csőhöz, és mennyire. */
+  readonly camera = { x: L.x, y: L.y, z: L.z };
+  readonly pose = { yaw: MathUtils.degToRad(L.yawDeg), pitch: MathUtils.degToRad(L.pitchDeg) };
+  blend = 0;
 
   constructor(private readonly host: CellarHost) {}
 
@@ -56,22 +68,67 @@ export class CellarStage {
   begin(): void {
     this.wasBelow = sunken(this.host.player.position.y);
     this.clock = this.dark = 0;
+    this.leave();
     this.nextDrip = AUDIO.drip.min;
     this.host.world.cellar.glint(0);
   }
 
+  /** A fejezeten kívül minden a régi helyén van. */
+  leave(): void {
+    if (this.heard >= 0) this.quieten(false);
+    this.heard = -1;
+    this.near = this.blend = 0;
+  }
+
+  /** A játékos nem járhat: a csőhöz hajolt. */
+  get frozen(): boolean { return this.heard >= 0 || this.near > 0; }
+
   /** A táró végén csak a telefon fényében látszik, amit meg kell találni: aki lekapcsolta, annak a gomb segít. */
-  get keys(): KeyHint | undefined { return this.dark > CHAPTER3.darkHint ? PHONE_KEY : undefined; }
+  get keys(): KeyHint | undefined { return this.heard >= 0 ? LISTEN_KEYS : this.dark > CHAPTER3.darkHint ? PHONE_KEY : undefined; }
 
   targets(): ReadonlySet<ThingId> {
     const { things } = this, s = this.state();
     things.clear();
     if (!s || s.beat === 'glasses' || s.beat === 'end') return things;
-    for (const id of ['pipe', 'twoPrints', 'sign'] as const) if (!s.clues.includes(id)) things.add(id);
+    // A cső a megnézése után is cél marad: onnantól hallgatni lehet.
+    for (const id of BELOW_THINGS) if (id === 'pipe' || !s.clues.includes(id)) things.add(id);
     return things;
   }
 
-  use(thing: Below): void { this.host.send({ type: 'clue:found', id: thing }); }
+  /** A csövet már látta: a következő művelet a hallgatózás. */
+  get listens(): boolean { return this.state()?.clues.includes('pipe') ?? false; }
+
+  use(thing: BelowThing): void {
+    if (thing !== 'pipe' || !this.listens) { this.host.send({ type: 'clue:found', id: thing }); return; }
+    this.heard = 0;
+    this.quieten(true);
+    this.host.busy(true);
+  }
+
+  /** Bármikor felegyenesedhet. */
+  press(code: string): void { if (this.heard >= 0 && (code === 'KeyE' || code === 'Tab' || code === 'Mouse0')) this.rise(); }
+
+  private rise(): void { this.heard = -1; this.quieten(false); }
+
+  /** Hallgatózás közben csak a cső szól. */
+  private quieten(on: boolean): void {
+    const { audio } = this.host;
+    for (const group of ['ambient', 'sfx', 'dry'] as const) audio.setGroup(group, on ? L.hush : 1, L.fade);
+    audio.setLoop('pipe_hum', on ? 1 : 0, L.fade);
+  }
+
+  /** Odahajol, végighallgatja, felegyenesedik. Az óra csak akkor jár, ha Dani már nem beszél. */
+  private listen(dt: number): void {
+    const { host } = this, was = this.near;
+    if (this.heard >= 0) {
+      if (this.near === 1 && !host.talking()) this.heard += dt;
+      if (this.heard >= L.time) { this.rise(); host.send({ type: 'pipe:listened' }); }
+    }
+    this.near = MathUtils.clamp(was + (this.heard >= 0 ? dt : -dt) / L.blendTime, 0, 1);
+    this.blend = MathUtils.smoothstep(this.near, 0, 1);
+    if (this.near > 0) host.phone.close = this.blend * L.phone;
+    if (was > 0 && this.near === 0) host.busy(false);
+  }
 
   update(dt: number): void {
     const s = this.state();
@@ -84,15 +141,17 @@ export class CellarStage {
     world.cellar.setPhone(phone.on);
     if (!deep || s.beat === 'end') return;
 
+    if (this.frozen) this.listen(dt);
     const room = roomAt(p.x, p.z, p.y), along = room === TUNNEL_ROOM ? alongTunnel(p.x, p.z).s : 0;
-    this.drip(dt, along);
+    if (this.heard < 0) this.drip(dt, along);
     this.breathe(along);
     if (s.beat === 'open' && p.y < FLOOR_Y + CELLAR.stairs.rise) host.send({ type: 'cellar:entered' });
     else if (s.beat === 'cellar' && !s.flags['wallSeen'] && room === CELLAR_ROOM && !host.talking() && Math.hypot(p.x - WALL.x, p.z - WALL.z) < CHAPTER3.cellar.wall && world.sees(eye, WALL)) host.send({ type: 'cellar:wall' });
     if ((s.beat === 'open' || s.beat === 'cellar') && along > CELLAR.wall * 2) host.send({ type: 'tunnel:entered' });
     if (s.beat === 'tunnel') {
       // Ami a továbbhaladáshoz kell, azt Dani magától is észreveszi, ha a játékos elment mellette.
-      if (!host.talking()) for (const [id, at] of [['pipe', T.notice.pipe], ['twoPrints', T.notice.prints]] as const) if (along > at && !s.clues.includes(id)) { this.use(id); break; }
+      if (!host.talking()) for (const [id, at] of [['pipe', T.notice.pipe], ['twoPrints', T.notice.prints]] as const) if (along > at && !s.clues.includes(id)) { host.send({ type: 'clue:found', id }); break; }
+      if (!s.flags['nicheSeen'] && !host.talking() && along > T.niche.seen[0] && along < T.niche.seen[1] && world.sees(eye, REST)) host.send({ type: 'niche:seen' });
       this.look(along);
     } else if (s.beat === 'glasses') {
       world.cellar.glint(phone.lit ? 1 : 0);

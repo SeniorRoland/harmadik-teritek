@@ -52,15 +52,16 @@ export class PlayerController {
   substep(h: number, input: MoveInput, yaw: number): void {
     if (this.held) return;
     this.accelerate(h, input, yaw);
-    const p = this.position;
+    const p = this.position, pace = this.speed;
     before.copy(p);
     p.x += this.velocity.x * h;
     p.z += this.velocity.z * h;
     if (!resolveAll(this.colliders, p)) p.copy(before);
     this.snapToGround();
-    // A falba ütköző sebességrész elvész, a fallal párhuzamos megmarad.
-    this.velocity.x = (p.x - before.x) / h;
-    this.velocity.z = (p.z - before.z) / h;
+    // A falba ütköző sebességrész elvész, a fallal párhuzamos megmarad. Akit egy tárgy kitol magából, az ettől nem gyorsul fel.
+    const dx = p.x - before.x, dz = p.z - before.z, keep = Math.min(1 / h, pace / Math.max(Math.hypot(dx, dz), Number.EPSILON));
+    this.velocity.x = dx * keep;
+    this.velocity.z = dz * keep;
     this.strides += (this.speed * h) / this.strideLength;
 
     const eye = p.y + Math.min(input.crouch ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight, headroom(p.x, p.z, p.y), cellarHeadroom(p.x, p.z, p.y));

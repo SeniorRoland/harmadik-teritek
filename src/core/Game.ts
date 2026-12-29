@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { SoundDirector } from '../audio/SoundDirector';
-import { ATTIC, CAMERA, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL, ZOOM } from '../config';
+import { ATTIC, CAMERA, CELLAR, CHAPTER2, CHAPTER3, FAMILY_PHOTO_ALIGN, HOUSE, KNOCK_JOLT, LADDER, LIGHTMAP, MEASURE, MENU, PHONE_LIGHT, PHYSICS, PLAYER, PROLOGUE, REFLECTION, SETTINGS, WINDOW_CALL, ZOOM } from '../config';
 import { Inspector, type Inspectable, isSheet } from '../interact/Inspector';
 import { type Extras, Interactor, type Target } from '../interact/Interactor';
 import { familyPhotoPose, PhotoAlign, type View } from '../interact/PhotoAlign';
@@ -52,6 +52,7 @@ import { Dust } from '../world/Dust';
 import { Lighting } from '../world/Lighting';
 import { isThing2, type ThingId } from '../world/propLayout';
 import { roomAt } from '../world/rooms';
+import { isBelowThing } from '../world/cellarLayout';
 import { FLOOR_Y, tunnelAt, tunnelFloor } from '../world/cellarPlan';
 import { World } from '../world/World';
 import { isInsideHouse } from '../world/layout';
@@ -180,7 +181,7 @@ export class Game {
   /** A pince, a táró és a zárójelenet (3. fejezet). */
   readonly deep = new CellarStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone, eye: this.camera.position, view: this,
-    story: () => this.story.state, send: (event) => this.story.send(event), say: (id) => this.subtitles.say(id), talking: () => this.subtitles.busy,
+    story: () => this.story.state, send: (event) => this.story.send(event), say: (id) => this.subtitles.say(id), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on),
   });
   private readonly extras: Extras = { things: new Set(), person: undefined, prints: undefined };
   private readonly blackout = new Blackout();
@@ -233,7 +234,7 @@ export class Game {
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.menu.setVisible(!locked);
-      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading && !this.stage.frozen && !this.loft.frozen && !this.opening);
+      this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading && !this.stage.frozen && !this.loft.frozen && !this.deep.frozen && !this.opening);
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
     this.menu.onQuit = () => { this.save(this.story.state); location.reload(); };
@@ -480,7 +481,7 @@ export class Game {
       this.startChapter3({ ...from, beat, beatSeconds: 0, armedSeconds: 0, flags: { ...from.flags, ladder: up || from.flags['ladder'] === true, phone: up, visited: after }, clues: [...new Set([...from.clues, ...read, ...(beat === 'glasses' ? ['pipe', 'twoPrints', 'sign', 'glasses'] as const : [])])] });
       return;
     }
-    if (isChapter3(state)) { this.hunt.reset(); this.loft.leave(); }
+    if (isChapter3(state)) { this.hunt.reset(); this.loft.leave(); this.deep.leave(); }
     if (isSecond(beat)) {
       const from = isChapter2(state) ? state : initialChapter2(), later = !['call', 'alone', 'doorbell', 'marci'].includes(beat), over = beat === 'aloneAgain' || beat === 'lamp';
       this.startChapter2({ ...from, beat, beatSeconds: 0, flags: { ...from.flags, arrived: later, coat: later || from.flags['coat'] === true, gaborIn: over },
@@ -600,7 +601,7 @@ export class Game {
     this.opening = undefined;
     this.inspector.release();
     this.pipeline.setAligning(false);
-    this.hud.setVisible(!this.stage.frozen && !this.loft.frozen);
+    this.hud.setVisible(!this.stage.frozen && !this.loft.frozen && !this.deep.frozen);
     return true;
   }
 
@@ -766,7 +767,7 @@ export class Game {
   private look(dx: number, dy: number): void {
     if (this.notebook.isOpen || this.scripted) return;
     if (this.loft.diary.isOpen) { this.loft.diary.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
-    if (this.loft.frozen) return;
+    if (this.loft.frozen || this.deep.frozen) return;
     if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
       if (this.input.keys.has('Mouse0')) this.inspector.rotate(dx, dy);
@@ -783,6 +784,7 @@ export class Game {
     if (this.scripted || this.opening) return;
     if (this.stage.frozen) { this.stage.press(code); return; }
     if (this.loft.frozen) { this.loft.press(code); return; }
+    if (this.deep.frozen) { this.deep.press(code); return; }
     const { state } = this.story;
     if (code === 'KeyQ' && (isChapter3(state) ? state.flags['phone'] : this.hunt.ready)) { this.switchPhone(); return; }
     if (this.hunt.frozen) { if (this.hunt.hiding && (code === 'KeyE' || code === 'Mouse0')) this.hunt.toggleHide(); return; }
@@ -834,7 +836,7 @@ export class Game {
     if (isThing2(thing)) {
       if (!isChapter3(this.story.state)) this.stage.use(thing);
       else if (thing === 'phone' && !this.subtitles.busy) this.subtitles.say('phone.dead');
-    } else if (thing === 'pipe' || thing === 'twoPrints' || thing === 'sign') this.deep.use(thing);
+    } else if (isBelowThing(thing)) this.deep.use(thing);
     else this.loft.use(thing);
   }
 
@@ -901,7 +903,7 @@ export class Game {
 
   private readMove(): void {
     const { input, move } = this;
-    const free = !this.inspector.active && !this.measure.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen && !this.hunt.frozen && !this.loft.frozen;
+    const free = !this.inspector.active && !this.measure.active && !this.align.cinematic && !this.scripted && !this.prologue.frozen && !this.stage.frozen && !this.hunt.frozen && !this.loft.frozen && !this.deep.frozen;
     move.forward = free ? input.axis('KeyS', 'KeyW') : 0;
     move.right = free ? input.axis('KeyA', 'KeyD') : 0;
     move.fast = input.keys.has('ShiftLeft') || input.keys.has('ShiftRight');
@@ -909,7 +911,7 @@ export class Game {
   }
 
   private aim(): void {
-    if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.loft.frozen || this.opening) { this.target = undefined; return; }
+    if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.loft.frozen || this.deep.frozen || this.opening) { this.target = undefined; return; }
     if (this.hunt.frozen) {
       this.target = undefined;
       this.hud.setTarget(this.hunt.hiding, this.hunt.hiding ? TEXTS3['action.leave'] : '');
@@ -924,7 +926,7 @@ export class Game {
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
+    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
     this.hud.setTarget(this.target !== undefined, this.target && (TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word]));
   }
 
@@ -969,6 +971,7 @@ export class Game {
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);
     else if (this.measure.active) this.blendCamera(this.measure.blend, this.measure.camera, this.measure.pose, MEASURE.camera.verticalFovDeg);
     else if (this.loft.blend > 0) this.blendCamera(this.loft.blend, this.loft.camera, this.loft.pose, this.loft.fov ?? this.fov);
+    else if (this.deep.blend > 0) this.blendCamera(this.deep.blend, this.deep.camera, this.deep.pose, CELLAR.listen.verticalFovDeg);
     else this.blendCamera(this.align.blend, FAMILY_PHOTO_ALIGN.camera, PHOTO_POSE, FAMILY_PHOTO_ALIGN.verticalFovDeg);
     this.ruler.update(this.measure, this.world.printMaterials.marci);
     this.familyPhoto.update(this.align, this.camera);
@@ -987,7 +990,7 @@ export class Game {
   private moveBody(delta: number): void {
     const { body, player, world } = this;
     this.hunt.phone.update(delta, this.camera, this.started && !this.hunt.hiding && !this.hunt.eviction.frozen);
-    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.align.active && this.align.blend === 0 && !this.measure.active;
+    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.deep.frozen && !this.align.active && this.align.blend === 0 && !this.measure.active;
     if (body.object.visible) body.update(Math.min(delta, PHYSICS.maxFrameDelta), player, this.camera.position, this.yaw, this.pitch, world.probes, world.shownLamps());
   }
 

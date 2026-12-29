@@ -12,7 +12,7 @@ type Node = Audio<AudioNode>;
 interface Voice { node: Node; spatial: PositionalAudio | undefined; filter: BiquadFilterNode | undefined; /** A ház fala: kintről elnémítja a benti hangot. */ wall: GainNode | undefined }
 /** A beállítások három hangereje. */
 export type VolumeId = 'ambient' | 'voice' | 'sfx';
-const VOLUME_OF: Readonly<Record<SoundGroup, VolumeId>> = { ambient: 'ambient', radio: 'ambient', voice: 'voice', sfx: 'sfx', dry: 'sfx' };
+const VOLUME_OF: Readonly<Record<SoundGroup, VolumeId>> = { ambient: 'ambient', radio: 'ambient', voice: 'voice', sfx: 'sfx', dry: 'sfx', pipe: 'ambient' };
 interface Bank { voices: Voice[]; next: number }
 
 const IDS = Object.keys(SOUNDS) as SoundId[];
@@ -21,7 +21,7 @@ const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   tunnel_air: { ...tunnelAt(2), y: tunnelFloor(2) + 1 },
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air', 'pipe_hum'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -43,10 +43,10 @@ export class AudioEngine implements SoundOutput {
   private readonly beds = new Map<SoundGroup, GainNode>();
   /** Mennyire szólnak most a folyamatos hangok; méréshez is. */
   bedLevel = 1;
-  private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1, dry: 1 };
+  private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1, dry: 1, pipe: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0]]);
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0], ['pipe_hum', 0]]);
   /** A föld alatti visszhang: mennyi hallatszik belőle. */
   private echo: GainNode | undefined;
   private echoInput: AudioNode | undefined;

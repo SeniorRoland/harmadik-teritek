@@ -774,6 +774,13 @@ export const CELLAR = {
   shelf: { x: 4.62, z: 3.3, yaw: -157, size: [1.1, 1.72, 0.32] }, potatoes: { x: 2.66, z: 1.15, yaw: 90, size: [0.95, 0.55, 0.62] }, coal: { x: 5.76, z: 2.35, yaw: -90, size: [0.95, 0.6, 0.66] }, crock: { x: 2.56, z: 2.35, radius: 0.21, height: 0.5 },
   /** A sűrítettlevegő-cső: itt jön ki a falból, eddig nyúlik be; a táróban a keleti oldalon fut tovább. */
   pipe: { x: 5.62, y: -2.25, z: 3.85, reach: 0.42, radius: 0.045, enters: 1.4, height: 1.32, off: 0.67 },
+  /** Papa hallgatózóhelye: a sámli a cső szájánál, és a krétavonások a keleti falon, a pince padlójától `y` magasan. */
+  stool: { x: 5.9, z: 3.42, yaw: -14, size: [0.38, 0.4, 0.27] }, chalk: { y: 1.02, z: 3.36, size: [0.8, 0.4], strokes: 38, color: 'rgb(222 218 206)' },
+  /**
+   * Hallgatózás: a kamera helye és iránya a cső szájánál, a közeledés és maga a hallgatás ideje, másodperc.
+   * `hush`: ennyi marad közben a pince hangjaiból; `fade`: ennyi idő alatt halkulnak el.
+   */
+  listen: { x: 5.36, y: -2.17, z: 3.2, yawDeg: -112, pitchDeg: -7, verticalFovDeg: 44, blendTime: 1.1, time: 8, hush: 0.06, fade: 0.9, /** Ennyire fogja közel a telefont. */ phone: 0.93 },
   clearance: 0.16, probe: { x: 4.2, y: -1.9, z: 2 }, lightmap: 1024, lightRange: 0.6, environment: 1.6,
   /** A telefon visszaverődő fénye, és milyen gyorsan fogy a távolsággal. */ bounce: { level: 0.17, fall: 0.13 },
   /** Sütött derengés: a kamra lámpája a nyitott ajtón át, és alig láthatóan a pincében. */
@@ -797,8 +804,15 @@ export const TUNNEL = {
   sign: { s: 28.45, off: -0.66, y: 1.36, size: [0.42, 0.27], paint: 0x8c8c8c }, lock: { off: 0.44, y: 1.02 }, bars: 0.115,
   /** A szemüveg a rácson túl, a sínek mellett. */
   glasses: { beyond: 2, off: 0.3, yaw: 158, /** A megcsillanás ereje. */ glint: 5 },
+  /**
+   * Kivájt pihenőfülke a nyugati falban, két ácsolat között; `s` a közepe. A `bench` mélysége és magassága, a `seen` a táró hosszában az a szakasz, ahonnan Dani szóvá teszi.
+   * A tárgyak helye a pad közepétől a táró hosszában mérve.
+   */
+  niche: { s: 7.6, width: 1.3, depth: 1.5, height: 1.74, dome: 0.12, bench: { depth: 0.4, height: 0.4 }, seen: [6.3, 9.3], tin: { at: -0.34, radius: 0.078, height: 0.17 }, cloth: { at: 0.24, size: 0.36 }, lime: { at: -0.36, out: 0.24 } },
+  /** Friss ütésnyomok a csövön, a fülkével szemben: hely és méret a táró hosszában. */
+  dents: [[7.36, 0.011], [7.46, 0.016], [7.53, 0.013], [7.58, 0.018], [7.63, 0.015], [7.71, 0.017], [7.84, 0.01]],
   /** Aki idáig ért, és még nem nézte meg a csövet, illetve a nyomokat, annak maguktól tűnnek fel. */
-  notice: { pipe: 2.2, prints: 5.2 },
+  notice: { pipe: 2.2, /** A fülke után, hogy ott Dani arról beszélhessen; a nyomok még itt is látszanak. */ prints: 9.6 },
 } as const;
 
 /** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
@@ -1231,7 +1245,7 @@ export const AUDIO = {
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
-    drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
+    drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, pipe_hum: { volume: 0.8 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
     mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
 } as const;

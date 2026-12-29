@@ -4,7 +4,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
-a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air steps_stone steps_mud
+a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -500,6 +500,12 @@ def tunnel_air():
     for f, a in ((92, .5), (147, .3), (236, .16)): x += a * norm(band(band(noise(s), f * .96, f * 1.04), f * .97, f * 1.03), 1) * slow(s, .25, 0, 1) ** 2
     return loop(x + .05 * norm(band(noise(s), 500, 1800), 1) * slow(s, .4, .3, 1))
 
+def pipe_hum():
+    """A hegy zúgása a hosszú csőben: a cső saját hangjai lassan erősödnek és halnak el, közben mély morajlás."""
+    s = 19.5; x = .8 * norm(band(noise(s), 28, 95), 1) * slow(s, .25, .5, 1)
+    for f, a in ((58, .8), (87, .7), (116.5, .5), (175, .28), (262, .1)): x += a * norm(band(band(noise(s), f * .985, f * 1.015), f * .985, f * 1.015), 1) * slow(s, .2, .15, 1)
+    return loop(x + .03 * norm(band(noise(s), 400, 900), 1) * slow(s, .3, .2, 1))
+
 def grit(x, count, first, last, low, high):
     """Apró kavicsok a talp alatt."""
     for _ in range(count): push(x, rng.uniform(first, last), .0005, rng.uniform(low, high) * rng.choice((-1, 1)))
@@ -554,7 +560,7 @@ for i in range(1, 7):
     SOUNDS[f'steps_tile_{i}'] = (lambda: step('tile'), .5)
 for i in range(1, 4): SOUNDS[f'page_{i}'], SOUNDS[f'roof_creak_{i}'] = (page, .35), (roof_creak, .5)
 for i in range(1, 5): SOUNDS[f'steps_plank_{i}'], SOUNDS[f'drip_{i}'] = (plank_step, .5), (drip, .5)
-SOUNDS['tunnel_air'] = (tunnel_air, .5)
+SOUNDS['tunnel_air'], SOUNDS['pipe_hum'] = (tunnel_air, .5), (pipe_hum, .6)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 

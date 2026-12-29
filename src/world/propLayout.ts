@@ -1,7 +1,7 @@
 import { COAL_PRINTS, DECOR, FALLEN_CHAIR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
 import { COAL_STANDS, type CoalStand } from './Footprints';
 import { atticTargets, ladderTargets } from './atticLayout';
-import { cellarTargets } from './cellarLayout';
+import { type BelowThing, cellarTargets } from './cellarLayout';
 import { bathShelfBoards } from './decor/layout';
 import { type ModelId, MODELS } from '../core/assetManifest';
 import type { ClueId } from '../story/types';
@@ -146,7 +146,7 @@ export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(S
 /** A 2. fejezet megnézhető tárgyai. */
 export type Thing2 = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
 /** A 3. fejezeté: a szekrény bújóhely, a többi a kislány képe, a létra és a padlás. */
-export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | 'pipe' | 'twoPrints' | 'sign';
+export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | BelowThing;
 export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 'coat', 'woodshed', 'well'].includes(t);
 export type ThingId = Thing2 | Thing3 | 'wardrobe';
 

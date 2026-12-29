@@ -8,7 +8,7 @@ const inTunnel = (s: number): readonly number[] => { const at = tunnelAt(s); ret
 /** Hová áll és hová néz a játékos: x, z, fordulás, dőlés, padlómagasság. */
 const SCENES: Record<string, readonly number[]> = {
   'ajtó': [4, 0.9, 0, -0.4, 0], 'lépcsőről vissza': [4, CELLAR.stairs.from - CELLAR.stairs.run - 0.2, Math.PI, 0.5, -2.4],
-  pince: [5.2, 1, 2.6, -0.1, FLOOR_Y], 'táró': inTunnel(3), kanyar: inTunnel(9.5), 'rács': inTunnel(TUNNEL.length - 1),
+  pince: [5.2, 1, 2.6, -0.1, FLOOR_Y], 'táró': inTunnel(3), 'fülke': [tunnelAt(TUNNEL.niche.s).x + 0.2, tunnelAt(TUNNEL.niche.s).z, Math.PI / 2, -0.2, tunnelFloor(TUNNEL.niche.s)], kanyar: inTunnel(9.5), 'rács': inTunnel(TUNNEL.length - 1),
 };
 
 test('a pince és a táró képkockaideje, és hogy a lemenetel nem akad, közepes minőségen', async ({ page }) => {

@@ -1,7 +1,7 @@
 import type { AnyClueId } from '../chapter2/types';
 import type { CommonEvent, StoryBase, StoryCommand } from '../types';
 
-export const CLUE3_IDS = ['letter', 'hearing', 'calendar', 'girlPhoto', 'helmet', 'diary', 'confession', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'pipe', 'twoPrints', 'sign', 'glasses'] as const;
+export const CLUE3_IDS = ['letter', 'hearing', 'calendar', 'girlPhoto', 'helmet', 'diary', 'confession', 'envelope', 'chairUp', 'coalGirl', 'coalFront', 'pipe', 'stool', 'twoPrints', 'carbideTin', 'crumbs', 'dents', 'sign', 'glasses'] as const;
 export type Clue3Id = (typeof CLUE3_IDS)[number];
 export type EveryClueId = AnyClueId | Clue3Id;
 
@@ -43,6 +43,10 @@ export type Story3Event = CommonEvent
   | { type: 'cellar:entered' }
   | { type: 'cellar:wall' }
   | { type: 'tunnel:entered' }
+  /** Végighallgatta a csövet a pincében. */
+  | { type: 'pipe:listened' }
+  /** Meglátta a táró oldalfülkéjét. */
+  | { type: 'niche:seen' }
   | { type: 'glasses:seen' };
 
 /** Ezeket Dani hangosan mondja, a többi mondata a fejezetben gondolat: csak a kimondott visszhangzik a föld alatt. */
