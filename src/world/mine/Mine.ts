@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { CHAPTER4, type DoorDef, GROUND, MINE as M, PROBES } from '../../config';
+import { CHAPTER4, type DoorDef, GROUND, MINE as M, PROBES, TREE } from '../../config';
 import { MODELS } from '../../core/assetManifest';
 import { CapsuleCollider } from '../../player/CapsuleCollider';
 import { BASE_LAYER, LightmapMixer } from '../../render/LightmapMixer';
@@ -25,10 +25,12 @@ import { CAR_LIGHT, litByStreet, snowOnTop } from '../streetLight';
 import type { Surfaces } from '../surfaces';
 import { bareTree, spruce, spruceTrunk } from '../trees';
 import { coneMaterial } from '../Village';
-import { gateSignTexture, keyTexture, rackTexture, tagTexture, windowSnowTexture } from './labels';
-import { ledgerCanvas, PAGE_ASPECT } from './ledger';
+import { litByDesk } from './deskLight';
+import { gateSignTexture, keyTexture, powerTexture, rackTexture, tagTexture, windowSnowTexture } from './labels';
+import { ledgerCanvas, markChamber, PAGE_ASPECT } from './ledger';
+import { leverParts, Machines } from './Machines';
 import { createPast1986 } from './Past1986';
-import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, TAG_BOARD as B } from './pieces';
+import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, pumpsLeaf, TAG_BOARD as B } from './pieces';
 import { COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, roadSides, type ShellKind } from './plan';
 import { mineShell, roadSnow } from './shell';
 
@@ -144,6 +146,10 @@ export class Mine {
   private readonly old: BulbSlot;
   private readonly past: { group: Group; second: Mesh };
   private readonly today = new Group();
+  /** Karok, magnó, asztali lámpa, a gépház ajtaja. */
+  readonly machines: Machines;
+  /** A falitérkép képe: a helyes kamrára ceruzajel kerül. */
+  private chart: { canvas: HTMLCanvasElement; map: CanvasTexture; marked: boolean } | undefined;
   private inPast = false;
   private readonly ember = new MeshBasicMaterial({ color: M.stove.color });
   private stoveHalo: ReturnType<typeof createHalo> | undefined;
@@ -165,6 +171,7 @@ export class Mine {
     this.rooms.plant.group.add(this.past.group, this.today);
     this.shell();
     this.furnish();
+    this.machines = this.moving();
     this.forest();
     this.doors = M.doors.map((d) => this.door(d));
     // A lámpaoszlop fénye: kúp a hóesésben, izzó búra, fényudvar.
@@ -217,14 +224,14 @@ export class Mine {
     const { group, materials } = this.rooms[room];
     for (const [kind, geometry] of kit.merged()) {
       const m = loftMaterial(this.surfaces, kind, dust);
-      if (room === 'container') litByBulbAt(m, this.inside); else if (room === 'plant') this.lit(m); else bounced(m);
+      if (room === 'container') litByBulbAt(m, this.inside); else if (room === 'plant') this.lit(m); else if (room === 'dispatch') litByDesk(bounced(m)); else bounced(m);
       materials.push(m);
       this.mesh(to ?? group, geometry, m, `mine:${room}:${kind}`);
     }
   }
 
   /** Az üzemépület földszintjének anyagai: a telefon derengése, és a múltban az izzók fénye. */
-  private lit<T extends MeshStandardMaterial>(m: T): T { bounced(m); litByBulbAt(m, this.old); return m; }
+  private lit<T extends MeshStandardMaterial>(m: T): T { bounced(m); litByBulbAt(m, this.old); return litByDesk(m); }
 
   private furnish(): void {
     const kit = (seed: number, fill: (k: LoftKit) => void) => { const k = new LoftKit(seed); fill(k); return k; };
@@ -247,6 +254,19 @@ export class Mine {
     group.add(tube, fire);
   }
 
+  private moving(): Machines {
+    const lever = new Group(), kit = new LoftKit(16), leaf = new LoftKit(85), { plant, dispatch } = this.rooms;
+    leverParts((geometry, color) => kit.add('gloss', geometry, color));
+    this.put(kit, 'plant', 0.1, lever);
+    const machines = new Machines(lever);
+    plant.group.add(machines.levers);
+    dispatch.group.add(machines.desk, machines.counter);
+    pumpsLeaf(leaf);
+    for (const [kind, geometry] of leaf.merged()) this.mesh(machines.pumps, geometry, this.outdoor(kind), 'mine:pumpsDoor');
+    this.object.add(machines.pumps);
+    return machines;
+  }
+
   private outdoor(kind: LoftKind): MeshStandardMaterial {
     const { surfaces: s } = this;
     let m: MeshStandardMaterial;
@@ -259,7 +279,7 @@ export class Mine {
   private door(def: DoorDef): Door {
     const { id } = def, { surfaces: s } = this, room: MineRoom = id === 'mine-dispatch' ? 'dispatch' : id === 'mine-container' ? 'container' : id === 'mine-compressor' ? 'compressor' : 'plant';
     const iron = def.outside !== undefined, color = room === 'container' ? 0xa9b4ae : iron ? 0x5f7066 : 0x8b9a86, inner = s.variant(iron ? 'iron' : 'timber', color);
-    if (room === 'container') litByBulbAt(inner, this.inside); else if (room === 'plant') this.lit(inner); else bounced(inner);
+    if (room === 'container') litByBulbAt(inner, this.inside); else if (room === 'plant') this.lit(inner); else litByDesk(bounced(inner));
     this.rooms[room].materials.push(inner);
     const door = new Door(def, inner, iron ? s.outdoor('plaster', color) : undefined);
     // Merevítők vagy betétek a lapon; a helyük a zsanértól számít.
@@ -279,7 +299,7 @@ export class Mine {
   private forest(): void {
     const { surfaces: s, road } = this, { road: R, yard: Y } = M;
     const bark = litByStreet(s.outdoor('bark'), 'street-bark', snowOnTop(0.42, 0.85)), snow = s.outdoor('snow');
-    const firs = [spruce(11), spruce(12)], trunk = spruceTrunk(), bare = bareTree(5), heap = new CylinderGeometry(0.14, 0.8, 0.24, 14, 2);
+    const firs = [spruce(11), spruce(12)], trunk = spruceTrunk(), bare = bareTree(5, TREE.sparse), heap = new CylinderGeometry(0.14, 0.8, 0.24, 14, 2);
     const rnd = seeded(1986), q = new Quaternion(), at = new Vector3(), size = new Vector3(), up = new Vector3(0, 1, 0);
     const stand = (spots: readonly (readonly [number, number])[], to: Group) => {
       const lists: Matrix4[][] = [[], [], [], []];
@@ -361,7 +381,7 @@ export class Mine {
     const { corridor: O, keys: Q, books, plant: P } = M, group = this.rooms.plant.group, sheet = (name: string, w: number, h: number, map: Texture, to: Group, roughness = 0.9) => {
       const m = new Mesh(new PlaneGeometry(w, h), this.lit(new MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness, name })));
       m.name = name; m.receiveShadow = true;
-      this.rooms.plant.materials.push(m.material);
+      this.rooms[to === this.rooms.dispatch.group ? 'dispatch' : 'plant'].materials.push(m.material);
       to.add(m);
       return m;
     };
@@ -371,12 +391,19 @@ export class Mine {
     keys.position.set(P.lampRoom - P.partition / 2 - 0.0165, Q.y + Q.h / 2, Q.z);
     keys.rotation.y = -Math.PI / 2;
     // A nyitott könyvek: észak felől nézve a jobb lapon az írás, a bal lap a tükörképe felismerhetetlenül halványan.
-    for (const id of ['lampBook', 'guardBook'] as const) {
-      const { x, y, z, yawDeg } = books[id], w = books.page, map = new CanvasTexture(ledgerCanvas(id, 1024)), page = sheet(id, w - 0.004, w / PAGE_ASPECT, map, group), a = MathUtils.degToRad(yawDeg);
+    for (const id of ['lampBook', 'guardBook', 'eventLog'] as const) {
+      const { x, y, z, yawDeg } = books[id], w = books.page, map = new CanvasTexture(ledgerCanvas(id, 1024)), page = sheet(id, w - 0.004, w / PAGE_ASPECT, map, id === 'eventLog' ? this.rooms.dispatch.group : group), a = MathUtils.degToRad(yawDeg);
       map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
       page.rotation.set(-Math.PI / 2, 0, Math.PI + a);
       page.position.set(x - Math.cos(a) * (w / 2), y + 0.0212, z + Math.sin(a) * (w / 2));
     }
+    const { power: F, map: A } = M, board = sheet('powerLabels', F.w, F.h, powerTexture(), group), canvas = ledgerCanvas('mineMap', 1400), map = new CanvasTexture(canvas), chart = sheet('mineMap', A.w, A.h, map, this.rooms.dispatch.group);
+    board.position.set(F.x - F.depth - 0.0025, F.y + F.h / 2, F.z);
+    board.rotation.y = -Math.PI / 2;
+    map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
+    chart.position.set(P.upperFrom + P.wall + 0.0345, A.y, A.z);
+    chart.rotation.y = Math.PI / 2;
+    this.chart = { canvas, map, marked: false };
   }
 
   private async fetch(renderer: WebGLRenderer): Promise<void> {
@@ -433,7 +460,8 @@ export class Mine {
         const own = o.material as MeshStandardMaterial, material = made.get(own) ?? own.clone();
         if (!made.has(own)) {
           made.set(own, material);
-          if (cart) { material.name = 'mineCart'; this.surfaces.paint(material, snowOnTop(0.8, 1)); } else { if (room === 'container') litByBulbAt(material, this.inside); else bounced(material); this.rooms[room].materials.push(material); }
+          if (id === 'tapeRecorder') material.name = own.name;
+          if (cart) { material.name = 'mineCart'; this.surfaces.paint(material, snowOnTop(0.8, 1)); } else { if (room === 'container') litByBulbAt(material, this.inside); else litByDesk(bounced(material)); this.rooms[room].materials.push(material); }
         }
         o.material = material;
         o.castShadow = o.receiveShadow = true;
@@ -443,6 +471,7 @@ export class Mine {
       placed.rotation.y = MathUtils.degToRad(yawDeg);
       placed.name = `mine:${id}`;
       (cart ? this.object : this.rooms[room].group).add(placed);
+      if (id === 'tapeRecorder') this.machines.attach(placed);
     });
   }
 
@@ -472,7 +501,20 @@ export class Mine {
     rooms.compressor.group.visible = here === COMPRESSOR_ROOM || (out && near(316, 2, 14));
   }
 
+  /** Ceruzajel a falitérképen a III. kamránál. */
+  markMap(): void {
+    const { chart } = this;
+    if (!chart || chart.marked) return;
+    chart.marked = true;
+    markChamber(chart.canvas);
+    chart.map.needsUpdate = true;
+  }
+
+  /** Megremeg az üveg: ennyivel mozdul el, méter. */
+  rattle(by: number): void { this.object.getObjectByName('mine:glass')!.position.z = by; }
+
   update(dt: number, steady: boolean): void {
+    this.machines.update(dt);
     this.time += dt;
     this.cone.uniforms['time']!.value += dt;
     // Másodpercenként ugrik, mint a régi villanyórák.

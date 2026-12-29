@@ -35,8 +35,8 @@ async function face(page: Page, spot: string, x: number, z: number): Promise<voi
 }
 /** A mutató a könyv adott sorára megy. */
 async function point(page: Page, row: number): Promise<void> {
-  const box = (await page.locator('.ledger').boundingBox())!, dot = (await page.locator('.ledger .pointer').boundingBox())!, { top, row: tall } = LEDGER.lampBook;
-  await page.evaluate(([dx, dy]) => document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy, bubbles: true })), [0, box.y + box.height * (top + tall * (row + 0.5)) - dot.y] as const);
+  const box = (await page.locator('.ledger').boundingBox())!, dot = (await page.locator('.ledger .pointer').boundingBox())!, area = LEDGER.lampBook.areas[row]!;
+  await page.evaluate(([dx, dy]) => document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx, movementY: dy, bubbles: true })), [box.x + box.width * (area.x + area.w / 2) - dot.x, box.y + box.height * (area.y + area.h / 2) - dot.y] as const);
 }
 async function align(page: Page): Promise<void> {
   const { camera: c, seekPitch } = MINERS_SETUP;

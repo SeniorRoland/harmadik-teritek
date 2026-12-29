@@ -161,7 +161,7 @@ export class Game {
     },
   });
   readonly subtitles = new Subtitles((text, who, aloud) => {
-    if (who && this.trial) this.trial.spoke(text, who); else if (!this.stage.spoke(text, who)) this.audio.speak(text, undefined, undefined, aloud);
+    if (who && this.trial) this.trial.spoke(text, who); else if (!this.stage.spoke(text, who) && !this.mine.spoke(text, who)) this.audio.speak(text, undefined, undefined, aloud);
   });
   readonly stage = new Chapter2Stage({
     world: this.world, audio: this.audio, subtitles: this.subtitles, eye: this.camera.position,
@@ -198,6 +198,8 @@ export class Game {
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone,
     story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on), yaw: () => this.yaw,
     zooming: () => this.input.keys.has('Mouse2'), photoBack: () => (this.inspector.photoBack as THREE.MeshStandardMaterial).map?.image as HTMLCanvasElement | undefined,
+    axis: () => this.input.axis('KeyA', 'KeyD'), say: (id) => this.subtitles.say(id), line: (line) => this.subtitles.sayLine(line), skip: () => this.subtitles.skip(), steady: () => this.settings.reduceFlicker,
+    yardLamp: (on) => this.world.mine.setLamp(this.pipeline.renderer, on),
   });
   /** A múltban nem ég a telefon; utána olyan lesz, amilyen volt. */
   private phoneBefore: boolean | undefined;
@@ -248,6 +250,7 @@ export class Game {
     this.input.onWheel = (delta) => { if (this.notebook.isOpen) this.notebook.scroll(delta);
       else if (this.inspector.active) this.inspector.zoom(delta);
       else if (this.loft.frozen) this.loft.scroll(delta);
+      else if (this.mine.frozen) this.mine.scroll(delta);
       else this.stage.conversation.wheel(delta);
     };
     this.input.onPress = (code) => this.press(code);
@@ -497,10 +500,12 @@ export class Game {
     if (this.measure.active) { this.measure.cancel(); this.endMeasure(); }
     const { state } = this.story;
     if (isFourth(beat)) {
-      const from = isChapter4(state) ? state : initialChapter4(isChapter3(state) ? state : undefined), places: Readonly<Partial<Record<Beat4Id, { x: number; z: number; yawDeg: number; y?: number }>>> = CHAPTER4.places;
+      const from = isChapter4(state) ? state : initialChapter4(isChapter3(state) ? state : undefined), places: Readonly<Partial<Record<Beat4Id, { x: number; z: number; yawDeg: number; y?: number }>>> = CHAPTER4.places, late = beat === 'pumps' || beat === 'office';
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
       this.placeAt(places[beat] ?? CHAPTER4.start);
-      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0, clues: beat === 'dispatch' ? [...new Set([...from.clues, ...REQUIRED_LAMPS])] : from.clues });
+      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0, ...(beat === 'dispatch' || late ? { clues: [...new Set([...from.clues, ...REQUIRED_LAMPS, ...(late ? ['tape', 'mineMap'] as const : [])])] } : {}),
+        // A szivattyúk előtt már sötét az udvar, és Dani válaszolt magának.
+        ...(late ? { switches: { ...from.switches, yard: false, machines: true }, flags: { ...from.flags, 'theory.open': true } } : {}) });
       return;
     }
     if (isChapter4(state)) this.leaveMine();
@@ -617,7 +622,7 @@ export class Game {
     this.story.start(story);
     this.syncTakeables();
     const { light } = hunt.phone;
-    this.openFrom(mine.load(pipeline.renderer).then(() => [light, light.target]), false, async () => {
+    this.openFrom(Promise.all([mine.load(pipeline.renderer), this.mine.pumps.load()]).then(([, objects]) => [light, light.target, ...objects]), false, async () => {
       if (!this.plain) {
         const probes = new Map(world.probes);
         for (const [room, map] of mine.capture(pipeline.renderer, scene, probes.get(OUTSIDE)?.on)) probes.set(room, { on: map, off: map });
@@ -745,7 +750,7 @@ export class Game {
     if (stage.frozen) return stage.conversation.choosing ? 'choose' : this.subtitles.busy ? 'speech' : 'wait';
     if (loft.frozen) return loft.dialing ? 'lock' : loft.diary.isOpen ? 'diary' : 'wait';
     if (deep.frozen) return deep.listening ? 'listen' : 'wait';
-    if (this.mine.frozen) return this.mine.marking ? 'ledger' : 'reading';
+    if (this.mine.frozen) return this.mine.keyMode;
     if (hunt.frozen) return hunt.hiding ? 'hide' : 'wait';
     if (prologue.onSite) return prologue.reading ? 'sms' : prologue.stuck ? 'stuck' : prologue.seated ? 'seat' : prologue.frozen ? 'wait' : 'stroll';
     if (this.notebook.isOpen) return 'notebook';
@@ -764,6 +769,7 @@ export class Game {
     keys.phone = switches ? (phone.on ? 'on' : 'off') : undefined;
     keys.phoneDue = loft.phoneDue || this.deep.phoneDue || this.mine.phoneDue;
     keys.zoom = (this.zooms && mode !== 'diary') || mode === 'ledger' || mode === 'reading';
+    if (this.mine.recorder.active || mode === 'answer') keys.zoom = false;
     keys.count = mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
     return keys;
   }
@@ -897,7 +903,7 @@ export class Game {
   private look(dx: number, dy: number): void {
     if (this.notebook.isOpen || this.scripted) return;
     if (this.loft.diary.isOpen) { this.loft.diary.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
-    if (this.mine.frozen) { this.mine.ledger.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
+    if (this.mine.frozen) { if (this.mine.ledger.isOpen) this.mine.ledger.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
     if (this.loft.frozen || this.deep.frozen) return;
     if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
@@ -1072,8 +1078,8 @@ export class Game {
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow(), this.mine.targets());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
-    if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? '';
+    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : this.target?.site?.startsWith('switch:') ? 'action.switch' : this.target?.site === 'recorder' && isChapter4(this.story.state) && this.story.state.switches.machines ? 'action.rewind' : 'action.look';
+    if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? TEXTS4[word] ?? '';
     this.hud.setTarget(this.target !== undefined, this.actWord);
   }
 
@@ -1119,6 +1125,7 @@ export class Game {
     else if (this.measure.active) this.blendCamera(this.measure.blend, this.measure.camera, this.measure.pose, MEASURE.camera.verticalFovDeg);
     else if (this.loft.blend > 0) this.blendCamera(this.loft.blend, this.loft.camera, this.loft.pose, this.loft.fov ?? this.fov);
     else if (this.deep.blend > 0) this.blendCamera(this.deep.blend, this.deep.camera, this.deep.pose, CELLAR.listen.verticalFovDeg);
+    else if (this.mine.recorder.blend > 0) this.blendCamera(this.mine.recorder.blend, this.mine.recorder.camera, this.mine.recorder.pose, CHAPTER4.recorder.view.verticalFovDeg);
     else { const { align } = this, { setup } = align; this.blendCamera(align.blend, setup.camera, align.choosing ? this : setup, setup.verticalFovDeg); }
     this.ruler.update(this.measure, this.world.printMaterials.marci);
     this.familyPhoto.update(this.align, this.camera);
@@ -1141,7 +1148,7 @@ export class Game {
   private moveBody(delta: number): void {
     const { body, player, world } = this;
     this.hunt.phone.update(delta, this.camera, this.started && !this.hunt.hiding && !this.hunt.eviction.frozen);
-    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.deep.frozen && !this.align.active && this.align.blend === 0 && !this.measure.active;
+    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.deep.frozen && !this.mine.recorder.active && !this.align.active && this.align.blend === 0 && !this.measure.active;
     if (body.object.visible) body.update(Math.min(delta, PHYSICS.maxFrameDelta), player, this.camera.position, this.yaw, this.pitch, world.probes, world.shownLamps());
   }
 

@@ -1,11 +1,14 @@
 import { GUARD_BOOK_DATE, GUARD_ROUNDS } from '../../story/chapter4/puzzles/guardBook';
 import { LAMP_BOOK_DATE, LAMP_ROWS } from '../../story/chapter4/puzzles/lampBook';
+import { CHAMBERS } from '../../story/chapter4/puzzles/mineMap';
+import { LOG_ROWS } from '../../story/chapter4/puzzles/tape';
+import { MINE as M } from '../../config';
 import { TEXTS4 } from '../../story/chapter4/texts.hu';
 import { seeded } from '../random';
 
 type G = CanvasRenderingContext2D;
 type Stroke = readonly (readonly [number, number])[];
-export type LedgerId = 'lampBook' | 'guardBook';
+export type LedgerId = 'lampBook' | 'guardBook' | 'eventLog' | 'mineMap';
 /** A lap szélességének és magasságának aránya. */
 export const PAGE_ASPECT = 1.28;
 
@@ -59,11 +62,20 @@ function paper(g: G, w: number, h: number, base: string, lines: number, top: num
 const columns = (g: G, w: number, h: number, top: number, at: readonly number[]) => { g.fillStyle = 'rgb(150 50 40 / 0.45)'; for (const u of at) g.fillRect(w * u, top, Math.max(1, w * 0.0014), h - top * 1.35); };
 
 /** A lap beosztása: az első sor teteje és egy sor magassága, a lap magasságának arányában. */
-export const LEDGER = { lampBook: { top: 0.17, row: 0.098, rows: LAMP_ROWS.length }, guardBook: { top: 0.17, row: 0.087, rows: GUARD_ROUNDS.length } } as const;
+const LINES = { lampBook: { top: 0.17, row: 0.098, rows: LAMP_ROWS.length }, guardBook: { top: 0.17, row: 0.087, rows: GUARD_ROUNDS.length }, eventLog: { top: 0.24, row: 0.13, rows: LOG_ROWS.length } } as const;
+export interface Area { x: number; y: number; w: number; h: number }
+const lines = ({ top, row, rows }: { top: number; row: number; rows: number }): Area[] => Array.from({ length: rows }, (_, i) => ({ x: 0.06, y: top + row * i, w: 0.91, h: row }));
+/** A három kamra helye a térképen, a `CHAMBERS` sorrendjében. */
+const CHAMBER_AT: readonly (readonly [number, number])[] = [[0.17, 0.27], [0.845, 0.5], [0.565, 0.655]];
+/** Laponként a kiválasztható részek a lap méretének arányában, és a lap szélességének és magasságának aránya. */
+export const LEDGER: Readonly<Record<LedgerId, { aspect: number; areas: readonly Area[] }>> = {
+  lampBook: { aspect: PAGE_ASPECT, areas: lines(LINES.lampBook) }, guardBook: { aspect: PAGE_ASPECT, areas: lines(LINES.guardBook) }, eventLog: { aspect: PAGE_ASPECT, areas: lines(LINES.eventLog) },
+  mineMap: { aspect: M.map.w / M.map.h, areas: CHAMBERS.map((_, i) => { const [x, y] = CHAMBER_AT[i]!; return { x: x - 0.055, y: y - 0.075, w: 0.11, h: 0.15 }; }) },
+};
 
 /** A lámpakiadó könyv 1986. december 24-i oldala. */
 function lampPage(g: G, w: number, h: number): void {
-  const rnd = seeded(1986), { top, row } = LEDGER.lampBook, size = h * row * 0.62;
+  const rnd = seeded(1986), { top, row } = LINES.lampBook, size = h * row * 0.62;
   paper(g, w, h, '#d9cba6', 8, h * top, h * row, rnd);
   columns(g, w, h, h * top, [0.075, 0.27, 0.485]);
   g.fillStyle = INK; g.textBaseline = 'alphabetic'; g.font = `${h * 0.062}px ${HAND}`; g.fillText(LAMP_BOOK_DATE, w * 0.31, h * 0.115);
@@ -81,7 +93,7 @@ function lampPage(g: G, w: number, h: number): void {
 
 /** Marci bácsi őrkönyve ma estéről: óránként pipa és kézjegy. */
 function guardPage(g: G, w: number, h: number): void {
-  const rnd = seeded(62), { top, row } = LEDGER.guardBook, size = h * row * 0.6;
+  const rnd = seeded(62), { top, row } = LINES.guardBook, size = h * row * 0.6;
   paper(g, w, h, '#e2dcc8', GUARD_ROUNDS.length, h * top, h * row, rnd);
   columns(g, w, h, h * top, [0.075, 0.33, 0.52]);
   g.fillStyle = '#2b3350'; g.textBaseline = 'alphabetic'; g.font = `${h * 0.07}px ${HAND}`; g.fillText(GUARD_BOOK_DATE, w * 0.28, h * 0.118);
@@ -101,10 +113,79 @@ function guardPage(g: G, w: number, h: number): void {
   });
 }
 
+/** A diszpécser eseménynaplója 1986. december 24-ről. A számlálót csak két sorba írták be, a harmadiknál kávéfolt takarja. */
+function logPage(g: G, w: number, h: number): void {
+  const rnd = seeded(2412), { top, row } = LINES.eventLog, size = h * row * 0.4, ink = '#24303f';
+  paper(g, w, h, '#d6cfb2', LOG_ROWS.length, h * top, h * row, rnd);
+  columns(g, w, h, h * top, [0.075, 0.235, 0.83]);
+  g.fillStyle = ink; g.textBaseline = 'alphabetic';
+  const [head, ...rest] = TEXTS4['dispatch.log']!.split('\n')[0]!.replace(/[„”]/g, '').split(/(?<=\.) (?=A)/);
+  g.font = `${h * 0.058}px ${HAND}`; g.fillText(head!, w * 0.1, h * 0.105);
+  g.font = `${h * 0.044}px ${HAND}`; g.fillText(rest.join(' '), w * 0.1, h * 0.185, w * 0.86);
+  LOG_ROWS.forEach(({ time, text, counter, stain }, i) => {
+    const y = h * (top + row * (i + 0.7));
+    numerals(g, time, w * 0.092, y, size * 0.92, false, rnd);
+    g.fillStyle = ink; g.font = `${size}px ${HAND}`; g.fillText(text, w * 0.25, y + (rnd() - 0.5) * size * 0.1, w * 0.565);
+    if (counter || stain) numerals(g, String(counter ?? 888), w * 0.86, y, size * 0.92, false, rnd);
+    if (!stain) return;
+    // Rászáradt kávé: a közepe is sötét, a szegélye a legsötétebb.
+    const cx = w * 0.897, cy = y - size * 0.42, r = size * 1.5;
+    for (let n = 0; n < 5; n++) { g.fillStyle = `rgb(${72 - n * 5} ${44 - n * 3} 20 / 0.62)`; g.beginPath(); for (let a = 0; a <= 36; a++) { const t = (a / 36) * Math.PI * 2, d = r * (0.86 + 0.07 * Math.sin(t * 3 + n) + 0.05 * Math.sin(t * 5 + n * 2)); g.lineTo(cx + Math.cos(t) * d, cy + Math.sin(t) * d * 0.8); } g.fill(); }
+    g.strokeStyle = 'rgb(44 24 8 / 0.75)'; g.lineWidth = size * 0.09; g.beginPath(); g.ellipse(cx, cy, r * 0.93, r * 0.76, 0.1, 0, 6.3); g.stroke();
+  });
+}
+
+/** Falitérkép: az akna és a két mező, a kutatótáró a ház alól, a cső és az utólag berajzolt gát. */
+function mapSheet(g: G, w: number, h: number): void {
+  const rnd = seeded(1951), at = (x: number, y: number) => [x * w, y * h] as const, u = h / 100, SIGN = "'Arial Narrow', Arial, sans-serif";
+  g.fillStyle = '#d3c8a6'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 1400; i++) { g.fillStyle = `rgb(105 82 46 / ${0.02 + rnd() * 0.035})`; g.fillRect(rnd() * w, rnd() * h, w * (0.002 + rnd() * 0.015), 1 + rnd() * 2); }
+  // Rétegvonalak halványan.
+  g.lineWidth = u * 0.16; g.strokeStyle = 'rgb(130 100 58 / 0.4)';
+  for (let n = 0; n < 9; n++) { g.beginPath(); for (let i = 0; i <= 60; i++) { const x = i / 60; g.lineTo(x * w, h * (0.1 + n * 0.1 + 0.05 * Math.sin(x * 5 + n * 0.7) + 0.02 * Math.sin(x * 13 + n * 1.9))); } g.stroke(); }
+  g.fillStyle = 'rgb(150 120 72 / 0.18)'; for (const x of [1 / 3, 2 / 3]) g.fillRect(x * w - u * 0.3, 0, u * 0.6, h); g.fillRect(0, h * 0.5 - u * 0.3, w, u * 0.6);
+  g.lineCap = g.lineJoin = 'round';
+  const gallery = (...p: (readonly [number, number])[]) => { for (const [width, color] of [[2.7, '#4c4334'], [1.9, '#efe7cb']] as const) { g.strokeStyle = color; g.lineWidth = u * width; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x * w, y * h)); g.stroke(); } };
+  const pipe = (...p: (readonly [number, number])[]) => { g.strokeStyle = '#2b5a86'; g.lineWidth = u * 0.62; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x * w, y * h - u * 0.02)); g.stroke(); g.fillStyle = '#2b5a86'; p.forEach(([x, y], i) => { if (i) { const [a, b] = p[i - 1]!, n = Math.floor(Math.hypot((x - a) * w, (y - b) * h) / (u * 5)); for (let k = 1; k <= n; k++) { const t = k / (n + 1); g.beginPath(); g.arc((a + (x - a) * t) * w, (b + (y - b) * t) * h, u * 0.62, 0, 7); g.fill(); } } }); };
+  const word = (text: string, x: number, y: number, size: number, color = '#2c261c', font = SIGN, align: CanvasTextAlign = 'center') => { g.fillStyle = color; g.font = `700 ${u * size}px ${font}`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(text, x * w, y * h); };
+  const SHAFT = [0.5, 0.27] as const, HOUSE = [0.085, 0.79] as const, DAM = [0.655, 0.6] as const;
+  const west = [SHAFT, [0.36, 0.25], [0.17, 0.27], [0.09, 0.36]] as const, east = [SHAFT, [0.66, 0.24], [0.79, 0.33], [0.845, 0.5], [0.9, 0.62]] as const, ours = [HOUSE, [0.25, 0.75], [0.42, 0.69], [0.565, 0.655], DAM, [0.75, 0.55], [0.845, 0.5]] as const;
+  gallery([0.27, 0.262], [0.24, 0.4]); gallery([0.17, 0.27], [0.14, 0.13]); gallery([0.72, 0.28], [0.78, 0.14]); gallery([0.845, 0.5], [0.94, 0.42]);
+  gallery(...west); gallery(...east); gallery(...ours);
+  pipe([0.17, 0.27], [0.36, 0.25], [0.47, 0.268]); pipe(...ours);
+  // A nyugati csövet kihúzták a térképről.
+  g.strokeStyle = '#a32a1c'; g.lineWidth = u * 0.7;
+  for (let i = 0; i < 6; i++) { const x = 0.215 + i * 0.043, y = 0.262 - i * 0.002; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(...at(x - 0.011, y - s * 0.017)); g.lineTo(...at(x + 0.011, y + s * 0.017)); g.stroke(); } }
+  g.save(); g.translate(...at(0.32, 0.182)); g.rotate(-0.03); word('Leszerelve, 1984', 0, 0, 3.6, '#a32a1c', HAND); g.restore();
+  // A gát utólag, piros ceruzával került rá.
+  const dam = (x: number, y: number, turn: number) => { g.save(); g.translate(x * w, y * h); g.rotate(turn); g.fillStyle = '#a32a1c'; g.fillRect(-u * 0.95, -u * 3.6, u * 1.9, u * 7.2); g.strokeStyle = '#f0e2c4'; g.lineWidth = u * 0.28; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(-u * 0.95, i * u * 1.4); g.lineTo(u * 0.95, i * u * 1.4 - u * 0.7); g.stroke(); } g.restore(); };
+  dam(DAM[0], DAM[1], -0.42);
+  // Az akna és a ház.
+  const [sx, sy] = at(...SHAFT); g.fillStyle = '#efe7cb'; g.strokeStyle = '#2c261c'; g.lineWidth = u * 0.6; g.beginPath(); g.rect(sx - u * 2.6, sy - u * 2.6, u * 5.2, u * 5.2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(sx - u * 2.6, sy - u * 2.6); g.lineTo(sx + u * 2.6, sy + u * 2.6); g.moveTo(sx + u * 2.6, sy - u * 2.6); g.lineTo(sx - u * 2.6, sy + u * 2.6); g.stroke();
+  const [ax, ay] = at(...HOUSE); g.fillStyle = '#4c4334'; g.beginPath(); g.moveTo(ax - u * 3, ay - u * 0.5); g.lineTo(ax, ay - u * 4.2); g.lineTo(ax + u * 3, ay - u * 0.5); g.lineTo(ax + u * 2.3, ay - u * 0.5); g.lineTo(ax + u * 2.3, ay + u * 2.6); g.lineTo(ax - u * 2.3, ay + u * 2.6); g.lineTo(ax - u * 2.3, ay - u * 0.5); g.fill();
+  word('Borbála-akna', 0.505, 0.365, 4); word('Nyugati mező', 0.17, 0.485, 4.6, 'rgb(44 38 28 / 0.75)'); word('Keleti mező', 0.86, 0.76, 4.6, 'rgb(44 38 28 / 0.75)');
+  g.save(); g.translate(...at(0.31, 0.79)); g.rotate(-0.14); word(TEXTS4['key.label']!, 0, 0, 4); g.restore();
+  CHAMBER_AT.forEach(([x, y], i) => { const [cx, cy] = at(x, y); g.fillStyle = '#f4edd6'; g.strokeStyle = '#1f5a3c'; g.lineWidth = u * 0.75; g.beginPath(); g.arc(cx, cy, u * 4.1, 0, 7); g.fill(); g.stroke(); word(['I.', 'II.', 'III.'][i]!, x, y + 0.004, 4.6, '#1f5a3c'); });
+  // Jelmagyarázat.
+  const lx = 0.56, ly = 0.86; g.fillStyle = 'rgb(239 231 203 / 0.75)'; g.strokeStyle = '#4c4334'; g.lineWidth = u * 0.35; g.beginPath(); g.rect(lx * w, ly * h, 0.41 * w, 0.105 * h); g.fill(); g.stroke();
+  pipe([lx + 0.018, ly + 0.052], [lx + 0.062, ly + 0.052]); word('Cső', lx + 0.074, ly + 0.055, 3.6, '#2c261c', SIGN, 'left');
+  g.save(); g.translate((lx + 0.155) * w, (ly + 0.052) * h); g.scale(0.62, 0.62); dam(0, 0, 0); g.restore(); word('Gát', lx + 0.172, ly + 0.055, 3.6, '#2c261c', SIGN, 'left');
+  g.fillStyle = '#f4edd6'; g.strokeStyle = '#1f5a3c'; g.lineWidth = u * 0.6; g.beginPath(); g.arc((lx + 0.25) * w, (ly + 0.052) * h, u * 2.1, 0, 7); g.fill(); g.stroke(); word('Mentőkamra', lx + 0.272, ly + 0.055, 3.6, '#2c261c', SIGN, 'left');
+  g.strokeStyle = '#4c4334'; g.lineWidth = u * 0.5; g.strokeRect(u * 2.2, u * 2.2, w - u * 4.4, h - u * 4.4);
+}
+
+const PAGES: Readonly<Record<LedgerId, (g: G, w: number, h: number) => void>> = { lampBook: lampPage, guardBook: guardPage, eventLog: logPage, mineMap: mapSheet };
+/** Ceruzakarika a helyes kamra körül. */
+export function markChamber(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d')!, { width: w, height: h } = canvas, [x, y] = CHAMBER_AT[2]!;
+  g.strokeStyle = 'rgb(38 38 42 / 0.85)'; g.lineWidth = h * 0.008; g.lineCap = 'round'; g.beginPath();
+  for (let i = 0; i <= 50; i++) { const a = (i / 50) * 7.2 - 1; g.lineTo(x * w + Math.cos(a) * h * (0.076 + i * 0.0002), y * h + Math.sin(a) * h * (0.066 - i * 0.0001)); }
+  g.stroke();
+}
 /** Egy könyvlap képe; ugyanez fekszik az asztalon és nyílik meg közelről. */
 export function ledgerCanvas(id: LedgerId, width: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!;
-  canvas.width = width; canvas.height = Math.round(width / PAGE_ASPECT);
-  (id === 'lampBook' ? lampPage : guardPage)(g, canvas.width, canvas.height);
+  canvas.width = width; canvas.height = Math.round(width / LEDGER[id].aspect);
+  PAGES[id](g, canvas.width, canvas.height);
   return canvas;
 }

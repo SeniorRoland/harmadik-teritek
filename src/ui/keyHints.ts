@@ -4,7 +4,7 @@ export interface KeyHint { key: string; word: string; due?: boolean }
 /** Mit csinál most a játékos: ettől függ, melyik gomb mire jó. */
 export type KeyMode =
   | 'walk' | 'align' | 'tags' | 'ledger' | 'reading' | 'inspect' | 'book' | 'notebook' | 'diary' | 'lock' | 'listen' | 'hide'
-  | 'seat' | 'stuck' | 'stroll' | 'sms' | 'speech' | 'choose' | 'sliding' | 'lowering' | 'wait';
+  | 'seat' | 'stuck' | 'stroll' | 'sms' | 'speech' | 'choose' | 'answer' | 'recorder' | 'recording' | 'sliding' | 'lowering' | 'wait';
 
 export interface KeyContext {
   mode: KeyMode;
@@ -40,6 +40,9 @@ export function keyHints(c: KeyContext): KeyHint[] {
     case 'lock': list.push({ key: 'A D', word: 'keys.dial' }, { key: 'W S', word: 'keys.rotate' }, back); break;
     case 'sms': case 'speech': list.push({ key: 'E', word: 'menu.next' }); break;
     case 'choose': list.push(...(c.count > 1 ? [{ key: `1–${c.count}`, word: 'keys.pick' }, { key: 'keys.wheel', word: 'keys.step' }] : []), { key: 'E', word: 'keys.choose' }, { key: 'W A S D', word: 'keys.walkAway' }); break;
+    // Saját kérdés: nincs hová elsétálni előle.
+    case 'answer': list.push({ key: '1–3', word: 'keys.pick' }, { key: 'keys.wheel', word: 'keys.step' }, { key: 'E', word: 'keys.choose' }); break;
+    case 'recorder': case 'recording': list.push({ key: 'A D', word: 'keys.wind' }, { key: 'E', word: mode === 'recorder' ? 'keys.play' : 'action.record' }, { key: 'Tab', word: 'menu.back' }); break;
     case 'sliding': list.push({ key: 'A D', word: 'keys.ruler' }, back); break;
     case 'stuck': list.push({ key: 'W S', word: 'keys.move' }); break;
   }

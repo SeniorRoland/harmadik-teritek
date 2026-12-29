@@ -70,6 +70,16 @@ export const SOUNDS = {
   stove_iron: { files: one('stove_iron'), group: 'ambient', loop: true, spatial: true },
   iron_door: { files: one('iron_door'), group: 'sfx', loop: false, spatial: true },
   container_door: { files: one('container_door'), group: 'sfx', loop: false, spatial: true },
+  /** A szivattyúk: közelről a gépházból, távolról a falakon és a padlón át. */
+  pumps_near: { files: one('pumps_near'), group: 'ambient', loop: true, spatial: true },
+  pumps_far: { files: one('pumps_far'), group: 'ambient', loop: true, spatial: false },
+  /** A magnó: zúgás, tekerés közben csipogó hangfoszlányok, a gombja; a kapcsolótábla karja és főbiztosítéka; ceruza a térképen. */
+  tape_noise: { files: one('tape_noise'), group: 'sfx', loop: true, spatial: false },
+  tape_wind: { files: one('tape_wind'), group: 'sfx', loop: true, spatial: false },
+  tape_click: { files: one('tape_click'), group: 'sfx', loop: false, spatial: true },
+  fuse_switch: { files: one('fuse_switch'), group: 'sfx', loop: false, spatial: true },
+  fuse_trip: { files: one('fuse_trip'), group: 'sfx', loop: false, spatial: true },
+  pencil: { files: one('pencil'), group: 'sfx', loop: false, spatial: false },
   steps_metal: { files: variants('steps_metal', 4), group: 'sfx', loop: false, spatial: false },
   steps_concrete: { files: variants('steps_concrete', 6), group: 'sfx', loop: false, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },

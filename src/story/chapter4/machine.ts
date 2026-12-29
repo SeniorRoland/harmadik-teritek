@@ -3,28 +3,33 @@ import { REQUIRED_CLUES } from '../chapter1/clues';
 import { REQUIRED2 } from '../chapter2/clues';
 import type { Story3State } from '../chapter3/types';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
-import { helpOf, hintOf4, puzzleOf, REQUIRED3, REQUIRED_LAMPS } from './clues';
+import { helpOf, hintOf4, puzzleOf, REQUIRED3, REQUIRED_LAMPS, solved } from './clues';
 import { isForged } from './puzzles/lampBook';
+import { judgeChamber } from './puzzles/mineMap';
+import { freshSwitches, parseSwitches, type SwitchId, turn } from './puzzles/power';
 import { judgeTag } from './puzzles/tagBoard';
+import { parseCounter, parseHeard, REQUIRED_PARTS, type TapePartId } from './puzzles/tape';
+import { type TheoryId, theoryOf } from './puzzles/theory';
 import { begun, freshTrial, missed, parseTrial, type Trial, waited } from './puzzles/trial';
-import type { Beat4Id, PuzzleId, Sight4, Story4Command, Story4Event, Story4Result, Story4State } from './types';
+import { type Beat4Id, PUZZLE_IDS, type PuzzleId, type Sight4, type Story4Command, type Story4Event, type Story4Result, type Story4State } from './types';
 
-const SIGHTS: Readonly<Record<Sight4, string>> = { plow: 'road.plow', helmets: 'lamps.first', seal: 'dispatch.seal' };
+const SIGHTS: Readonly<Record<Sight4, string>> = { plow: 'road.plow', helmets: 'lamps.first', seal: 'dispatch.seal', shelf: 'dispatch.shelf' };
 const say = (textId: string): Story4Command => ({ type: 'say', textId });
 const keep = (state: Story4State): Story4Result => ({ state, commands: [] });
+const trials = (of: (id: PuzzleId) => Trial) => Object.fromEntries(PUZZLE_IDS.map((id) => [id, of(id)])) as Record<PuzzleId, Trial>;
 
 /** A 3. fejezet végéről minden megtalált nyommal, a menüből kezdve a kötelezőkkel, jelzők nélkül. */
 export function initialChapter4(from?: Story3State): Story4State {
   return {
     chapter: 4, beat: 'road', clues: [...(from?.clues ?? [...REQUIRED_CLUES, ...REQUIRED2, ...REQUIRED3])], flags: {}, asked: [...(from?.asked ?? [])],
-    puzzles: { lampBook: freshTrial(), board: freshTrial() },
+    puzzles: trials(freshTrial), switches: freshSwitches(), heard: [], counter: C.tape.start,
     playSeconds: from?.playSeconds ?? 0, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0, cooldown: 0,
   };
 }
 
 /** Kezdéskor és betöltés után egyszer kell végrehajtani. */
 export function resumeChapter4(saved: Story4State): Story4Result {
-  const state: Story4State = { ...withFlag(withoutPresence(saved), 'atPipe', false), asked: [...saved.asked], puzzles: { lampBook: parseTrial(saved.puzzles?.lampBook), board: parseTrial(saved.puzzles?.board) } };
+  const state: Story4State = { ...withFlag(withoutPresence(saved), 'atPipe', false), asked: [...saved.asked], puzzles: trials((id) => parseTrial(saved.puzzles?.[id])), switches: parseSwitches(saved.switches), heard: parseHeard(saved.heard), counter: parseCounter(saved.counter) };
   const commands: Story4Command[] = [{ type: 'setRadio', on: false }];
   if (state.beat === 'road' && state.beatSeconds === 0) commands.push({ type: 'save' });
   return { state, commands };
@@ -47,11 +52,24 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
     case 'board:looked': return { state: attend(state, 'board'), commands: [say('board.look')] };
     case 'photo:aligned': return once(attend(state, 'board'), 'aligned', 'board.photo');
     case 'tag:picked': return picked(state, event.number);
-    case 'book:opened': return event.id === 'guardBook' ? foundClue(state, { type: 'clue:found', id: 'guardBook' }) : state.clues.includes('lampBook') ? keep(state) : once(attend(state, 'lampBook'), 'read', 'lampBook.look');
+    case 'book:opened': return opened(state, event.id);
     case 'row:marked':
       if (state.clues.includes('lampBook')) return keep(state);
       return isForged(event.row) ? foundClue(state, { type: 'clue:found', id: 'lampBook' }) : miss(state, 'lampBook', 'lampBook.wrong');
     case 'photo:compared': return once(state, 'compared', 'guardBook.photo');
+    case 'switch:turned': return switched(state, event.id);
+    case 'recorder:used': return usedRecorder(state);
+    case 'recorder:left': return keep({ ...state, counter: parseCounter(event.at) });
+    case 'tape:noise': return state.clues.includes('tape') ? keep(state) : miss(state, 'tape', 'tape.noise');
+    case 'tape:heard': return heardPart(state, event.id);
+    case 'tape:recorded': return !state.clues.includes('tape') && REQUIRED_PARTS.every((id) => state.heard.includes(id)) ? foundClue(state, { type: 'clue:found', id: 'tape' }) : keep(state);
+    case 'chamber:marked':
+      if (state.clues.includes('mineMap')) return keep(state);
+      return judgeChamber(event.id) ? foundClue(state, { type: 'clue:found', id: 'mineMap' }) : miss(state, 'mineMap', `mineMap.${event.id}`);
+    case 'theory': return concluded(state, event.id);
+    case 'container:tried': return state.beat === 'pumps' || state.beat === 'office' ? keep(state) : { state, commands: [say('office.notYet')] };
+    case 'pumps:tried': return state.beat === 'pumps' || state.beat === 'office' ? { state, commands: [say('pumps.door')] } : keep(state);
+    case 'office:entered': return state.beat === 'pumps' && state.flags['pumps.go'] ? go(state, 'office') : keep(state);
     case 'compressor': return keep({ ...withFlag(state, 'atPipe', event.inside), armedSeconds: 0 });
     case 'sequence:done': return keep(state);
     case 'tick': return tick(state, event.dt, event.talking);
@@ -64,7 +82,7 @@ function once(state: Story4State, flag: string, textId: string): Story4Result {
   return { state: { ...withFlag(state, flag, true), idleSeconds: 0 }, commands: [{ type: 'say', textId }, { type: 'save' }] };
 }
 
-const attend = (state: Story4State, id: PuzzleId, change: (t: Trial) => Trial = begun): Story4State => (state.clues.includes(id) ? state : { ...state, focus: id, puzzles: { ...state.puzzles, [id]: change(state.puzzles[id]) } });
+const attend = (state: Story4State, id: PuzzleId, change: (t: Trial) => Trial = begun): Story4State => (solved(state, id) ? { ...state, focus: id } : { ...state, focus: id, puzzles: { ...state.puzzles, [id]: change(state.puzzles[id]) } });
 /** Rossz válasz: Dani megmondja, miért nem lehet az. */
 const miss = (state: Story4State, id: PuzzleId, textId: string): Story4Result => ({ state: attend(state, id, missed), commands: [say(textId)] });
 
@@ -75,20 +93,63 @@ function picked(state: Story4State, number: number): Story4Result {
   return verdict === 'found' ? foundClue(state, { type: 'clue:found', id: 'board' }) : miss(state, 'board', `board.${verdict}`);
 }
 
+function opened(state: Story4State, id: Extract<Story4Event, { type: 'book:opened' }>['id']): Story4Result {
+  if (id === 'guardBook') return foundClue(state, { type: 'clue:found', id });
+  if (id === 'eventLog') return once(attend(state, 'tape'), 'logRead', 'dispatch.log');
+  return state.clues.includes(id) ? keep(state) : id === 'mineMap' ? once(attend(state, id), 'mapSeen', 'mineMap.look') : once(attend(state, id), 'read', 'lampBook.look');
+}
+
+/** A szalag felvétele után a tábla marad, ahogy van; amikor már mennek a szivattyúk, Dani megmondja, miért hiába próbálná. */
+function switched(state: Story4State, id: SwitchId): Story4Result {
+  if (state.beat === 'pumps' || state.beat === 'office') return { state, commands: [say('power.pumps')] };
+  if (state.clues.includes('tape')) return keep(state);
+  const { switches, verdict } = turn(state.switches, id);
+  if (verdict !== 'ok') return miss(state, 'power', `power.${verdict}`);
+  const next: Story4State = { ...attend(state, 'power'), switches };
+  if (!switches.machines) return { state: next, commands: [{ type: 'save' }] };
+  const told = once(next, 'powered', 'power.done');
+  return told.commands.length ? told : { state: next, commands: [{ type: 'save' }] };
+}
+
+/** Egyszerre több mondat is járhat hozzá: megtalálta, de nincs áram; vagy a naplóból már ki tudja számolni a többit. */
+function usedRecorder(from: Story4State): Story4Result {
+  const found = once(from, 'reelSeen', 'dispatch.reel'), { state } = found;
+  if (!state.switches.machines) return { state: attend(state, 'power'), commands: [...found.commands, say('power.look')] };
+  const counted = state.flags['logRead'] ? once(attend(state, 'tape'), 'counted', 'dispatch.counter') : keep(attend(state, 'tape'));
+  return { state: counted.state, commands: [...found.commands, ...counted.commands] };
+}
+
+function heardPart(state: Story4State, id: TapePartId): Story4Result {
+  if (state.heard.includes(id)) return keep(state);
+  const next: Story4State = { ...attend(state, 'tape', (t) => ({ ...begun(t), seconds: 0 })), heard: parseHeard([...state.heard, id]), idleSeconds: 0 };
+  return { state: next, commands: [...(REQUIRED_PARTS.includes(id) ? [say(`tape.after${id}`)] : []), { type: 'save' }] };
+}
+
+/** A választás megmarad: a fejezet végén Dani ehhez mérten gondolkodik. */
+const concluded = (state: Story4State, id: TheoryId): Story4Result => (state.clues.includes('tape') && !theoryOf(state.flags) ? once(state, `theory.${id}`, `theory.${id}.after`) : keep(state));
+/** Minden megvan, ami után Gábor elindulhat. */
+const upstairsDone = (s: Story4State): boolean => s.clues.includes('tape') && s.clues.includes('mineMap') && theoryOf(s.flags) !== undefined;
+
 function foundClue(state: Story4State, { id }: Extract<Story4Event, { type: 'clue:found' }>): Story4Result {
   if (state.clues.includes(id)) return keep(state);
-  const next: Story4State = { ...state, clues: [...state.clues, id], idleSeconds: 0 }, line = say(`clue.${id}.say`);
+  // A szalagról a részek után már mindent elmondott.
+  const next: Story4State = { ...state, clues: [...state.clues, id], idleSeconds: 0 }, line = id === 'tape' ? [] : [say(`clue.${id}.say`)];
   // Idelent minden kiderült: jöhet az emelet.
-  if (state.beat === 'lamps' && REQUIRED_LAMPS.every((c) => next.clues.includes(c))) return go(next, 'dispatch', line);
-  return { state: next, commands: [line, { type: 'save' }] };
+  if (state.beat === 'lamps' && REQUIRED_LAMPS.every((c) => next.clues.includes(c))) return go(next, 'dispatch', ...line);
+  return { state: next, commands: [...line, { type: 'save' }] };
 }
 
 function tick(prev: Story4State, dt: number, talking?: boolean): Story4Result {
   const state = passed(prev, dt, talking), commands: Story4Command[] = [];
   if (state.beat === 'end') return { state, commands };
-  const reached = (at: number) => state.beat === 'road' && prev.beatSeconds < at && state.beatSeconds >= at;
+  const reached = (at: number, beat: Beat4Id = 'road') => state.beat === beat && prev.beatSeconds < at && state.beatSeconds >= at;
   if (reached(C.startLine)) commands.push({ type: 'say', textId: 'road.start' });
   if (reached(C.thinkLine)) commands.push({ type: 'say', textId: 'road.think' });
+  // SPEC-4 8.4: a képet és a hangokat a `MineStage` ugyanerről az óráról játssza.
+  if (reached(C.pumps.rumble, 'pumps')) commands.push(say('caption.pumps'));
+  if (reached(C.pumps.line, 'pumps')) commands.push(say('pumps.start'));
+  if (reached(C.pumps.knock, 'pumps')) commands.push(say('caption.signal'));
+  if (reached(C.pumps.go, 'pumps')) { const told = once(state, 'pumps.go', 'pumps.go'); return { state: told.state, commands: [...commands, ...told.commands] }; }
   // A rejtvény ideje nyitott könyv és elővett fénykép mellett is telik: épp olyankor próbálkozik.
   const puzzle = puzzleOf(state);
   if (puzzle) {
@@ -96,16 +157,18 @@ function tick(prev: Story4State, dt: number, talking?: boolean): Story4Result {
     state.puzzles = { ...state.puzzles, [puzzle]: trial };
     if (help) commands.push(say(helpOf(puzzle, help)));
   }
+  // Beszéd, olvasás és magnózás közben nem indul a következő jelenet, és utána elölről telik a türelmi idő.
+  if (state.beat === 'dispatch') {
+    state.armedSeconds = upstairsDone(state) && !talking && !state.flags['uiBlocking'] ? state.armedSeconds + dt : 0;
+    if (state.armedSeconds >= C.pumps.grace) return go(state, 'pumps', ...commands);
+  }
   if (state.flags['uiBlocking']) return { state, commands };
   if (state.beat === 'dispatch' && !talking && !state.flags['waiting']) { const told = once(state, 'waiting', 'dispatch.wait'); return { state: told.state, commands: [...commands, ...told.commands] }; }
   const before = state.idleSeconds, hint = hintOf4(state);
   state.idleSeconds += dt;
   if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
-  // Átmeneti vég az M24-ig: aki az üzemépületet bejárta, annál a kompresszorházban ér véget a fejezet.
-  if ((state.beat === 'lamps' || state.beat === 'dispatch') && state.flags['atPipe'] && !talking) {
-    state.armedSeconds += dt;
-    if (state.armedSeconds >= C.compressorStay) return go(state, 'end', ...commands);
-  }
+  // Átmeneti vég az M23-ig: a fejezet a konténerben ér véget.
+  if (state.beat === 'office' && !talking && (state.armedSeconds += dt) >= C.officeStay) return go(state, 'end', ...commands);
   return { state, commands };
 }
 

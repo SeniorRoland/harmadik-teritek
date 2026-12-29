@@ -4,7 +4,7 @@ import { TEXTS4 } from '../../src/story/chapter4/texts.hu';
 import { type KeyContext, keyHints, type KeyMode } from '../../src/ui/keyHints';
 
 const TEXTS: Readonly<Record<string, string>> = { ...TEXTS4, ...TEXTS1 };
-const MODES: readonly KeyMode[] = ['walk', 'align', 'tags', 'ledger', 'reading', 'inspect', 'book', 'notebook', 'diary', 'lock', 'listen', 'hide', 'seat', 'stuck', 'stroll', 'sms', 'speech', 'choose', 'sliding', 'lowering', 'wait'];
+const MODES: readonly KeyMode[] = ['walk', 'align', 'tags', 'ledger', 'reading', 'inspect', 'book', 'notebook', 'diary', 'lock', 'listen', 'hide', 'seat', 'stuck', 'stroll', 'sms', 'speech', 'choose', 'answer', 'recorder', 'recording', 'sliding', 'lowering', 'wait'];
 const context = (mode: KeyMode, more: Partial<KeyContext> = {}): KeyContext => ({ mode, act: '', photo: false, phone: undefined, phoneDue: false, zoom: false, count: 3, ...more });
 const shown = (c: KeyContext) => keyHints(c).map((h) => `${TEXTS[h.key] ?? h.key} ${TEXTS[h.word] ?? h.word}`);
 
@@ -30,6 +30,11 @@ describe('gombsúgó', () => {
     expect(shown(context('choose', { count: 4 }))[0]).toBe('1–4 Választás');
     expect(shown(context('choose', { count: 1 }))).toEqual(['E Kiválaszt', 'W A S D Otthagyja', 'Esc Szünet']);
     expect(shown(context('notebook', { count: 1 }))).toEqual(['Tab Vissza', 'Esc Szünet']);
+  });
+  it('a magnónál a tekerés és a lejátszás, a végén a felvétel; saját kérdésnél nincs elsétálás', () => {
+    expect(shown(context('recorder'))).toEqual(['A D Tekerés', 'E Lejátszás', 'Tab Vissza', 'Esc Szünet']);
+    expect(shown(context('recording'))).toEqual(['A D Tekerés', `E ${TEXTS4['action.record']}`, 'Tab Vissza', 'Esc Szünet']);
+    expect(shown(context('answer'))).toEqual(['1–3 Választás', 'Görgő Léptetés', 'E Kiválaszt', 'Esc Szünet']);
   });
   it('a telefon gombja kiemelten látszik, amikor szükség van rá', () => {
     expect(keyHints(context('walk', { phone: 'off', phoneDue: true })).filter((h) => h.due)).toEqual([{ key: 'Q', word: 'action.lampOn', due: true }]);

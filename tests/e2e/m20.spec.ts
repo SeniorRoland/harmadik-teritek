@@ -50,7 +50,7 @@ async function door(page: Page, id: string): Promise<void> {
 }
 
 test.describe('M20: az üzem', () => {
-  test('az erdei úttól a kompresszorházig végigjárható, és a fejezet véget ér', async ({ page }) => {
+  test('az erdei úttól a konténerig végigjárható, és a fejezet véget ér', async ({ page }) => {
     test.setTimeout(240_000);
     const errors = await start(page, 'road');
     expect(await mine(page)).toMatchObject({ away: true, phone: true });
@@ -79,10 +79,15 @@ test.describe('M20: az üzem', () => {
     expect((await mine(page)).room).toBe('mine:dispatch');
     expect((await mine(page)).flags).toContain('seen.seal');
 
-    // Le, ki az udvarra, át a kompresszorházba.
-    await go(page, [296.05, -17.07], [290.2, -17.07], [288.55, -16.9], [288.55, -8.8], [292, -4], [300, 0], [313, 2], [314.9, 2]);
-    await door(page, 'mine-compressor');
-    await go(page, [317.2, 2]);
+    // A diszpécserszoba rejtvényeit az M22 tesztje oldja meg; itt csak a kérdésre felel.
+    await page.evaluate(() => { for (const id of ['tape', 'mineMap']) (window as any).__game.findClue(id); });
+    await expect.poll(async () => { await advance(page, 1); return page.locator('ol.choices li').count(); }, { timeout: 40_000 }).toBe(3);
+    await page.keyboard.press('Digit3');
+    await expect.poll(async () => { await advance(page, 2); return (await mine(page)).flags; }, { timeout: 60_000 }).toContain('pumps.go');
+
+    // Le, ki az udvarra, át a konténerbe, amelyet Gábor nyitva hagyott.
+    await go(page, [296.05, -17.07], [290.2, -17.07], [288.55, -16.9], [288.55, -8.8], [291.75, -4], [291.75, 11], [291.75, 13.2]);
+    expect((await now(page)).beat).toBe('office');
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
     await advance(page, C.end.title);
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeVisible();
@@ -141,10 +146,9 @@ test.describe('M20: az üzem', () => {
     await opened(page);
     expect(await mine(page)).toMatchObject({ away: true, phone: true });
     expect((await now(page)).clues).toEqual(expect.arrayContaining(['diary', 'sign', 'glasses']));
-    await page.evaluate(() => (window as any).__game.skipTo('lamps'));
+    const reloaded = page.waitForEvent('load', { timeout: 60_000 });
+    await page.evaluate(() => (window as any).__game.skipTo('office'));
     await opened(page);
-    const reloaded = page.waitForEvent('load', { timeout: 60_000 }), { x, z } = C.places.signal;
-    await page.evaluate(([a, b]) => (window as any).__game.teleport(a, b, 0, 0), [x, z] as const);
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
     await advance(page, C.end.leave + 1).catch(() => {});
     await reloaded;

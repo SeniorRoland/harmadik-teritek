@@ -215,12 +215,12 @@ A magnóhoz áram kell, de a főbiztosíték csak **16 ampert** bír. A lépcső
 | --- | --- | --- |
 | Udvari lámpa | 8 A | be |
 | Csőfűtés | 5 A | be |
-| Folyosó | 3 A | be |
+| Folyosó | 3 A | ki |
 | Lámpatöltő | 6 A | ki |
 | Diszpécser, gépek | 10 A | ki |
 | Emeleti világítás | 2 A | ki |
 
-- **Megoldás:** az udvari lámpát mindenképp le kell kapcsolni, és vele a csőfűtést vagy a folyosót is. Több jó állás van.
+- **Megoldás:** az udvari lámpát mindenképp le kell kapcsolni. A csőfűtés mellette maradhat (5 + 10 = 15 A), a folyosó csak akkor kapcsolható fel, ha a csőfűtés sem megy. Több jó állás van.
 - Túlterheléskor a főbiztosíték lecsapódik, és mindent újra be kell kapcsolni, ahogy volt.
 - **Csapda:** az emeleti világítás befér, de az udvarról is látszana. Ha a játékos felkapcsolja, Gábor kinéz a konténerből, és Dani gyorsan lekapcsolja.
 - **Következmény:** az udvar onnantól sötét. Ez segít a lopakodásnál (6.9), és Gábor zseblámpája messziről látszik.

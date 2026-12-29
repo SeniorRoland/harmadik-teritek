@@ -471,6 +471,8 @@ export const TREES: readonly { x: number; z: number; kind: 'bare' | 'spruce'; sc
 ];
 export const TREE = {
   bare: { height: 7.5, radius: 0.19, variants: 3, /** Oldalágak száma szintenként. */ children: [9, 7, 5, 3], segments: [9, 6, 4, 2, 1], sides: [10, 7, 4, 3, 3] },
+  /** A bányaüzem körüli fák: mindig sötétben, legalább hat méterről látszanak, ezért ritkábbak. */
+  sparse: { height: 7.5, radius: 0.19, children: [8, 6, 4, 2], segments: [7, 4, 2, 1, 1], sides: [7, 5, 3, 3, 3] },
   spruce: { height: 9, radius: 2.3, whorls: 27, trunk: 0.15, variants: 2 }, collider: 0.22,
 } as const;
 
@@ -821,7 +823,7 @@ export const TUNNEL = {
 
 /** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
 /** A kinyitott könyvek az üzemben: a lap képének szélessége, a nagyítás, a mutató kezdőhelye és a gerinc sávja a lap arányában. */
-export const LEDGER_UI = { pixels: 2400, zoom: 2.6, pointer: { x: 0.45, y: 0.6 }, margin: 0.06 } as const;
+export const LEDGER_UI = { pixels: 2400, zoom: 2.6, pointer: { x: 0.45, y: 0.6 } } as const;
 export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 
 /** A 3. fejezet ideje (docs/SPEC-3.md 4. fejezet), másodpercben, és a kezdőhelye: az előszobában, a bezárt bejáratnál. */
@@ -860,8 +862,23 @@ export const CHAPTER4 = {
   sights: { shelves: -13.6, helmets: 3.2, seal: 1.7, sealAngleDeg: 50 },
   /** Ennyivel a kapun belül már az udvaron jár; ilyen közel számít visszafordulásnak, és ennyire kell ellépnie, hogy újra szóljon. */
   gate: { entered: 1.2, near: 0.4, away: 2 },
-  /** Átmeneti vég az M24-ig: ennyi idő a kompresszorházban, utána elsötétülés, cím, főmenü. */
-  compressorStay: 6, end: { fade: 2.5, title: 3.4, leave: 9 },
+  /** SPEC-4 6.5: a szalag eleje, vége, és ahol a gép áll. Ennyin belül ugrik egy rész elejére, és ennyin belül hallatszik beszédfoszlány. Tekerés: számjegy másodpercenként, koppintásra és nyomva tartva. */
+  tape: { from: 296, to: 620, start: 612, snap: 3, near: 15, wind: { slow: 5, fast: 62, gather: 1.6 } },
+  /** SPEC-4 8.4, másodperc a jelenet kezdetétől. `grace`: ennyi csend után indul. */
+  pumps: { grace: 3, cross: 2, slam: 14, rumble: 18, line: 22, knock: 28, go: 37,
+    /** Gábor útja a konténerből a gépházba, a zseblámpája és a vasajtó, amelyet maga előtt nyit. */
+    gabor: { path: [{ x: 291.75, z: 12.9 }, { x: 291.75, z: 11 }, { x: 293.2, z: 9.6 }, { x: 301.4, z: 8.5 }, { x: 304.6, z: 8.5 }], pace: 1.4, step: 0.05, dim: 0.5, opens: 2.6, doorDeg: 100, doorTime: 0.9,
+      torch: { color: 0xfff0d0, halo: 0.9, level: 0.5, pool: [1.9, 3.4], ahead: 0.35, aside: 0.22, height: 1, reach: 2.7 } },
+    /** A morajlás ennyi idő alatt ér a teljes erejére; a lámpa ennyi ideig halványul; az üvegek ennyi ideig és ennyire remegnek. */
+    swell: 5, dim: 1.6, shake: { time: 2.6, by: 0.004 }, panes: { x: 293.6, y: 4.9, z: -10.2 },
+    /** A kopogás a csőhíd felől: három, szünet, három. */
+    pipe: { x: 308, y: 4.3, z: -14.6 }, knocks: { every: 0.65, pause: 0.9, volume: 0.55 } },
+  /** A magnó közelről; `noise`: ennyi ideig szól a zúgás, ha nincs ott semmi. */
+  recorder: { view: { back: 0.86, up: 0.29, pitchDeg: -3, verticalFovDeg: 44 }, blendTime: 0.6, noise: 2.6 },
+  /** Ennyi csend után teszi fel magának a kérdést a szalagról. */
+  theoryAfter: 1.2,
+  /** Átmeneti vég az M23-ig: ennyi idő a konténerben, utána elsötétülés, cím, főmenü. */
+  officeStay: 5, end: { fade: 2.5, title: 3.4, leave: 9 },
   /** Hibakereséshez: a lépések kezdőhelye. */
   places: { yard: { x: 276.5, z: 3, yawDeg: -90 }, lamps: { x: 288.55, z: -11.4, yawDeg: 0 }, dispatch: { x: 296, z: -15.6, y: 3.3, yawDeg: 180 }, office: { x: 291.6, z: 13.3, yawDeg: 90 }, signal: { x: 317.2, z: 2, yawDeg: -90 } },
 } as const;
@@ -1007,6 +1024,10 @@ export const SPEAKERS = {
   gabor: { pitch: 128, fall: 0.12, tract: 0.97, cutoff: 700, breath: 0.12, pace: 0.88 },
   /** Vékony telefonhang: a `band` a vonal sávja (Hz). */
   operator: { pitch: 186, fall: 0.1, tract: 1.14, cutoff: 1500, breath: 0.2, pace: 0.92, band: [420, 2600] },
+  /** Az 1986-os szalag hangjai: keskeny sáv, recsegés. Ottó mély és nyugodt, Antal rekedtebb, a diszpécser hivatalos. */
+  dispatcher: { pitch: 142, fall: 0.08, tract: 1.04, cutoff: 1300, breath: 0.3, pace: 0.9, band: [480, 2300] },
+  otto: { pitch: 94, fall: 0.18, tract: 0.92, cutoff: 1150, breath: 0.18, pace: 1.08, band: [400, 2200] },
+  antal: { pitch: 118, fall: 0.22, tract: 0.98, cutoff: 1200, breath: 0.45, pace: 1.02, band: [440, 2300] },
 } as const;
 
 /** Élő szereplők (`world/characters`). Méter, másodperc, radián. */
@@ -1275,7 +1296,8 @@ export const AUDIO = {
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
     drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, pipe_hum: { volume: 0.8 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
-    forest_wind: { volume: 0.5 }, mercury_hum: { volume: 0.42, refDistance: 3 }, stove_iron: { volume: 0.8, refDistance: 0.9 }, iron_door: { volume: 0.8, refDistance: 1.8 }, container_door: { volume: 0.75, refDistance: 1.6 }, steps_metal: { volume: 0.38 }, steps_concrete: { volume: 0.34 },
+    forest_wind: { volume: 0.5 }, mercury_hum: { volume: 0.42, refDistance: 3 }, stove_iron: { volume: 0.8, refDistance: 0.9 }, iron_door: { volume: 0.8, refDistance: 1.8 }, container_door: { volume: 0.75, refDistance: 1.6 },
+    pumps_near: { volume: 0.85, refDistance: 2.6 }, pumps_far: { volume: 0.42 }, tape_noise: { volume: 0.22 }, tape_wind: { volume: 0.3 }, tape_click: { volume: 0.55, refDistance: 1 }, fuse_switch: { volume: 0.6, refDistance: 1.2 }, fuse_trip: { volume: 0.85, refDistance: 1.6 }, pencil: { volume: 0.4 }, steps_metal: { volume: 0.38 }, steps_concrete: { volume: 0.34 },
     mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
 } as const;
@@ -1337,5 +1359,17 @@ export const MINE = {
   /** A kulcsszekrény a lámpakamrában, a kiadóablak mellett. Az `y` az alja. */
   keys: { z: -14.35, y: 1.22, w: 0.62, h: 0.62, depth: 0.09, columns: 5, rows: 3, /** A „Kutatótáró” kampója: oszlop és sor. */ research: [2, 1] },
   /** A két könyv az asztalokon; észak felől olvasható. A `page` egy lap szélessége. */
-  books: { lampBook: { x: 285.75, y: 0.8, z: -11.2, yawDeg: 4 }, guardBook: { x: 293.25, y: 0.77, z: -10.9, yawDeg: -6 }, page: 0.3 },
+  books: { lampBook: { x: 285.75, y: 0.8, z: -11.2, yawDeg: 4 }, guardBook: { x: 293.25, y: 0.77, z: -10.9, yawDeg: -6 }, /** Nyugat felől olvasható. */ eventLog: { x: 295.2, y: 4.09, z: -13.66, yawDeg: 86 }, page: 0.3 },
+  /** A kapcsolótábla a lépcső mellett, a folyosó felé néz. Az `y` az alja; `first`: a felső sor karjának magassága a tábla aljától. */
+  power: { x: 290.3, y: 1.27, z: -15.99, w: 0.62, h: 0.84, depth: 0.1, columns: 3, dx: 0.195, dy: 0.3, first: 0.52, main: { x: 0, y: 0.725 },
+    /** A kar kitérése be- és kikapcsolva, a mozgása gyorsasága, és a főbiztosíték lecsapódása után ennyi idővel áll vissza minden, mp. */
+    lever: { deg: 38, rate: 22 }, trip: 1.5, /** Az emeleti izzó, amelyet Dani rögtön le is kapcsol: a helye, és ennyi ideig ég. */ bulb: { x: 293.5, y: 5.57, z: -13.4, color: 0xffd9a0, intensity: 4.2, glow: 5, time: 0.55 } },
+  /** A diszpécser asztali lámpája: lefelé világít, kintről nem látszik. A magnó skálája és a számláló helye a gép közepéhez képest: jobbra, föl, előre. */
+  desk: { x: 295.5, y: 4.55, z: -13.36, color: 0xffcf94, intensity: 1.5, glow: 5, spread: [0.42, 0.62], bounce: 0.085, floor: 3.28 },
+  recorder: { x: 295.35, y: 4.09, z: -12.85, scale: { color: 0xffb060, intensity: 0.06, glow: 2.6, side: 0.06, up: 0.2, out: 0.42 }, counter: { side: 0.115, up: 0.247, out: 0.141, w: 0.112, h: 0.044 },
+    /** A tekercsek fordulata másodpercenként lejátszáskor, illetve egységnyi tekerésnél. */ play: 0.35, wind: 0.07, needle: 0.5 },
+  /** A falitérkép: a kép közepe a nyugati falon, és a mérete. */
+  map: { x: 290.384, y: 4.95, z: -13.1, w: 2.1, h: 1.4 },
+  /** A szalagok polca. Egy hónap négy doboz; az utolsó hónap helye üres. */
+  tapes: { x: 292.3, y: 4.5, from: -0.77, step: 0.128, months: 12, each: 4 },
 } as const;

@@ -1,5 +1,9 @@
 import type { EveryClueId } from '../chapter3/types';
 import type { CommonEvent, StoryBase, StoryCommand } from '../types';
+import type { ChamberId } from './puzzles/mineMap';
+import type { SwitchId, Switches } from './puzzles/power';
+import type { TapePartId } from './puzzles/tape';
+import type { TheoryId } from './puzzles/theory';
 import type { Trial } from './puzzles/trial';
 
 export const CLUE4_IDS = ['burning', 'keyHook', 'board', 'lampBook', 'guardBook', 'mineMap', 'tape', 'gateKey', 'floodPlan', 'defector', 'ottoNote', 'signals'] as const;
@@ -10,8 +14,8 @@ export type KnownClueId = EveryClueId | Clue4Id;
 export const BEAT4_IDS = ['road', 'yard', 'lamps', 'dispatch', 'pumps', 'office', 'gabor', 'chase', 'signal', 'end'] as const;
 export type Beat4Id = (typeof BEAT4_IDS)[number];
 
-/** A rejtvények; a nevük a nyomé, amelyet a megoldásuk ad. */
-export const PUZZLE_IDS = ['lampBook', 'board'] as const;
+/** A rejtvények, a sorrendjük szerint. A nevük a nyomé, amelyet a megoldásuk ad; a `power` nem ad nyomot, az a gépek kapcsolójával kész. */
+export const PUZZLE_IDS = ['lampBook', 'board', 'power', 'tape', 'mineMap'] as const;
 export type PuzzleId = (typeof PUZZLE_IDS)[number];
 
 /** A nyomok között az előző fejezeteké is benne van. */
@@ -23,10 +27,14 @@ export interface Story4State extends StoryBase<Beat4Id, KnownClueId> {
   puzzles: Record<PuzzleId, Trial>;
   /** Amelyikkel a játékos utoljára foglalkozott. */
   focus?: PuzzleId;
+  /** A kapcsolótábla állása, a szalag meghallgatott részei és a magnó számlálója. Az M22 előtti mentésekben nincs. */
+  switches: Switches;
+  heard: TapePartId[];
+  counter: number;
 }
 
-/** Amit Dani egyszer vesz észre: a hókotró nyoma, a sisakok a lámpakamrában, a feltört pecsét. */
-export type Sight4 = 'plow' | 'helmets' | 'seal';
+/** Amit Dani egyszer vesz észre: a hókotró nyoma, a sisakok a lámpakamrában, a feltört pecsét, a szalagok üres helye. */
+export type Sight4 = 'plow' | 'helmets' | 'seal' | 'shelf';
 
 export type Story4Event = CommonEvent
   | { type: 'clue:found'; id: KnownClueId }
@@ -43,12 +51,28 @@ export type Story4Event = CommonEvent
   /** A bányászkép ráillett a folyosóra; a múltban kiválasztotta egy szám kampóját. */
   | { type: 'photo:aligned' }
   | { type: 'tag:picked'; number: number }
-  /** Kinyitotta a kiadókönyvet, illetve az őrkönyvet; megjelölte a kiadókönyv egy sorát; az őrkönyv mellé tette a fényképet. */
-  | { type: 'book:opened'; id: 'lampBook' | 'guardBook' }
+  /** Kinyitotta a kiadókönyvet, az őrkönyvet vagy az eseménynaplót, illetve megnézte a térképet; megjelölte a kiadókönyv egy sorát; az őrkönyv mellé tette a fényképet. */
+  | { type: 'book:opened'; id: 'lampBook' | 'guardBook' | 'eventLog' | 'mineMap' }
   | { type: 'row:marked'; row: number }
   | { type: 'photo:compared' }
   /** Felmenne a diszpécserszobába, mielőtt idelent végzett. */
   | { type: 'dispatch:tried' }
+  /** Átbillentett egy kapcsolót. */
+  | { type: 'switch:turned'; id: SwitchId }
+  /** A magnóhoz nyúlt; letette, a számláló itt állt; beszéd nélküli helyen játszotta le; végighallgatott egy részt; a telefonjával felvette. */
+  | { type: 'recorder:used' }
+  | { type: 'recorder:left'; at: number }
+  | { type: 'tape:noise' }
+  | { type: 'tape:heard'; id: TapePartId }
+  | { type: 'tape:recorded' }
+  /** Megjelölt egy mentőkamrát a térképen. */
+  | { type: 'chamber:marked'; id: ChamberId }
+  /** Mit gondol arról, tudta-e Papa. */
+  | { type: 'theory'; id: TheoryId }
+  /** Bemenne a konténerbe; megnézte a gépház ajtaját; belépett a konténerbe. */
+  | { type: 'container:tried' }
+  | { type: 'pumps:tried' }
+  | { type: 'office:entered' }
   /** A kompresszorházban van-e. */
   | { type: 'compressor'; inside: boolean };
 

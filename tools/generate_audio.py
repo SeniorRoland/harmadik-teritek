@@ -5,7 +5,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
 a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud,
-a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete
+a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete pumps_ tape_ fuse_ pencil
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -582,7 +582,53 @@ def concrete_step():
     dust = band(grit(np.zeros(len(force)), 85, .01, .2, .05, .35), 1500, 6500)
     return fade_out(small_room(norm(body, 1) + .2 * norm(dust, 1), .9, .3, 2800), .2)
 
+def pumps(far):
+    """Nagy szivattyúk: lassan lüktető, mély morajlás. Közelről a motorok zúgása és a szelepek csattogása is hallatszik."""
+    s = 13.5; k = t(s); beat = .72 + .28 * np.sin(2 * np.pi * 2.25 * k) * slow(s, .8, .6, 1)
+    x = norm(band(noise(s), 30, 66), 1) + .7 * np.sin(2 * np.pi * 36 * k) + .45 * np.sin(2 * np.pi * 48.5 * k + .6) + .3 * np.sin(2 * np.pi * 72 * k)
+    x = norm(x * beat, 1)
+    if far: return loop(band(x, 0, 130) + .12 * norm(band(noise(s), 90, 240), 1) * slow(s, 1.2, .3, 1))
+    force = np.zeros(len(k))
+    for i in range(int(s * 4.5) - 3): push(force, .05 + i / 4.5 + rng.uniform(-.006, .006), .004, rng.uniform(.5, 1))
+    valve = conv(force, board(.2, [(190, 1, .03), (420, .7, .02), (930, .4, .012), (1800, .15, .006)]))[:len(k)]
+    motor = sum(a * np.sin(2 * np.pi * f * k + p) for f, a, p in ((99, 1, 0), (148, .5, .8), (297, .4, 1.7), (594, .16, .3)))
+    return loop(x + .3 * norm(valve, 1) + .16 * motor * slow(s, 1, .8, 1) + .14 * norm(band(noise(s), 300, 1600), 1) * beat)
+
+def tape_noise():
+    """Régi szalag alapzaja: sziszegés, hálózati brumm, apró recsegések."""
+    s = 9.5; k = t(s); x = .6 * norm(band(noise(s), 500, 5200), 1) * slow(s, 5, .75, 1) + .13 * np.sin(2 * np.pi * 50 * k) + .16 * np.sin(2 * np.pi * 100 * k + .4)
+    pops = band(grit(np.zeros(len(k)), 60, .1, s - .4, .3, 1), 700, 6000)
+    return loop(x + .35 * norm(pops, 1))
+
+def tape_wind():
+    """Tekerés: a gyorsított beszéd magas, egymásba érő csipogása és a tekercsek surrogása."""
+    s = 7.5; k = t(s); pitch = slow(s, 21, 900, 2500); talk = np.clip(slow(s, 17, -.7, 1), 0, 1) * np.clip(slow(s, 3.1, -.2, 1.2), 0, 1); phase = 2 * np.pi * np.cumsum(pitch) / SR
+    chirp = (np.sin(phase) + .5 * np.sin(2.02 * phase) + .22 * np.sin(3.1 * phase)) * talk
+    return loop(.6 * norm(band(chirp, 0, 4800), 1) + .3 * norm(band(noise(s), 700, 3800), 1) * (.75 + .25 * np.sin(2 * np.pi * 13 * k)))
+
+def tape_click():
+    """A magnó nagy gombja: benyomódik, és a szerkezet utánakattan."""
+    s = .4; force = np.zeros(int(s * SR)); push(force, .004, .003, .5); push(force, .05, .0022, 1); push(force, .085, .002, .35)
+    return fade_out(conv(force, board(.12, [(240, 1, .016), (690, .8, .01), (1650, .55, .006), (3300, .25, .004)]))[:len(force)], .08)
+
+def fuse_switch():
+    """A kapcsolótábla karja: súlyos rugós csattanás a lemezszekrényen."""
+    s = .6; force = np.zeros(int(s * SR)); push(force, .004, .003, .4); push(force, .045, .002, 1); push(force, .07, .002, .3)
+    return fade_out(small_room(norm(conv(force, board(.12, [(330, 1, .014), (1100, .8, .008), (2600, .4, .005)]))[:len(force)], 1) + .4 * norm(conv(force, sheet(.4, 210, .05))[:len(force)], 1), .5, .2, 3200), .15)
+
+def fuse_trip():
+    """Lecsapódó főbiztosíték: ívhúzás sercegése, nagy csattanás, a lemez utánadöng."""
+    s = 1.1; force = np.zeros(int(s * SR)); push(force, .06, .002, 1); push(force, .085, .003, .55)
+    arc = band(noise(s), 1500, 9000) * np.exp(-((t(s) - .045) / .022) ** 2)
+    return fade_out(small_room(norm(conv(force, board(.2, [(150, 1, .03), (470, .8, .015), (1500, .5, .008)]))[:len(force)], 1) + .6 * norm(conv(force, sheet(.7, 118, .1))[:len(force)], 1) + .45 * norm(arc, 1), .8, .28, 3400), .25)
+
+def pencil():
+    """Ceruza a falra feszített térképen: egy hosszú, körbefutó vonás."""
+    s = .85; k = t(s); stroke = np.interp(k, [0, .04, .3, .5, .72, .8, s], [0, 1, .7, 1, .8, 0, 0])
+    return fade_out(band(noise(s), 1300, 5200) * stroke * slow(s, 55, .35, 1) + .12 * band(noise(s), 180, 520) * stroke, .05)
+
 SOUNDS = {
+    'pumps_near': (lambda: pumps(False), .75), 'pumps_far': (lambda: pumps(True), .7), 'tape_noise': (tape_noise, .4), 'tape_wind': (tape_wind, .5), 'tape_click': (tape_click, .6), 'fuse_switch': (fuse_switch, .65), 'fuse_trip': (fuse_trip, .85), 'pencil': (pencil, .4),
     'forest_wind': (forest_wind, .5), 'mercury_hum': (mercury_hum, .35), 'stove_iron': (stove_iron, .55), 'iron_door': (iron_door, .7), 'container_door': (container_door, .6),
     'ladder': (ladder, .65), 'dial_click': (dial_click, .4), 'box_open': (box_open, .55), 'attic_wind': (attic_wind, .5),
     'lock_turn': (lock_turn, .7), 'cellar_door': (cellar_door, .75), 'wardrobe': (wardrobe, .45),

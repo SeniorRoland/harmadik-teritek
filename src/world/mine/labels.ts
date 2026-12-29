@@ -1,9 +1,10 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { MINE as M } from '../../config';
+import { POWER_LIMIT, SWITCH_IDS, SWITCHES } from '../../story/chapter4/puzzles/power';
 import { TAG_NAMES } from '../../story/chapter4/puzzles/tagBoard';
 import { TEXTS4 } from '../../story/chapter4/texts.hu';
 import { seeded } from '../random';
-import { hookAt, keyHookAt, rackAt, TAG_BOARD as B } from './pieces';
+import { hookAt, keyHookAt, rackAt, switchAt, TAG_BOARD as B } from './pieces';
 
 const { corridor: O } = M;
 const finish = (canvas: HTMLCanvasElement): CanvasTexture => { const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 8; return map; };
@@ -86,6 +87,37 @@ export function keyTexture(): CanvasTexture {
   [words.slice(0, 2).join(' '), words.slice(2).join(' '), rest.join(' ')].forEach((line, i) => g.fillText(line, i === 2 ? 56 : 0, -34 + i * 46, 214));
   g.restore();
   return finish(canvas);
+}
+
+/** A kapcsolótábla feliratai: a karok alatt a név és a fogyasztás, a főbiztosíték mellett a határ. */
+export function powerTexture(): CanvasTexture {
+  const { w, h, dx, main } = M.power, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 1700, W = canvas.width = Math.round(w * k), rnd = seeded(16), SIGN = "'Arial Narrow', Arial, sans-serif";
+  canvas.height = Math.round(h * k);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const plate = (x: number, y: number, pw: number, ph: number) => { g.fillStyle = '#8a8064'; g.fillRect(x - pw / 2, y - ph / 2, pw, ph); g.strokeStyle = 'rgb(20 16 10 / 0.6)'; g.lineWidth = 3; g.strokeRect(x - pw / 2 + 4, y - ph / 2 + 4, pw - 8, ph - 8); for (let i = 0; i < 26; i++) { g.fillStyle = `rgb(96 74 42 / ${0.05 + rnd() * 0.12})`; g.fillRect(x - pw / 2 + rnd() * pw * 0.9, y - ph / 2 + rnd() * ph * 0.9, 6 + rnd() * 34, 2 + rnd() * 5); } };
+  const word = (text: string, x: number, y: number, size: number, room = 1e3) => { g.fillStyle = '#080604'; g.font = `700 ${size}px ${SIGN}`; g.fillText(text, x, y, room); };
+  SWITCH_IDS.forEach((id, i) => {
+    const [sx, sy] = switchAt(i), x = W / 2 + sx * k, y = (h - sy + 0.121) * k, pw = (dx - 0.014) * k, { label, amps } = SWITCHES[id], parts = label.split(/(?<=,) | (?=világítás)/);
+    plate(x, y, pw, 0.1 * k);
+    parts.forEach((line, n) => word(line, x, y - 44 + (n - (parts.length - 1) / 2) * 42, parts.length > 1 ? 44 : 56, pw - 22));
+    word(`${amps} A`, x, y + 46, 70);
+  });
+  const mx = W / 2 + (main.x + 0.17) * k, my = (h - main.y) * k;
+  plate(mx, my, 0.19 * k, 0.085 * k); word(`${POWER_LIMIT} A`, mx, my + 3, 104);
+  return finish(canvas);
+}
+
+/** A magnó háromjegyű számlálója: fehér számok fekete dobokon. */
+export function drawCounter(canvas: HTMLCanvasElement, value: number): void {
+  const w = canvas.width = 198, h = canvas.height = 78, g = canvas.getContext('2d')!, cell = w / 3;
+  g.fillStyle = '#0c0b0a'; g.fillRect(0, 0, w, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = "700 62px 'Arial Narrow', Arial, sans-serif";
+  [...String(value).padStart(3, '0')].forEach((digit, i) => {
+    const drum = g.createLinearGradient(0, 0, 0, h);
+    for (const [at, shade] of [[0, 8], [0.25, 34], [0.5, 44], [0.75, 34], [1, 8]] as const) drum.addColorStop(at, `rgb(${shade} ${shade} ${shade})`);
+    g.fillStyle = drum; g.fillRect(i * cell + 3, 3, cell - 6, h - 6);
+    g.fillStyle = '#f3ead2'; g.fillText(digit, (i + 0.5) * cell, h / 2 + 4);
+  });
 }
 
 /** Hó a konténer ablakán: a párkányon felgyűlt, a sarkokban megült, az üveg közepe tiszta, hogy be lehessen látni. */

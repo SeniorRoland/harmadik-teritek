@@ -4,7 +4,7 @@ import { LEDGER, ledgerCanvas, type LedgerId } from '../world/mine/ledger';
 
 const element = (tag: string, className = '') => Object.assign(document.createElement(tag), { className });
 
-/** Kinyitott könyv az üzemben: a lámpakiadó könyv és az őrkönyv. Ugyanaz a mutatója, mint Papa naplójának; a jobb gomb a mutató helyén nagyít. */
+/** Kinyitott könyv vagy térkép az üzemben. Ugyanaz a mutatója, mint Papa naplójának; a jobb gomb a mutató helyén nagyít. */
 export class LedgerView {
   private readonly root = element('div', 'ledger');
   private readonly page = element('div', 'page');
@@ -34,11 +34,12 @@ export class LedgerView {
     this.id = id;
     let canvas = this.canvases.get(id);
     if (!canvas) this.canvases.set(id, canvas = ledgerCanvas(id, U.pixels));
-    const { top, row, rows } = LEDGER[id];
-    this.bands.replaceChildren(...Array.from({ length: rows }, (_, i) => {
+    const { aspect, areas } = LEDGER[id];
+    this.root.style.setProperty('--aspect', String(aspect));
+    this.root.classList.toggle('map', id === 'mineMap');
+    this.bands.replaceChildren(...areas.map((a, i) => {
       const band = element('i');
-      band.style.top = `${(top + row * i) * 100}%`;
-      band.style.height = `${row * 100}%`;
+      for (const [side, share] of [['left', a.x], ['top', a.y], ['width', a.w], ['height', a.h]] as const) band.style[side] = `${share * 100}%`;
       band.classList.toggle('solved', i === solved);
       return band;
     }));
@@ -78,7 +79,7 @@ export class LedgerView {
     this.page.style.scale = on ? String(U.zoom) : '1';
   }
 
-  /** A mutató alatti sor. */
+  /** A mutató alatti sor vagy hely. */
   pick(): number | undefined { return this.aim(); }
   mark(row: number): void { this.bands.children[row]?.classList.add('solved'); }
 
@@ -94,12 +95,12 @@ export class LedgerView {
   private aim(): number | undefined {
     const { at, id, page, pointer } = this;
     if (!id) return undefined;
-    const { top, row, rows } = LEDGER[id], i = Math.floor((at.y - top) / row), over = this.choosing && i >= 0 && i < rows && at.x > U.margin ? i : undefined;
+    const { areas } = LEDGER[id], i = areas.findIndex((a) => at.x > a.x && at.x < a.x + a.w && at.y >= a.y && at.y < a.y + a.h), over = this.choosing && i >= 0 ? i : undefined;
     page.style.transformOrigin = `${at.x * 100}% ${at.y * 100}%`;
     pointer.style.left = `${at.x * 100}%`;
     pointer.style.top = `${at.y * 100}%`;
     pointer.classList.toggle('hand', over !== undefined);
-    for (let k = 0; k < rows; k++) this.bands.children[k]!.classList.toggle('hot', k === over);
+    for (let k = 0; k < areas.length; k++) this.bands.children[k]!.classList.toggle('hot', k === over);
     return over;
   }
 }

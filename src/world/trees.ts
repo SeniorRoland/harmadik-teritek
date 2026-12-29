@@ -2,11 +2,12 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, Vector3 } fro
 import { TREE } from '../config';
 import { seeded } from './random';
 
-const { bare: B, spruce: S } = TREE;
+const { spruce: S } = TREE;
+type Branching = Pick<typeof TREE.bare | typeof TREE.sparse, 'height' | 'radius' | 'children' | 'segments' | 'sides'>;
 const GOLDEN = 2.39996;
 
 /** Csupasz lombhullató fa: törzs, ágak, gallyak. Az ágak enyhén kanyarognak, és a fény felé kapaszkodnak. */
-export function bareTree(seed: number): BufferGeometry {
+export function bareTree(seed: number, B: Branching = TREE.bare): BufferGeometry {
   const rnd = seeded(seed * 7919), spread = (v: number) => (rnd() - 0.5) * 2 * v;
   const position: number[] = [], normal: number[] = [], uv: number[] = [], index: number[] = [];
   const side = new Vector3(), up = new Vector3(), n = new Vector3();

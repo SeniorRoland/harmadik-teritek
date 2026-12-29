@@ -1,5 +1,6 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { DOOR, GROUND, MINE as M } from '../../config';
+import { SWITCH_IDS } from '../../story/chapter4/puzzles/power';
 import { TAGS } from '../../story/chapter4/puzzles/tagBoard';
 import { shade } from '../decor/Kit';
 import type { LoftKit } from '../decor/LoftKit';
@@ -58,6 +59,26 @@ function pendant(k: LoftKit, x: number, y: number, z: number): void {
   k.tube('leather', 0, -0.4, 0, 0.008, 0.008, 0.4, DARK, 8); k.tube('gloss', 0, -0.03, 0, 0.045, 0.03, 0.03, 0x2c2826, 14);
   k.lathe('gloss', 0, -0.56, 0, [...outer, [0, 0.166]], 0x47564c, 20); shadeInside(k, 'gloss', -0.56, outer, 0xc9cbc0);
   k.tube('gloss', 0, -0.505, 0, 0.02, 0.024, 0.1, 0x2c2826, 14); k.ball('gloss', 0, -0.53, 0, 0.035, 0x8d8f86);
+}
+/** A kapcsolótábla `i`-edik karjának helye a tábla alsó közepétől. */
+export const switchAt = (i: number): [number, number] => { const Q = M.power; return [((i % Q.columns) - 1) * Q.dx, Q.first - Math.floor(i / Q.columns) * Q.dy]; };
+/** Lemezszekrény a lépcső mellett: hat kar, fölöttük a főbiztosíték. A karok külön mozognak (`Mine`). */
+function powerBoard(k: LoftKit): void {
+  const Q = M.power, w = Q.w / 2;
+  k.at({ x: Q.x, y: Q.y, z: Q.z, yaw: -90 });
+  k.box('iron', -w, w, 0, Q.h, 0.001, Q.depth, 0x86907f);
+  for (const s of [-1, 1]) { k.box('iron', s * w - 0.012, s * w + 0.012, -0.012, Q.h + 0.012, 0, Q.depth + 0.012, 0x66705f); k.box('iron', -w, w, s > 0 ? Q.h - 0.002 : -0.012, s > 0 ? Q.h + 0.012 : 0.002, 0, Q.depth + 0.012, 0x66705f); }
+  k.box('iron', -w + 0.02, w - 0.02, 0.632, 0.64, Q.depth, Q.depth + 0.005, 0x66705f);
+  for (const [x, y] of [...Array.from({ length: 6 }, (_, i) => switchAt(i)), [Q.main.x, Q.main.y] as const]) { k.box('gloss', x - 0.026, x + 0.026, y - 0.045, y + 0.045, Q.depth, Q.depth + 0.014, 0x24211e); for (const s of [-1, 1]) k.box('iron', x + s * 0.017 - 0.004, x + s * 0.017 + 0.004, y - 0.02, y + 0.02, Q.depth + 0.014, Q.depth + 0.032, 0x8d877b); }
+  for (const x of [-0.2, 0, 0.2]) round(k, [Q.x - 0.05, Q.y + Q.h, Q.z + x], [Q.x - 0.05, P.ceiling, Q.z + x], 0.014, 0x7c776c, 8);
+}
+/** A gépház vasajtajának lapja a zsanértól (0, 0) a helyi +Z irányba. */
+export function pumpsLeaf(k: LoftKit): void {
+  k.at({ x: 0, z: 0, yaw: 0 });
+  k.box('iron', -0.025, 0, L + 0.06, 1.84, 0.01, 1.05, 0x5f6a62);
+  for (const y0 of [0, 0.75, 1.5]) k.box('iron', -0.045, -0.02, y0, y0 + 0.07, 0.01, 1.05, 0x54503f);
+  for (const y0 of [1.45, 0.25]) k.box('iron', -0.055, 0, y0, y0 + 0.16, -0.03, 0.05, DARK);
+  k.box('iron', -0.09, -0.02, 0.72, 0.76, 0.8, 0.97, 0xa09a8a);
 }
 /** Ajtótok a nyílás körül. */
 function casing(k: LoftKit, id: string, thick: number, color: number): void {
@@ -138,7 +159,7 @@ function rackLamp(k: LoftKit, x: number, y: number, z: number): void {
   k.add('gloss', new CylinderGeometry(0.028, 0.028, 0.004, 14).rotateX(Math.PI / 2).translate(x, y + 0.166, z + 0.052), 0xaeb4ae);
 }
 /** Nyitott könyv: a jobb lapjára a `labels.ts` teszi az írást. */
-function openBook(k: LoftKit, id: 'lampBook' | 'guardBook', color: number): void {
+function openBook(k: LoftKit, id: 'lampBook' | 'guardBook' | 'eventLog', color: number): void {
   const { page: w } = M.books, d = w / PAGE_ASPECT, { x, y, z, yawDeg } = M.books[id];
   k.at({ x, y, z, yaw: yawDeg });
   k.box('leather', -w - 0.012, w + 0.012, 0, 0.006, -d / 2 - 0.012, d / 2 + 0.012, color);
@@ -172,6 +193,7 @@ export function furnishPlant(k: LoftKit): void {
   for (const b of stairBoxes()) { k.boxOf('rock', { ...b, y0: Math.max(0, b.y1 - 0.4) }, 0xb7b1a6); k.box('iron', b.x0 - 0.004, b.x0 + 0.03, b.y1 - 0.03, b.y1 + 0.003, S.z0, S.z1, RUST); }
   round(k, [S.x0 + 0.2, 0.98, S.z0 + 0.09], [S.x1, P.upper + 0.95, S.z0 + 0.09], 0.02, IRON);
   issueWindow(k);
+  powerBoard(k);
   // A bilétatábla. A szalag és a halottak bilétája korszakonként más: `furnishToday`, `furnishPast`.
   const B = TAG_BOARD;
   k.at({ x: B.x, y: B.y, z: B.z, yaw: 0 });
@@ -268,7 +290,13 @@ export function furnishDispatch(k: LoftKit): void {
   k.at({ x: 293.95, y: y + 0.765, z: -10.75, yaw: 170 });
   k.lathe('gloss', 0, 0, 0, [[0.11, 0], [0.105, 0.05], [0.05, 0.1], [0, 0.1]], 0x171513, 16); k.bar('gloss', [-0.11, 0.125, -0.01], [0.11, 0.125, -0.01], 0.032, 0.026, 0x171513); for (const s of [-0.1, 0.1]) k.ball('gloss', s, 0.112, -0.01, 0.03, 0x171513, 0.8);
   k.at({ x: 294, y, z: -10.75, yaw: 0 }); k.box('iron', -0.22, 0.25, 0, 0.72, -0.26, 0.34, 0x667067); k.box('iron', -0.24, 0.27, 0.72, 0.76, -0.4, 0.36, 0x59635a);
-  // A falitérkép kerete a nyugati falon, iratszekrény, polc dossziékkal, fogas.
+  // Az asztalon az eseménynapló és a lefelé fordított lámpa; hajlított nyaka a falnál álló talpból indul.
+  openBook(k, 'eventLog', 0x2f3b34);
+  const D = M.desk; k.at({ x: D.x, y: 0, z: D.z, yaw: 0 });
+  k.tube('gloss', 0.26, 4.09, 0, 0.085, 0.075, 0.025, 0x2d3a33, 20);
+  const neck: P3[] = [[0.26, 4.11, 0], [0.27, 4.42, 0], [0.235, 4.57, 0], [0.14, 4.64, 0], [0, 4.625, 0]]; for (let i = 1; i < neck.length; i++) k.bar('iron', neck[i - 1]!, neck[i]!, 0.013, 0.013, 0x8a8478);
+  const bell = [[0.105, 0], [0.1, 0.015], [0.045, 0.075], [0.022, 0.1]] as const; k.lathe('gloss', 0, D.y - 0.025, 0, [...bell, [0, 0.102]], 0x33463b, 22); shadeInside(k, 'gloss', D.y - 0.025, bell, 0xd8d4c4);
+  // A falitérkép kerete a nyugati falon, iratszekrény, polc a szalagokkal és dossziékkal.
   k.at({ x: P.upperFrom + P.wall, y: y + 0.9, z: -13.1, yaw: 90 });
   k.box('timber', -1.1, 1.1, 0, 1.5, 0, 0.025, 0x6b5a45); k.box('linen', -1.05, 1.05, 0.05, 1.45, 0.025, 0.03, 0xa69c80);
   for (const s of [-1, 1]) k.box('timber', s * 1.08 - 0.025, s * 1.08 + 0.025, -0.02, 1.52, 0.02, 0.045, 0x4a3d2f);
@@ -277,7 +305,9 @@ export function furnishDispatch(k: LoftKit): void {
   k.at({ x: 292.3, y, z: P.stairs + P.partition / 2, yaw: 0 });
   for (const h of [0.4, 0.8, 1.2, 1.6]) k.box('timber', -0.8, 0.8, h - 0.025, h, 0, 0.3, 0x74634e);
   for (const s of [-0.8, 0.8]) k.box('timber', s - 0.02, s + 0.02, 0, 1.75, 0, 0.3, 0x65553f);
-  for (const h of [0.4, 0.8, 1.2]) for (let x = -0.72; x < 0.7; x += 0.075) if (k.rnd() < 0.72) k.box('card', x - 0.03, x + 0.03, h, h + 0.29 + k.rnd() * 0.03, 0.03, 0.27, shade([0x8b7a5a, 0x5d4a3a, 0x54604f, 0x6f3c30][Math.floor(k.rnd() * 4)]!, 0.8 + k.rnd() * 0.4));
+  const V = M.tapes;
+  for (let m = 0; m < V.months - 1; m++) for (let i = 0; i < V.each; i++) { const x = V.from + (m + 0.14 + i * 0.215) * V.step, tall = 0.2 + k.rnd() * 0.006; k.box('card', x, x + 0.0255, 1.2, 1.2 + tall, 0.05 + k.rnd() * 0.02, 0.262, shade(i % 4 === 3 ? 0x6b4a38 : 0x9a8c6c, 0.8 + k.rnd() * 0.35)); }
+  for (const h of [0.4, 0.8]) for (let x = -0.72; x < 0.7; x += 0.075) if (k.rnd() < 0.72) k.box('card', x - 0.03, x + 0.03, h, h + 0.29 + k.rnd() * 0.03, 0.03, 0.27, shade([0x8b7a5a, 0x5d4a3a, 0x54604f, 0x6f3c30][Math.floor(k.rnd() * 4)]!, 0.8 + k.rnd() * 0.4));
   // A felfordult szék helyett csak egy karosláda: a pecsét feltörése óta járt itt valaki.
   carton(k, 294.6, y, -16, 12, 0.44, 0.3, 0.34, 0xa89878, true);
 }
@@ -435,9 +465,7 @@ export function furnishYard(k: LoftKit): void {
   // Küszöbök, a gépház vasajtaja és rácsos ablaka, a konténer talpfái, egy rakás bányafa.
   k.at({ x: 0, z: 0, yaw: 0 }); for (const s of doorSteps()) k.boxOf('rock', s, 0xb3ada0);
   const { pumps: q } = M, z = q.door;
-  k.box('iron', q.x0 - 0.06, q.x0 + 0.02, L, 1.9, z - 0.6, z + 0.6, 0x5a4438); k.box('iron', q.x0 - 0.075, q.x0 - 0.05, L + 0.06, 1.84, z - 0.52, z + 0.52, 0x5f6a62);
-  for (const y0 of [0, 0.75, 1.5]) k.box('iron', q.x0 - 0.095, q.x0 - 0.07, y0, y0 + 0.07, z - 0.52, z + 0.52, 0x54503f); for (const [y0, zz] of [[1.45, 0.47], [0.25, 0.47]] as const) k.box('iron', q.x0 - 0.12, q.x0 - 0.06, y0, y0 + 0.16, z + zz, z + zz + 0.08, DARK);
-  k.box('iron', q.x0 - 0.15, q.x0 - 0.07, 0.72, 0.76, z - 0.45, z - 0.28, 0xa09a8a);
+  k.box('iron', q.x0 - 0.06, q.x0 + 0.02, L, 1.9, z - 0.6, z + 0.6, 0x5a4438); k.box('leather', q.x0 - 0.065, q.x0 - 0.055, L + 0.06, 1.84, z - 0.52, z + 0.52, 0x040404);
   for (const y0 of [2.15, 2.75]) k.box('rock', q.x0 - 0.04, q.x0 + 0.02, y0, y0 + 0.06, z - 1.1, z + 1.1, 0x9b958a);
   k.box('gloss', q.x0 - 0.02, q.x0 + 0.02, 2.2, 2.76, z - 1.02, z + 1.02, 0x0b0d0e); for (let i = 0; i < 11; i++) k.bar('iron', [q.x0 - 0.05, 2.18, z - 1 + i * 0.2], [q.x0 - 0.05, 2.78, z - 1 + i * 0.2], 0.018, 0.018, RUST);
   for (const x of [C.x0 + 0.5, 289, 291, C.x1 - 0.5]) k.box('timber', x - 0.12, x + 0.12, L, -0.14, C.z0 + 0.05, C.z1 - 0.05, 0x5a4e40);
@@ -463,19 +491,24 @@ export function pieceSolids(): { x0: number; x1: number; y0: number; y1: number;
 export const MINE_MODELS = {
   deskOffice: [{ x: 288.35, y: 0, z: 12.6, yawDeg: 0 }, { x: 295.4, y: P.upper, z: -13.1, yawDeg: -90 }],
   officeChair: [{ x: 288.4, y: 0, z: 13.35, yawDeg: 172 }, { x: 293.2, y: P.upper, z: -11.75, yawDeg: 25 }],
-  tapeRecorder: [{ x: 295.35, y: P.upper + 0.79, z: -12.85, yawDeg: -90 }],
+  tapeRecorder: [{ x: M.recorder.x, y: M.recorder.y, z: M.recorder.z, yawDeg: -90 }],
   mineCart: R.carts.map(([x, turn]) => ({ x, y: L + 0.13, z: R.z, yawDeg: 90 + turn })),
 } as const;
 
-/** Amit a játékos a lámpakamra szintjén megnézhet; a dobozuk a célzáshoz kell. */
-export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board'] as const;
+/** Amit a játékos az üzemben megnézhet vagy átkapcsolhat; a dobozuk a célzáshoz kell. */
+export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board', 'eventLog', 'mineMap', 'shelf', 'recorder', 'pumps', ...SWITCH_IDS.map((id) => `switch:${id}` as const)] as const;
 export type MineSpot = (typeof MINE_SPOTS)[number];
 export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } }[] {
-  const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2;
-  const book = (id: 'lampBook' | 'guardBook') => { const b = books[id]; return { spot: id, box: { x0: b.x - w, x1: b.x + w, y0: b.y, y1: b.y + 0.03, z0: b.z - d, z1: b.z + d } }; };
+  const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2, U = P.upper, { map: A, tapes: V, recorder: E, power: F, pumps: H } = M;
+  const book = (id: 'lampBook' | 'guardBook' | 'eventLog') => { const b = books[id], [hx, hz] = id === 'eventLog' ? [d, w] : [w, d]; return { spot: id, box: { x0: b.x - hx, x1: b.x + hx, y0: b.y, y1: b.y + 0.03, z0: b.z - hz, z1: b.z + hz } }; };
   return [
     { spot: 'keyHook', box: { x0: x - Q.depth, x1: x, y0: Q.y, y1: Q.y + Q.h, z0: Q.z - Q.w / 2, z1: Q.z + Q.w / 2 } }, book('lampBook'), book('guardBook'),
-    { spot: 'board', box: { x0: B.x - B.w / 2, x1: B.x + B.w / 2, y0: B.y, y1: B.y + B.h, z0: B.z, z1: B.z + 0.05 } },
+    { spot: 'board', box: { x0: B.x - B.w / 2, x1: B.x + B.w / 2, y0: B.y, y1: B.y + B.h, z0: B.z, z1: B.z + 0.05 } }, book('eventLog'),
+    { spot: 'mineMap', box: { x0: A.x - 0.03, x1: A.x + 0.02, y0: A.y - A.h / 2, y1: A.y + A.h / 2, z0: A.z - A.w / 2, z1: A.z + A.w / 2 } },
+    { spot: 'shelf', box: { x0: V.x - 0.8, x1: V.x + 0.8, y0: U + 1.17, y1: U + 1.5, z0: P.stairs + 0.06, z1: P.stairs + 0.4 } },
+    { spot: 'recorder', box: { x0: E.x - 0.18, x1: E.x + 0.17, y0: E.y, y1: E.y + 0.5, z0: E.z - 0.28, z1: E.z + 0.28 } },
+    { spot: 'pumps', box: { x0: H.x0 - 0.12, x1: H.x0, y0: L, y1: 1.9, z0: H.door - 0.6, z1: H.door + 0.6 } },
+    ...SWITCH_IDS.map((id, i) => { const [cx, cy] = switchAt(i); return { spot: `switch:${id}` as const, box: { x0: F.x - F.depth - 0.07, x1: F.x, y0: F.y + cy - F.dy / 2 - 0.03, y1: F.y + cy + F.dy / 2 - 0.05, z0: F.z + cx - F.dx / 2, z1: F.z + cx + F.dx / 2 } }; }),
   ];
 }
 /** Melyik szám kampójára néz a megadott pontból; `undefined`, ha a tábla mellé. */
