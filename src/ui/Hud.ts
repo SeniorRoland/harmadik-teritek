@@ -1,5 +1,5 @@
-import type { KeyHint } from '../sequences/AtticStage';
 import { TEXTS } from '../story/chapter1/texts.hu';
+import { type KeyContext, keyHints } from './keyHints';
 import './styles.css';
 
 /** Célzópont: 4 px-es pont, amely célzáskor gyűrűvé nyílik, mellette egy szó (SPEC 7.3). */
@@ -7,7 +7,7 @@ export class Hud {
   private readonly root = document.createElement('div');
   private readonly word = document.createElement('span');
   private readonly keys = document.createElement('div');
-  private hint: KeyHint | undefined;
+  private shown = '';
   private on = false;
   private text = '';
 
@@ -22,14 +22,16 @@ export class Hud {
 
   setVisible(on: boolean): void { this.root.hidden = !on; }
 
-  /** A most használható billentyűk a képernyő szélén. */
-  setKeys(hint: KeyHint | undefined): void {
-    if (hint === this.hint) return;
-    this.hint = hint;
-    this.keys.hidden = hint === undefined;
-    this.keys.replaceChildren(...(hint ?? []).map(([key, word]) => {
+  /** A most használható gombok a képernyő alján. Minden képkockában hívható: csak változáskor nyúl a DOM-hoz. */
+  setKeys(context: KeyContext | undefined): void {
+    const list = context ? keyHints(context) : [], shown = list.map((h) => `${h.key}|${h.word}|${h.due ?? false}`).join();
+    if (shown === this.shown) return;
+    this.shown = shown;
+    this.keys.hidden = list.length === 0;
+    this.keys.replaceChildren(...list.map(({ key, word, due }) => {
       const item = document.createElement('span'), kbd = document.createElement('kbd');
-      kbd.textContent = key;
+      item.classList.toggle('due', due === true);
+      kbd.textContent = TEXTS[key] ?? key;
       item.append(kbd, TEXTS[word] ?? word);
       return item;
     }));

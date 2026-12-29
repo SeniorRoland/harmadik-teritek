@@ -68,6 +68,8 @@ export class PrologueStage {
   get onSite(): boolean { return this.site.object.visible; }
   get seated(): boolean { return this.flow.seated && this.flow.active; }
   get frozen(): boolean { return this.flow.active && this.flow.frozen; }
+  /** Az autó elakadt: a gázzal próbálkozhat. */
+  get stuck(): boolean { return this.flow.active && this.flow.phase === 'stuck'; }
   get reading(): boolean { return this.flow.phase === 'sms'; }
   get car() { return this.flow.car; }
   get title(): boolean { return this.flow.title; }

@@ -45,6 +45,7 @@ import { initialStory } from '../story/StoryMachine';
 import type { BeatId, StoryState } from '../story/types';
 import { Blackout } from '../ui/Blackout';
 import { Hud } from '../ui/Hud';
+import type { KeyContext, KeyMode } from '../ui/keyHints';
 import { Notebook } from '../ui/Notebook';
 import { Menu, type StartMode } from '../ui/Menu';
 import { Subtitles } from '../ui/Subtitles';
@@ -191,6 +192,9 @@ export class Game {
     changed: () => { saveSettings(this.settings); this.applySettings(); },
   });
   private readonly hud = new Hud();
+  private readonly keys: KeyContext = { mode: 'wait', act: '', photo: false, phone: undefined, phoneDue: false, zoom: false, count: 0 };
+  /** Amit a célkereszt mellett álló művelet tenne. */
+  private actWord = '';
   private readonly interactor = new Interactor(this.world);
   private readonly zones = new ZoneTracker((zone, inside) => {
     if (zone !== 'behindHouse') this.story.send({ type: inside ? 'zone:enter' : 'zone:leave', zone });
@@ -234,6 +238,7 @@ export class Game {
     this.input.onLockChange = (locked) => {
       this.paused = !locked;
       this.menu.setVisible(!locked);
+      if (!locked) this.hud.setKeys(undefined);
       this.hud.setVisible(locked && !this.notebook.isOpen && !this.handsFull && !this.scripted && !this.prologue.reading && !this.stage.frozen && !this.loft.frozen && !this.deep.frozen && !this.opening);
       this.audio.setRunning(locked && !this.notebook.isOpen);
     };
@@ -423,7 +428,8 @@ export class Game {
 
   /** Egy képkockányi játékidő. Nyitott napló mellett áll az idő. */
   update(delta: number): void {
-    if (this.notebook.isOpen) return;
+    // A napló alatt áll az idő, de a súgó ilyenkor is a használható gombokat mutatja.
+    if (this.notebook.isOpen) { this.syncKeys(); return; }
     const dt = Math.min(delta, PHYSICS.maxFrameDelta);
     this.syncCoat();
     if (this.opening && !this.open(dt)) return;
@@ -647,7 +653,7 @@ export class Game {
     const { closing, ended } = this;
     const { white } = this.hunt.eviction;
     this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.ending?.dark ?? 0, white), white);
-    this.hud.setKeys(this.opening || this.scripted ? undefined : this.loft.keys ?? this.deep.keys);
+    this.syncKeys();
     this.blackout.setTitle(this.loft.ending?.title ? TEXTS3['title.chapter3'] : ended || closing?.title || this.stage.garden.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.wasClosing !== (closing !== undefined)) {
       this.wasClosing = closing !== undefined;
@@ -657,6 +663,37 @@ export class Game {
     this.world.fadeFrost(closing ? THREE.MathUtils.lerp(1, REFLECTION.frostLevel, closing.room) : 1);
     if (closing) this.reflection.show(closing, this.camera);
     else this.reflection.showFigure(this.figure, this.camera);
+  }
+
+  private syncKeys(): void { this.hud.setKeys(this.started && !this.paused ? this.keyContext() : undefined); }
+
+  /** Melyik gombok élnek most: ugyanabban a sorrendben dönt, mint a `press`. */
+  private get keyMode(): KeyMode {
+    const { stage, loft, deep, hunt, prologue, align, measure } = this;
+    if (this.scripted || this.opening) return 'wait';
+    if (stage.frozen) return stage.conversation.choosing ? 'choose' : this.subtitles.busy ? 'speech' : 'wait';
+    if (loft.frozen) return loft.dialing ? 'lock' : loft.diary.isOpen ? 'diary' : 'wait';
+    if (deep.frozen) return deep.listening ? 'listen' : 'wait';
+    if (hunt.frozen) return hunt.hiding ? 'hide' : 'wait';
+    if (prologue.onSite) return prologue.reading ? 'sms' : prologue.stuck ? 'stuck' : prologue.seated ? 'seat' : prologue.frozen ? 'wait' : 'stroll';
+    if (this.notebook.isOpen) return 'notebook';
+    if (this.inspector.active) return loft.holdsDiary ? 'book' : 'inspect';
+    if (align.active) return align.cinematic ? 'wait' : 'align';
+    if (measure.active) return measure.phase === 'sliding' ? 'sliding' : measure.phase === 'lowering' ? 'lowering' : 'wait';
+    return 'walk';
+  }
+
+  private keyContext(): KeyContext {
+    const { state } = this.story, { keys, keyMode: mode, loft } = this, { phone } = this.hunt;
+    const switches = mode === 'lock' || (mode !== 'wait' && !loft.frozen && !this.stage.frozen && !this.deep.frozen && (isChapter3(state) ? state.flags['phone'] === true : this.hunt.ready));
+    keys.mode = mode;
+    keys.act = ['walk', 'stroll', 'seat', 'hide'].includes(mode) ? this.actWord : '';
+    keys.photo = state.clues.includes('photo');
+    keys.phone = switches ? (phone.on ? 'on' : 'off') : undefined;
+    keys.phoneDue = loft.phoneDue || this.deep.phoneDue;
+    keys.zoom = this.zooms && mode !== 'diary';
+    keys.count = mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
+    return keys;
   }
 
   /** A jég reccsenésétől látszik az alak a nappali ablakában. A múlt képén nincs ott. */
@@ -911,23 +948,27 @@ export class Game {
   }
 
   private aim(): void {
+    this.actWord = '';
     if (this.handsFull || this.measure.active || this.scripted || this.stage.frozen || this.loft.frozen || this.deep.frozen || this.opening) { this.target = undefined; return; }
     if (this.hunt.frozen) {
       this.target = undefined;
-      this.hud.setTarget(this.hunt.hiding, this.hunt.hiding ? TEXTS3['action.leave'] : '');
+      if (this.hunt.hiding) this.actWord = TEXTS3['action.leave']!;
+      this.hud.setTarget(this.hunt.hiding, this.actWord);
       return;
     }
     if (this.prologue.onSite) {
       const { prompt } = this.prologue;
       this.target = undefined;
-      this.hud.setTarget(prompt !== undefined, prompt && TEXTS[prompt]);
+      if (prompt) this.actWord = TEXTS[prompt]!;
+      this.hud.setTarget(prompt !== undefined, this.actWord);
       return;
     }
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow());
     const door = this.target?.door;
     const lamp = this.target?.lamp;
     const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : 'action.look';
-    this.hud.setTarget(this.target !== undefined, this.target && (TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word]));
+    if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? '';
+    this.hud.setTarget(this.target !== undefined, this.actWord);
   }
 
   private switchPhone(): void {
@@ -980,9 +1021,12 @@ export class Game {
   }
 
   /** A jobb gombbal bármire ráközelíthet, kivéve ahol a jelenet vagy az illesztés viszi a képet. */
+  private get zooms(): boolean {
+    return !this.scripted && !this.opening && !this.closing && !this.ended && !this.align.active && this.align.blend === 0 && !this.measure.active && !this.notebook.isOpen;
+  }
+
   private updateZoom(dt: number): void {
-    const free = !this.scripted && !this.opening && !this.closing && !this.ended && !this.align.active && this.align.blend === 0 && !this.measure.active && !this.notebook.isOpen;
-    const wanted = free && this.input.keys.has('Mouse2') ? ZOOM.times : 1;
+    const wanted = this.zooms && this.input.keys.has('Mouse2') ? ZOOM.times : 1;
     this.zoom = Math.abs(wanted - this.zoom) < ZOOM.still ? wanted : THREE.MathUtils.damp(this.zoom, wanted, ZOOM.follow, dt);
   }
 

@@ -312,6 +312,7 @@ A kamera `fov` értéke függőleges, ezért a vízszintes beállításból a k�
 | Shift / C | Gyors séta / guggolás |
 | Esc | Szünet, visszalépés |
 
+- A képernyő jobb alsó szélén játék közben mindig látszik a gombsúgó. Az adott helyzetben használható összes gombot mutatja, és csak azokat; az E mellett az áll, amit épp tenne. Szünetben a menü váltja fel. A logikája a `src/ui/keyHints.ts`-ben van.
 - A billentyűket `KeyboardEvent.code` alapján kezeld, hogy a magyar kiosztás ne számítson.
 - Az egérzárat csak felhasználói kattintásra kérd. Ha a zár megszűnik, a játék **mindig** álljon szünetre.
 

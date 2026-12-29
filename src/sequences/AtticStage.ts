@@ -40,10 +40,6 @@ export interface AtticHost {
 }
 
 /** Billentyűk a képernyő szélén: a gomb betűje, és mellette egy szó vagy jel. */
-export type KeyHint = readonly (readonly [key: string, word: string])[];
-const LOCK_KEYS: KeyHint = [['A', '◀\uFE0E'], ['D', '▶\uFE0E'], ['W', '▲\uFE0E'], ['S', '▼\uFE0E'], ['E', 'menu.back']];
-const BOOK_KEYS: KeyHint = [['E', 'action.open'], ['Tab', 'menu.back']];
-const PHONE_KEY: KeyHint = [['Q', 'action.lampOff']];
 
 const smooth = (from: number, to: number, v: number) => MathUtils.smoothstep(v, from, to);
 const CLICK = { x: ATTIC.box.x, y: ATTIC.rise + lockBox.y0 + LOCK.dial.y, z: lockBox.z0 };
@@ -390,12 +386,11 @@ export class AtticStage {
   /** Dani maga is lekapcsolta: nem kell tovább a segítség. */
   phoneUsed(): void { this.hintLeft = 0; }
 
-  /** Ami most a képernyő szélén áll. */
-  get keys(): KeyHint | undefined {
-    if (this.atBox && !this.lock.open) return LOCK_KEYS;
-    if (this.held) return this.held === 'diary' ? BOOK_KEYS : undefined;
-    return this.hintLeft > 0 && this.climbing < 0 && !this.diary.isOpen ? PHONE_KEY : undefined;
-  }
+  /** A zárat forgatja; a csukott naplót tartja a kezében. */
+  get dialing(): boolean { return this.atBox && !this.lock.open; }
+  get holdsDiary(): boolean { return this.held === 'diary'; }
+  /** Most ismerkedik a telefon lámpájával. */
+  get phoneDue(): boolean { return this.hintLeft > 0; }
 
   /** A fejezet vége vágás: rögtön fekete a kép. Látszik-e már a cím, és vége van-e. */
   get ending(): { dark: number; title: boolean; over: boolean } | undefined {

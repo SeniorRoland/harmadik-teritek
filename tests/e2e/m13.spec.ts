@@ -19,13 +19,13 @@ test('M13: az álarcos próbája: jön, a szekrényből látszik, közelről kit
   await page.evaluate(() => { const g = (window as any).__game; g.putIntruder(8.3, 6.2, 2.4); g.teleport(8.9, 5.3, 0); g.look(0, -0.1); });
   await advance(page, 0.8);
   expect((await hunt()).state).toBe('herd');
-  await expect(page.getByText('Elbújik')).toBeVisible();
+  await expect(page.locator('.crosshair').getByText('Elbújik')).toBeVisible();
   await page.keyboard.press('KeyE');
   await advance(page, 5);
   const near = await hunt();
   expect(near).toMatchObject({ hiding: true, state: 'guard', raise: true, evicting: false });
   expect(Math.hypot(near.x - 8.9, near.z - 5.2)).toBeLessThan(0.5);
-  await expect(page.getByText('Kijön')).toBeVisible();
+  await expect(page.locator('.crosshair').getByText('Kijön')).toBeVisible();
   await advance(page, 12);
   expect(await hunt()).toMatchObject({ hiding: true, state: 'walk', evicting: false });
   await page.keyboard.press('KeyE');

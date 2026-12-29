@@ -144,7 +144,7 @@ A fényt Dani telefonjának lámpája adja, a `Q` kapcsolja. A padláson kapcsol
 
 - Hideg, keskeny fénykör, árnyékkal. Szemből bevilágít mindent, oldalt semmit.
 - **A fény elárul:** bekapcsolt lámpával az alak kétszer olyan messziről veszi észre Danit.
-- Aki a pincében vagy a táróban néhány másodpercig lekapcsolt telefonnal áll, annak a képernyő széle megmutatja a gombot: a rács mögött csak ebben a fényben látszik a szemüveg.
+- Aki a pincében vagy a táróban néhány másodpercig lekapcsolt telefonnal áll, annak a gombsúgó kiemeli a telefon gombját: a rács mögött csak ebben a fényben látszik a szemüveg.
 
 ### 6.2 Hogyan vesz észre az alak
 

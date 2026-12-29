@@ -10,7 +10,6 @@ import type { PhoneLight } from '../world/PhoneLight';
 import type { ThingId } from '../world/propLayout';
 import { CELLAR_ROOM, roomAt, TUNNEL_ROOM } from '../world/rooms';
 import type { World } from '../world/World';
-import type { KeyHint } from './AtticStage';
 
 export interface CellarHost {
   readonly world: World;
@@ -26,9 +25,6 @@ export interface CellarHost {
   /** A játékos keze foglalt: nincs célkereszt, és a súgó hallgat. */
   busy(on: boolean): void;
 }
-/** A telefon gombja, ha Dani a sötétben maradt. */
-const PHONE_KEY: KeyHint = [['Q', 'action.lampOn']];
-const LISTEN_KEYS: KeyHint = [['E', 'menu.back']];
 
 const { hole, listen: L } = CELLAR, { glasses: G } = CHAPTER3;
 /** A kibontott nyílás közepe, kicsit a pince felől. */
@@ -84,7 +80,9 @@ export class CellarStage {
   get frozen(): boolean { return this.heard >= 0 || this.near > 0; }
 
   /** A táró végén csak a telefon fényében látszik, amit meg kell találni: aki lekapcsolta, annak a gomb segít. */
-  get keys(): KeyHint | undefined { return this.heard >= 0 ? LISTEN_KEYS : this.dark > CHAPTER3.darkHint ? PHONE_KEY : undefined; }
+  get phoneDue(): boolean { return this.dark > CHAPTER3.darkHint; }
+  /** A csövet hallgatja, és félbehagyhatja. */
+  get listening(): boolean { return this.heard >= 0; }
 
   targets(): ReadonlySet<ThingId> {
     const { things } = this, s = this.state();

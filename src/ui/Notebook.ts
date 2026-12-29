@@ -39,6 +39,9 @@ export class Notebook {
 
   get isOpen(): boolean { return !this.root.hidden; }
 
+  /** Hány oldalpáros. */
+  get spreads(): number { return this.last + 1; }
+
   open(log: ClueLog): void {
     this.notes.replaceChildren(...log.notes.map((id) => element('li', '', textOf(id))));
     this.questions.replaceChildren(...log.questions.map((id) => element('li', '', textOf(id))));

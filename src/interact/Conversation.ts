@@ -32,6 +32,9 @@ export class Conversation {
   /** A játékos választhat. */
   get choosing(): boolean { return this.active && !this.asking && !this.speech.busy; }
 
+  /** Hány kérdés közül választhat. */
+  get size(): number { return this.list.length; }
+
   open(dialogue: Dialogue): void {
     this.dialogue = dialogue;
     this.selected = this.rolled = 0;

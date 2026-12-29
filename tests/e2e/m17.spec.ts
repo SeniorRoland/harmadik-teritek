@@ -367,8 +367,8 @@ test.describe('M17: a 3. fejezet egyben', () => {
     test.setTimeout(240_000);
     await play(page, false);
   });
-  test('aki lekapcsolt telefonnal ér a rácshoz, annak a képernyő széle megmutatja a gombot', async ({ page }) => {
-    const errors = watchErrors(page), w = new Walker(page), at = tunnelAt(T.length - 1), keys = page.locator('.keys');
+  test('aki lekapcsolt telefonnal ér a rácshoz, annak a súgó kiemeli a gombot', async ({ page }) => {
+    const errors = watchErrors(page), w = new Walker(page), at = tunnelAt(T.length - 1), due = page.locator('.keys .due');
     await load(page, PLAIN);
     await press(page, 'Új játék');
     await page.evaluate(() => (window as any).__game.skipTo('tunnel'));
@@ -376,13 +376,13 @@ test.describe('M17: a 3. fejezet egyben', () => {
     await page.evaluate(([x, z, y]) => (window as any).__game.teleport(x, z, 0, y), [at.x, at.z, tunnelFloor(T.length - 1)] as const);
     if (!(await game<any>(page, 'below')).phone) await page.keyboard.press('KeyQ');
     await w.wait(C.darkHint + 1);
-    await expect(keys).toBeHidden();
+    await expect(due).toHaveCount(0);
     await page.keyboard.press('KeyQ');
     await w.wait(C.darkHint + 1);
-    await expect(keys).toContainText('Felkapcsol');
+    await expect(due).toContainText('Felkapcsol');
     await page.keyboard.press('KeyQ');
     await w.wait(0.2);
-    await expect(keys).toBeHidden();
+    await expect(due).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

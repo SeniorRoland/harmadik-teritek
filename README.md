@@ -15,7 +15,7 @@ Megnyitás: <http://localhost:5173>, hibakereső panellel: <http://localhost:517
 
 Végigjátszható az egész 1. és 2. fejezet, valamint az egész 3. fejezet, és frissítés után a Folytatás gombbal onnan megy tovább. Fejhallgató ajánlott: a koppanás iránya csak azzal hallatszik.
 
-Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, a jobb gomb nyomva tartva háromszorosra nagyít, Shift gyors séta, C guggolás, Tab napló (lapozás: A és D vagy görgő), F fénykép (ha már megvan), Q a telefon lámpája (a 3. fejezetben, a padlás első elérésétől), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést. A számzárnál A és D választ tárcsát, W és S vagy a görgő forgatja, az E visszalép.
+Játék közben a képernyő jobb alsó szélén mindig látszik, mely gombok használhatók éppen. Irányítás: W A S D mozgás, egér nézelődés, E vagy bal gomb megnéz és kinyit, a jobb gomb nyomva tartva háromszorosra nagyít, Shift gyors séta, C guggolás, Tab napló (lapozás: A és D vagy görgő), F fénykép (ha már megvan), Q a telefon lámpája (a 3. fejezetben, a padlás első elérésétől), Esc szünet. Vizsgálat közben a bal gombot húzva forog a tárgy, a görgő közelít, az E visszateszi. Beszélgetés közben 1–4, vagy görgő és E választ, az E átlépi a mondatot, a W A S D otthagyja a beszélgetést. A számzárnál A és D választ tárcsát, W és S vagy a görgő forgatja, az E visszalép.
 
 ## Folytatás Claude Code-dal
 

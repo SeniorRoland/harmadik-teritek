@@ -43,7 +43,7 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .subtitle:empty { display: none; }
 .subtitle.thought { font-style: italic; }
 :is(.notebook, .diary) {
-  position: fixed; z-index: 3; inset: 0; margin: auto; display: grid; grid-template-columns: 1.15fr 1fr;
+  position: fixed; z-index: 3; inset: 0 0 7vh; margin: auto; display: grid; grid-template-columns: 1.15fr 1fr;
   width: min(66rem, 94vw); height: min(41rem, 90vh); color: #25304f; box-shadow: 0 1rem 4rem #000;
   background:
     linear-gradient(90deg, transparent 49%, rgb(60 45 20 / 0.35) 53.5%, transparent 58%),
@@ -134,8 +134,10 @@ html, body { margin: 0; height: 100%; background: #05070b; overflow: hidden; }
 .diary.ribbon::after { content: ''; position: absolute; left: 50%; top: 0; width: 0.9rem; height: calc(100% + 1.4rem); translate: 0.6rem 0; background: linear-gradient(90deg, #5f1717, #8d2525 40%, #6a1a1a); box-shadow: 0 0 0.4rem rgb(0 0 0 / 0.4); opacity: 0.92; }
 .flash { position: fixed; inset: 0; z-index: 3; opacity: 0; background: #f4f8ff; pointer-events: none; }
 .keys {
-  position: fixed; z-index: 2; right: 4vw; bottom: 1.4vh; display: flex; gap: 1.4em; padding: 0.4em 0.9em; border-radius: 0.2em; pointer-events: none;
-  background: rgb(0 0 0 / 0.55); color: #f2ead9; font: 1.1rem Georgia, 'Times New Roman', serif;
+  position: fixed; z-index: 2; right: 1.6vw; bottom: 1.2vh; max-width: 96.8vw; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.2em 1.05em; padding: 0.3em 0.75em; border-radius: 0.2em; pointer-events: none;
+  background: rgb(0 0 0 / 0.42); color: rgb(242 234 217 / 0.82); font: clamp(0.7rem, 1.25vw, 1.05rem)/1.5 Georgia, 'Times New Roman', serif; white-space: nowrap;
 }
 .keys[hidden] { display: none; }
+.keys .due { color: #ffc878; }
+.keys .due kbd { border-color: currentcolor; }
 .keys kbd { display: inline-block; min-width: 1.6em; margin-right: 0.35em; padding: 0 0.35em; border: 1.5px solid rgb(242 234 217 / 0.8); border-radius: 0.3em; font: 700 0.85em/1.6 'Segoe UI', Arial, sans-serif; text-align: center; }
