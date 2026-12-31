@@ -1,5 +1,6 @@
 import { CylinderGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { DOOR, GROUND, MINE as M } from '../../config';
+import { SIGNAL_IDS } from '../../story/chapter4/puzzles/signals';
 import { SWITCH_IDS } from '../../story/chapter4/puzzles/power';
 import { TAGS } from '../../story/chapter4/puzzles/tagBoard';
 import { shade } from '../decor/Kit';
@@ -496,8 +497,10 @@ export const MINE_MODELS = {
 } as const;
 
 /** Amit a játékos az üzemben megnézhet vagy átkapcsolhat; a dobozuk a célzáshoz kell. */
-export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board', 'eventLog', 'mineMap', 'shelf', 'recorder', 'pumps', 'gateKey', 'floodPlan', 'defector', 'cassette', 'ottoNote', ...SWITCH_IDS.map((id) => `switch:${id}` as const)] as const;
+export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board', 'eventLog', 'mineMap', 'shelf', 'recorder', 'pumps', 'gateKey', 'floodPlan', 'defector', 'cassette', 'ottoNote', ...SWITCH_IDS.map((id) => `switch:${id}` as const), ...SIGNAL_IDS.map((id) => `signal:${id}` as const)] as const;
 export type MineSpot = (typeof MINE_SPOTS)[number];
+/** A falra festett jelek egy sorának közepe, a padlótól. */
+export const signalRow = (i: number): number => M.signals.y + M.signals.h - M.signals.top - i * M.signals.row;
 export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } }[] {
   const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2, U = P.upper, { map: A, tapes: V, recorder: E, power: F, pumps: H, office: J } = M, lying = (spot: 'floodPlan' | 'defector', { x, y, z, w: wide }: { x: number; y: number; z: number; w: number }) => { const deep = wide / LEDGER[spot].aspect; return { spot, box: { x0: x - wide / 2, x1: x + wide / 2, y0: y - 0.01, y1: y + 0.03, z0: z - deep / 2, z1: z + deep / 2 } }; };
   const chest = { x0: J.cassette.x - J.cassette.w / 2, x1: J.cassette.x + J.cassette.w / 2, y0: J.cassette.y, y1: J.cassette.y + J.cassette.h, z0: J.cassette.z - J.cassette.d, z1: J.cassette.z + 0.02 };
@@ -511,6 +514,7 @@ export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0
     { spot: 'pumps', box: { x0: H.x0 - 0.12, x1: H.x0, y0: L, y1: 1.9, z0: H.door - 0.6, z1: H.door + 0.6 } },
     { spot: 'gateKey', box: { x0: J.gateKey.x - 0.07, x1: J.gateKey.x + 0.07, y0: J.gateKey.y - 0.2, y1: J.gateKey.y + 0.05, z0: J.gateKey.z - 0.09, z1: J.gateKey.z } },
     lying('floodPlan', J.plan), lying('defector', J.defector), { spot: 'cassette', box: chest }, { spot: 'ottoNote', box: chest },
+    ...SIGNAL_IDS.map((id, i) => { const { signals: Z } = M, z = K.z0 + K.wall, y = signalRow(i); return { spot: `signal:${id}` as const, box: { x0: Z.x - Z.w / 2, x1: Z.x + Z.w / 2, y0: y - Z.row / 2, y1: y + Z.row / 2, z0: z - 0.02, z1: z + 0.02 } }; }),
     ...SWITCH_IDS.map((id, i) => { const [cx, cy] = switchAt(i); return { spot: `switch:${id}` as const, box: { x0: F.x - F.depth - 0.07, x1: F.x, y0: F.y + cy - F.dy / 2 - 0.03, y1: F.y + cy + F.dy / 2 - 0.05, z0: F.z + cx - F.dx / 2, z1: F.z + cx + F.dx / 2 } }; }),
   ];
 }

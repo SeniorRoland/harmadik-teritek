@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, type BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, LinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
+  BoxGeometry, type BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, InstancedMesh, LinearFilter, MathUtils, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, type Object3D, PlaneGeometry, PMREMGenerator, Quaternion, type Scene, type ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3, type WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -8,6 +8,7 @@ import { CHAPTER4, type DoorDef, GROUND, MINE as M, PROBES, TREE } from '../../c
 import { MODELS } from '../../core/assetManifest';
 import { CapsuleCollider } from '../../player/CapsuleCollider';
 import { BASE_LAYER, LightmapMixer } from '../../render/LightmapMixer';
+import { ALIVE, SIGNAL_IDS, SIGNALS } from '../../story/chapter4/puzzles/signals';
 import { loftMaterial } from '../atticMaterials';
 import { boxesGeometry } from '../boxes';
 import { type BulbSlot, litByBulbAt } from '../bulbs';
@@ -28,11 +29,12 @@ import { coneMaterial } from '../Village';
 import { litByDesk } from './deskLight';
 import { Cassette } from './Cassette';
 import { gateKeyParts, keyTagTexture } from './gateKey';
-import { gateSignTexture, keyTexture, powerTexture, rackTexture, tagTexture, windowSnowTexture } from './labels';
+import { gateSignTexture, keyTexture, powerTexture, rackTexture, signalTexture, tagTexture, windowSnowTexture } from './labels';
 import { LEDGER, ledgerCanvas, markChamber, PAGE_ASPECT } from './ledger';
 import { leverParts, Machines } from './Machines';
+import { litThroughDoor, openDoorway } from './doorLight';
 import { createPast1986 } from './Past1986';
-import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, pumpsLeaf, TAG_BOARD as B } from './pieces';
+import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, pumpsLeaf, signalRow, TAG_BOARD as B } from './pieces';
 import { cartBox, COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, plowBoxes, roadSides, type ShellKind } from './plan';
 import { mineShell, roadSnow } from './shell';
 
@@ -131,6 +133,9 @@ function sooty(material: MeshStandardMaterial): MeshStandardMaterial {
 export class Mine {
   readonly object = new Group();
   readonly doors: Door[];
+  /** A kompresszorház ajtaja, és a jelek melletti pöttyök. */
+  private readonly shelter: Door;
+  private readonly dots: InstancedMesh;
   /** Minden, ami nem mozog. */
   readonly solid: CapsuleCollider;
   /** A kapu láthatatlan zárja: aki átment rajta, nem fordulhat vissza. */
@@ -190,10 +195,12 @@ export class Mine {
     this.rooms.plant.group.add(this.past.group, this.today);
     this.shell();
     this.furnish();
+    this.dots = this.signalDots();
     this.machines = this.moving();
     this.cassette = this.office();
     this.forest();
     this.doors = M.doors.map((d) => this.door(d));
+    this.shelter = this.doors.find((d) => d.id === 'mine-compressor')!;
     // A lámpaoszlop fénye: kúp a hóesésben, izzó búra, fényudvar.
     this.lampGlow = this.lamp();
     const models = (Object.keys(MINE_MODELS) as MineModel[]).filter((id) => id !== 'mineCart' && id !== 'tapeRecorder').flatMap((id) => MINE_MODELS[id].map(({ x, y, z, yawDeg }): Box => {
@@ -227,7 +234,7 @@ export class Mine {
   private shell(): void {
     const { surfaces: s, shells } = this, { shell, ground } = mineShell();
     const materials: Record<ShellKind, MeshStandardMaterial> = {
-      brick: sooty(s.variant('brick', 0xb39a8e)), plaster: this.lit(painted(s.variant('plaster', 0xd6d0c0))), concrete: this.lit(dusty(s.variant('plaster', 0x9a968c))),
+      brick: sooty(s.variant('brick', 0xb39a8e)), plaster: litThroughDoor(this.lit(painted(s.variant('plaster', 0xd6d0c0)))), concrete: litThroughDoor(this.lit(dusty(s.variant('plaster', 0x9a968c)))),
       steel: corrugated(s.variant('plaster', 0x9db3b0)), panel: s.variant('planks', 0xe6d9c2), snow: s.variant('snow'),
     };
     for (const { kind, geometry } of shell) { shells.set(kind, materials[kind]); this.mesh(this.object, geometry, materials[kind], `mine:${kind}`); }
@@ -242,12 +249,24 @@ export class Mine {
     for (let x = x0; x < x1 - 1; x += segment) this.mesh(this.road, roadSnow(x, x + segment), track, 'mine:track', false);
   }
 
+  /** A jó jel melletti pöttyök közül ennyi látszik. */
+  lightDots(count: number): void { this.dots.count = count; this.dots.visible = count > 0; }
+  get shownDots(): number { return this.dots.count; }
+  private signalDots(): InstancedMesh {
+    const { x, w, dots: D } = M.signals, dots = new InstancedMesh(new CircleGeometry(D.radius, 16), new MeshBasicMaterial({ color: new Color(...D.color) }), 6), { alive } = SIGNALS, place = new Matrix4();
+    let at = x - w / 2 + D.x, i = 0;
+    for (const group of alive) { for (let k = 0; k < group; k++, at += D.step) dots.setMatrixAt(i++, place.makeTranslation(at, signalRow(SIGNAL_IDS.indexOf(ALIVE)), M.compressor.z0 + M.compressor.wall + 0.006)); at += D.gap; }
+    dots.name = 'signalDots'; dots.count = 0; dots.visible = false; dots.frustumCulled = false;
+    this.rooms.compressor.group.add(dots);
+    return dots;
+  }
+
   /** Egy készlet hálói a szobájába. */
   private put(kit: LoftKit, room: MineRoom, dust: number, to?: Group): void {
     const { group, materials } = this.rooms[room];
     for (const [kind, geometry] of kit.merged()) {
       const m = loftMaterial(this.surfaces, kind, dust);
-      if (room === 'container') litByBulbAt(m, this.inside); else if (room === 'plant') this.lit(m); else if (room === 'dispatch') litByDesk(bounced(m)); else bounced(m);
+      if (room === 'container') litByBulbAt(m, this.inside); else if (room === 'plant') this.lit(m); else if (room === 'dispatch') litByDesk(bounced(m)); else litThroughDoor(bounced(m));
       materials.push(m);
       this.mesh(to ?? group, geometry, m, `mine:${room}:${kind}`);
     }
@@ -264,6 +283,7 @@ export class Mine {
     this.put(kit(322, (k) => { furnishDispatch(k); doorSeal(k); }), 'dispatch', 0.42);
     this.put(kit(317, furnishContainer), 'container', 0.12);
     this.put(kit(309, furnishCompressor), 'compressor', 0.4);
+
     // Az udvar tárgyai a lámpa és az éjszakai ég fényében állnak, a tetejükön hó van.
     for (const [kind, geometry] of kit(1986, furnishYard).merged()) {
       const material = this.outdoor(kind);
@@ -477,6 +497,11 @@ export class Mine {
     tag.rotation.y = Math.PI;
     tag.position.set(0, -0.148, -0.0135);
     this.cassette.drawLabels();
+    const { signals: Z, compressor: Y } = M, signs = new Mesh(new PlaneGeometry(Z.w, Z.h), litThroughDoor(bounced(new MeshStandardMaterial({ map: signalTexture(), transparent: true, depthWrite: false, roughness: 0.95, name: 'signals' }))));
+    signs.name = 'signals'; signs.receiveShadow = true;
+    signs.position.set(Z.x, Z.y + Z.h / 2, Y.z0 + Y.wall + 0.004);
+    this.rooms.compressor.materials.push(signs.material);
+    this.rooms.compressor.group.add(signs);
   }
 
   private async fetch(renderer: WebGLRenderer): Promise<void> {
@@ -588,6 +613,7 @@ export class Mine {
   rattle(by: number): void { this.object.getObjectByName('mine:glass')!.position.z = by; }
 
   update(dt: number, steady: boolean): void {
+    openDoorway(this.shelter.angle);
     this.machines.update(dt);
     this.time += dt;
     this.cone.uniforms['time']!.value += dt;

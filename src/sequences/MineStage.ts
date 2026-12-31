@@ -4,12 +4,13 @@ import { CHAPTER3, CHAPTER4 as C, GROUND, LOCK, MINE as M, SPEAKERS } from '../c
 import type { AnyStory } from '../core/StoryRunner';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
 import { isForged, LAMP_ROWS } from '../story/chapter4/puzzles/lampBook';
+import { ALIVE, SIGNAL_IDS, type SignalId } from '../story/chapter4/puzzles/signals';
 import { CHAMBERS, judgeChamber } from '../story/chapter4/puzzles/mineMap';
 import { SWITCH_IDS, type SwitchId, turn } from '../story/chapter4/puzzles/power';
 import type { TapeSpeaker } from '../story/chapter4/puzzles/tape';
 import { THEORIES, theoryOf } from '../story/chapter4/puzzles/theory';
 import { officeDone } from '../story/chapter4/clues';
-import { pumping } from '../story/chapter4/machine';
+import { listening, pumping } from '../story/chapter4/machine';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
 import { isChapter4, type Story4Event, type Story4State } from '../story/chapter4/types';
@@ -29,6 +30,7 @@ import { OfficeScene } from './OfficeScene';
 import { PlowDeparture } from './PlowDeparture';
 import { PumpsScene } from './PumpsScene';
 import { Recorder } from './Recorder';
+import { SignalScene } from './SignalScene';
 import type { SpeechOutput } from './Speech';
 
 export interface MineHost {
@@ -67,6 +69,7 @@ export interface MineHost {
 
 const { wanderer: W, sights: S } = C, { gate: G, plant: P } = M;
 const isSwitch = (spot: MineSpot): spot is `switch:${SwitchId}` => spot.startsWith('switch:');
+const isSignal = (spot: MineSpot): spot is `signal:${SignalId}` => spot.startsWith('signal:');
 const container = M.doors.find((d) => d.id === 'mine-container')!, { container: WINDOW, dispatch: UPPER } = M.windows, { window: SEEN } = C.burning, { tower: Z } = C, TOWER_FLASH = Z.at;
 const cosOf = (deg: number) => Math.cos((deg * Math.PI) / 180);
 const SEAL_COS = Math.cos((S.sealAngleDeg * Math.PI) / 180);
@@ -93,6 +96,7 @@ export class MineStage {
   readonly office: OfficeScene;
   readonly chase: ChaseScene;
   readonly departure: PlowDeparture;
+  readonly signal: SignalScene;
   readonly cassette: CassetteLock;
   /** Hány válasz közül választhat most. */
   options = 0;
@@ -117,7 +121,8 @@ export class MineStage {
     this.cassette = new CassetteLock({ audio, phone, cassette: world.mine.cassette, send: (e) => host.send(e), talking: () => host.talking(), busy: (on) => host.busy(on) });
     this.office = new OfficeScene({ world, audio, subtitles: host.subtitles, state: () => this.state(), send: (e) => host.send(e), busy: (on) => host.busy(on), show: (list, selected) => this.offer(list, selected), }, this.gabor);
     this.chase = new ChaseScene({ world, audio, player: host.player, phone, move: host.move, name: TEXTS2['speaker.gabor']!, send: (e) => host.send(e), talking: () => host.talking(), line: (l) => host.line(l), put: (at) => host.put(at), boards: () => this.departure.start() }, this.gabor);
-    this.departure = new PlowDeparture({ world, audio, eye: host.eye, steady: () => host.steady(), gone: () => host.send({ type: 'gabor:gone' }) }, this.gabor);
+    this.departure = new PlowDeparture({ world, audio, eye: host.eye, steady: () => host.steady(), listening: () => this.state()?.beat === 'signal' && this.room === COMPRESSOR_ROOM, gone: () => host.send({ type: 'gabor:gone' }) }, this.gabor);
+    this.signal = new SignalScene({ world, audio, eye: host.eye, yaw: () => host.yaw(), pitch: () => host.pitch(), send: (e) => host.send(e), waiting: () => !this.departure.active, boards: () => this.departure.start(), way: (from, to) => this.chase.way(from, to) }, this.gabor);
   }
 
   private state(): Story4State | undefined { const s = this.host.story(); return isChapter4(s) ? s : undefined; }
@@ -168,6 +173,7 @@ export class MineStage {
       if (!clues.includes('gateKey')) spots.add('gateKey');
       spots.add('floodPlan').add('defector').add(s.flags['cassette'] ? 'ottoNote' : 'cassette');
     }
+    if (listening(s) && this.room === COMPRESSOR_ROOM) for (const id of SIGNAL_IDS) spots.add(`signal:${id}`);
     return spots.add('lampBook').add('guardBook').add('board').add('eventLog').add('mineMap');
   }
 
@@ -180,6 +186,8 @@ export class MineStage {
     else if (spot === 'recorder') { const powered = this.state()?.switches.machines === true; host.send({ type: 'recorder:used' }); if (powered) this.recorder.open(); }
     else if (spot === 'gateKey') { host.audio.play('dial_click', { at: M.office.gateKey }); host.send({ type: 'clue:found', id: 'gateKey' }); }
     else if (spot === 'cassette') this.cassette.open();
+    // A jó jelet beszéd közben is elfogadja; a rosszról egyszerre csak egyszer szól.
+    else if (isSignal(spot)) { const id = spot.slice(7) as SignalId; if (id === ALIVE && host.subtitles.busy) host.subtitles.skip(); if (id === ALIVE || !host.talking()) host.send({ type: 'signal:picked', id }); }
     else if (isSwitch(spot)) this.flip(spot.slice(7) as SwitchId);
     else {
       const known = this.state()?.clues ?? [];
@@ -335,6 +343,7 @@ export class MineStage {
     this.office.begin(story);
     this.chase.begin(story);
     this.departure.begin(!story.flags['plowGone']);
+    this.signal.begin(story);
     if (pumping(story.beat) && story.beat !== 'pumps' && story.beat !== 'office') { world.mine.moveCart(story.beat === 'gabor' ? M.rails.carts[0][0] : M.rails.bumper + C.crashed); world.mine.doors.find((d) => d.id === container.id)!.setOpen(); }
     // Gábor nyitja ki, amikor odaér.
     if (story.beat === 'gabor') world.mine.doors.find((d) => d.id === container.id)!.shut();
@@ -370,7 +379,9 @@ export class MineStage {
     this.office.update(dt, s, p, host.eye);
     this.chase.update(dt, s);
     this.departure.update(dt);
-    if (!this.departure.active && (s.beat === 'office' || s.beat === 'signal' || s.beat === 'end')) this.gabor.show(false);
+    // Amikor Dani beér, Gábor feladja: innentől a jelenet mozgatja, amíg be nem ül.
+    if (!this.departure.active && (s.beat === 'office' || s.beat === 'end' || (s.beat === 'signal' && s.flags['plowGone']))) this.gabor.show(false);
+    this.signal.update(dt, s);
     this.light(s, dt);
     if (s.beat === 'end') return;
     const room = mineRoom(p.x, p.z, p.y), was = this.room, talking = host.talking();
@@ -452,9 +463,9 @@ export class MineStage {
     light.visible = t < W.time;
   }
 
-  /** Átmeneti vég az M24-ig: elsötétül a kép, jön a cím, aztán a főmenü. */
+  /** Vágás feketére; a sötétben még három koppanás, aztán a cím és a főmenü. */
   get ending(): { dark: number; title: boolean; over: boolean } | undefined {
-    const s = this.state(), { fade, title, leave } = C.end;
-    return s?.beat === 'end' ? { dark: Math.min(1, s.beatSeconds / fade), title: s.beatSeconds >= title, over: s.beatSeconds >= leave } : undefined;
+    const s = this.state(), { title, leave } = C.end;
+    return s?.beat === 'end' ? { dark: 1, title: s.beatSeconds >= title, over: s.beatSeconds >= leave } : undefined;
   }
 }

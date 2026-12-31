@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
-import { GABOR as G, GROUND, MINE as M, PLOW } from '../config';
+import { CHAPTER4 as C, GABOR as G, GROUND, MINE as M, PLOW } from '../config';
 import type { Point } from '../world/characters/walk';
 import { turnBetween } from '../world/characters/walk';
 import { departure } from '../world/mine/departure';
@@ -12,6 +12,8 @@ export interface DepartureHost {
   readonly audio: AudioEngine;
   readonly eye: { x: number; y: number; z: number };
   steady(): boolean;
+  /** Dani a kompresszorházból hallgatja: neki az is elég, ha már nem hallja a motort. */
+  listening(): boolean;
   /** Kihajtott, és már nem látszik. */
   gone(): void;
 }
@@ -24,6 +26,7 @@ export class PlowDeparture {
   private time = 0;
   private askew = 0;
   private hum = -1;
+  private told = false;
   private readonly ride = { x: 0, y: GROUND.level, z: 0, yaw: 0, time: 0 };
   private readonly out = new Vector3();
   private readonly motor = new Vector3();
@@ -47,6 +50,7 @@ export class PlowDeparture {
     this.gabor.swing = 0;
     who.go(plow.place(PLOW.stand));
     plow.door = 1;
+    this.told = false;
     this.next('walk');
   }
   leave(): void { this.phase = 'none'; this.silence(); }
@@ -70,10 +74,11 @@ export class PlowDeparture {
     gabor.show(true, false);
     this.sit(dt);
     if (this.phase === 'drive') this.roar();
-    if (this.phase !== 'drive' || !plow.gone) return;
+    if (this.phase !== 'drive') return;
+    if (!this.told && (plow.gone || (host.listening() && plow.x < C.depart.heard && plow.speed > PLOW.backSpeed))) { this.told = true; host.gone(); }
+    if (!plow.gone) return;
     this.leave();
     gabor.show(false);
-    host.gone();
   }
 
   private sit(dt: number): void {

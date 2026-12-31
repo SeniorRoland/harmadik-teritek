@@ -870,15 +870,23 @@ export const CHAPTER4 = {
     gabor: { path: [{ x: 291.75, z: 12.9 }, { x: 291.75, z: 11 }, { x: 293.2, z: 9.6 }, { x: 301.4, z: 8.5 }, { x: 304.6, z: 8.5 }], pace: 1.4, step: 0.05, dim: 0.5, opens: 2.6, doorDeg: 100, doorTime: 0.9,
       torch: { color: 0xfff0d0, halo: 0.9, level: 0.5, pool: [1.9, 3.4], /** A folt rácsa: keresztben és hosszában. */ grid: [10, 14], /** Ennyiszer nagyobb az udvara, ha épp a néző szemébe világít. */ dazzle: 0.55, ahead: 0.35, aside: 0.22, height: 1, reach: 2.7 } },
     /** A morajlás ennyi idő alatt ér a teljes erejére; a lámpa ennyi ideig halványul; az üvegek ennyi ideig és ennyire remegnek. */
-    swell: 5, dim: 1.6, shake: { time: 2.6, by: 0.004 }, panes: { x: 293.6, y: 4.9, z: -10.2 },
+    swell: 5, /** A távoli morajlás lépésről lépésre mélyül: a lejátszás sebessége, és milyen gyorsan éri el. */ sink: { pumps: 1, office: 0.97, gabor: 0.94, chase: 0.9, signal: 0.85, end: 0.8 }, sinking: 0.08, dim: 1.6, shake: { time: 2.6, by: 0.004 }, panes: { x: 293.6, y: 4.9, z: -10.2 },
     /** A kopogás a csőhíd felől: három, szünet, három. */
     pipe: { x: 308, y: 4.3, z: -14.6 }, knocks: { every: 0.65, pause: 0.9, volume: 0.55 } },
   /** A magnó közelről; `noise`: ennyi ideig szól a zúgás, ha nincs ott semmi. */
   recorder: { view: { back: 0.86, up: 0.29, pitchDeg: -3, verticalFovDeg: 44 }, blendTime: 0.6, noise: 2.6 },
   /** Ennyi csend után teszi fel magának a kérdést a szalagról. */
   theoryAfter: 1.2,
-  /** Átmeneti vég az M24-ig: ennyi idő a kompresszorházban, utána elsötétülés, cím, főmenü. */
-  signalStay: 5, end: { fade: 2.5, title: 3.4, leave: 9 },
+  /** SPEC-4 8.7, másodperc azóta, hogy a hókotró elment, és csend van: az első kopogás, Dani mondata; a kopogás ennyinként ismétlődik, minden `caption`-edik felirattal. A `hear` után `limit` idővel Dani magától megtalálja a jelet. */
+  signal: { knock: 4, hear: 9, every: 6, caption: 3, limit: 60,
+    /** A jó válasz óta: újra kopog, Dani két mondata, és a vágás. */
+    again: 0.6, say: 3, end: 10, cut: 15,
+    /** A cső vége, ahonnan a kopogás szól, és a hangereje. */
+    pipe: { x: 318.4, y: 1.1, z: 0.66 }, volume: 0.85,
+    /** Ilyen közelről, ennyire felé nézve veszi észre a táblát. */
+    board: { near: 3.6, angleDeg: 24 } },
+  /** A fekete képen még három koppanás, aztán a cím és a főmenü. */
+  end: { knock: 1.3, knocks: 3, title: 4.8, leave: 11 },
   /** Ottó kazettája közelről; `settle`: ennyi ideig álljon egy időpont, hogy Dani szóljon róla; `opened`: ennyi ideig nézi, miután kinyílt. */
   cassette: { view: { back: 0.27, up: 0.23, pitchDeg: -40, verticalFovDeg: 42 }, blendTime: 0.55, settle: 0.9, opened: 2 },
   /** Az elszabadult csille ennyivel az ütközőbak mögött áll meg. */
@@ -889,7 +897,7 @@ export const CHAPTER4 = {
   burning: { at: { x: 291.72, z: 13.62 }, yawDeg: 90, every: 9, bend: [5.6, 8], bow: 0.42, read: 0.08, flare: 1.9, look: { x: 292.2, y: 0.95, z: 13.75 }, /** Ennyire világítja meg a neon; ilyen messziről látszik; és az ablaktól ilyen közel, ilyen szögben veszi észre Dani. */ light: 5, seen: 26, window: { near: 2.8, angleDeg: 30, edge: 0.12 } },
   /** SPEC-4 8.5: ennyivel az utolsó tárgy után szólal meg; itt áll az ajtóban; a beszélgetés végétől ennyivel gurul meg, és ennyivel csattan a csille; ennyivel később szól. */
   /** SPEC-4 8.6: a hókotró kitolat (Bézier), majd a kapun át az erdei úton idáig megy. */
-  depart: { back: [[281.4, 11.6], [275.8, 9.34], [277.5, 3], [283.8, 3]], to: 186, step: 0.5 },
+  depart: { back: [[281.4, 11.6], [275.8, 9.34], [277.5, 3], [283.8, 3]], to: 186, step: 0.5, /** A kompresszorházból idáig hallani a motorját (x). */ heard: 240 },
   /** Az utolsó tárgy és a csend után ennyivel indul Gábor. Oldalról jön (`from`), az ajtó előtt megáll (`wait`; ha Dani már az ajtónál van: `near`, ott várja), kinyitja, és csak a kinyílt ajtón lép be (`opening`). */
   gabor: { after: 1.5, /** Dani beszéde közben ennyivel lassabban telik: a hosszú gondolatait nem várja végig. */ meanwhile: 0.14, from: { x: 294.6, z: 9.7 }, wait: { x: 291.6, z: 10.75 }, near: 1.8, opening: 1, at: { x: 291.75, z: 12.16 }, /** Ha Dani ennél közelebb áll az ajtóhoz, a lépcsőn áll meg. */ room: 1.05, step: 11.5, roll: 2, crash: 3.4, speak: 0.7, turn: 0.35, out: [{ x: 291.75, z: 11 }, { x: 293.2, z: 9.4 }], free: 1.6 },
   /** SPEC-4 6.9: Gábor keresése az udvaron, méter és másodperc. A `limit` után feladja, bármi történt. */
@@ -1359,6 +1367,10 @@ export const MINE = {
   container: { x0: 287, x1: 293, z0: 12, z1: 14.4, wall: 0.06, ceiling: 2.35, roof: 0.15 },
   pumps: { x0: 303, x1: 308, z0: 6, z1: 11, height: 3.2, door: 8.5 },
   compressor: { x0: 316, x1: 321, z0: 0, z1: 4, wall: 0.3, ceiling: 2.8 },
+  /** A falra festett jelek a cső mellett, a kompresszorház északi falán: a festés közepe, alja, mérete; a sorok (`top`: az első közepe a tetejétől), és a jó jel melletti pöttyök. */
+  signals: { x: 319.46, y: 1.1, w: 1.6, h: 1.22, top: 0.41, row: 0.165, dots: { x: 1.17, step: 0.052, gap: 0.075, radius: 0.0155, color: [1.15, 0.82, 0.42] } },
+  /** A hókotró forgófénye az ajtón át: a csukott ajtó rése és a fényfolt széle, méter; erősség. */
+  doorLight: { crack: 0.018, soft: 0.03, gain: 9 },
   windows: {
     lamps: { x0: 284.3, x1: 285.7, y0: 1.1, y1: 2.1 }, guard: { x0: 292.3, x1: 294.3, y0: 0.95, y1: 2.15 }, dispatch: { x0: 291.3, x1: 295.9, y0: 4.15, y1: 5.65 },
     container: { x0: 287.7, x1: 289.3, y0: 0.95, y1: 1.85 }, issue: { z0: -13.6, z1: -12.2, y0: 1.02, y1: 2 },

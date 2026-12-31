@@ -58,6 +58,8 @@ export function parseSave(raw: string | null): Save | null {
     if (d['version'] === 4 && !(s['puzzles'] === undefined || isObj(s['puzzles'])) ) return null;
     // A pince elkészülte előtt a fejezet a nyitott pinceajtónál ért véget: az ilyen mentés onnan folytatódik.
     if (d['version'] === 3 && s['beat'] === 'end' && !clues.includes('glasses')) { s['beat'] = 'open'; s['beatSeconds'] = 0; }
+    // A zárójelenet elkészülte előtt a 4. fejezet a kompresszorházba lépve ért véget.
+    if (d['version'] === 4 && s['beat'] === 'end' && !clues.includes('signals')) { s['beat'] = 'signal'; s['beatSeconds'] = s['armedSeconds'] = 0; }
     return d as unknown as Save;
   } catch {
     return null;

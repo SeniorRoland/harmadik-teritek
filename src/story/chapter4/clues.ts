@@ -38,6 +38,8 @@ export function hintOf4(s: Story4State): string | undefined {
   // Akinek már csak a kulcs hiányzik, annak a kulcsról szól.
   if (s.beat === 'office') return officeDone(s) || puzzleOf(s) ? undefined : s.clues.includes('floodPlan') && s.clues.includes('ottoNote') ? 'hint.office' : 'hint.papers4';
   if (s.beat === 'chase' || (s.beat === 'gabor' && s.flags['free'])) return s.flags['plowGone'] ? 'hint.gone' : 'hint.chase';
+  // Aki a kopogás közben kisétált, azt visszahívja.
+  if (s.beat === 'signal') return s.flags['plowGone'] && !s.flags['atPipe'] ? 'hint.gone' : undefined;
   return s.beat === 'yard' || (s.beat === 'lamps' && !puzzleOf(s) && !s.clues.includes('keyHook')) ? 'hint.keyHook' : undefined;
 }
 

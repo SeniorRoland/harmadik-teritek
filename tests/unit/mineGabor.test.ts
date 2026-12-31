@@ -85,11 +85,11 @@ describe('az ütemterv és Gábor érkezése', () => {
     expect(runner().send(key, gate).said().at(-1)).toBe('yard.plan');
     expect(runner().send(key, plan, gate).said().at(-1)).toBe('yard.cassette');
     expect(runner({ beat: 'chase' }).send(gate).said()).toEqual(['yard.chase']);
-    expect(runner({ beat: 'chase' }).send({ type: 'gabor:gone' }, gate).said()).toEqual(['hint.gone', 'hint.gone']);
+    expect(runner({ beat: 'chase' }).send({ type: 'gabor:gone' }, gate).said()).toEqual(['signal.plow', 'hint.gone', 'hint.gone']);
   });
   it('miután Gábor elhajtott, Dani tudja, hová menjen, és mentés után sem jön vissza', () => {
     const r = runner({ beat: 'chase' }).send({ type: 'gabor:gone' }, { type: 'gabor:gone' });
-    expect(r.said()).toEqual(['hint.gone']);
+    expect(r.said()).toEqual(['signal.plow', 'hint.gone']);
     expect(hintOf4(r.state)).toBe('hint.gone');
     expect(clueLog4(r.state).hint).toBe('hint.gone');
     expect(runner(r.state).state.flags['plowGone']).toBe(true);

@@ -555,9 +555,9 @@ A `b.papa` végén, 2 mp csend után **hatalmas fémes csattanás** az udvaron: 
 
 A 6.9 szerint. A cél a kompresszorház, a csőhíd végén, kb. 30 m-re, takarásról takarásra. Az aknatoronynál egyszer felvillan és kialszik a karbidfény.
 
-Ha a keresés ideje lejár, Gábor feladja, beül a hókotróba, kitolat, és a kapun át elhajt. Dani ekkor kimondja, hogy a kompresszorházba menjen. A kapunál mindig azt mondja, ami még hátravan.
+Ha a keresés ideje lejár, Gábor feladja, beül a hókotróba, kitolat, és a kapun át elhajt. Dani ekkor kimondja, merre fordult (`signal.plow`), és hogy a kompresszorházba menjen (`hint.gone`). A kapunál mindig azt mondja, ami még hátravan.
 
-Miután Dani beért, Gábor feladja, beül a hókotróba, és elhajt (M24). A sárga forgófény végigsöpör a kompresszorház belsején, és a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
+Ha Dani előbb ér be, Gábor ekkor adja fel, beül a hókotróba, és elhajt. Amíg Dani a nyitott ajtóból látja, addig a szeme láttára megy vissza az autóhoz. A sárga forgófény végigsöpör a kompresszorház belsején: nyitott ajtónál az ajtónyi folt, csukottnál csak a rések fénye. A hókotró a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
 
 ### 8.7 Élünk
 
@@ -571,6 +571,8 @@ Miután Dani beért, Gábor feladja, beül a hókotróba, és elhajt (M24). A s�
 | +3 mp | „Három ütés, szünet, három ütés…” |
 | +10 mp | „Egész este ezt mondta nekem. És én féltem tőle.” |
 | +15 mp | Vágás feketére. Még egyszer három koppanás a sötétben, aztán a fejezetcím |
+
+A jelenet órája csendben indul, miután a hókotró hangja elveszett, és megáll, ha a játékos kimegy az épületből. A jel csak a 9. másodperc után jelölhető meg. Minden harmadik kopogás feliratot is kap.
 
 A ritmus egyezik az 1. fejezettel: ott is két hármas ütés hallatszott, köztük szünettel.
 
@@ -646,6 +648,8 @@ A magnó mozgó részeinek neve: `reelLeft`, `reelRight`, `needleLeft`, `needleR
 | **Összesen** | **16 perc** | **29 perc** |
 
 Az első játék ideje becslés. Az automata csak az első oszlopot tudja mérni, mert ismeri a megoldásokat; a gondolkodási időt csak valódi kipróbáló mutatja meg. Ezért van már az M22 végén kipróbálás.
+
+Az M24-ben mérve: aki tudja a megoldásokat, és csak a kötelezőt teszi, 13 perc alatt ér végig; aki mindent megnéz és megkérdez, 17 perc alatt. A gondolkodási idővel együtt ez a becslés szerint 25 és 30 perc közé esik, de ezt még kipróbálónak kell igazolnia.
 
 ### Tesztek
 

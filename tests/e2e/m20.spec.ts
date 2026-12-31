@@ -92,8 +92,9 @@ test.describe('M20: az üzem', () => {
     await page.evaluate(() => (window as any).__game.skipTo('chase'));
     await opened(page);
     await page.evaluate(({ x, z }) => (window as any).__game.teleport(x, z, 0, 0), C.places.signal);
-    await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
-    await advance(page, C.end.title);
+    // Itt nem jelöli meg a jelet: Dani magától megtalálja.
+    await expect.poll(async () => { await advance(page, 5); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('end');
+    await advance(page, C.end.title + 0.5);
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -153,6 +154,7 @@ test.describe('M20: az üzem', () => {
     const reloaded = page.waitForEvent('load', { timeout: 60_000 });
     await page.evaluate(() => (window as any).__game.skipTo('signal'));
     await opened(page);
+    await page.evaluate(() => (window as any).__game.findClue('signals'));
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
     await advance(page, C.end.leave + 1).catch(() => {});
     await reloaded;

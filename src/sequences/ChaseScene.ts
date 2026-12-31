@@ -50,6 +50,8 @@ export class ChaseScene {
   private readonly chest = new Vector3();
   private readonly beam: Beam = { from: K.beam.from, to: K.sight.distance, halfAngle: HALF, level: K.beam.level };
   private readonly senses: SeekerSenses;
+  /** Út az udvar tárgyai közt. */
+  way(from: Point, to: Point): Point[] { return this.route(from, to); }
   private readonly route = (from: Point, to: Point): Point[] => (this.ground ??= yardGround()).route(from, to);
 
   constructor(private readonly host: ChaseHost, private readonly gabor: MineGabor) {
@@ -93,6 +95,8 @@ export class ChaseScene {
 
   update(dt: number, s: Story4State): void {
     const { host, gabor, seeker: k, senses } = this, { player: { position: p }, player } = host, { who } = gabor;
+    // Aki beért a kompresszorházba, annak a karbidfény sem ég tovább.
+    if (s.beat !== 'chase' && this.flame >= 0) { this.flame = -1; this.glow(0); }
     if (s.beat !== 'chase' || !who) return;
     this.flicker(dt, p);
     if (this.caught >= 0) { this.fall(dt); return; }

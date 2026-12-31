@@ -2,6 +2,7 @@ import type { EveryClueId } from '../chapter3/types';
 import type { CommonEvent, StoryBase, StoryCommand } from '../types';
 import type { ChamberId } from './puzzles/mineMap';
 import type { ToldCode } from './puzzles/cassette';
+import type { SignalId } from './puzzles/signals';
 import type { SwitchId, Switches } from './puzzles/power';
 import type { TapePartId } from './puzzles/tape';
 import type { TheoryId } from './puzzles/theory';
@@ -74,9 +75,9 @@ export type Story4Event = CommonEvent
   | { type: 'container:tried' }
   | { type: 'pumps:tried' }
   | { type: 'office:entered' }
-  /** Ottó kazettája: megnézte; ezt az időpontot állította be, illetve kinyitás nélkül hagyta ott; kinyílt. */
   /** Gábor beült a hókotróba, és elhajtott. */
   | { type: 'gabor:gone' }
+  /** Ottó kazettája: megnézte; ezt az időpontot állította be, illetve kinyitás nélkül hagyta ott; kinyílt. */
   | { type: 'cassette:looked' }
   | { type: 'cassette:tried'; code: ToldCode | undefined }
   | { type: 'cassette:opened' }
@@ -92,7 +93,10 @@ export type Story4Event = CommonEvent
   /** Karbidfény villant az aknatoronynál; `lured`: Gábor arra indult. */
   | { type: 'lamp:seen'; lured: boolean }
   /** A kompresszorházban van-e. */
-  | { type: 'compressor'; inside: boolean };
+  | { type: 'compressor'; inside: boolean }
+  /** Meglátta a falra festett jeleket; rámutatott az egyikre. */
+  | { type: 'signals:seen' }
+  | { type: 'signal:picked'; id: SignalId };
 
 export type Story4Command = Extract<StoryCommand, { type: 'say' | 'setRadio' | 'save' }>;
 export interface Story4Result { state: Story4State; commands: Story4Command[] }

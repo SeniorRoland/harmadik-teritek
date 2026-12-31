@@ -49,6 +49,22 @@ test('az üzem képkockaideje közepes minőségen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a kompresszorház, amíg a hókotró forgófénye végigsöpör rajta, közepes minőségen', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = watchErrors(page);
+  await load(page, 'medium');
+  await press(page, 'Új játék');
+  await page.evaluate(() => (window as any).__game.skipTo('signal'));
+  await expect.poll(() => page.evaluate(() => (window as any).__game.state().opening), { timeout: 60_000 }).toBe(false);
+  await page.evaluate(() => { const g = (window as any).__game; for (let i = 0; i < 200 && g.mine().plow.phase !== 'reversing'; i++) g.advance(0.2); });
+  const r = await measure(page, [317.1, 2, -70 * deg, 0, 0]);
+  console.log(`kompresszorház: 95% ${r.p95.toFixed(1)} ms, ${r.calls} hívás, ${r.triangles} háromszög`);
+  expect(r.p95).toBeLessThan(BUDGET.frameMs);
+  expect(r.calls).toBeLessThanOrEqual(BUDGET.calls);
+  expect(r.triangles).toBeLessThanOrEqual(BUDGET.triangles);
+  expect(errors).toEqual([]);
+});
+
 test('Gábor keresése az udvaron, közepes minőségen', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);

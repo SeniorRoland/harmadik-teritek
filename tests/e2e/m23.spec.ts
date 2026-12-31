@@ -261,7 +261,6 @@ test.describe('M23: Gábor', () => {
     await advance(page, 1);
     await lands(page, 317.4, 2, -Math.PI / 2, 0);
     expect((await until(page, 3, beatIs('signal'))).ok).toBe(true);
-    expect((await mine(page)).gabor).toBeUndefined();
     expect(errors).toEqual([]);
   });
 
@@ -295,8 +294,8 @@ test.describe('M23: Gábor', () => {
     expect(await mine(page)).toMatchObject({ plow: { phase: 'away' } });
     expect((await mine(page)).gabor).toBeUndefined();
     await lands(page, 317.4, 2, -Math.PI / 2, 0);
-    expect((await until(page, C.signalStay + 10, beatIs('end'))).ok).toBe(true);
-    await advance(page, C.end.title);
+    expect((await until(page, C.signal.hear + C.signal.limit + C.signal.cut + 15, beatIs('end'))).ok).toBe(true);
+    await advance(page, C.end.title + 0.5);
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeVisible();
     expect(errors).toEqual([]);
   });

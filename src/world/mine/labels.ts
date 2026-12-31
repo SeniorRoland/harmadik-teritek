@@ -1,10 +1,11 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 import { MINE as M } from '../../config';
 import { POWER_LIMIT, SWITCH_IDS, SWITCHES } from '../../story/chapter4/puzzles/power';
+import { SIGNAL_IDS } from '../../story/chapter4/puzzles/signals';
 import { TAG_NAMES } from '../../story/chapter4/puzzles/tagBoard';
 import { TEXTS4 } from '../../story/chapter4/texts.hu';
 import { seeded } from '../random';
-import { hookAt, keyHookAt, rackAt, switchAt, TAG_BOARD as B } from './pieces';
+import { hookAt, keyHookAt, rackAt, signalRow, switchAt, TAG_BOARD as B } from './pieces';
 
 const { corridor: O } = M;
 const finish = (canvas: HTMLCanvasElement): CanvasTexture => { const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 8; return map; };
@@ -104,6 +105,33 @@ export function powerTexture(): CanvasTexture {
   });
   const mx = W / 2 + (main.x + 0.17) * k, my = (h - main.y) * k;
   plate(mx, my, 0.19 * k, 0.085 * k); word(`${POWER_LIMIT} A`, mx, my + 3, 104);
+  return finish(canvas);
+}
+
+/** A bányászjelek a kompresszorház falán: sablonnal festett, megkopott betűk. Balra a minta, jobbra a jelentése. */
+export function signalTexture(): CanvasTexture {
+  const { y: Y, w, h } = M.signals, canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, k = 1000, W = canvas.width = Math.round(w * k), H = canvas.height = Math.round(h * k), rnd = seeded(303), FONT = "'Arial Narrow', Arial, sans-serif";
+  // Meszelt mező, lefolyt festékkel; a fal foltjai átütnek rajta.
+  g.fillStyle = 'rgb(96 91 77 / 0.86)'; g.fillRect(14, 14, W - 28, H - 28);
+  g.strokeStyle = 'rgb(74 14 9 / 0.88)'; g.lineWidth = 12; g.strokeRect(30, 30, W - 60, H - 60);
+  g.textBaseline = 'middle'; g.textAlign = 'center'; g.fillStyle = 'rgb(74 14 9 / 0.95)';
+  const [first, second] = TEXTS4['signals.title']!.split(/(?<=,) /);
+  g.font = `700 104px ${FONT}`; g.fillText(first!, W / 2, 112, W - 160);
+  g.font = `700 78px ${FONT}`; g.fillText(second!, W / 2, 215, W - 160);
+  g.textAlign = 'left'; g.fillStyle = 'rgb(12 10 8 / 0.95)';
+  SIGNAL_IDS.forEach((id, i) => {
+    const at = H - (signalRow(i) - Y) * k, [pattern, meaning] = TEXTS4[`signals.${id}`]!.split(': ');
+    g.font = `700 60px ${FONT}`; g.fillText(pattern!, 80, at, 500);
+    g.font = `600 60px ${FONT}`; g.fillText(meaning!, 620, at, 510);
+    if (i) { g.fillStyle = 'rgb(28 25 22 / 0.22)'; g.fillRect(80, at - (M.signals.row / 2) * k, W - 160, 3); g.fillStyle = 'rgb(12 10 8 / 0.95)'; }
+  });
+  // Lepattogott festék: apró lyukak, a szélek felé sűrűbben.
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 2600; i++) {
+    const edge = rnd() < 0.55, x = edge ? (rnd() < 0.5 ? rnd() ** 2 * 0.07 : 1 - rnd() ** 2 * 0.12) : rnd(), y = edge ? rnd() : rnd() < 0.5 ? rnd() ** 2 * 0.25 : 1 - rnd() ** 2 * 0.25, r = edge ? 1 + rnd() ** 4 * 24 : 1 + rnd() ** 3 * 4;
+    g.fillStyle = `rgb(0 0 0 / ${0.25 + rnd() * 0.6})`;
+    g.beginPath(); g.ellipse(x * W, y * H, r, r * (0.5 + rnd() * 0.8), rnd() * 3, 0, 7); g.fill();
+  }
   return finish(canvas);
 }
 

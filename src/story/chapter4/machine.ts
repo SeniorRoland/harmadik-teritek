@@ -7,6 +7,7 @@ import { helpOf, hintOf4, officeDone, puzzleOf, REQUIRED3, REQUIRED_LAMPS, solve
 import { isForged } from './puzzles/lampBook';
 import { judgeChamber } from './puzzles/mineMap';
 import { freshSwitches, parseSwitches, type SwitchId, turn } from './puzzles/power';
+import { ALIVE, rounds, type SignalId } from './puzzles/signals';
 import { judgeTag } from './puzzles/tagBoard';
 import { parseCounter, parseHeard, REQUIRED_PARTS, type TapePartId } from './puzzles/tape';
 import { type TheoryId, theoryOf } from './puzzles/theory';
@@ -81,7 +82,12 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
       if (state.clues.includes('floodPlan')) return keep(state);
       return judgeChamber(event.id) ? foundClue(state, { type: 'clue:found', id: 'floodPlan' }) : { state, commands: [say('floodPlan.wrong')] };
     case 'gabor:met': return state.beat === 'office' && officeDone(state) ? go(state, 'gabor') : keep(state);
-    case 'gabor:gone': return state.beat === 'chase' ? once(state, 'plowGone', 'hint.gone') : keep(withFlag(state, 'plowGone', true));
+    case 'gabor:gone': {
+      if (state.beat !== 'chase' && state.beat !== 'signal') return keep(withFlag(state, 'plowGone', true));
+      const told = once(state, 'plowGone', 'signal.plow'), [line, ...rest] = told.commands;
+      // Aki kint várta ki, annak azt is megmondja, hová menjen.
+      return state.beat === 'chase' && line ? { state: told.state, commands: [line, say('hint.gone'), ...rest] } : told;
+    }
     case 'question:answered': return state.asked.includes(event.id) ? keep(state) : keep({ ...state, asked: [...state.asked, event.id], idleSeconds: 0 });
     case 'crash': return state.beat === 'gabor' ? once(state, 'crashed', 'caption.crash') : keep(state);
     case 'gabor:out': return state.beat === 'gabor' && state.flags['crashed'] ? keep({ ...withFlag(state, 'free', true), idleSeconds: 0 }) : keep(state);
@@ -89,7 +95,10 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
     case 'lamp:seen': return event.lured ? once(withFlag(state, 'helped', true), 'lured', 'chase.lamp') : keep(withFlag(state, 'helped', true));
     case 'compressor':
       if (event.inside && state.beat === 'chase') return go(withFlag(state, 'atPipe', true), 'signal');
-      return keep({ ...withFlag(state, 'atPipe', event.inside), armedSeconds: 0 });
+      // A `signal` lépésben az `armedSeconds` a jelenet órája: ott folytatódik, ahol abbamaradt.
+      return keep({ ...withFlag(state, 'atPipe', event.inside), armedSeconds: state.beat === 'signal' ? state.armedSeconds : 0 });
+    case 'signals:seen': return listening(state) ? once(state, 'signalsSeen', 'signal.board') : keep(state);
+    case 'signal:picked': return pointed(state, event.id);
     case 'sequence:done': return keep(state);
     case 'tick': return tick(state, event.dt, event.talking);
   }
@@ -99,6 +108,26 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
 function whyStay({ beat, clues, flags }: Story4State): string {
   if (beat === 'chase' || beat === 'gabor' || beat === 'signal') return flags['plowGone'] ? 'hint.gone' : 'yard.chase';
   return !clues.includes('gateKey') ? 'yard.back' : clues.includes('floodPlan') ? 'yard.cassette' : 'yard.plan';
+}
+
+/** Már hallotta a kopogást, de a jelét még keresi. */
+export const listening = (s: Story4State): boolean => s.beat === 'signal' && !s.clues.includes('signals') && s.armedSeconds >= C.signal.hear;
+const pointed = (state: Story4State, id: SignalId): Story4Result => (!listening(state) ? keep(state) : id === ALIVE ? foundClue(state, { type: 'clue:found', id: 'signals' }) : { state, commands: [say('signal.wrong')] });
+
+/** SPEC-4 8.7: a kompresszorházban. Az óra csendben indul, amikor a hókotró már elment; a felismerés után elölről számol. */
+function signal(prev: Story4State, dt: number, talking: boolean): Story4Result {
+  const S = C.signal, found = prev.clues.includes('signals'), was = prev.armedSeconds;
+  if (!prev.flags['plowGone'] || (!found && !prev.flags['atPipe']) || (!found && was === 0 && talking)) return keep(prev);
+  const now = was + dt, state: Story4State = { ...prev, armedSeconds: now }, commands: Story4Command[] = [], reached = (at: number) => was < at && now >= at;
+  if (found) {
+    if (reached(S.say)) commands.push(say('clue.signals.say'));
+    if (reached(S.end)) commands.push(say('signal.end'));
+    return now >= S.cut ? go(state, 'end', ...commands) : { state, commands };
+  }
+  const round = rounds(now);
+  if (round > rounds(was) && (round - 1) % S.caption === 0 && (round === 1 || !talking)) commands.push(say('caption.signal'));
+  if (reached(S.hear)) commands.push(say('signal.hear'));
+  return now >= S.hear + S.limit ? foundClue(state, { type: 'clue:found', id: 'signals' }) : { state, commands };
 }
 
 /** Ami egyszer történik meg: jelzőt kap, és ment. */
@@ -157,6 +186,8 @@ const upstairsDone = (s: Story4State): boolean => s.clues.includes('tape') && s.
 
 function foundClue(state: Story4State, { id }: Extract<Story4Event, { type: 'clue:found' }>): Story4Result {
   if (state.clues.includes(id)) return keep(state);
+  // A kopogás előbb megismétlődik, Dani csak utána mondja ki (`signal`).
+  if (id === 'signals') return { state: { ...state, clues: [...state.clues, id], idleSeconds: 0, armedSeconds: 0 }, commands: [{ type: 'save' }] };
   // A szalagról a részek után már mindent elmondott. Ottó feljegyzését ahhoz méri, amit addig Papáról gondolt.
   const next: Story4State = { ...state, clues: [...state.clues, id], idleSeconds: 0 }, theory = theoryOf(state.flags), line = id === 'tape' ? [] : [say(`clue.${id}.say`), ...(id === 'ottoNote' && theory ? [say(`ottoNote.${theory}`)] : [])];
   // Idelent minden kiderült: jöhet az emelet.
@@ -198,8 +229,7 @@ function tick(prev: Story4State, dt: number, talking?: boolean): Story4Result {
   const before = state.idleSeconds, hint = hintOf4(state);
   state.idleSeconds += dt;
   if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
-  // Átmeneti vég az M24-ig: a fejezet a kompresszorházban ér véget.
-  if (state.beat === 'signal' && !talking && (state.armedSeconds += dt) >= C.signalStay) return go(state, 'end', ...commands);
+  if (state.beat === 'signal') { const scene = signal(state, dt, talking === true); return { state: scene.state, commands: [...commands, ...scene.commands] }; }
   return { state, commands };
 }
 

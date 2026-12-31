@@ -13,11 +13,16 @@ const { torch: T } = G, BEAM: Beam = { from: T.reach - T.pool[1] / 2, to: T.reac
 /** A kályhánál: egy papír ideje. */
 const { burning: B } = C;
 
+const toneOf = (beat: Story4State['beat']): number => (beat in P.sink ? P.sink[beat as keyof typeof P.sink] : 1);
+
 /** SPEC-4 8.4: Gábor átmegy a gépházba, elindulnak a szivattyúk, és Papa kopog. A történet órájáról játszik, így a felirattal együtt halad. */
 export class PumpsScene {
   private readonly door: Door;
   private last = 0;
   private running = false;
+  /** A távoli morajlás hangmagassága: hol tart, és mit állított be utoljára. */
+  private tone = 1;
+  private heard = 1;
   /** A kályhánál: hol tart a mostani papírral, másodperc. */
   private paper = 0;
 
@@ -31,6 +36,8 @@ export class PumpsScene {
     this.world.mine.machines.pumpsOpen = 0;
     if ((this.after(s) || this.last > 0) && !this.door.isOpen) this.door.setOpen();
     this.catchUp();
+    this.tone = toneOf(s.beat);
+    this.heard = 1;
     this.hum(this.after(s));
   }
   /** Útközben mentett állás: ott folytatja, ahol tartott. Betöltéskor a modell a jelenet után is elkészülhet. */
@@ -44,6 +51,13 @@ export class PumpsScene {
   private after(s: Story4State): boolean { return s.beat === 'pumps' ? s.beatSeconds >= P.go : pumping(s.beat); }
 
   leave(): void { this.gabor.show(false); this.hum(false); }
+  /** A távoli morajlás a fejezet végéig lassan mélyül. */
+  private sink(dt: number, beat: Story4State['beat']): void {
+    if (!this.running) return;
+    this.tone = MathUtils.damp(this.tone, toneOf(beat), P.sinking, dt);
+    if (Math.abs(this.tone - this.heard) < 0.004) return;
+    this.audio.setLoop('pumps_far', 1, 0, this.heard = this.tone);
+  }
   private hum(on: boolean): void {
     if (on === this.running) return;
     this.running = on;
@@ -72,6 +86,7 @@ export class PumpsScene {
   }
 
   update(dt: number, s: Story4State): void {
+    this.sink(dt, s.beat);
     if (!pumping(s.beat)) { this.burn(dt, s); return; }
     if (s.beat !== 'pumps') return;
     const { world, gabor, door, last } = this, { who } = gabor, now = this.last = s.beatSeconds, reached = (at: number) => last < at && now >= at, { machines } = world.mine;
