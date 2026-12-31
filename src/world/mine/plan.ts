@@ -122,20 +122,28 @@ export const roadSides = (): { x: number; z: number }[][] => [-1, 1].map((s) => 
   return out;
 });
 
+/** Egy csille a síneken. Az első elszabadul, ezért a doboza a `Mine`-é. */
+export const cartBox = (x: number): Box => ({ x0: x - 0.95, x1: x + 0.95, y0: level, y1: 1.05, z0: M.rails.z - 0.5, z1: M.rails.z + 0.5 });
+
+/** Az álló hókotró. Elhajthat, ezért a doboza a `Mine`-é. */
+export const plowBoxes = (): Box[] => [-1.7, -0.6, 0.5, 1.6].map((d) => {
+  const { plow } = M, a = (plow.yawDeg * Math.PI) / 180, x = plow.x + Math.sin(a) * d, z = plow.z + Math.cos(a) * d;
+  return { x0: x - 1, x1: x + 1, y0: level, y1: level + 2, z0: z - 1, z1: z + 1 };
+});
+
 /** Minden, ami nem mozog és ütközik, dobozokban; az út oldalfalai nélkül. */
 export function mineSolids(): Box[] {
-  const { x0, x1, z0, z1 } = Y, top = level + 3, { tower: O, rails: L, plow, lamp } = M, half = gate.width / 2;
+  const { x0, x1, z0, z1 } = Y, top = level + 3, { tower: O, rails: L, lamp } = M, half = gate.width / 2;
   const walls = minePanels().filter((p) => !p.ghost).flatMap((p) => panelTiles(p).map((t) => toBox(p.axis, p.at, t.u, t.v)));
   return [
     { x0: R.back - 4, x1: x1 + 4, y0: level - 0.3, y1: level, z0: -30, z1: 30 }, ...walls, ...mineGlass(), ...stairBoxes(), ...doorSteps(),
     { x0, x1, y0: level, y1: top, z0: z0 - 0.3, z1: z0 + 0.35 }, { x0, x1, y0: level, y1: top, z0: z1 - 0.35, z1: z1 + 0.3 }, { x0: x1 - 0.35, x1: x1 + 0.3, y0: level, y1: top, z0, z1 },
     { x0: x0 - 0.1, x1: x0 + 0.35, y0: level, y1: top, z0, z1: gate.z - half }, { x0: x0 - 0.1, x1: x0 + 0.35, y0: level, y1: top, z0: gate.z + half, z1 },
-    // Az aknatorony lába közé nem lehet bemenni; a csillék, az ütközőbak és a hókotró.
+    // Az aknatorony lába közé nem lehet bemenni; a csillék, az ütközőbak.
     { x0: O.x - O.base - 0.2, x1: O.x + O.base + 0.2, y0: level, y1: top, z0: O.z - O.base - 0.2, z1: O.z + O.base + 0.2 },
-    ...L.carts.map(([x]) => ({ x0: x - 0.95, x1: x + 0.95, y0: level, y1: 1.05, z0: L.z - 0.5, z1: L.z + 0.5 })),
+    ...L.carts.slice(1).map(([x]) => cartBox(x)),
     { x0: L.bumper - 0.35, x1: L.bumper + 0.2, y0: level, y1: 0.7, z0: L.z - 0.55, z1: L.z + 0.55 },
     { x0: lamp.x - 0.14, x1: lamp.x + 0.14, y0: level, y1: top, z0: lamp.z - 0.14, z1: lamp.z + 0.14 },
-    ...[-1.7, -0.6, 0.5, 1.6].map((d) => { const a = (plow.yawDeg * Math.PI) / 180, x = plow.x + Math.sin(a) * d, z = plow.z + Math.cos(a) * d; return { x0: x - 1, x1: x + 1, y0: level, y1: level + 2, z0: z - 1, z1: z + 1 }; }),
     ...M_TRESTLES.map(({ x, z }) => ({ x0: x - 0.3, x1: x + 0.3, y0: level, y1: top, z0: z - 0.3, z1: z + 0.3 })),
   ];
 }

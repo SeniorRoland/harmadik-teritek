@@ -1,11 +1,11 @@
-import type { AnyClueId, Line, SpeakerId } from './types';
+import type { Line, SpeakerId } from './types';
 
 export interface Question {
   id: string;
   /** Amit Dani kérdez. */
   textId: string;
   /** Nyomok, amelyek nélkül nem látszik. */
-  needs?: readonly AnyClueId[];
+  needs?: readonly string[];
   /** Korábban megválaszolt kérdések. */
   after?: readonly string[];
   answer: readonly Line[];
@@ -23,7 +23,7 @@ export const MAX_OFFERED = 4;
  * Dani kérdése (`id`), az első válasz (`id.answer`), utána a beszélgetés folytatása: `dani` és `who` sorai (`id.2`, `id.3`…) sorrendben,
  * a végén Dani gondolata (`id.after`).
  */
-const ask = (id: string, who: SpeakerId, rest: readonly ('dani' | 'reply' | 'thought')[] = [], more: Partial<Question> = {}): Question => {
+export const ask = (id: string, who: SpeakerId, rest: readonly ('dani' | 'reply' | 'thought')[] = [], more: Partial<Question> = {}): Question => {
   let last: SpeakerId = who;
   const lines = rest.map((kind, i): Line => {
     if (kind === 'thought') return { who: 'dani', textId: `${id}.after`, pause: 0.6, thought: true };

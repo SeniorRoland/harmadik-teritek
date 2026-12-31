@@ -8,7 +8,7 @@ import { seeded } from '../random';
 
 type G = CanvasRenderingContext2D;
 type Stroke = readonly (readonly [number, number])[];
-export type LedgerId = 'lampBook' | 'guardBook' | 'eventLog' | 'mineMap';
+export type LedgerId = 'lampBook' | 'guardBook' | 'eventLog' | 'mineMap' | 'floodPlan' | 'defector' | 'ottoNote';
 /** A lap szélességének és magasságának aránya. */
 export const PAGE_ASPECT = 1.28;
 
@@ -67,10 +67,13 @@ export interface Area { x: number; y: number; w: number; h: number }
 const lines = ({ top, row, rows }: { top: number; row: number; rows: number }): Area[] => Array.from({ length: rows }, (_, i) => ({ x: 0.06, y: top + row * i, w: 0.91, h: row }));
 /** A három kamra helye a térképen, a `CHAMBERS` sorrendjében. */
 const CHAMBER_AT: readonly (readonly [number, number])[] = [[0.17, 0.27], [0.845, 0.5], [0.565, 0.655]];
+/** Az ütemterv sorai a papíron: I., III., II., ahogy a víz odaér. */
+const PLAN_ROW = [0, 2, 1] as const, PLAN = { top: 0.52, row: 0.135 } as const;
 /** Laponként a kiválasztható részek a lap méretének arányában, és a lap szélességének és magasságának aránya. */
 export const LEDGER: Readonly<Record<LedgerId, { aspect: number; areas: readonly Area[] }>> = {
   lampBook: { aspect: PAGE_ASPECT, areas: lines(LINES.lampBook) }, guardBook: { aspect: PAGE_ASPECT, areas: lines(LINES.guardBook) }, eventLog: { aspect: PAGE_ASPECT, areas: lines(LINES.eventLog) },
   mineMap: { aspect: M.map.w / M.map.h, areas: CHAMBERS.map((_, i) => { const [x, y] = CHAMBER_AT[i]!; return { x: x - 0.055, y: y - 0.075, w: 0.11, h: 0.15 }; }) },
+  floodPlan: { aspect: 1.12, areas: CHAMBERS.map((_, i) => ({ x: 0.08, y: PLAN.top + PLAN.row * PLAN_ROW[i]!, w: 0.84, h: PLAN.row })) }, defector: { aspect: 0.92, areas: [] }, ottoNote: { aspect: 1.5, areas: [] },
 };
 
 /** A lámpakiadó könyv 1986. december 24-i oldala. */
@@ -174,7 +177,62 @@ function mapSheet(g: G, w: number, h: number): void {
   g.strokeStyle = '#4c4334'; g.lineWidth = u * 0.5; g.strokeRect(u * 2.2, u * 2.2, w - u * 4.4, h - u * 4.4);
 }
 
-const PAGES: Readonly<Record<LedgerId, (g: G, w: number, h: number) => void>> = { lampBook: lampPage, guardBook: guardPage, eventLog: logPage, mineMap: mapSheet };
+const TYPED = "'Courier New', Courier, monospace";
+/** Írólap foltokkal és a hajtás nyomával. */
+function leaf(g: G, w: number, h: number, base: string, folds: readonly number[], rnd: () => number): void {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgb(110 84 44 / ${0.015 + rnd() * 0.03})`; g.fillRect(rnd() * w, rnd() * h, w * (0.003 + rnd() * 0.02), 1 + rnd() * 2); }
+  for (const y of folds) { const s = g.createLinearGradient(0, h * (y - 0.02), 0, h * (y + 0.02)); s.addColorStop(0, 'rgb(70 50 20 / 0)'); s.addColorStop(0.48, 'rgb(70 50 20 / 0.22)'); s.addColorStop(0.52, 'rgb(255 250 230 / 0.3)'); s.addColorStop(1, 'rgb(255 250 230 / 0)'); g.fillStyle = s; g.fillRect(0, h * (y - 0.02), w, h * 0.04); }
+}
+/** Sortörés szélesség szerint. */
+function wrapped(g: G, text: string, width: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && g.measureText(next).width > width) { out.push(line); line = word; } else line = next; }
+  return [...out, line];
+}
+
+/** Gábor ütemterve: friss nyomtatvány, három kamra, három időtartam. */
+function planPage(g: G, w: number, h: number): void {
+  const [title, start, reach, ...rows] = TEXTS4['floodPlan.text']!.split('\n'), SIGN = 'Arial, sans-serif', head = title!.split(' · ');
+  g.fillStyle = '#d9d8cf'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#2f4b3c'; g.fillRect(w * 0.08, h * 0.1, w * 0.84, h * 0.008);
+  g.fillStyle = '#1c1f1d'; g.textBaseline = 'middle'; g.font = `700 ${h * 0.068}px ${SIGN}`; g.fillText(head[0]!, w * 0.08, h * 0.175, w * 0.84);
+  g.font = `${h * 0.046}px ${SIGN}`; g.fillText(head[1]!, w * 0.08, h * 0.25);
+  g.font = `700 ${h * 0.048}px ${SIGN}`; g.fillText(start!, w * 0.08, h * 0.35, w * 0.84);
+  g.font = `${h * 0.044}px ${SIGN}`; g.fillText(reach!, w * 0.08, h * 0.455);
+  rows.forEach((row, i) => {
+    const y = h * (PLAN.top + PLAN.row * i), [name, time] = row.split(': ');
+    g.fillStyle = i % 2 ? '#d0cfc5' : '#c4c6bb'; g.fillRect(w * 0.08, y, w * 0.84, h * PLAN.row);
+    g.strokeStyle = '#7c8279'; g.lineWidth = h * 0.0025; g.strokeRect(w * 0.08, y, w * 0.84, h * PLAN.row);
+    g.fillStyle = '#1c1f1d'; g.font = `700 ${h * 0.052}px ${SIGN}`; g.fillText(name!, w * 0.11, y + h * PLAN.row * 0.53); g.textAlign = 'right'; g.fillText(time!, w * 0.89, y + h * PLAN.row * 0.53); g.textAlign = 'left';
+  });
+}
+
+/** Géppel írt határozat 1987-ből. */
+function defectorPage(g: G, w: number, h: number): void {
+  const rnd = seeded(1987), [date, text] = TEXTS4['defector.text']!.split('\n'), size = h * 0.052;
+  leaf(g, w, h, '#cbbd98', [0.36, 0.69], rnd);
+  g.fillStyle = '#2a2620'; g.textBaseline = 'alphabetic'; g.font = `${size}px ${TYPED}`;
+  g.textAlign = 'right'; g.fillText(date!, w * 0.9, h * 0.13); g.textAlign = 'left';
+  let y = h * 0.29;
+  for (const sentence of text!.split(/(?<=\.) /)) { for (const line of wrapped(g, sentence, w * 0.8)) { g.fillText(line, w * 0.1, y + (rnd() - 0.5) * size * 0.06); y += size * 1.5; } y += size * 0.45; }
+  // Elmosódott körbélyegző, olvashatatlanul.
+  g.save(); g.translate(w * 0.72, h * 0.86); g.rotate(-0.25); g.strokeStyle = 'rgb(70 60 130 / 0.5)'; g.lineWidth = w * 0.007;
+  for (const r of [0.095, 0.06]) { g.beginPath(); g.arc(0, 0, w * r, 0.2, 6.1); g.stroke(); }
+  for (let i = 0; i < 20; i++) { g.rotate(Math.PI / 10); g.strokeRect(-w * 0.004, -w * 0.086, w * 0.007, w * 0.014); }
+  g.restore();
+}
+
+/** Ottó három sora egy naptárlap hátán. */
+function notePage(g: G, w: number, h: number): void {
+  const rnd = seeded(27);
+  leaf(g, w, h, '#cfc19c', [0.5], rnd);
+  g.fillStyle = '#23304f'; g.textBaseline = 'alphabetic';
+  TEXTS4['ottoNote.text']!.split('\n').forEach((line, i) => { g.save(); g.translate(w * (0.1 + 0.015 * i), h * (0.29 + i * 0.235)); g.rotate(-0.025 + rnd() * 0.012); g.font = `${h * (i ? 0.125 : 0.1)}px ${HAND}`; g.fillText(line, 0, 0, w * 0.82); g.restore(); });
+}
+
+const PAGES: Readonly<Record<LedgerId, (g: G, w: number, h: number) => void>> = { lampBook: lampPage, guardBook: guardPage, eventLog: logPage, mineMap: mapSheet, floodPlan: planPage, defector: defectorPage, ottoNote: notePage };
 /** Ceruzakarika a helyes kamra körül. */
 export function markChamber(canvas: HTMLCanvasElement): void {
   const g = canvas.getContext('2d')!, { width: w, height: h } = canvas, [x, y] = CHAMBER_AT[2]!;

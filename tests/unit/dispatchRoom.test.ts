@@ -166,7 +166,7 @@ describe('a szivattyúk', () => {
     expect(r.state.beat).toBe('dispatch');
     expect(r.wait(1).state.beat).toBe('pumps');
   });
-  it('a jelenet mondatai sorban jönnek, és a konténerbe csak utána lehet belépni; ott egyelőre véget ér a fejezet', () => {
+  it('a jelenet mondatai sorban jönnek, és a konténerbe csak utána lehet belépni; ott addig marad, amíg meg nem talál mindent', () => {
     const r = runner().send({ type: 'container:tried' }, { type: 'office:entered' }, ...steps.flat()).wait(C.pumps.grace + 0.5), from = r.said().length;
     expect(r.said()).toContain('office.notYet');
     r.wait(C.pumps.go - 1).send({ type: 'office:entered' });
@@ -176,7 +176,7 @@ describe('a szivattyúk', () => {
     expect(hintOf4(r.state)).toBe('hint.office');
     expect(r.send({ type: 'pumps:tried' }).said().at(-1)).toBe('pumps.door');
     expect(r.send({ type: 'office:entered' }).state.beat).toBe('office');
-    expect(r.wait(C.officeStay + 0.5).state.beat).toBe('end');
+    expect(r.wait(60).state.beat).toBe('office');
   });
 });
 

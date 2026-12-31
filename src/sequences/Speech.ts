@@ -1,4 +1,5 @@
 import { TEXTS2 } from '../story/chapter2/texts.hu';
+import { TEXTS4 } from '../story/chapter4/texts.hu';
 import type { Line } from '../story/chapter2/types';
 
 export interface SpeechOutput {
@@ -28,7 +29,7 @@ export class Speech {
 
   update(dt: number): void {
     if (this.out.busy || this.lines.length === 0 || (this.wait -= dt) > 0) return;
-    const { who, textId, thought } = this.lines.shift()!, text = TEXTS2[textId]!;
+    const { who, textId, thought } = this.lines.shift()!, text = (TEXTS2[textId] ?? TEXTS4[textId])!;
     if (who === 'dani') this.out.sayText(text, thought);
     // A bemutatkozás előtt is Marci bácsi szája mozog, csak a neve nem ismert.
     else this.out.sayLine({ who: who === 'man' ? 'marci' : who, name: TEXTS2[`speaker.${who}`]!, text });

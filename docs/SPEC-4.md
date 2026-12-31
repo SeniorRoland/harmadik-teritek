@@ -273,7 +273,7 @@ Nincs rossz válasz, és nincs jelzés sem. Dani a fejezet hátralévő részéb
 
 ### 6.8 Ottó kazettája
 
-Négy számtárcsa, a 3. fejezet dobozának működésével. A fedélre ragasztott cédulán Ottó kézírása: **„Amikor még megállíthattam volna.”**
+Négy számtárcsa, a 3. fejezet dobozának működésével. A fedélre ragasztott cédulán Ottó kézírása: **„1986. XII. 24. · Amikor még megállíthattam volna.”** A dátum a szalag estéjére utal, és Dani első ránézésre meg is nevezi a szalagot.
 
 - **Megoldás: 18 52.** Ekkor tudta meg, hogy a nyugati mező üres. Tizennyolc perce lett volna, hogy ne adja ki a parancsot.
 - A legtöbben előbb a **19 10**-et próbálják, a parancs idejét. Erre Dani külön mondattal válaszol, amely továbbvezet.
@@ -306,6 +306,9 @@ A sortörés (`<br>`) új feliratot kezd. Dani sorai belső gondolatok, kivéve 
 | `road.plow` | Itt nemrég hókotró ment. Szenteste, kilenc után, egy bezárt bányához? |
 | `yard.first` | Negyven éve nem dolgozik itt senki, a konténerben mégis ég a villany. |
 | `yard.back` | A kulcs nélkül hiába mennék vissza. A rácson nem jutok át. |
+| `yard.plan` | A kulcs megvan. De a szivattyúk már járnak, és nem tudom, mennyi idő maradt. Gábor asztalán ott az ütemterv. |
+| `yard.cassette` | Még nem mehetek. Ha itt hagyom a kazettát, Gábor eltünteti, ami benne van. |
+| `yard.chase` | Arra nyílt az út, ott rögtön meglátna. A kompresszorházban elbújhatok. |
 | `clue.burning.say` | Gábor az. Papírokat rak a kályhába, egyenként, és mindegyiket elolvassa előtte.<br>Azt mondta, reggelig nem lehet tenni semmit. Ő mégis dolgozik. |
 | `clue.burning.note` | Gábor szenteste a bányánál, a konténerében papírokat éget. |
 | `office.notYet` | Amíg Gábor odabent van, nem megyek be. Előbb tudni akarom, mit titkol. |
@@ -406,7 +409,7 @@ A `tape` nyomnak nincs külön `say` mondata: a három kötelező rész utáni `
 | `defector.text` | 1987. február 3.<br>Vass Imre villanyszerelő engedély nélkül külföldön tartózkodik. Hozzátartozói: felesége és egy nyolcéves leánya. Az ügy lezárva. |
 | `clue.defector.say` | Papíron elhagyta az országot. A bilétája szerint viszont a bányát sem hagyta el soha. |
 | `clue.defector.note` | Vass Imrét 1987-ben disszidensnek nyilvánították. Valójában sosem jött fel a bányából. |
-| `cassette.look` | Vaskazetta, négy számmal nyílik. Ezt még Gábor sem tudta elégetni.<br>„Amikor még megállíthattam volna.” Ez egy időpont lesz. |
+| `cassette.look` | Vaskazetta, négy számmal nyílik. Ezt még Gábor sem tudta elégetni.<br>1986 szentestéje. „Amikor még megállíthattam volna.” Ez Rácz Ottó írása, és egy időpont lesz.<br>Az ő hangja van a szalagon is. A naplómban megvan, mikor mit mondott aznap este. |
 | `cassette.1910` | Ekkor adta ki a parancsot. De akkor már döntött. Megállítani előbb lehetett volna. |
 | `cassette.2132` | Akkorra már állt a gát. Addigra elkésett. |
 | `cassette.open` | Tizennyolc ötvenkettő. Akkor tudta meg, hogy nyugaton nincs senki. És onnantól tizennyolc perce volt. |
@@ -493,9 +496,10 @@ A legtöbb játékos itt átadná a papírokat, hogy Antal megmeneküljön. Ezé
 | `hint.mineMap2` | Olyan kamrát keresek, ahová a cső is elér, és amelyik még a gáton innen van. |
 | `hint.office` | Gábor a gépházban van, a konténere nyitva. A kulcs ott van valahol. |
 | `hint.papers4` | Gábor nem égetett el mindent. Az asztalon ott az ütemterv, mellette pedig egy vaskazetta. |
-| `hint.cassette` | Négy szám, egy időpont. Ottó hangját is hallottam a szalagon, három különböző időben. |
+| `hint.cassette` | A szalagon három időpontban hallottam Ottót. Valamelyiknél még megállíthatta volna a falazást. |
 | `hint.cassette2` | Nem az a fontos, mikor parancsolt, hanem az, mikor tudta meg, hogy nem kell parancsolnia. |
-| `hint.chase` | A csőhíd mentén el tudok jutni a kompresszorházig. |
+| `hint.chase` | A csőhíd a kompresszorházba vezet. Ott elbújhatok Gábor elől. |
+| `hint.gone` | A cső a kompresszorházban ér véget. Onnan talán meghallom Papát, mielőtt visszaindulok. |
 | `question.whoImre` | Miért festették le Vass Imre nevét? |
 | `question.whoHP` | Ki az a H. P., aki kijutott a bányából? |
 | `question.whyHelp` | Miért segített nekem az álarcos? |
@@ -543,7 +547,7 @@ Gábor addig marad a gépházban, amíg Dani a konténerben mindent meg nem tal�
 
 ### 8.5 Gábor az ajtóban
 
-Az utolsó kötelező tárgy után 4 mp-cel Dani mögött megszólal Gábor. Nincs hanghatás, nincs ráközelítés: egyszerűen ott áll. Az ajtóban marad, a kijárat mögötte van.
+Az utolsó kötelező tárgy után hamar, legfeljebb 11 mp múlva léptek hallatszanak a hóban. Gábor kinyitja az ajtót, és csak a kitárt ajtón lép be. Ha Dani előbb akarna kimenni, az ajtóban rögtön ő nyit rá. Az ajtóban marad, a kijárat mögötte van.
 
 A `b.papa` végén, 2 mp csend után **hatalmas fémes csattanás** az udvaron: az elszabadult csille az ütközőbaknak ment. Gábor kifordul, a zseblámpája az aknatorony felé pásztáz. Dani újra irányítható, az ajtó nyitva.
 
@@ -551,7 +555,9 @@ A `b.papa` végén, 2 mp csend után **hatalmas fémes csattanás** az udvaron: 
 
 A 6.9 szerint. A cél a kompresszorház, a csőhíd végén, kb. 30 m-re, takarásról takarásra. Az aknatoronynál egyszer felvillan és kialszik a karbidfény.
 
-Miután Dani beért, Gábor feladja, beül a hókotróba, és elhajt. A sárga forgófény végigsöpör a kompresszorház belsején, és a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
+Ha a keresés ideje lejár, Gábor feladja, beül a hókotróba, kitolat, és a kapun át elhajt. Dani ekkor kimondja, hogy a kompresszorházba menjen. A kapunál mindig azt mondja, ami még hátravan.
+
+Miután Dani beért, Gábor feladja, beül a hókotróba, és elhajt (M24). A sárga forgófény végigsöpör a kompresszorház belsején, és a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
 
 ### 8.7 Élünk
 

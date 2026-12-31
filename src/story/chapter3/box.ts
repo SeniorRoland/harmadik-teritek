@@ -1,16 +1,16 @@
 /** Év, hónap, nap: „A nap, amikor hazajött.” */
 export const BOX_CODE: readonly number[] = [8, 8, 0, 3, 1, 9];
 
-/** Hat számtárcsa. A zár magától kattan, amint mind a helyén áll; hibás próbának nincs következménye. */
+/** Számtárcsák: hat a ládikán, négy Ottó kazettáján. A zár magától kattan, amint mind a helyén áll; hibás próbának nincs következménye. */
 export class DialLock {
   readonly digits: number[];
   selected = 0;
   open: boolean;
 
   /** A jó számokkal kezdve nyitva van: így áll a mentésből folytatott játékban. */
-  constructor(start: readonly number[]) { this.digits = [...start]; this.open = this.solved; }
+  constructor(start: readonly number[], private readonly code: readonly number[] = BOX_CODE) { this.digits = [...start]; this.open = this.solved; }
 
-  private get solved(): boolean { return this.digits.every((d, i) => d === BOX_CODE[i]); }
+  private get solved(): boolean { return this.digits.every((d, i) => d === this.code[i]); }
 
   /** Lép a következő vagy az előző tárcsára. Igaz, ha elmozdult. */
   move(by: number): boolean {

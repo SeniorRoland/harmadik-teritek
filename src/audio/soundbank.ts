@@ -79,6 +79,8 @@ export const SOUNDS = {
   tape_click: { files: one('tape_click'), group: 'sfx', loop: false, spatial: true },
   fuse_switch: { files: one('fuse_switch'), group: 'sfx', loop: false, spatial: true },
   fuse_trip: { files: one('fuse_trip'), group: 'sfx', loop: false, spatial: true },
+  cart_roll: { files: one('cart_roll'), group: 'sfx', loop: false, spatial: true },
+  cart_crash: { files: one('cart_crash'), group: 'sfx', loop: false, spatial: true },
   pencil: { files: one('pencil'), group: 'sfx', loop: false, spatial: false },
   steps_metal: { files: variants('steps_metal', 4), group: 'sfx', loop: false, spatial: false },
   steps_concrete: { files: variants('steps_concrete', 6), group: 'sfx', loop: false, spatial: false },

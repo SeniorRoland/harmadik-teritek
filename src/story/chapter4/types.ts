@@ -1,6 +1,7 @@
 import type { EveryClueId } from '../chapter3/types';
 import type { CommonEvent, StoryBase, StoryCommand } from '../types';
 import type { ChamberId } from './puzzles/mineMap';
+import type { ToldCode } from './puzzles/cassette';
 import type { SwitchId, Switches } from './puzzles/power';
 import type { TapePartId } from './puzzles/tape';
 import type { TheoryId } from './puzzles/theory';
@@ -14,8 +15,8 @@ export type KnownClueId = EveryClueId | Clue4Id;
 export const BEAT4_IDS = ['road', 'yard', 'lamps', 'dispatch', 'pumps', 'office', 'gabor', 'chase', 'signal', 'end'] as const;
 export type Beat4Id = (typeof BEAT4_IDS)[number];
 
-/** A rejtvények, a sorrendjük szerint. A nevük a nyomé, amelyet a megoldásuk ad; a `power` nem ad nyomot, az a gépek kapcsolójával kész. */
-export const PUZZLE_IDS = ['lampBook', 'board', 'power', 'tape', 'mineMap'] as const;
+/** A rejtvények, a sorrendjük szerint. A nevük a nyomé, amelyet a megoldásuk ad; a `power` a gépek kapcsolójával kész, a `cassette` a nyitott kazettával. */
+export const PUZZLE_IDS = ['lampBook', 'board', 'power', 'tape', 'mineMap', 'cassette'] as const;
 export type PuzzleId = (typeof PUZZLE_IDS)[number];
 
 /** A nyomok között az előző fejezeteké is benne van. */
@@ -33,8 +34,8 @@ export interface Story4State extends StoryBase<Beat4Id, KnownClueId> {
   counter: number;
 }
 
-/** Amit Dani egyszer vesz észre: a hókotró nyoma, a sisakok a lámpakamrában, a feltört pecsét, a szalagok üres helye. */
-export type Sight4 = 'plow' | 'helmets' | 'seal' | 'shelf';
+/** Amit Dani egyszer vesz észre: a hókotró nyoma, a sisakok a lámpakamrában, a feltört pecsét, a szalagok üres helye, az ablakból a fény az aknatoronynál. */
+export type Sight4 = 'plow' | 'helmets' | 'seal' | 'shelf' | 'tower';
 
 export type Story4Event = CommonEvent
   | { type: 'clue:found'; id: KnownClueId }
@@ -73,6 +74,23 @@ export type Story4Event = CommonEvent
   | { type: 'container:tried' }
   | { type: 'pumps:tried' }
   | { type: 'office:entered' }
+  /** Ottó kazettája: megnézte; ezt az időpontot állította be, illetve kinyitás nélkül hagyta ott; kinyílt. */
+  /** Gábor beült a hókotróba, és elhajtott. */
+  | { type: 'gabor:gone' }
+  | { type: 'cassette:looked' }
+  | { type: 'cassette:tried'; code: ToldCode | undefined }
+  | { type: 'cassette:opened' }
+  /** Megjelölte az ütemterv egyik sorát. */
+  | { type: 'plan:read'; id: ChamberId }
+  /** Mindennel a kezében nyitná az ajtót: Gábor már ott áll. */
+  | { type: 'gabor:met' }
+  | { type: 'question:answered'; id: string }
+  /** Az udvaron elcsattant a csille; Gábor kiment, Dani újra mozoghat; Dani is kilépett a konténerből. */
+  | { type: 'crash' }
+  | { type: 'gabor:out' }
+  | { type: 'office:left' }
+  /** Karbidfény villant az aknatoronynál; `lured`: Gábor arra indult. */
+  | { type: 'lamp:seen'; lured: boolean }
   /** A kompresszorházban van-e. */
   | { type: 'compressor'; inside: boolean };
 

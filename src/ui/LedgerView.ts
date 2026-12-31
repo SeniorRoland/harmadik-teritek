@@ -37,6 +37,7 @@ export class LedgerView {
     const { aspect, areas } = LEDGER[id];
     this.root.style.setProperty('--aspect', String(aspect));
     this.root.classList.toggle('map', id === 'mineMap');
+    this.root.classList.toggle('sheet', id === 'floodPlan' || id === 'defector' || id === 'ottoNote');
     this.bands.replaceChildren(...areas.map((a, i) => {
       const band = element('i');
       for (const [side, share] of [['left', a.x], ['top', a.y], ['width', a.w], ['height', a.h]] as const) band.style[side] = `${share * 100}%`;

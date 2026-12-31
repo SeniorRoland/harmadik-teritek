@@ -41,7 +41,7 @@ export function keyHints(c: KeyContext): KeyHint[] {
     case 'sms': case 'speech': list.push({ key: 'E', word: 'menu.next' }); break;
     case 'choose': list.push(...(c.count > 1 ? [{ key: `1–${c.count}`, word: 'keys.pick' }, { key: 'keys.wheel', word: 'keys.step' }] : []), { key: 'E', word: 'keys.choose' }, { key: 'W A S D', word: 'keys.walkAway' }); break;
     // Saját kérdés: nincs hová elsétálni előle.
-    case 'answer': list.push({ key: '1–3', word: 'keys.pick' }, { key: 'keys.wheel', word: 'keys.step' }, { key: 'E', word: 'keys.choose' }); break;
+    case 'answer': list.push(...(c.count > 1 ? [{ key: `1–${c.count}`, word: 'keys.pick' }, { key: 'keys.wheel', word: 'keys.step' }] : []), { key: 'E', word: 'keys.choose' }); break;
     case 'recorder': case 'recording': list.push({ key: 'A D', word: 'keys.wind' }, { key: 'E', word: mode === 'recorder' ? 'keys.play' : 'action.record' }, { key: 'Tab', word: 'menu.back' }); break;
     case 'sliding': list.push({ key: 'A D', word: 'keys.ruler' }, back); break;
     case 'stuck': list.push({ key: 'W S', word: 'keys.move' }); break;

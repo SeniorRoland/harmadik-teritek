@@ -62,19 +62,19 @@ describe('4. fejezet: a váz', () => {
     expect(clueLog4(r.wait(C.hintNotebook - C.hintSay).state).hint).toBe('hint.keyHook');
     expect(hintOf4(inPlant().state)).toBe('hint.keyHook');
   });
-  it('átmeneti vég: csak a konténerben, beszéd közben nem; aki előbb téved a kompresszorházba, az tovább játszhat', () => {
+  it('átmeneti vég: csak a lopakodás után, beszéd közben nem; aki előbb téved a kompresszorházba, az tovább játszhat', () => {
     expect(inPlant().send({ type: 'compressor', inside: true }).wait(60).state.beat).toBe('lamps');
-    const r = runner({ ...initialChapter4(), beat: 'office' }).wait(30, true);
-    expect(r.state.beat).toBe('office');
-    expect(r.wait(C.officeStay + 0.5).state.beat).toBe('end');
+    const r = runner({ ...initialChapter4(), beat: 'chase' }).send({ type: 'compressor', inside: true }).wait(30, true);
+    expect(r.state.beat).toBe('signal');
+    expect(r.wait(C.signalStay + 0.5).state.beat).toBe('end');
   });
 });
 
 describe('4. fejezet: szövegek és mentés', () => {
   it('minden szöveg szó szerint a specifikációé', () => {
-    const rows = new Map(SPEC.split(/\r?\n/).flatMap((l) => { const m = /^\| `([\w.]+)` \| (?:(?:Diszpécser|Rácz Ottó|Antal|Gábor|Dani) \| )?(.*?) \|(?:.*\|)?$/.exec(l); return m ? [[m[1]!, m[2]!.replaceAll('<br>', '\n')] as const] : []; }));
-    const signs = ['gate.sign', 'key.label', 'key.note', 'lampBook.back', 'caption.pumps', 'caption.signal'];
-    for (const id of signs.slice(1)) expect(SPEC).toContain(TEXTS4[id]);
+    const rows = new Map(SPEC.split(/\r?\n/).flatMap((l) => { const m = /^\| `([\w.]+)`(?: \*\([^|]*\)\*)? \| (?:(?:Diszpécser|Rácz Ottó|Antal|Gábor|Dani)(?: \*\([^|]*\)\*)? \| )?(.*?) \|(?:.*\|)?$/.exec(l); return m ? [[m[1]!, m[2]!.replaceAll('<br>', '\n')] as const] : []; }));
+    const signs = ['gate.sign', 'key.label', 'key.note', 'lampBook.back', 'caption.pumps', 'caption.signal', 'caption.crash', 'cassette.label'];
+    for (const id of signs.slice(1)) expect(SPEC).toContain(TEXTS4[id]!.replace('\n', ' · '));
     for (const [id, text] of Object.entries(TEXTS4)) if (!signs.includes(id)) expect(rows.get(id), id).toBe(text);
     expect(SPEC).toContain(`„${TEXTS4['gate.sign']!.replace('\n', ' · ')}”`);
   });

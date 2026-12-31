@@ -5,7 +5,7 @@ A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak nu
 Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
 a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud,
-a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete pumps_ tape_ fuse_ pencil
+a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete pumps_ tape_ fuse_ pencil cart_
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -627,7 +627,26 @@ def pencil():
     s = .85; k = t(s); stroke = np.interp(k, [0, .04, .3, .5, .72, .8, s], [0, 1, .7, 1, .8, 0, 0])
     return fade_out(band(noise(s), 1300, 5200) * stroke * slow(s, 55, .35, 1) + .12 * band(noise(s), 180, 520) * stroke, .05)
 
+def cart_roll():
+    """Elszabadult csille: a kerék koccan, egyre gyorsabban dübörög a sínen, a teknő zörög rajta."""
+    s = 1.7; k = t(s); n = len(k); speed = (k / s) ** .8; force = np.zeros(n); at = .02; step = .3
+    while at < s - .02:
+        push(force, at, .003, .3 + .7 * at / s); push(force, min(at + step * .35, s - .02), .003, .2 + .5 * at / s)
+        at += step; step = max(.055, step * .8)
+    wheels = norm(conv(force, sheet(.5, 128, .07))[:n], 1); low = norm(band(noise(s), 32, 190), 1)[:n] * speed; rattle = norm(band(noise(s), 900, 4200), 1)[:n] * speed ** 2 * slow(s, 24, .1, 1)[:n]
+    return small_room(.8 * wheels * (.35 + .65 * speed) + .6 * low + .2 * rattle, .9, .2, 3200)[:n]
+
+def cart_crash():
+    """A csille az ütközőbaknak csapódik: mély ütés, hosszan kongó vasteknő, utána szétguruló, csörrenő darabok."""
+    s = 4.2; n = int(s * SR); hit = np.zeros(n); bits = np.zeros(n)
+    push(hit, .004, .004, 1); push(hit, .11, .006, .5); push(hit, .29, .008, .25)
+    for i in range(14): push(bits, .3 + 1.5 * (i / 14) ** 1.3 + rng.uniform(0, .05), .002, rng.uniform(.3, 1) * (1 - i / 16))
+    body = norm(conv(hit, sheet(2.6, 71, .75))[:n], 1); clang = norm(conv(hit, sheet(1.6, 233, .42))[:n], 1); thud = np.sin(2 * np.pi * 42 * t(s)) * np.exp(-t(s) / .16)
+    tinkle = norm(conv(bits, sheet(.5, 540, .06))[:n], 1)
+    return fade_out(small_room(.75 * body + .5 * clang + .7 * thud + .16 * tinkle, 1.8, .3, 3600), .8)
+
 SOUNDS = {
+    'cart_roll': (cart_roll, .7), 'cart_crash': (cart_crash, .95),
     'pumps_near': (lambda: pumps(False), .75), 'pumps_far': (lambda: pumps(True), .7), 'tape_noise': (tape_noise, .4), 'tape_wind': (tape_wind, .5), 'tape_click': (tape_click, .6), 'fuse_switch': (fuse_switch, .65), 'fuse_trip': (fuse_trip, .85), 'pencil': (pencil, .4),
     'forest_wind': (forest_wind, .5), 'mercury_hum': (mercury_hum, .35), 'stove_iron': (stove_iron, .55), 'iron_door': (iron_door, .7), 'container_door': (container_door, .6),
     'ladder': (ladder, .65), 'dial_click': (dial_click, .4), 'box_open': (box_open, .55), 'attic_wind': (attic_wind, .5),

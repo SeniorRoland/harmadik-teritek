@@ -26,12 +26,14 @@ import type { Surfaces } from '../surfaces';
 import { bareTree, spruce, spruceTrunk } from '../trees';
 import { coneMaterial } from '../Village';
 import { litByDesk } from './deskLight';
+import { Cassette } from './Cassette';
+import { gateKeyParts, keyTagTexture } from './gateKey';
 import { gateSignTexture, keyTexture, powerTexture, rackTexture, tagTexture, windowSnowTexture } from './labels';
-import { ledgerCanvas, markChamber, PAGE_ASPECT } from './ledger';
+import { LEDGER, ledgerCanvas, markChamber, PAGE_ASPECT } from './ledger';
 import { leverParts, Machines } from './Machines';
 import { createPast1986 } from './Past1986';
 import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, pumpsLeaf, TAG_BOARD as B } from './pieces';
-import { COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, roadSides, type ShellKind } from './plan';
+import { cartBox, COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, plowBoxes, roadSides, type ShellKind } from './plan';
 import { mineShell, roadSnow } from './shell';
 
 const L = GROUND.level, LAMP_LAYER = 'lamp';
@@ -56,6 +58,9 @@ function tracked(material: MeshStandardMaterial, key: string): MeshStandardMater
   return material;
 }
 
+const cartAt = new Matrix4();
+/** Ide kerül annak az ütközése, ami már nincs ott. */
+const FAR_BELOW = -100;
 /** Mennyire kopott a fal: ma egészen, a múltban alig. */
 const WEAR = { value: 1 };
 /** Kopott, kétszínű falfesték: alul olajfesték, fölötte meszelés, helyenként lehullva. Csak a függőleges lapokon. */
@@ -133,6 +138,20 @@ export class Mine {
   readonly colliders: CapsuleCollider[];
   /** Karbidfény a fák közt (SPEC-4 8.1). */
   wanderer: ReturnType<typeof createHalo> | undefined;
+  /** Karbidfény az aknatoronynál. */
+  towerLight: ReturnType<typeof createHalo> | undefined;
+  /** Ottó kazettája és a táró kulcsa a konténerben. */
+  readonly cassette: Cassette;
+  readonly gateKey = new Group();
+  /** Ennyiszer lobog jobban a tűz. */
+  flare = 1;
+  /** Az első csille: a helyéről elszabadul, az ütközése vele megy. */
+  private readonly cart = new Group();
+  /** Az álló hókotró ütközése, és ott van-e még. */
+  private readonly plowCollider = new CapsuleCollider(boxesGeometry(plowBoxes()));
+  private plowHere = true;
+  plow: Plow | undefined;
+  private readonly cartCollider = new CapsuleCollider(boxesGeometry([cartBox(0)]));
   private readonly road = new Group();
   private readonly rooms: Record<MineRoom, { group: Group; materials: MeshStandardMaterial[] }>;
   /** A fénytérképes felületek a saját terük szerint. */
@@ -172,6 +191,7 @@ export class Mine {
     this.shell();
     this.furnish();
     this.machines = this.moving();
+    this.cassette = this.office();
     this.forest();
     this.doors = M.doors.map((d) => this.door(d));
     // A lámpaoszlop fénye: kúp a hóesésben, izzó búra, fényudvar.
@@ -183,7 +203,10 @@ export class Mine {
     this.solid = new CapsuleCollider(withSides(boxesGeometry([...mineSolids(), ...pieceSolids(), ...models])));
     const { gate: G } = M, half = G.width / 2 + 0.3;
     this.barrier = new CapsuleCollider(boxesGeometry([{ x0: G.x - 0.4, x1: G.x - 0.1, y0: L, y1: L + 2.5, z0: G.z - half, z1: G.z + half }]));
-    this.colliders = [this.solid, ...this.doors.map((d) => d.collider)];
+    this.cart.name = 'runawayCart';
+    this.object.add(this.cart);
+    this.moveCart(M.rails.carts[0][0]);
+    this.colliders = [this.solid, this.cartCollider, this.plowCollider, ...this.doors.map((d) => d.collider)];
   }
 
   private room(name: MineRoom): { group: Group; materials: MeshStandardMaterial[] } {
@@ -265,6 +288,36 @@ export class Mine {
     for (const [kind, geometry] of leaf.merged()) this.mesh(machines.pumps, geometry, this.outdoor(kind), 'mine:pumpsDoor');
     this.object.add(machines.pumps);
     return machines;
+  }
+
+  /** Ami a konténerben elvehető vagy nyitható. */
+  private office(): Cassette {
+    const { group, materials } = this.rooms.container, made = new Map<LoftKind, MeshStandardMaterial>(), { gateKey } = M.office, { surfaces } = this, inside = this.inside;
+    const use = (kind: LoftKind) => { let m = made.get(kind); if (!m) { made.set(kind, m = loftMaterial(surfaces, kind, 0.05)); litByBulbAt(m, inside); materials.push(m); } return m; };
+    const cassette = new Cassette(use), key = new LoftKit(1951);
+    for (const m of cassette.materials) { litByBulbAt(m, inside); materials.push(m); }
+    gateKeyParts(key);
+    for (const [kind, geometry] of key.merged()) this.mesh(this.gateKey, geometry, use(kind), `mine:gateKey:${kind}`);
+    this.gateKey.name = 'gateKey';
+    this.gateKey.position.set(gateKey.x, gateKey.y, gateKey.z);
+    group.add(cassette.object, this.gateKey);
+    return cassette;
+  }
+
+  /** Az udvaron áll a hókotró, vagy már elment. */
+  setPlow(here: boolean): void {
+    this.plowHere = here;
+    this.plowCollider.setTransform(cartAt.makeTranslation(0, here ? 0 : FAR_BELOW, 0));
+    if (here) this.plow?.rest(M.plow); else this.plow?.hide();
+  }
+  /** Elindul: innen a `Plow` két köre állja a játékos útját. */
+  freePlow(): void { this.plowHere = false; this.plowCollider.setTransform(cartAt.makeTranslation(0, FAR_BELOW, 0)); }
+
+  /** Az első csille közepe az X tengelyen. */
+  get cartX(): number { return this.cart.position.x; }
+  moveCart(x: number): void {
+    this.cart.position.x = x;
+    this.cartCollider.setTransform(cartAt.makeTranslation(x, 0, 0));
   }
 
   private outdoor(kind: LoftKind): MeshStandardMaterial {
@@ -366,6 +419,10 @@ export class Mine {
     this.object.add(pane);
     light.name = 'wanderer';
     light.visible = false;
+    const tower = this.towerLight = createHalo(W.color, CHAPTER4.chase.lamp.halo);
+    tower.name = 'towerLight';
+    tower.visible = false;
+    this.object.add(tower);
     this.lampGlow.add(lamp);
     this.rooms.container.group.add(stove);
     this.object.add(light);
@@ -404,10 +461,26 @@ export class Mine {
     chart.position.set(P.upperFrom + P.wall + 0.0345, A.y, A.z);
     chart.rotation.y = Math.PI / 2;
     this.chart = { canvas, map, marked: false };
+    // A konténer iratai és a kulcs bilétája.
+    const { office: J } = M, inside = (name: string, w: number, h: number, picture: Texture, to: Group) => {
+      const m = new Mesh(new PlaneGeometry(w, h), new MeshStandardMaterial({ map: picture, color: 0xb9b2a4, roughness: 0.9, name }));
+      litByBulbAt(m.material, this.inside); m.name = name; m.receiveShadow = true; this.rooms.container.materials.push(m.material); to.add(m);
+      return m;
+    };
+    for (const [id, at] of [['floodPlan', J.plan], ['defector', J.defector]] as const) {
+      const picture = new CanvasTexture(ledgerCanvas(id, 1024)), page = inside(id, at.w, at.w / LEDGER[id].aspect, picture, this.rooms.container.group);
+      picture.colorSpace = SRGBColorSpace; picture.anisotropy = 8;
+      page.rotation.set(-Math.PI / 2, 0, MathUtils.degToRad(at.yawDeg));
+      page.position.set(at.x, at.y, at.z);
+    }
+    const tag = inside('keyTag', 0.062, 0.026, keyTagTexture(), this.gateKey);
+    tag.rotation.y = Math.PI;
+    tag.position.set(0, -0.148, -0.0135);
+    this.cassette.drawLabels();
   }
 
   private async fetch(renderer: WebGLRenderer): Promise<void> {
-    const plow = new Plow(this.surfaces);
+    const plow = this.plow = new Plow(this.surfaces);
     this.object.add(plow.object);
     this.addHalos();
     this.addLabels();
@@ -432,7 +505,7 @@ export class Mine {
       }),
       plow.load(),
     ]);
-    plow.rest(M.plow);
+    this.setPlow(this.plowHere);
     if (missing.length) console.warn(`Hiányzó fájlok, helyettesítő látvánnyal: ${missing.join(', ')}`);
     if (!maps.has(BASE_LAYER)) return;
     this.mixer = new LightmapMixer(maps, M.lightmap.fill);
@@ -467,10 +540,11 @@ export class Mine {
         o.castShadow = o.receiveShadow = true;
       });
       const placed = fitModel(source, size, front);
-      placed.position.set(x, y, z);
+      const runaway = cart && i === 0;
+      placed.position.set(runaway ? 0 : x, y, z);
       placed.rotation.y = MathUtils.degToRad(yawDeg);
       placed.name = `mine:${id}`;
-      (cart ? this.object : this.rooms[room].group).add(placed);
+      (runaway ? this.cart : cart ? this.object : this.rooms[room].group).add(placed);
       if (id === 'tapeRecorder') this.machines.attach(placed);
     });
   }
@@ -519,7 +593,7 @@ export class Mine {
     this.cone.uniforms['time']!.value += dt;
     // Másodpercenként ugrik, mint a régi villanyórák.
     if (this.inPast) this.past.second.rotation.z = -Math.floor(this.time) * (Math.PI / 30);
-    const { stove: S } = M, f = steady ? 1 : flicker(this.time);
+    const { stove: S } = M, f = (steady ? 1 : flicker(this.time)) * this.flare;
     this.inside.color.value[1]!.set(S.color).multiplyScalar(S.intensity * f);
     this.ember.color.set(S.color).multiplyScalar(S.glow * (0.75 + 0.25 * f));
     if (this.stoveHalo) this.stoveHalo.material.opacity = 0.3 * f;

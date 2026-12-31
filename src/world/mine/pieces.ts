@@ -4,7 +4,7 @@ import { SWITCH_IDS } from '../../story/chapter4/puzzles/power';
 import { TAGS } from '../../story/chapter4/puzzles/tagBoard';
 import { shade } from '../decor/Kit';
 import type { LoftKit } from '../decor/LoftKit';
-import { PAGE_ASPECT } from './ledger';
+import { LEDGER, PAGE_ASPECT } from './ledger';
 import { doorSteps, M_TRESTLES, stairBoxes } from './plan';
 
 const IRON = 0x6a625c, RUST = 0x8a5236, PAINT = 0x5d6a60, TRIM = 0xb4bba6, OLD = 0xa08a72, DARK = 0x35302c, L = GROUND.level;
@@ -360,7 +360,7 @@ export function furnishContainer(k: LoftKit): void {
   k.at({ x: inX0, z: 13.7, yaw: 90 });
   for (const h of [0.55, 1.15, 1.75]) k.box('iron', -0.6, 0.6, h - 0.02, h, 0.01, 0.42, 0x7c837c); for (const s of [-0.6, 0.6]) for (const d of [0.03, 0.4]) k.box('iron', s - 0.015, s + 0.015, 0, 1.95, d - 0.015, d + 0.015, 0x7c837c);
   for (const h of [0, 0.55, 1.15, 1.75]) for (let u = -0.4; u < 0.5; u += 0.4) if (k.rnd() < 0.86) carton(k, inX0 + 0.22, h, 13.7 - u, 90 + (k.rnd() - 0.5) * 8, 0.36, 0.26 + k.rnd() * 0.1, 0.32, shade(0xb39c78, 0.75 + k.rnd() * 0.35), k.rnd() < 0.2);
-  carton(k, 289.9, 0, 14.08, 8, 0.42, 0.32, 0.34, 0xa58e6a, true); carton(k, 290.4, 0, 14.12, -5, 0.4, 0.3, 0.32, 0xb8a27e);
+  carton(k, 289.9, 0, 14.08, 8, 0.42, 0.32, 0.34, 0xa58e6a, true); carton(k, 290.4, 0, 14.12, -5, 0.4, 0.3, 0.32, 0x7d6a4c);
   k.at({ x: 290.75, y: 1.25, z: inZ1, yaw: 180 });
   k.box('timber', -0.3, 0.3, 0, 0.42, 0.002, 0.025, 0x8b7458);
   for (let i = 0; i < 10; i++) {
@@ -482,7 +482,7 @@ export function pieceSolids(): { x0: number; x1: number; y0: number; y1: number;
     box(P.lampRoom, P.lampRoom + 0.3, W.issue.z0, W.issue.z1, W.issue.y0 - 0.05, 0.05), box(289.95, 290.3, -15.45, -13.95, 0, 0.46), box(292.55, 294.05, -11.21, -10.49, 0, 0.77), box(293, 293.4, -11.85, -11.45, 0, 0.9),
     box(IX1 - 0.52, IX1, -14.95, -13.85, 0, 1.95), box(291.25, 293.15, -16.36, -15.64, 0, 0.5),
     box(291.42, 294.27, -11.17, IZ1, U, 0.76), box(IX1 - 0.57, IX1, -14.12, -13.08, U, 1.3), box(291.5, 293.1, P.stairs, P.stairs + 0.36, U, 1.75), box(294.36, 294.84, -16.2, -15.8, U, 0.4),
-    box(C.x0, C.x0 + 0.5, 13.08, 14.34, 0, 1.95), box(stove.x - 0.24, stove.x + 0.24, stove.z - 0.25, stove.z + 0.25, 0, 2.3), box(289.68, 290.62, 13.88, 14.34, 0, 0.4), box(291.38, 291.85, 13.85, 14.34, 0, 0.3),
+    box(C.x0, C.x0 + 0.5, 13.08, 14.34, 0, 1.95), box(stove.x - 0.24, stove.x + 0.24, stove.z - 0.25, stove.z + 0.25, 0, 2.3), box(289.68, 290.18, 13.88, 14.34, 0, 0.4), box(290.18, 290.62, 13.9, 14.34, 0, 0.3), box(291.38, 291.85, 13.85, 14.34, 0, 0.3),
     box(318.4, 320.4, 2.3, 3.5, 0, 1.7), box(318.22, 318.58, 0.3, 0.92, 0, 2.7), box(316.65, 317.75, 3.22, 3.7, 0, 0.8), box(320.15, 320.7, 0.35, 1.6, 0, 0.5),
     box(278.25, 279.65, -14.8, -11.5, L, 0.9), box(298.9, 300.2, -16.9, -15.2, L, 0.9), box(G.x - 0.8, G.x - 0.4, G.z - G.width / 2 - 0.45, G.z - G.width / 2 - 0.1, L, 1.1),
   ];
@@ -496,10 +496,11 @@ export const MINE_MODELS = {
 } as const;
 
 /** Amit a játékos az üzemben megnézhet vagy átkapcsolhat; a dobozuk a célzáshoz kell. */
-export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board', 'eventLog', 'mineMap', 'shelf', 'recorder', 'pumps', ...SWITCH_IDS.map((id) => `switch:${id}` as const)] as const;
+export const MINE_SPOTS = ['keyHook', 'lampBook', 'guardBook', 'board', 'eventLog', 'mineMap', 'shelf', 'recorder', 'pumps', 'gateKey', 'floodPlan', 'defector', 'cassette', 'ottoNote', ...SWITCH_IDS.map((id) => `switch:${id}` as const)] as const;
 export type MineSpot = (typeof MINE_SPOTS)[number];
 export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number } }[] {
-  const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2, U = P.upper, { map: A, tapes: V, recorder: E, power: F, pumps: H } = M;
+  const { keys: Q, books } = M, B = TAG_BOARD, x = P.lampRoom - P.partition / 2, w = books.page, d = w / PAGE_ASPECT / 2, U = P.upper, { map: A, tapes: V, recorder: E, power: F, pumps: H, office: J } = M, lying = (spot: 'floodPlan' | 'defector', { x, y, z, w: wide }: { x: number; y: number; z: number; w: number }) => { const deep = wide / LEDGER[spot].aspect; return { spot, box: { x0: x - wide / 2, x1: x + wide / 2, y0: y - 0.01, y1: y + 0.03, z0: z - deep / 2, z1: z + deep / 2 } }; };
+  const chest = { x0: J.cassette.x - J.cassette.w / 2, x1: J.cassette.x + J.cassette.w / 2, y0: J.cassette.y, y1: J.cassette.y + J.cassette.h, z0: J.cassette.z - J.cassette.d, z1: J.cassette.z + 0.02 };
   const book = (id: 'lampBook' | 'guardBook' | 'eventLog') => { const b = books[id], [hx, hz] = id === 'eventLog' ? [d, w] : [w, d]; return { spot: id, box: { x0: b.x - hx, x1: b.x + hx, y0: b.y, y1: b.y + 0.03, z0: b.z - hz, z1: b.z + hz } }; };
   return [
     { spot: 'keyHook', box: { x0: x - Q.depth, x1: x, y0: Q.y, y1: Q.y + Q.h, z0: Q.z - Q.w / 2, z1: Q.z + Q.w / 2 } }, book('lampBook'), book('guardBook'),
@@ -508,6 +509,8 @@ export function spotBoxes(): { spot: MineSpot; box: { x0: number; x1: number; y0
     { spot: 'shelf', box: { x0: V.x - 0.8, x1: V.x + 0.8, y0: U + 1.17, y1: U + 1.5, z0: P.stairs + 0.06, z1: P.stairs + 0.4 } },
     { spot: 'recorder', box: { x0: E.x - 0.18, x1: E.x + 0.17, y0: E.y, y1: E.y + 0.5, z0: E.z - 0.28, z1: E.z + 0.28 } },
     { spot: 'pumps', box: { x0: H.x0 - 0.12, x1: H.x0, y0: L, y1: 1.9, z0: H.door - 0.6, z1: H.door + 0.6 } },
+    { spot: 'gateKey', box: { x0: J.gateKey.x - 0.07, x1: J.gateKey.x + 0.07, y0: J.gateKey.y - 0.2, y1: J.gateKey.y + 0.05, z0: J.gateKey.z - 0.09, z1: J.gateKey.z } },
+    lying('floodPlan', J.plan), lying('defector', J.defector), { spot: 'cassette', box: chest }, { spot: 'ottoNote', box: chest },
     ...SWITCH_IDS.map((id, i) => { const [cx, cy] = switchAt(i); return { spot: `switch:${id}` as const, box: { x0: F.x - F.depth - 0.07, x1: F.x, y0: F.y + cy - F.dy / 2 - 0.03, y1: F.y + cy + F.dy / 2 - 0.05, z0: F.z + cx - F.dx / 2, z1: F.z + cx + F.dx / 2 } }; }),
   ];
 }

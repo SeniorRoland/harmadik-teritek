@@ -43,7 +43,7 @@ import { BEAT2_IDS, MEASURED, type Beat2Id, isChapter2, type Story2State } from 
 import { clueLog3 } from '../story/chapter3/clues';
 import { initialChapter3 } from '../story/chapter3/machine';
 import { clueLog4, REQUIRED_LAMPS } from '../story/chapter4/clues';
-import { initialChapter4 } from '../story/chapter4/machine';
+import { initialChapter4, pumping } from '../story/chapter4/machine';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
 import { BEAT4_IDS, type Beat4Id, isChapter4, type Story4State } from '../story/chapter4/types';
 import { BEAT3_IDS, type Beat3Id, isAfterVisit, isChapter3, isHunted, type Story3State } from '../story/chapter3/types';
@@ -80,7 +80,7 @@ const WINDOW_POSE = { yaw: Math.PI + THREE.MathUtils.degToRad(REFLECTION.turnDeg
 const LOAD_MARCI_AT: SequenceEffect = 'cutToBlack';
 const isSecond = (beat: string): beat is Beat2Id => beat !== 'end' && (BEAT2_IDS as readonly string[]).includes(beat);
 /** A `gabor` és az `end` név a korábbi fejezeteké. */
-const isFourth = (beat: string): beat is Beat4Id => beat !== 'gabor' && beat !== 'end' && (BEAT4_IDS as readonly string[]).includes(beat);
+const isFourth = (beat: string): beat is Beat4Id => beat !== 'end' && (BEAT4_IDS as readonly string[]).includes(beat);
 const isThird = (beat: string): beat is Beat3Id => (BEAT3_IDS as readonly string[]).includes(beat);
 /** Hibakereséshez: a pincés lépések kezdőhelye. */
 function placeBelow(beat: string): { x: number; y: number; z: number; yawDeg: number } | undefined {
@@ -193,12 +193,14 @@ export class Game {
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone, eye: this.camera.position, view: this,
     story: () => this.story.state, send: (event) => this.story.send(event), say: (id) => this.subtitles.say(id), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on),
   });
+  private readonly move: MoveInput = { forward: 0, right: 0, fast: false, crouch: false };
   /** A bányaüzem (4. fejezet). */
-  readonly mine = new MineStage({
+  readonly mine: MineStage = new MineStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone,
-    story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on), yaw: () => this.yaw,
+    story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on), yaw: () => this.yaw, pitch: () => this.pitch,
     zooming: () => this.input.keys.has('Mouse2'), photoBack: () => (this.inspector.photoBack as THREE.MeshStandardMaterial).map?.image as HTMLCanvasElement | undefined,
     axis: () => this.input.axis('KeyA', 'KeyD'), say: (id) => this.subtitles.say(id), line: (line) => this.subtitles.sayLine(line), skip: () => this.subtitles.skip(), steady: () => this.settings.reduceFlicker,
+    subtitles: this.subtitles, move: this.move, eye: this.camera.position, put: (at) => this.placeAt(at),
     yardLamp: (on) => this.world.mine.setLamp(this.pipeline.renderer, on),
   });
   /** A múltban nem ég a telefon; utána olyan lesz, amilyen volt. */
@@ -219,7 +221,6 @@ export class Game {
     if (zone !== 'behindHouse') this.story.send({ type: inside ? 'zone:enter' : 'zone:leave', zone });
     else if (inside) this.story.send({ type: 'clue:found', id: 'yardSnow' });
   });
-  private readonly move: MoveInput = { forward: 0, right: 0, fast: false, crouch: false };
   private readonly view: View = { x: 0, z: 0, yaw: 0, pitch: 0 };
   private readonly endPose = createReflectionPose();
   private target: Target | undefined;
@@ -499,13 +500,14 @@ export class Game {
     if (this.align.active) { this.align.cancel(); this.endAlign(); }
     if (this.measure.active) { this.measure.cancel(); this.endMeasure(); }
     const { state } = this.story;
-    if (isFourth(beat)) {
-      const from = isChapter4(state) ? state : initialChapter4(isChapter3(state) ? state : undefined), places: Readonly<Partial<Record<Beat4Id, { x: number; z: number; yawDeg: number; y?: number }>>> = CHAPTER4.places, late = beat === 'pumps' || beat === 'office';
+    // Gábornak a 2. fejezetben is van ilyen nevű lépése: ott az az érvényes.
+    if (isFourth(beat) && (beat !== 'gabor' || isChapter4(state))) {
+      const from = isChapter4(state) ? state : initialChapter4(isChapter3(state) ? state : undefined), places: Readonly<Partial<Record<Beat4Id, { x: number; z: number; yawDeg: number; y?: number }>>> = CHAPTER4.places, late = pumping(beat), read = beat === 'gabor' || beat === 'chase' || beat === 'signal';
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
       this.placeAt(places[beat] ?? CHAPTER4.start);
-      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0, ...(beat === 'dispatch' || late ? { clues: [...new Set([...from.clues, ...REQUIRED_LAMPS, ...(late ? ['tape', 'mineMap'] as const : [])])] } : {}),
+      this.startChapter4({ ...from, beat, beatSeconds: 0, armedSeconds: 0, ...(beat === 'dispatch' || late ? { clues: [...new Set([...from.clues, ...REQUIRED_LAMPS, ...(late ? ['tape', 'mineMap'] as const : []), ...(read ? ['gateKey', 'floodPlan', 'ottoNote'] as const : [])])] } : {}),
         // A szivattyúk előtt már sötét az udvar, és Dani válaszolt magának.
-        ...(late ? { switches: { ...from.switches, yard: false, machines: true }, flags: { ...from.flags, 'theory.open': true } } : {}) });
+        ...(late ? { switches: { ...from.switches, yard: false, machines: true }, flags: { ...from.flags, 'theory.open': true, ...(read ? { cassette: true } : {}), ...(read && beat !== 'gabor' ? { crashed: true, free: true } : {}) } } : {}) });
       return;
     }
     if (isChapter4(state)) this.leaveMine();
@@ -622,7 +624,7 @@ export class Game {
     this.story.start(story);
     this.syncTakeables();
     const { light } = hunt.phone;
-    this.openFrom(Promise.all([mine.load(pipeline.renderer), this.mine.pumps.load()]).then(([, objects]) => [light, light.target, ...objects]), false, async () => {
+    this.openFrom(Promise.all([mine.load(pipeline.renderer), this.mine.load()]).then(([, objects]) => [light, light.target, ...objects]), false, async () => {
       if (!this.plain) {
         const probes = new Map(world.probes);
         for (const [room, map] of mine.capture(pipeline.renderer, scene, probes.get(OUTSIDE)?.on)) probes.set(room, { on: map, off: map });
@@ -728,7 +730,7 @@ export class Game {
   private updateScreen(): void {
     const { closing, ended } = this;
     const { white } = this.hunt.eviction;
-    this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.ending?.dark ?? 0, this.mine.ending?.dark ?? 0, white), white);
+    this.blackout.set(ended || closing?.black || this.stage.garden.black ? 1 : Math.max(this.prologue.darkness, this.openingDark, this.hunt.dark, this.loft.ending?.dark ?? 0, this.mine.ending?.dark ?? 0, this.mine.chase.dark, white), white);
     this.syncKeys();
     this.blackout.setTitle(this.mine.ending?.title ? TEXTS4['title.chapter4'] : this.loft.ending?.title ? TEXTS3['title.chapter3'] : ended || closing?.title || this.stage.garden.title ? (isChapter2(this.story.state) ? TEXTS2['title.chapter2'] : TEXTS['title.chapter1']) : this.prologue.title ? TEXTS['title.game'] : undefined);
     if (this.wasClosing !== (closing !== undefined)) {
@@ -770,7 +772,7 @@ export class Game {
     keys.phoneDue = loft.phoneDue || this.deep.phoneDue || this.mine.phoneDue;
     keys.zoom = (this.zooms && mode !== 'diary') || mode === 'ledger' || mode === 'reading';
     if (this.mine.recorder.active || mode === 'answer') keys.zoom = false;
-    keys.count = mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
+    keys.count = mode === 'answer' ? this.mine.options : mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
     return keys;
   }
 
@@ -890,8 +892,8 @@ export class Game {
   }
 
   private save(story: AnyStory): void {
-    // Aki a körbejárás közben lép ki, a kulcs hangjától folytatja: az akkori mentés marad.
-    if (this.trial || (isChapter3(story) && story.beat === 'hunt') || (isChapter4(story) && (story.beat === 'gabor' || story.beat === 'chase'))) return;
+    // Gábor jeleneteit az elejükről lehet folytatni. Aki a körbejárás közben lép ki, a kulcs hangjától folytatja: az akkori mentés marad. Miután elhajtott, újra lehet menteni.
+    if (this.trial || (isChapter3(story) && story.beat === 'hunt') || (isChapter4(story) && story.beatSeconds > 0 && (story.beat === 'gabor' || (story.beat === 'chase' && !story.flags['plowGone'])))) return;
     const { x, y, z } = this.player.position;
     const world = {
       player: { x, y, z, yaw: this.yaw, pitch: this.pitch },
@@ -903,7 +905,7 @@ export class Game {
   private look(dx: number, dy: number): void {
     if (this.notebook.isOpen || this.scripted) return;
     if (this.loft.diary.isOpen) { this.loft.diary.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
-    if (this.mine.frozen) { if (this.mine.ledger.isOpen) this.mine.ledger.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
+    if (this.mine.frozen && !this.mine.looks) { if (this.mine.ledger.isOpen) this.mine.ledger.move(dx * this.settings.sensitivity, dy * this.settings.sensitivity); return; }
     if (this.loft.frozen || this.deep.frozen) return;
     if (this.measure.active) { this.measure.slide(dx * MEASURE.mouseSpeed * this.settings.sensitivity); return; }
     if (this.inspector.active) {
@@ -1126,6 +1128,7 @@ export class Game {
     else if (this.loft.blend > 0) this.blendCamera(this.loft.blend, this.loft.camera, this.loft.pose, this.loft.fov ?? this.fov);
     else if (this.deep.blend > 0) this.blendCamera(this.deep.blend, this.deep.camera, this.deep.pose, CELLAR.listen.verticalFovDeg);
     else if (this.mine.recorder.blend > 0) this.blendCamera(this.mine.recorder.blend, this.mine.recorder.camera, this.mine.recorder.pose, CHAPTER4.recorder.view.verticalFovDeg);
+    else if (this.mine.cassette.blend > 0) this.blendCamera(this.mine.cassette.blend, this.mine.cassette.camera, this.mine.cassette.pose, CHAPTER4.cassette.view.verticalFovDeg);
     else { const { align } = this, { setup } = align; this.blendCamera(align.blend, setup.camera, align.choosing ? this : setup, setup.verticalFovDeg); }
     this.ruler.update(this.measure, this.world.printMaterials.marci);
     this.familyPhoto.update(this.align, this.camera);
@@ -1148,7 +1151,7 @@ export class Game {
   private moveBody(delta: number): void {
     const { body, player, world } = this;
     this.hunt.phone.update(delta, this.camera, this.started && !this.hunt.hiding && !this.hunt.eviction.frozen);
-    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.deep.frozen && !this.mine.recorder.active && !this.align.active && this.align.blend === 0 && !this.measure.active;
+    body.object.visible = this.started && !this.hunt.hiding && !this.prologue.seated && !this.closing && !this.ended && !this.loft.bodyless && !this.deep.frozen && !this.mine.recorder.active && !this.mine.cassette.active && !this.align.active && this.align.blend === 0 && !this.measure.active;
     if (body.object.visible) body.update(Math.min(delta, PHYSICS.maxFrameDelta), player, this.camera.position, this.yaw, this.pitch, world.probes, world.shownLamps());
   }
 

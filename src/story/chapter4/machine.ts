@@ -3,7 +3,7 @@ import { REQUIRED_CLUES } from '../chapter1/clues';
 import { REQUIRED2 } from '../chapter2/clues';
 import type { Story3State } from '../chapter3/types';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
-import { helpOf, hintOf4, puzzleOf, REQUIRED3, REQUIRED_LAMPS, solved } from './clues';
+import { helpOf, hintOf4, officeDone, puzzleOf, REQUIRED3, REQUIRED_LAMPS, solved } from './clues';
 import { isForged } from './puzzles/lampBook';
 import { judgeChamber } from './puzzles/mineMap';
 import { freshSwitches, parseSwitches, type SwitchId, turn } from './puzzles/power';
@@ -11,10 +11,12 @@ import { judgeTag } from './puzzles/tagBoard';
 import { parseCounter, parseHeard, REQUIRED_PARTS, type TapePartId } from './puzzles/tape';
 import { type TheoryId, theoryOf } from './puzzles/theory';
 import { begun, freshTrial, missed, parseTrial, type Trial, waited } from './puzzles/trial';
-import { type Beat4Id, PUZZLE_IDS, type PuzzleId, type Sight4, type Story4Command, type Story4Event, type Story4Result, type Story4State } from './types';
+import { type Beat4Id, BEAT4_IDS, PUZZLE_IDS, type PuzzleId, type Sight4, type Story4Command, type Story4Event, type Story4Result, type Story4State } from './types';
 
-const SIGHTS: Readonly<Record<Sight4, string>> = { plow: 'road.plow', helmets: 'lamps.first', seal: 'dispatch.seal', shelf: 'dispatch.shelf' };
+const SIGHTS: Readonly<Record<Sight4, string>> = { plow: 'road.plow', helmets: 'lamps.first', seal: 'dispatch.seal', shelf: 'dispatch.shelf', tower: 'lamp.window' };
 const say = (textId: string): Story4Command => ({ type: 'say', textId });
+/** Már járnak a szivattyúk. */
+export const pumping = (beat: Beat4Id): boolean => BEAT4_IDS.indexOf(beat) >= BEAT4_IDS.indexOf('pumps');
 const keep = (state: Story4State): Story4Result => ({ state, commands: [] });
 const trials = (of: (id: PuzzleId) => Trial) => Object.fromEntries(PUZZLE_IDS.map((id) => [id, of(id)])) as Record<PuzzleId, Trial>;
 
@@ -45,7 +47,7 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
     case 'yard:entered': return state.beat === 'road' ? go(state, 'yard', { type: 'say', textId: 'yard.first' }) : keep(state);
     // Aki a kapu észlelése nélkül kerülne be, annál a két lépés egyszerre telik el.
     case 'plant:entered': return state.beat === 'road' || state.beat === 'yard' ? go(state, 'lamps') : keep(state);
-    case 'gate:tried': return state.beat === 'road' ? keep(state) : { state, commands: [{ type: 'say', textId: 'yard.back' }] };
+    case 'gate:tried': return state.beat === 'road' ? keep(state) : { state, commands: [say(whyStay(state))] };
     case 'shaft:tried': return { state, commands: [{ type: 'say', textId: 'shaft.closed' }] };
     case 'sight': return once(state, `seen.${event.id}`, SIGHTS[event.id]);
     case 'dispatch:tried': return state.beat === 'lamps' ? { state, commands: [say('dispatch.notYet')] } : keep(state);
@@ -67,13 +69,36 @@ export function reduceChapter4(state: Story4State, event: Story4Event): Story4Re
       if (state.clues.includes('mineMap')) return keep(state);
       return judgeChamber(event.id) ? foundClue(state, { type: 'clue:found', id: 'mineMap' }) : miss(state, 'mineMap', `mineMap.${event.id}`);
     case 'theory': return concluded(state, event.id);
-    case 'container:tried': return state.beat === 'pumps' || state.beat === 'office' ? keep(state) : { state, commands: [say('office.notYet')] };
-    case 'pumps:tried': return state.beat === 'pumps' || state.beat === 'office' ? { state, commands: [say('pumps.door')] } : keep(state);
+    case 'container:tried': return pumping(state.beat) ? keep(state) : { state, commands: [say('office.notYet')] };
+    case 'pumps:tried': return pumping(state.beat) ? { state, commands: [say('pumps.door')] } : keep(state);
     case 'office:entered': return state.beat === 'pumps' && state.flags['pumps.go'] ? go(state, 'office') : keep(state);
-    case 'compressor': return keep({ ...withFlag(state, 'atPipe', event.inside), armedSeconds: 0 });
+    case 'cassette:looked': return state.flags['cassette'] ? keep(state) : once(attend(state, 'cassette'), 'cassetteSeen', 'cassette.look');
+    case 'cassette:tried':
+      if (state.flags['cassette']) return keep(state);
+      return event.code ? miss(state, 'cassette', `cassette.${event.code}`) : keep(attend(state, 'cassette', missed));
+    case 'cassette:opened': return once(attend(state, 'cassette'), 'cassette', 'cassette.open');
+    case 'plan:read':
+      if (state.clues.includes('floodPlan')) return keep(state);
+      return judgeChamber(event.id) ? foundClue(state, { type: 'clue:found', id: 'floodPlan' }) : { state, commands: [say('floodPlan.wrong')] };
+    case 'gabor:met': return state.beat === 'office' && officeDone(state) ? go(state, 'gabor') : keep(state);
+    case 'gabor:gone': return state.beat === 'chase' ? once(state, 'plowGone', 'hint.gone') : keep(withFlag(state, 'plowGone', true));
+    case 'question:answered': return state.asked.includes(event.id) ? keep(state) : keep({ ...state, asked: [...state.asked, event.id], idleSeconds: 0 });
+    case 'crash': return state.beat === 'gabor' ? once(state, 'crashed', 'caption.crash') : keep(state);
+    case 'gabor:out': return state.beat === 'gabor' && state.flags['crashed'] ? keep({ ...withFlag(state, 'free', true), idleSeconds: 0 }) : keep(state);
+    case 'office:left': return state.beat === 'gabor' && state.flags['free'] ? go(state, 'chase') : keep(state);
+    case 'lamp:seen': return event.lured ? once(withFlag(state, 'helped', true), 'lured', 'chase.lamp') : keep(withFlag(state, 'helped', true));
+    case 'compressor':
+      if (event.inside && state.beat === 'chase') return go(withFlag(state, 'atPipe', true), 'signal');
+      return keep({ ...withFlag(state, 'atPipe', event.inside), armedSeconds: 0 });
     case 'sequence:done': return keep(state);
     case 'tick': return tick(state, event.dt, event.talking);
   }
+}
+
+/** A kapunál: miért nem mehet még haza, és mi a teendője. */
+function whyStay({ beat, clues, flags }: Story4State): string {
+  if (beat === 'chase' || beat === 'gabor' || beat === 'signal') return flags['plowGone'] ? 'hint.gone' : 'yard.chase';
+  return !clues.includes('gateKey') ? 'yard.back' : clues.includes('floodPlan') ? 'yard.cassette' : 'yard.plan';
 }
 
 /** Ami egyszer történik meg: jelzőt kap, és ment. */
@@ -101,7 +126,7 @@ function opened(state: Story4State, id: Extract<Story4Event, { type: 'book:opene
 
 /** A szalag felvétele után a tábla marad, ahogy van; amikor már mennek a szivattyúk, Dani megmondja, miért hiába próbálná. */
 function switched(state: Story4State, id: SwitchId): Story4Result {
-  if (state.beat === 'pumps' || state.beat === 'office') return { state, commands: [say('power.pumps')] };
+  if (pumping(state.beat)) return { state, commands: [say('power.pumps')] };
   if (state.clues.includes('tape')) return keep(state);
   const { switches, verdict } = turn(state.switches, id);
   if (verdict !== 'ok') return miss(state, 'power', `power.${verdict}`);
@@ -132,8 +157,8 @@ const upstairsDone = (s: Story4State): boolean => s.clues.includes('tape') && s.
 
 function foundClue(state: Story4State, { id }: Extract<Story4Event, { type: 'clue:found' }>): Story4Result {
   if (state.clues.includes(id)) return keep(state);
-  // A szalagról a részek után már mindent elmondott.
-  const next: Story4State = { ...state, clues: [...state.clues, id], idleSeconds: 0 }, line = id === 'tape' ? [] : [say(`clue.${id}.say`)];
+  // A szalagról a részek után már mindent elmondott. Ottó feljegyzését ahhoz méri, amit addig Papáról gondolt.
+  const next: Story4State = { ...state, clues: [...state.clues, id], idleSeconds: 0 }, theory = theoryOf(state.flags), line = id === 'tape' ? [] : [say(`clue.${id}.say`), ...(id === 'ottoNote' && theory ? [say(`ottoNote.${theory}`)] : [])];
   // Idelent minden kiderült: jöhet az emelet.
   if (state.beat === 'lamps' && REQUIRED_LAMPS.every((c) => next.clues.includes(c))) return go(next, 'dispatch', ...line);
   return { state: next, commands: [...line, { type: 'save' }] };
@@ -150,6 +175,7 @@ function tick(prev: Story4State, dt: number, talking?: boolean): Story4Result {
   if (reached(C.pumps.line, 'pumps')) commands.push(say('pumps.start'));
   if (reached(C.pumps.knock, 'pumps')) commands.push(say('caption.signal'));
   if (reached(C.pumps.go, 'pumps')) { const told = once(state, 'pumps.go', 'pumps.go'); return { state: told.state, commands: [...commands, ...told.commands] }; }
+  if (reached(C.chase.hint, 'chase')) commands.push(say('hint.chase'));
   // A rejtvény ideje nyitott könyv és elővett fénykép mellett is telik: épp olyankor próbálkozik.
   const puzzle = puzzleOf(state);
   if (puzzle) {
@@ -162,13 +188,18 @@ function tick(prev: Story4State, dt: number, talking?: boolean): Story4Result {
     state.armedSeconds = upstairsDone(state) && !talking && !state.flags['uiBlocking'] ? state.armedSeconds + dt : 0;
     if (state.armedSeconds >= C.pumps.grace) return go(state, 'pumps', ...commands);
   }
+  // SPEC-4 8.5: az utolsó tárgy után Gábor elindul a konténerhez.
+  if (state.beat === 'office') {
+    state.armedSeconds = officeDone(state) && !state.flags['uiBlocking'] ? state.armedSeconds + dt * (talking ? C.gabor.meanwhile : 1) : 0;
+    if (state.armedSeconds >= C.gabor.after) return go(state, 'gabor', ...commands);
+  }
   if (state.flags['uiBlocking']) return { state, commands };
   if (state.beat === 'dispatch' && !talking && !state.flags['waiting']) { const told = once(state, 'waiting', 'dispatch.wait'); return { state: told.state, commands: [...commands, ...told.commands] }; }
   const before = state.idleSeconds, hint = hintOf4(state);
   state.idleSeconds += dt;
   if (hint && before < C.hintSay && state.idleSeconds >= C.hintSay) commands.push({ type: 'say', textId: hint });
-  // Átmeneti vég az M23-ig: a fejezet a konténerben ér véget.
-  if (state.beat === 'office' && !talking && (state.armedSeconds += dt) >= C.officeStay) return go(state, 'end', ...commands);
+  // Átmeneti vég az M24-ig: a fejezet a kompresszorházban ér véget.
+  if (state.beat === 'signal' && !talking && (state.armedSeconds += dt) >= C.signalStay) return go(state, 'end', ...commands);
   return { state, commands };
 }
 

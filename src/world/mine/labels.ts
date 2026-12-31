@@ -137,3 +137,13 @@ export function windowSnowTexture(): CanvasTexture {
   g.putImageData(image, 0, 0);
   return finish(canvas);
 }
+
+/** Egyszavas nyomtatott címke. */
+export function signTexture(width: number, height: number, color: string, text: string, size: number): CanvasTexture {
+  const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!;
+  canvas.width = width; canvas.height = height;
+  g.fillStyle = color; g.fillRect(0, 0, width, height);
+  g.strokeStyle = 'rgb(60 45 25 / 0.6)'; g.lineWidth = 8; g.strokeRect(10, 10, width - 20, height - 20);
+  g.fillStyle = '#25231f'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${size}px 'Arial Narrow', Arial, sans-serif`; g.fillText(text, width / 2, height / 2 + size * 0.05, width - 50);
+  return finish(canvas);
+}

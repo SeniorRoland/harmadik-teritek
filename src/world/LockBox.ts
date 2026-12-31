@@ -8,6 +8,8 @@ import { type LoftKind, LoftKit } from './decor/LoftKit';
 const TURN = Math.PI * 2, STEP = TURN / 10;
 /** A tárcsának ez a szöge néz a játékosra: a kamera kicsit felülről látja. */
 const READ = 0.5;
+/** Ennyire fordul el a tárcsa, hogy ez a számjegy nézzen a játékosra. */
+export const dialAngle = (digit: number): number => READ - (digit + 0.5) * STEP;
 const HAND = "'Segoe Script', 'Bradley Hand', cursive";
 
 function sheet(width: number, height: number, draw: (g: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -48,9 +50,31 @@ export function letterFace(g: CanvasRenderingContext2D): void {
   handwriting(g, TEXTS3['envelope.label']!.split('\n'), 290, 330, 92, 660);
 }
 
+/** A tárcsák képe: tíz számjegy egymás fölött, lepattogott festékkel. */
+export function digitStrip(): CanvasTexture {
+  const [W, H] = [256, 312], strip = sheet(W, H * 10, (g) => {
+    g.fillStyle = '#2b2420'; g.fillRect(0, 0, W, H * 10);
+    rusty(g, W, H * 10, 0.5);
+    g.font = '700 262px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let d = 0; d < 10; d++) {
+      // A vászon felülről lefelé, a szalag alulról felfelé számol.
+      const y = H * 10 - (d + 0.5) * H;
+      g.fillStyle = '#120d0a'; g.fillText(String(d), W / 2 + 4, y + 19);
+      g.fillStyle = '#ddd2b8'; g.fillText(String(d), W / 2, y + 14);
+      g.fillStyle = 'rgb(8 5 3 / 0.8)'; g.fillRect(0, y - H / 2 - 4, W, 8);
+    }
+    // A festék a számokról is lepattogott, de olvashatók maradtak.
+    for (let i = 0; i < 520; i++) { g.fillStyle = i % 2 ? 'rgb(70 38 20 / 0.55)' : 'rgb(28 20 16 / 0.6)'; g.fillRect(Math.random() * W, Math.random() * H * 10, 2 + Math.random() * 9, 2 + Math.random() * 7); }
+    g.fillStyle = 'rgb(10 6 4 / 0.75)'; g.fillRect(0, 0, 12, H * 10); g.fillRect(W - 12, 0, 12, H * 10);
+  });
+  // A szalag körbeér: az alsó félkör képpontjai a 0 alá esnek.
+  strip.wrapT = RepeatWrapping;
+  return strip;
+}
+
 /** Fekvő henger a tíz számjeggyel. A −Z felé néz; a számjegyek a −X felé olvashatók, mert a játékos dél felé nézi. */
-function dialGeometry(): BufferGeometry {
-  const { radius, width } = L.dial, g = new CylinderGeometry(radius, radius, width, 60).rotateZ(Math.PI / 2), flat = g.toNonIndexed(), q = flat.getAttribute('position'), m = flat.getAttribute('normal'), w = flat.getAttribute('uv');
+export function dialGeometry({ radius, width }: { radius: number; width: number }): BufferGeometry {
+  const g = new CylinderGeometry(radius, radius, width, 60).rotateZ(Math.PI / 2), flat = g.toNonIndexed(), q = flat.getAttribute('position'), m = flat.getAttribute('normal'), w = flat.getAttribute('uv');
   // Háromszögenként folytonos, hogy a varratnál se forduljon vissza a szalag.
   for (let i = 0; i < q.count; i += 3) {
     let first = 0;
@@ -174,7 +198,7 @@ export class LockBox {
     put(shackle, arch, this.rust);
     padlock.rotation.order = 'YXZ';
     padlock.add(shackle);
-    const wheel = dialGeometry();
+    const wheel = dialGeometry(L.dial);
     for (let i = 0; i < L.start.length; i++) {
       const mesh = new Mesh(wheel, this.plain);
       mesh.position.x = at(i);
@@ -182,7 +206,7 @@ export class LockBox {
       // Az árnyékot a rúd veti: a gyűrűk közti hajszálrés fogazott lenne.
       mesh.receiveShadow = true;
       this.dials.push(mesh);
-      this.angles.push(this.angleOf(L.start[i]!));
+      this.angles.push(dialAngle(L.start[i]!));
       padlock.add(mesh);
     }
     object.add(lid, padlock);
@@ -207,23 +231,7 @@ export class LockBox {
 
   /** A feliratok és a számjegyek képe. */
   drawLabels(): void {
-    const [W, H] = [256, 312], strip = sheet(W, H * 10, (g) => {
-      g.fillStyle = '#2b2420'; g.fillRect(0, 0, W, H * 10);
-      rusty(g, W, H * 10, 0.5);
-      g.font = '700 262px "Arial Narrow", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      for (let d = 0; d < 10; d++) {
-        // A vászon felülről lefelé, a szalag alulról felfelé számol.
-        const y = H * 10 - (d + 0.5) * H;
-        g.fillStyle = '#120d0a'; g.fillText(String(d), W / 2 + 4, y + 19);
-        g.fillStyle = '#ddd2b8'; g.fillText(String(d), W / 2, y + 14);
-        g.fillStyle = 'rgb(8 5 3 / 0.8)'; g.fillRect(0, y - H / 2 - 4, W, 8);
-      }
-      // A festék a számokról is lepattogott, de olvashatók maradtak.
-      for (let i = 0; i < 520; i++) { g.fillStyle = i % 2 ? 'rgb(70 38 20 / 0.55)' : 'rgb(28 20 16 / 0.6)'; g.fillRect(Math.random() * W, Math.random() * H * 10, 2 + Math.random() * 9, 2 + Math.random() * 7); }
-      g.fillStyle = 'rgb(10 6 4 / 0.75)'; g.fillRect(0, 0, 12, H * 10); g.fillRect(W - 12, 0, 12, H * 10);
-    });
-    // A szalag körbeér: az alsó félkör képpontjai a 0 alá esnek.
-    strip.wrapT = RepeatWrapping;
+    const strip = digitStrip();
     for (const m of [this.plain, this.chosen]) m.map = strip;
     this.chosen.emissiveMap = strip;
     const rust = this.rust.map = this.rust.bumpMap = sheet(512, 512, (g) => { g.fillStyle = '#54301f'; g.fillRect(0, 0, 512, 512); rusty(g, 512, 512, 1); });
@@ -242,14 +250,12 @@ export class LockBox {
     for (const m of this.materials) m.needsUpdate = true;
   }
 
-  private angleOf(digit: number): number { return READ - (digit + 0.5) * STEP; }
-
   /** `selected`: a kiemelt tárcsa, vagy −1. A fedél akkor nyílik, ha a zár nyitva. Igaz, amíg mozog valami. */
   update(dt: number, digits: readonly number[], selected: number, open: boolean): boolean {
     let moving = false;
     this.dials.forEach((mesh, i) => {
       // A rövidebb irányba gördül a számjegyhez.
-      const gap = Math.atan2(Math.sin(this.angleOf(digits[i]!) - this.angles[i]!), Math.cos(this.angleOf(digits[i]!) - this.angles[i]!));
+      const gap = Math.atan2(Math.sin(dialAngle(digits[i]!) - this.angles[i]!), Math.cos(dialAngle(digits[i]!) - this.angles[i]!));
       if (Math.abs(gap) > 1e-4) { this.angles[i]! += gap * (1 - Math.exp(-L.spin * dt)); moving = true; }
       mesh.rotation.x = this.angles[i]!;
       mesh.material = i === selected ? this.chosen : this.plain;
@@ -275,7 +281,7 @@ export class LockBox {
 
   /** Betöltés után, átmenet nélkül. */
   set(digits: readonly number[], open: boolean): void {
-    digits.forEach((d, i) => { this.angles[i] = this.angleOf(d); });
+    digits.forEach((d, i) => { this.angles[i] = dialAngle(d); });
     this.since = open ? L.fall + L.lift : 0;
     this.pose();
     this.update(0, digits, -1, open);

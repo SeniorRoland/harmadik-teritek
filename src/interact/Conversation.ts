@@ -2,6 +2,7 @@ import { CONVERSATION } from '../config';
 import type { Speech } from '../sequences/Speech';
 import { type Dialogue, offered, type Question } from '../story/chapter2/dialogues';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
+import { TEXTS4 } from '../story/chapter4/texts.hu';
 import type { Choice } from '../ui/Choices';
 
 export interface ConversationHost {
@@ -26,7 +27,8 @@ export class Conversation {
   private asking: Question | undefined;
   private rolled = 0;
 
-  constructor(private readonly speech: Speech, private readonly host: ConversationHost) {}
+  /** `held`: nem lehet otthagyni. */
+  constructor(private readonly speech: Speech, private readonly host: ConversationHost, private readonly held = false) {}
 
   get active(): boolean { return this.dialogue !== undefined; }
   /** A játékos választhat. */
@@ -64,7 +66,7 @@ export class Conversation {
     // Beszélgetés közben is kerülhet elő nyom, vele új kérdés.
     if (next.length !== this.list.length || next.some((q, i) => q !== this.list[i])) {
       this.list = next;
-      this.choices = next.map((q) => ({ text: TEXTS2[q.textId]!, fresh: q.needs !== undefined }));
+      this.choices = next.map((q) => ({ text: (TEXTS2[q.textId] ?? TEXTS4[q.textId])!, fresh: q.needs !== undefined }));
     }
     this.selected = Math.min(this.selected, next.length - 1);
     this.host.show(this.choices, this.selected);
@@ -77,7 +79,7 @@ export class Conversation {
     else if (code === 'KeyE' || code === 'Mouse0') this.choose(this.selected);
     else if (code === 'ArrowUp') this.move(-1);
     else if (code === 'ArrowDown') this.move(1);
-    else if (LEAVE.includes(code)) this.close();
+    else if (!this.held && LEAVE.includes(code)) this.close();
   }
 
   wheel(delta: number): void {

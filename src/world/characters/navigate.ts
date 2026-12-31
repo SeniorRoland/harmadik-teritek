@@ -6,8 +6,7 @@ import { type Box, houseLayout } from '../layout';
 import { propBoxes, rightedChairBox, showerBox } from '../propLayout';
 import type { Point } from './walk';
 
-const G = HUNTER.grid;
-const W = Math.round(HOUSE.width / G.cell), D = Math.round(HOUSE.depth / G.cell);
+const G = HUNTER.grid, SHOWER = showerBox();
 const SIDES = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2]] as const;
 
 /** A kitárt ajtólap helye: ott akkor sem lehet járni, ha épp csukva van. */
@@ -18,41 +17,46 @@ function openLeaf(d: (typeof DOORS)[number]): Box {
   return d.wall === 'x' ? { x0: pivot - t, x1: pivot + t, z0: a, z1: b, y0: 0, y1: d.height } : { x0: a, x1: b, z0: pivot - t, z1: pivot + t, y0: 0, y1: d.height };
 }
 
-/** A ház alaprajza rácson: hol fér el egy ember, és merre juthat el. A csukott ajtókon átmegy, mert kinyitja őket. */
-export class Floor implements Ground {
+/** A rács köze, a test sugara, és ennyi helyet hagy szívesen; ennél szűkebb helyen `narrow`-szor hosszabbnak számít az út. */
+export interface GridScale { cell: number; radius: number; room: number; narrow: number }
+
+/** Alaprajz rácson: hol fér el egy ember, és merre juthat el. */
+export class Grid {
+  private readonly w: number;
+  private readonly d: number;
   /** Cellánként a legközelebbi akadály távolsága, a test sugarával csökkentve; negatív: nem fér el. */
-  private readonly gap = new Float32Array(W * D).fill(Infinity);
-  private readonly cost = new Float32Array(W * D);
-  private readonly from = new Int32Array(W * D);
-  private readonly mark = new Int32Array(W * D);
-  private readonly shower = showerBox();
+  private readonly gap: Float32Array;
+  private readonly cost: Float32Array;
+  private readonly from: Int32Array;
+  private readonly mark: Int32Array;
+  private readonly queue: Int32Array;
   private round = 0;
-  private readonly queue = new Int32Array(W * D);
   /** Kupac: a bejárandó cellák és a becsült útjuk. */
   private readonly heap: number[] = [];
   private readonly keys: number[] = [];
 
-  constructor() {
-    const h = houseLayout();
-    const boxes: Box[] = [...h.walls, h.partition, showerBox(), rightedChairBox(), { ...LADDER.solid, y0: 0, y1: LADDER.solid.height }, ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...DOORS.filter((d) => d.state !== 'locked').map(openLeaf)]
-      .filter((b) => b.y0 < 1.7 && b.y1 > 0.1);
-    for (let i = 0; i < this.gap.length; i++) {
+  /** Ahová a `start` helyről csak akadályon át vezetne út, oda nem is számol. */
+  constructor(private readonly area: { x0: number; x1: number; z0: number; z1: number }, boxes: readonly Omit<Box, 'y0' | 'y1'>[], private readonly scale: GridScale, start: Point) {
+    const w = this.w = Math.round((area.x1 - area.x0) / scale.cell), d = this.d = Math.round((area.z1 - area.z0) / scale.cell), n = w * d;
+    this.gap = new Float32Array(n).fill(Infinity);
+    this.cost = new Float32Array(n);
+    this.from = new Int32Array(n);
+    this.mark = new Int32Array(n);
+    this.queue = new Int32Array(n);
+    for (let i = 0; i < n; i++) {
       const { x, z } = this.point(i);
-      for (const b of boxes) this.gap[i] = Math.min(this.gap[i]!, Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) - G.radius);
+      for (const b of boxes) this.gap[i] = Math.min(this.gap[i]!, Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1)) - scale.radius);
     }
-    // Ahová csak bútoron át vezetne út, oda ne is számoljon.
-    const reached = new Uint8Array(W * D);
-    this.flood(this.nearest(HUNTER.at.exit), (i) => { reached[i] = 1; return false; });
-    for (let i = 0; i < reached.length; i++) if (!reached[i]) this.gap[i] = -1;
+    const reached = new Uint8Array(n);
+    this.flood(this.nearest(start), (i) => { reached[i] = 1; return false; });
+    for (let i = 0; i < n; i++) if (!reached[i]) this.gap[i] = -1;
   }
 
-  private point(i: number): Point { return { x: ((i % W) + 0.5) * G.cell, z: (Math.floor(i / W) + 0.5) * G.cell }; }
+  protected point(i: number): Point { const { area, w, scale: { cell } } = this; return { x: area.x0 + ((i % w) + 0.5) * cell, z: area.z0 + (Math.floor(i / w) + 0.5) * cell }; }
 
-  private nearest({ x, z }: Point): number {
-    // Aki a zuhanyzóban áll, ahhoz a nyitott oldala felől lehet odamenni, nem a fal túloldaláról.
-    const { shower } = this;
-    if (x > shower.x0 && x < shower.x1 && z > shower.z0 && z < shower.z1) x = shower.x0 - HUNTER.grid.room;
-    const cx = Math.max(0, Math.min(W - 1, Math.floor(x / G.cell))), cz = Math.max(0, Math.min(D - 1, Math.floor(z / G.cell)));
+  protected nearest({ x, z }: Point): number {
+    const { area, w: W, d: D, scale: { cell } } = this;
+    const cx = Math.max(0, Math.min(W - 1, Math.floor((x - area.x0) / cell))), cz = Math.max(0, Math.min(D - 1, Math.floor((z - area.z0) / cell)));
     if (this.gap[cz * W + cx]! >= 0) return cz * W + cx;
     let best = -1, least = Infinity;
     for (let i = 0; i < this.gap.length; i++) {
@@ -64,8 +68,8 @@ export class Floor implements Ground {
   }
 
   /** Bejárja az elérhető cellákat, amíg a `visit` igazat nem ad. `beside`: ahová nem léphet. */
-  private flood(start: number, visit: (i: number) => boolean, beside?: Point): boolean {
-    const { queue, mark, gap } = this, round = ++this.round;
+  protected flood(start: number, visit: (i: number) => boolean, beside?: Point & { body: number }): boolean {
+    const { queue, mark, gap, w: W } = this, round = ++this.round;
     let head = 0, tail = 0;
     queue[tail++] = start;
     mark[start] = round;
@@ -75,7 +79,7 @@ export class Floor implements Ground {
       for (let k = 0; k < 4; k++) {
         const [dx, dz] = SIDES[k]!, nx = x + dx, n = i + dx + dz * W;
         if (nx < 0 || nx >= W || n < 0 || n >= gap.length || mark[n] === round || gap[n]! < 0) continue;
-        if (beside && Math.hypot((nx + 0.5) * G.cell - beside.x, (Math.floor(n / W) + 0.5) * G.cell - beside.z) < G.body) continue;
+        if (beside) { const at = this.point(n); if (Math.hypot(at.x - beside.x, at.z - beside.z) < beside.body) continue; }
         mark[n] = round;
         queue[tail++] = n;
       }
@@ -83,31 +87,18 @@ export class Floor implements Ground {
     return false;
   }
 
-  leaves(player: Point, figure: Point): boolean {
-    const exit = this.nearest(HUNTER.at.exit);
-    return Math.hypot(HUNTER.at.exit.x - figure.x, HUNTER.at.exit.z - figure.z) > G.body && this.flood(this.nearest(player), (i) => i === exit, figure);
-  }
-
-  aside(player: Point, figure: Point): Point | undefined {
-    // A bejárás és a próba ugyanazt a munkaterületet használja, ezért előbb összegyűjti a helyeket.
-    const spots: Point[] = [];
-    let seen = 0;
-    this.flood(this.nearest(figure), (i) => { if (seen++ % 13 === 0) spots.push(this.point(i)); return spots.length >= G.tries; });
-    return spots.find((p) => Math.hypot(p.x - player.x, p.z - player.z) > HUNTER.keep && this.leaves(player, p));
-  }
-
   /** Egyenesen végigmehet-e a két pont között. */
   clear(a: Point, b: Point, room = 0): boolean {
-    const steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (G.cell / 2));
+    const { area, w: W, d: D, scale: { cell } } = this, steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / (cell / 2));
     for (let k = 0; k <= steps; k++) {
-      const t = steps ? k / steps : 0, x = Math.floor((a.x + (b.x - a.x) * t) / G.cell), z = Math.floor((a.z + (b.z - a.z) * t) / G.cell);
+      const t = steps ? k / steps : 0, x = Math.floor((a.x + (b.x - a.x) * t - area.x0) / cell), z = Math.floor((a.z + (b.z - a.z) * t - area.z0) / cell);
       if (x < 0 || x >= W || z < 0 || z >= D || this.gap[z * W + x]! < room) return false;
     }
     return true;
   }
 
   route(from: Point, to: Point): Point[] {
-    const { cost, gap, mark } = this, start = this.nearest(from), end = this.nearest(to), ex = end % W, ez = Math.floor(end / W), round = ++this.round;
+    const { cost, gap, mark, w: W, scale: G } = this, start = this.nearest(from), end = this.nearest(to), ex = end % W, ez = Math.floor(end / W), round = ++this.round;
     const guess = (i: number) => Math.hypot((i % W) - ex, Math.floor(i / W) - ez);
     this.heap.length = this.keys.length = 0;
     cost[start] = 0;
@@ -138,7 +129,7 @@ export class Floor implements Ground {
 
   /** A rács lépcsőzetes útjából egyenes szakaszok. Ahol lehet, nem súrolja a falat. */
   private straighten(from: Point, cells: Point[]): Point[] {
-    const out: Point[] = [], open = (a: Point, b: Point, room: number) => this.clear(a, b, room);
+    const out: Point[] = [], G = this.scale, open = (a: Point, b: Point, room: number) => this.clear(a, b, room);
     let at = from, i = 0;
     while (i < cells.length) {
       let k = i;
@@ -177,5 +168,34 @@ export class Floor implements Ground {
     heap[at] = last;
     keys[at] = key;
     return top;
+  }
+}
+
+/** A ház alaprajza. A csukott ajtókon átmegy, mert kinyitja őket. */
+export class Floor extends Grid implements Ground {
+  constructor() {
+    const h = houseLayout();
+    const boxes: Box[] = [...h.walls, h.partition, SHOWER, rightedChairBox(), { ...LADDER.solid, y0: 0, y1: LADDER.solid.height }, ...propBoxes().filter((p) => p.solid).map((p) => p.box), ...furnitureBoxes().map((f) => f.box), ...decorSolids().map((d) => d.box), ...DOORS.filter((d) => d.state !== 'locked').map(openLeaf)]
+      .filter((b) => b.y0 < 1.7 && b.y1 > 0.1);
+    super({ x0: 0, x1: HOUSE.width, z0: 0, z1: HOUSE.depth }, boxes, G, HUNTER.at.exit);
+  }
+
+  protected override nearest({ x, z }: Point): number {
+    // Aki a zuhanyzóban áll, ahhoz a nyitott oldala felől lehet odamenni, nem a fal túloldaláról.
+    const inside = x > SHOWER.x0 && x < SHOWER.x1 && z > SHOWER.z0 && z < SHOWER.z1;
+    return super.nearest(inside ? { x: SHOWER.x0 - G.room, z } : { x, z });
+  }
+
+  leaves(player: Point, figure: Point): boolean {
+    const exit = this.nearest(HUNTER.at.exit);
+    return Math.hypot(HUNTER.at.exit.x - figure.x, HUNTER.at.exit.z - figure.z) > G.body && this.flood(this.nearest(player), (i) => i === exit, { ...figure, body: G.body });
+  }
+
+  aside(player: Point, figure: Point): Point | undefined {
+    // A bejárás és a próba ugyanazt a munkaterületet használja, ezért előbb összegyűjti a helyeket.
+    const spots: Point[] = [];
+    let seen = 0;
+    this.flood(this.nearest(figure), (i) => { if (seen++ % 13 === 0) spots.push(this.point(i)); return spots.length >= G.tries; });
+    return spots.find((p) => Math.hypot(p.x - player.x, p.z - player.z) > HUNTER.keep && this.leaves(player, p));
   }
 }

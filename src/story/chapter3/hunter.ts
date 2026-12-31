@@ -104,13 +104,16 @@ export function hears(at: Point, noise: Noise): boolean {
   return between(at, noise) < H.hear[noise.kind][noise.muffled ? 1 : 0];
 }
 
-export function sees(at: Point, yaw: number, player: Quarry, clear: () => boolean): boolean {
+/** Milyen messzire és milyen szögben lát; `near`-en belül körben, égő telefonlámpával `phone`-szor messzebbre. */
+export interface Sight { angleDeg: number; near: number; distance: number; phone: number }
+
+export function sees(at: Point, yaw: number, player: Point & Pick<Quarry, 'phone' | 'hidden'>, clear: () => boolean, sight: Sight = H.sight): boolean {
   if (player.hidden) return false;
   const distance = between(at, player);
-  if (distance > H.sight.distance * (player.phone ? H.sight.phone : 1)) return false;
+  if (distance > sight.distance * (player.phone ? sight.phone : 1)) return false;
   const aside = Math.atan2(player.x - at.x, player.z - at.z) - yaw;
   // Karnyújtásnyiról oldalról és hátulról is észreveszi.
-  if (distance > H.sight.near && Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) > (H.sight.angleDeg * Math.PI) / 360) return false;
+  if (distance > sight.near && Math.abs(Math.atan2(Math.sin(aside), Math.cos(aside))) > (sight.angleDeg * Math.PI) / 360) return false;
   return clear();
 }
 

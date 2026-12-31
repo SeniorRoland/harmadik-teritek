@@ -88,6 +88,10 @@ test.describe('M20: az üzem', () => {
     // Le, ki az udvarra, át a konténerbe, amelyet Gábor nyitva hagyott.
     await go(page, [296.05, -17.07], [290.2, -17.07], [288.55, -16.9], [288.55, -8.8], [291.75, -4], [291.75, 11], [291.75, 13.2]);
     expect((await now(page)).beat).toBe('office');
+    // Gábor és a keresés az M23 tesztjeié; itt az udvar túlsó végéig megy.
+    await page.evaluate(() => (window as any).__game.skipTo('chase'));
+    await opened(page);
+    await page.evaluate(({ x, z }) => (window as any).__game.teleport(x, z, 0, 0), C.places.signal);
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
     await advance(page, C.end.title);
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeVisible();
@@ -147,7 +151,7 @@ test.describe('M20: az üzem', () => {
     expect(await mine(page)).toMatchObject({ away: true, phone: true });
     expect((await now(page)).clues).toEqual(expect.arrayContaining(['diary', 'sign', 'glasses']));
     const reloaded = page.waitForEvent('load', { timeout: 60_000 });
-    await page.evaluate(() => (window as any).__game.skipTo('office'));
+    await page.evaluate(() => (window as any).__game.skipTo('signal'));
     await opened(page);
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
     await advance(page, C.end.leave + 1).catch(() => {});

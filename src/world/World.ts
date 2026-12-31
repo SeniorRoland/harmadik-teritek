@@ -135,6 +135,10 @@ export class World {
     this.syncLamps();
   }
 
+  /** Gábor a bányánál, amíg látszik; és ahonnan a játékos néz, ha a szabadban van. */
+  mineFigure: { readonly walk: { x: number; z: number } } | undefined;
+  mineView: { x: number; z: number } | undefined;
+
   /** Az ajtók, amelyek közt a játékos jár. */
   get doorsHere(): readonly Door[] { return this.away ? this.mine.doors : this.doors; }
   get solidHere(): CapsuleCollider { return this.away ? this.mine.solid : this.solid; }
@@ -176,6 +180,8 @@ export class World {
       // Aki a másik szinten van, az nem áll az útban.
       if (!this.away && !player.held && !aloft(player.position.y) && !sunken(player.position.y)) for (const f of this.figures) this.keepAway(player.position, f.walk, f.radius);
     }
+    if (this.away && this.mineFigure) this.keepAway(player.position, this.mineFigure.walk);
+    if (this.away && this.mine.plow?.rolling) for (const b of this.mine.plow.bodies) this.keepAway(player.position, b.walk, b.radius);
     if (this.away) { this.ownPrints.update(player.position.x, player.position.z, player.strides); return; }
     this.closeFrontBehind(player.position);
     if (this.ladder.update(time) || this.props.chair.update(time)) this.shadowsDirty = true;

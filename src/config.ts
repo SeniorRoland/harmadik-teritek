@@ -868,7 +868,7 @@ export const CHAPTER4 = {
   pumps: { grace: 3, cross: 2, slam: 14, rumble: 18, line: 22, knock: 28, go: 37,
     /** Gábor útja a konténerből a gépházba, a zseblámpája és a vasajtó, amelyet maga előtt nyit. */
     gabor: { path: [{ x: 291.75, z: 12.9 }, { x: 291.75, z: 11 }, { x: 293.2, z: 9.6 }, { x: 301.4, z: 8.5 }, { x: 304.6, z: 8.5 }], pace: 1.4, step: 0.05, dim: 0.5, opens: 2.6, doorDeg: 100, doorTime: 0.9,
-      torch: { color: 0xfff0d0, halo: 0.9, level: 0.5, pool: [1.9, 3.4], ahead: 0.35, aside: 0.22, height: 1, reach: 2.7 } },
+      torch: { color: 0xfff0d0, halo: 0.9, level: 0.5, pool: [1.9, 3.4], /** A folt rácsa: keresztben és hosszában. */ grid: [10, 14], /** Ennyiszer nagyobb az udvara, ha épp a néző szemébe világít. */ dazzle: 0.55, ahead: 0.35, aside: 0.22, height: 1, reach: 2.7 } },
     /** A morajlás ennyi idő alatt ér a teljes erejére; a lámpa ennyi ideig halványul; az üvegek ennyi ideig és ennyire remegnek. */
     swell: 5, dim: 1.6, shake: { time: 2.6, by: 0.004 }, panes: { x: 293.6, y: 4.9, z: -10.2 },
     /** A kopogás a csőhíd felől: három, szünet, három. */
@@ -877,10 +877,49 @@ export const CHAPTER4 = {
   recorder: { view: { back: 0.86, up: 0.29, pitchDeg: -3, verticalFovDeg: 44 }, blendTime: 0.6, noise: 2.6 },
   /** Ennyi csend után teszi fel magának a kérdést a szalagról. */
   theoryAfter: 1.2,
-  /** Átmeneti vég az M23-ig: ennyi idő a konténerben, utána elsötétülés, cím, főmenü. */
-  officeStay: 5, end: { fade: 2.5, title: 3.4, leave: 9 },
+  /** Átmeneti vég az M24-ig: ennyi idő a kompresszorházban, utána elsötétülés, cím, főmenü. */
+  signalStay: 5, end: { fade: 2.5, title: 3.4, leave: 9 },
+  /** Ottó kazettája közelről; `settle`: ennyi ideig álljon egy időpont, hogy Dani szóljon róla; `opened`: ennyi ideig nézi, miután kinyílt. */
+  cassette: { view: { back: 0.27, up: 0.23, pitchDeg: -40, verticalFovDeg: 42 }, blendTime: 0.55, settle: 0.9, opened: 2 },
+  /** Az elszabadult csille ennyivel az ütközőbak mögött áll meg. */
+  crashed: 1.17,
+  /** A nyitva talált konténerajtó ennyire bentről nézve csukódik be Dani mögött. */
+  shutBehind: 1.1,
+  /** SPEC-4 8.4: amíg a konténerben van, a kályhánál áll, és ennyi időnként rak a tűzre egy papírt; közben hajol, és fellobban a láng. */
+  burning: { at: { x: 291.72, z: 13.62 }, yawDeg: 90, every: 9, bend: [5.6, 8], bow: 0.42, read: 0.08, flare: 1.9, look: { x: 292.2, y: 0.95, z: 13.75 }, /** Ennyire világítja meg a neon; ilyen messziről látszik; és az ablaktól ilyen közel, ilyen szögben veszi észre Dani. */ light: 5, seen: 26, window: { near: 2.8, angleDeg: 30, edge: 0.12 } },
+  /** SPEC-4 8.5: ennyivel az utolsó tárgy után szólal meg; itt áll az ajtóban; a beszélgetés végétől ennyivel gurul meg, és ennyivel csattan a csille; ennyivel később szól. */
+  /** SPEC-4 8.6: a hókotró kitolat (Bézier), majd a kapun át az erdei úton idáig megy. */
+  depart: { back: [[281.4, 11.6], [275.8, 9.34], [277.5, 3], [283.8, 3]], to: 186, step: 0.5 },
+  /** Az utolsó tárgy és a csend után ennyivel indul Gábor. Oldalról jön (`from`), az ajtó előtt megáll (`wait`; ha Dani már az ajtónál van: `near`, ott várja), kinyitja, és csak a kinyílt ajtón lép be (`opening`). */
+  gabor: { after: 1.5, /** Dani beszéde közben ennyivel lassabban telik: a hosszú gondolatait nem várja végig. */ meanwhile: 0.14, from: { x: 294.6, z: 9.7 }, wait: { x: 291.6, z: 10.75 }, near: 1.8, opening: 1, at: { x: 291.75, z: 12.16 }, /** Ha Dani ennél közelebb áll az ajtóhoz, a lépcsőn áll meg. */ room: 1.05, step: 11.5, roll: 2, crash: 3.4, speak: 0.7, turn: 0.35, out: [{ x: 291.75, z: 11 }, { x: 293.2, z: 9.4 }], free: 1.6 },
+  /** SPEC-4 6.9: Gábor keresése az udvaron, méter és másodperc. A `limit` után feladja, bármi történt. */
+  chase: {
+    limit: 180, grace: 4, hint: 3, tries: 3, catch: 1.5, lose: 6, listen: 2.6, replan: 0.5,
+    pace: { search: 1.15, approach: 1.7, lured: 1.6, leave: 1.5 },
+    /** 12 m-ig lát az 50°-os kúpban, azon kívül 4 m-ig; égő telefonlámpával messzebbről észreveszi. */
+    sight: { angleDeg: 50, near: 4, distance: 12, phone: 1.5, notice: 0.6, /** A szem alatt ennyivel van Dani válla. */ chest: 0.35 },
+    hear: { crouch: 0, walk: 4, fast: 8 },
+    /** A körbejárás: hová áll, merre világít, meddig. */
+    route: [
+      { at: { x: 300.6, z: -1.4 }, face: { x: 299.9, z: -3.4 }, wait: 3 }, { at: { x: 301.4, z: -6.2 }, face: { x: 306, z: -9.6 }, wait: 3.5 },
+      { at: { x: 294.5, z: -7.6 }, face: { x: 288.6, z: -10 }, wait: 3 }, { at: { x: 290.4, z: 3.6 }, face: { x: 291.4, z: 12 }, wait: 3 },
+      { at: { x: 299.4, z: 4.2 }, face: { x: 305, z: 3 }, wait: 2.5 }, { at: { x: 309.4, z: -0.4 }, face: { x: 316, z: 2 }, wait: 2.5 }, { at: { x: 312.6, z: -6.6 }, face: { x: 305, z: -4 }, wait: 2 },
+    ],
+    /** Fény az aknatoronynál: az első próbálkozáskor egyszer felvillan, a harmadiknál kigyullad, és Gábor ide áll. */
+    lamp: { at: { x: 308.9, z: -11.4 }, y: 1.1, flashAt: 14, flash: 1.3, lureAt: 5, stand: { x: 303.6, z: -5.9 }, halo: 1.9, /** Ennél közelebb Danihoz nem ég; ennyivel a kigyulladása után szól róla. */ keep: 7, say: 1.4 },
+    plow: { x: 282.4, z: 9.4 },
+    /** Innen indul újra Dani: a konténer sarka. A kép elsötétül (`fade`), és ennyi ideig sötét. */
+    corner: { x: 293.42, z: 13.75, yawDeg: -90 }, fade: 0.45, hold: 0.7,
+    /** Ekkor szólongatja Danit, a jelenet kezdetétől. */
+    calls: [7, 38, 80], sweep: { rate: 1.05, angle: 0.75, follow: 4.5, turn: 1.9 }, /** A zseblámpa fénye a havon. */ beam: { from: 0.8, level: 0.62 },
+    /** Útkeresés az udvaron: a rács köze, a test sugara, és ennyi helyet hagy szívesen. */
+    grid: { cell: 0.25, radius: 0.32, room: 0.7, narrow: 2 },
+  },
+  /** Az emeleti ablakból egyszer látszik: ennyi idővel a rejtvények kezdete után villan fel, ha Dani odanéz. */
+  /** `at`: a fény helye; `pitch`: ennyivel nézhet följebb vagy lejjebb nála a játékos, radián. */
+  tower: { after: 25, angleDeg: 32, pitch: 0.42, time: 5, at: { x: 302.7, z: -4.7, y: 1.7 } },
   /** Hibakereséshez: a lépések kezdőhelye. */
-  places: { yard: { x: 276.5, z: 3, yawDeg: -90 }, lamps: { x: 288.55, z: -11.4, yawDeg: 0 }, dispatch: { x: 296, z: -15.6, y: 3.3, yawDeg: 180 }, office: { x: 291.6, z: 13.3, yawDeg: 90 }, signal: { x: 317.2, z: 2, yawDeg: -90 } },
+  places: { gabor: { x: 289.4, z: 13.35, yawDeg: -60 }, chase: { x: 291.75, z: 11.2, yawDeg: 0 }, yard: { x: 276.5, z: 3, yawDeg: -90 }, lamps: { x: 288.55, z: -11.4, yawDeg: 0 }, dispatch: { x: 296, z: -15.6, y: 3.3, yawDeg: 180 }, office: { x: 291.6, z: 13.3, yawDeg: 90 }, signal: { x: 317.2, z: 2, yawDeg: -90 } },
 } as const;
 
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
@@ -1297,7 +1336,7 @@ export const AUDIO = {
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
     drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, pipe_hum: { volume: 0.8 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
     forest_wind: { volume: 0.5 }, mercury_hum: { volume: 0.42, refDistance: 3 }, stove_iron: { volume: 0.8, refDistance: 0.9 }, iron_door: { volume: 0.8, refDistance: 1.8 }, container_door: { volume: 0.75, refDistance: 1.6 },
-    pumps_near: { volume: 0.85, refDistance: 2.6 }, pumps_far: { volume: 0.42 }, tape_noise: { volume: 0.22 }, tape_wind: { volume: 0.3 }, tape_click: { volume: 0.55, refDistance: 1 }, fuse_switch: { volume: 0.6, refDistance: 1.2 }, fuse_trip: { volume: 0.85, refDistance: 1.6 }, pencil: { volume: 0.4 }, steps_metal: { volume: 0.38 }, steps_concrete: { volume: 0.34 },
+    pumps_near: { volume: 0.85, refDistance: 2.6 }, pumps_far: { volume: 0.42 }, tape_noise: { volume: 0.22 }, tape_wind: { volume: 0.3 }, tape_click: { volume: 0.55, refDistance: 1 }, fuse_switch: { volume: 0.6, refDistance: 1.2 }, fuse_trip: { volume: 0.85, refDistance: 1.6 }, pencil: { volume: 0.4 }, cart_roll: { volume: 0.9, refDistance: 6 }, cart_crash: { volume: 1, refDistance: 14 }, steps_metal: { volume: 0.38 }, steps_concrete: { volume: 0.34 },
     mask_in: { volume: 0.55, refDistance: 1 }, mask_out: { volume: 0.6, refDistance: 1 }, lock_turn: { volume: 0.9, refDistance: 3 }, cellar_door: { volume: 0.8, refDistance: 3 }, wardrobe: { volume: 0.7, refDistance: 1 },
   },
 } as const;
@@ -1337,7 +1376,7 @@ export const MINE = {
   tower: { x: 305, z: -9.2, base: 2.6, top: 1.1, height: 21, collar: { half: 1.7, height: 0.62 }, /** Innen már meg lehet nézni az akna száját. */ reach: 3.4 },
   bridge: { path: [[297, -14.6], [319, -14.6], [319, 0.2]], y: 4.3, radius: 0.15, gap: 0.42, trestle: 5.4 },
   rails: { x0: 299.6, x1: 313.4, z: -3.4, gauge: 0.6, carts: [[303.2, 0], [305.3, 2], [311.4, -3]], bumper: 299.9 },
-  plow: { x: 281.4, z: 11.6, yawDeg: 68, halo: 0.35, lens: 0.5 },
+  plow: { x: 281.4, z: 11.6, yawDeg: 68, halo: 0.35, lens: 0.5, /** Gábor zseblámpája, amíg beszáll. */ torch: { from: 0.8, to: 6, halfAngle: 0.4, level: 0.45 } },
   /** Higanygőzlámpa az oszlopon. A fénye a fénytérképen is ugyanez; a fákat, a csilléket és a havazást ez világítja. */
   lamp: { x: 297.5, z: 2.2, height: 7.6, arm: 1.3, color: 0xd6f0e2, intensity: 125, halo: 4.4, glow: 26 },
   neon: { x: 290, z: 13.2, length: 1.2, color: 0xdcebff, intensity: 9, glow: 5, /** Hó az ablakon: a fényessége, a párkányi kupac magassága középen és a sarkokban, a zúzmara sűrűsége. */ window: { snow: 0.85, drift: 0.13, corner: 0.2, haze: 0.5 } },
@@ -1370,6 +1409,11 @@ export const MINE = {
     /** A tekercsek fordulata másodpercenként lejátszáskor, illetve egységnyi tekerésnél. */ play: 0.35, wind: 0.07, needle: 0.5 },
   /** A falitérkép: a kép közepe a nyugati falon, és a mérete. */
   map: { x: 290.384, y: 4.95, z: -13.1, w: 2.1, h: 1.4 },
+  /** A konténer iratai. `gateKey`: a kampó helye; a lapoknál a közepük és a szélességük; `defector` észak felől olvasható. A kazettánál `z` az eleje, `dial.y` a tárcsák tengelye az aljától. */
+  office: {
+    gateKey: { x: 290.75, y: 1.4, z: 14.302 }, plan: { x: 288.62, y: 0.7925, z: 12.74, w: 0.29, yawDeg: 6 }, defector: { x: 290.4, y: 0.3065, z: 14.11, w: 0.2, yawDeg: 172 },
+    cassette: { x: 287.86, y: 0.79, z: 12.86, w: 0.3, h: 0.115, d: 0.2, dial: { radius: 0.0175, width: 0.0135, pitch: 0.0175, y: 0.05, out: 0.004 }, label: [0.2, 0.062], lidDeg: 108, lift: 1.1, note: 0.13 },
+  },
   /** A szalagok polca. Egy hónap négy doboz; az utolsó hónap helye üres. */
   tapes: { x: 292.3, y: 4.5, from: -0.77, step: 0.128, months: 12, each: 4 },
 } as const;

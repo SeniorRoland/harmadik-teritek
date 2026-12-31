@@ -9,20 +9,26 @@ import { fitModel } from './fitModel';
 import { CAR_LIGHT } from './streetLight';
 import type { Surfaces } from './surfaces';
 
-type Phase = 'away' | 'arriving' | 'parked' | 'pausing' | 'backing' | 'leaving';
+type Phase = 'away' | 'arriving' | 'parked' | 'pausing' | 'backing' | 'leaving' /* a bányaudvaron: */ | 'resting' | 'starting' | 'reversing' | 'going';
 const SAMPLES = 48;
 const STRAIGHT = P.from[0] - P.bend[0][0], AWAY = P.bend[0][0] - P.to[0];
 const toEye = new Vector3();
 
-/** A kanyar pontjai és a megtett hossz mindegyiknél. */
-function bend(): { x: number; z: number; at: number }[] {
-  const [a, b, c, d] = P.bend, out: { x: number; z: number; at: number }[] = [];
+type Track = { x: number; z: number; at: number }[];
+/** A pontok, és a megtett hossz mindegyiknél. */
+function track(points: readonly { x: number; z: number }[]): Track {
+  const out: Track = [];
+  for (const { x, z } of points) { const last = out.at(-1); out.push({ x, z, at: last ? last.at + Math.hypot(x - last.x, z - last.z) : 0 }); }
+  return out;
+}
+/** A kanyar pontjai. */
+function bend(): Track {
+  const [a, b, c, d] = P.bend, out: { x: number; z: number }[] = [];
   for (let i = 0; i <= SAMPLES; i++) {
     const t = i / SAMPLES, u = 1 - t, mix = (k: 0 | 1) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
-    const x = mix(0), z = mix(1), last = out[i - 1];
-    out.push({ x, z, at: last ? last.at + Math.hypot(x - last.x, z - last.z) : 0 });
+    out.push({ x: mix(0), z: mix(1) });
   }
-  return out;
+  return track(out);
 }
 const BEND = bend(), TURN = BEND[SAMPLES]!.at;
 
@@ -51,6 +57,8 @@ export class Plow {
   private along = 0;
   private time = 0;
   private turned = 0;
+  /** Az út a bányaudvarról: tolatva, majd előre. */
+  private route: { back: Track; on: Track } | undefined;
 
   constructor(private readonly surfaces: Surfaces) {
     this.object.name = 'plow';
@@ -72,6 +80,8 @@ export class Plow {
   }
 
   get gone(): boolean { return this.phase === 'away'; }
+  /** A bányaudvaron mozog. */
+  get rolling(): boolean { return this.phase === 'starting' || this.phase === 'reversing' || this.phase === 'going'; }
 
   async load(): Promise<void> {
     const { file, size, front } = MODELS.snowPlow;
@@ -128,14 +138,26 @@ export class Plow {
   /** A bányaudvaron áll, leállított motorral: csak a helyzetfénye dereng (4. fejezet). */
   rest({ x, z, yawDeg, halo, lens }: { x: number; z: number; yawDeg: number; halo: number; lens: number }): void {
     this.hide();
+    this.phase = 'resting';
+    this.x = x; this.z = z;
+    this.yaw = MathUtils.degToRad(yawDeg);
+    if (this.leaf) this.leaf.rotation.y = 0;
     this.object.position.set(x, GROUND.level, z);
-    this.object.rotation.y = MathUtils.degToRad(yawDeg);
+    this.object.rotation.y = this.yaw;
     this.object.visible = true;
     this.halos.forEach((h, i) => { h.visible = i < 2; h.scale.setScalar(halo); h.material.opacity = 0.5; });
     this.beacon.visible = false;
     this.dome.color.setRGB(0.05, 0.02, 0.002);
     this.glowing.get('lens')?.color.setRGB(...PROLOGUE.head.color).multiplyScalar(lens);
     this.object.updateMatrixWorld(true);
+  }
+  /** Beindítja a motort, és a megadott úton elmegy. */
+  depart({ back, on }: { back: readonly { x: number; z: number }[]; on: readonly { x: number; z: number }[] }): void {
+    this.route = { back: track(back), on: track(on) };
+    this.start('starting');
+    this.halos.forEach((h, i) => h.scale.setScalar(i < 2 ? P.head.halo : P.roof.halo));
+    this.beacon.visible = true;
+    this.glowing.get('lens')?.color.setRGB(...PROLOGUE.head.color).multiplyScalar(P.lens);
   }
   leave(): void { if (this.phase === 'parked') { this.phase = 'pausing'; this.time = 0; } }
 
@@ -159,7 +181,8 @@ export class Plow {
     this.time += dt;
     this.opened = MathUtils.damp(this.opened, this.door, P.door.rate, dt);
     if (this.leaf) this.leaf.rotation.y = -MathUtils.degToRad(P.door.open) * this.opened;
-    this.drive(dt, eye);
+    if (this.phase === 'resting') return;
+    if (this.rolling) this.roll(dt, eye); else this.drive(dt, eye);
     if (this.gone) return;
     this.shine(dt, eye, steady);
   }
@@ -184,6 +207,22 @@ export class Plow {
     this.follow();
   }
 
+  /** A bányaudvarról: vár, kitolat, megáll, és előre elmegy. */
+  private roll(dt: number, eye: { x: number; z: number }): void {
+    if (this.phase === 'starting') { if (this.time > P.pause) this.phase = 'reversing'; return; }
+    const back = this.phase === 'reversing', way = back ? this.route!.back : this.route!.on, left = way.at(-1)!.at - this.along;
+    let target = back ? Math.min(P.backSpeed, Math.sqrt(2 * P.acceleration * Math.max(0, left)) + 0.05) : P.cruise;
+    if (this.inWay(eye, back, left)) target = 0;
+    this.speed += Math.max(-P.brake * dt, Math.min(P.acceleration * dt, target - this.speed));
+    this.along += Math.min(left, this.speed * dt);
+    if (left <= this.speed * dt + 1e-3) {
+      if (!back) { this.hide(); return; }
+      this.phase = 'going';
+      this.along = this.speed = 0;
+    }
+    this.follow();
+  }
+
   /** Áll-e a játékos az útjában. `left`: a hátralévő út; aki a megállón túl áll, az nincs útban. */
   private inWay(eye: { x: number; z: number }, back: boolean, left: number): boolean {
     const dx = eye.x - this.x, dz = eye.z - this.z, sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), ahead = (dx * sin + dz * cos) * (back ? -1 : 1);
@@ -193,25 +232,33 @@ export class Plow {
   /** A megtett út szerinti hely és irány. */
   private follow(): void {
     const s = this.along - STRAIGHT;
-    if (this.phase === 'leaving' || s <= 0) {
+    if (this.rolling) {
+      const back = this.phase !== 'going';
+      this.locate(back ? this.route!.back : this.route!.on, this.along);
+      if (back) this.yaw += Math.PI;
+    } else if (this.phase === 'leaving' || s <= 0) {
       this.x = this.phase === 'leaving' ? P.bend[0][0] - this.along : P.from[0] - this.along;
       this.z = P.from[1];
       this.yaw = -Math.PI / 2;
-    } else {
-      let i = 1;
-      while (i < SAMPLES && BEND[i]!.at < s) i++;
-      const a = BEND[i - 1]!, b = BEND[i]!, k = Math.min(1, (s - a.at) / (b.at - a.at));
-      this.x = a.x + (b.x - a.x) * k;
-      this.z = a.z + (b.z - a.z) * k;
-      // Simán fordul: a két szomszédos szakasz iránya között.
-      const n = BEND[Math.min(SAMPLES, i + 1)]!, from = Math.atan2(b.x - a.x, b.z - a.z), to = n === b ? from : Math.atan2(n.x - b.x, n.z - b.z);
-      this.yaw = from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
-    }
+    } else this.locate(BEND, s);
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     for (const { walk, side } of this.bodies) { walk.x = this.x + sin * P.body.offset * side; walk.z = this.z + cos * P.body.offset * side; }
     this.object.position.set(this.x, GROUND.level, this.z);
     this.object.rotation.y = this.yaw;
     this.object.updateMatrixWorld();
+  }
+
+  /** Hely és irány az út mentén. */
+  private locate(way: Track, s: number): void {
+    const end = way.length - 1;
+    let i = 1;
+    while (i < end && way[i]!.at < s) i++;
+    const a = way[i - 1]!, b = way[i]!, k = Math.min(1, (s - a.at) / (b.at - a.at));
+    this.x = a.x + (b.x - a.x) * k;
+    this.z = a.z + (b.z - a.z) * k;
+    // Simán fordul: a két szomszédos szakasz iránya között.
+    const n = way[Math.min(end, i + 1)]!, from = Math.atan2(b.x - a.x, b.z - a.z), to = n === b ? from : Math.atan2(n.x - b.x, n.z - b.z);
+    this.yaw = from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   }
 
   private shine(dt: number, eye: { x: number; y: number; z: number }, steady: boolean): void {
