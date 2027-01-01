@@ -84,6 +84,14 @@ test.describe('M21: a lámpakamra', () => {
     await page.keyboard.press('KeyE');
     expect((await mine(page)).ledger).toBe('lampBook');
     await expect(page.locator('.ledger')).toBeVisible();
+    // A kinyitott lapot a jobb gomb nem nagyítja.
+    const sheet = page.locator('.ledger .page'), size = await sheet.boundingBox();
+    await page.mouse.down({ button: 'right' });
+    await advance(page, 0.5);
+    await page.waitForTimeout(300);
+    expect(await sheet.boundingBox()).toEqual(size);
+    await expect(page.locator('.keys')).not.toContainText('Nagyítás');
+    await page.mouse.up({ button: 'right' });
     await hears(page, 'lampBook.look');
     await quiet(page);
     await point(page, 2);

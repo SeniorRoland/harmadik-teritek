@@ -51,8 +51,6 @@ export interface MineHost {
   /** Merre néz a játékos, radiánban. */
   yaw(): number;
   pitch(): number;
-  /** Nyomva van-e a nagyítás gombja. */
-  zooming(): boolean;
   /** A bányászkép hátlapja. */
   photoBack(): HTMLCanvasElement | undefined;
   /** Balra vagy jobbra nyomja-e a billentyűt: −1, 0, 1. */
@@ -368,7 +366,7 @@ export class MineStage {
     const s = this.state(), { host } = this, { world, player: { position: p }, phone, send } = host;
     if (!s) return;
     world.cellar.setPhone(phone.on);
-    if (this.ledger.isOpen) { this.ledger.zoom(host.zooming()); this.ledger.choose(this.marking && !host.talking()); }
+    if (this.ledger.isOpen) this.ledger.choose(this.marking && !host.talking());
     this.wander(dt, p.x);
     this.recorder.update(dt, s);
     const before = this.room;

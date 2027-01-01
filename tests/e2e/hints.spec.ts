@@ -37,7 +37,13 @@ test('a gombsúgó mindig látszik, és követi a helyzetet: autó, séta, napl�
   await page.evaluate(() => (window as any).__game.findClue('photo'));
   await shows(page, '3-fenykeppel', ['Fénykép']);
   await page.keyboard.press('KeyF');
-  await shows(page, '4-vizsgalat', ['Vissza', 'Bal gomb', 'Forgatás', 'Görgő', 'Közelítés'], ['Mozgás', 'Napló']);
+  await shows(page, '4-vizsgalat', ['Vissza', 'Bal gomb', 'Forgatás', 'Görgő', 'Közelítés'], ['Mozgás', 'Napló', 'Nagyítás']);
+  // A kézben tartott iraton a jobb gomb nem nagyít: közelebb a görgő hozza.
+  const fov = () => page.evaluate(() => (window as any).__game.fov()), held = await fov();
+  await page.mouse.down({ button: 'right' });
+  await advance(page, 1);
+  expect(await fov()).toBe(held);
+  await page.mouse.up({ button: 'right' });
   await page.keyboard.press('KeyE');
   await advance(page, 0.5);
   await page.keyboard.press('Tab');

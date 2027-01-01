@@ -822,8 +822,8 @@ export const TUNNEL = {
 } as const;
 
 /** A napló: a fénykép villanása (mp), és a mutató helye nyitáskor, a füzet méretének hányadában. */
-/** A kinyitott könyvek az üzemben: a lap képének szélessége, a nagyítás, a mutató kezdőhelye és a gerinc sávja a lap arányában. */
-export const LEDGER_UI = { pixels: 2400, zoom: 2.6, pointer: { x: 0.45, y: 0.6 } } as const;
+/** A kinyitott könyvek az üzemben: a lap képének szélessége, a mutató kezdőhelye és a gerinc sávja a lap arányában. */
+export const LEDGER_UI = { pixels: 2400, pointer: { x: 0.45, y: 0.6 } } as const;
 export const DIARY_UI = { flash: 0.45, pointer: { x: 0.5, y: 0.62 } } as const;
 
 /** A 3. fejezet ideje (docs/SPEC-3.md 4. fejezet), másodpercben, és a kezdőhelye: az előszobában, a bezárt bejáratnál. */

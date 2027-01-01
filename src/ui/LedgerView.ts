@@ -4,7 +4,7 @@ import { LEDGER, ledgerCanvas, type LedgerId } from '../world/mine/ledger';
 
 const element = (tag: string, className = '') => Object.assign(document.createElement(tag), { className });
 
-/** Kinyitott könyv vagy térkép az üzemben. Ugyanaz a mutatója, mint Papa naplójának; a jobb gomb a mutató helyén nagyít. */
+/** Kinyitott könyv vagy térkép az üzemben. Ugyanaz a mutatója, mint Papa naplójának. */
 export class LedgerView {
   private readonly root = element('div', 'ledger');
   private readonly page = element('div', 'page');
@@ -16,7 +16,6 @@ export class LedgerView {
   private readonly canvases = new Map<LedgerId, HTMLCanvasElement>();
   /** Lehet-e most sort választani. */
   private choosing = false;
-  private magnified = false;
   id: LedgerId | undefined;
 
   constructor() {
@@ -49,7 +48,6 @@ export class LedgerView {
     this.root.hidden = false;
     this.at.x = U.pointer.x;
     this.at.y = U.pointer.y;
-    this.zoom(false);
     this.aim();
   }
 
@@ -67,17 +65,10 @@ export class LedgerView {
   }
 
   move(dx: number, dy: number): void {
-    const { width, height } = this.root.getBoundingClientRect(), slow = this.magnified ? U.zoom : 1;
-    this.at.x = Math.max(0, Math.min(1, this.at.x + dx / slow / width));
-    this.at.y = Math.max(0, Math.min(1, this.at.y + dy / slow / height));
+    const { width, height } = this.root.getBoundingClientRect();
+    this.at.x = Math.max(0, Math.min(1, this.at.x + dx / width));
+    this.at.y = Math.max(0, Math.min(1, this.at.y + dy / height));
     this.aim();
-  }
-
-  /** A nagyítás a mutató körül nyílik, ezért a mutató alatt mindig ugyanaz marad. */
-  zoom(on: boolean): void {
-    if (on === this.magnified) return;
-    this.magnified = on;
-    this.page.style.scale = on ? String(U.zoom) : '1';
   }
 
   /** A mutató alatti sor vagy hely. */
@@ -94,10 +85,9 @@ export class LedgerView {
   }
 
   private aim(): number | undefined {
-    const { at, id, page, pointer } = this;
+    const { at, id, pointer } = this;
     if (!id) return undefined;
     const { areas } = LEDGER[id], i = areas.findIndex((a) => at.x > a.x && at.x < a.x + a.w && at.y >= a.y && at.y < a.y + a.h), over = this.choosing && i >= 0 ? i : undefined;
-    page.style.transformOrigin = `${at.x * 100}% ${at.y * 100}%`;
     pointer.style.left = `${at.x * 100}%`;
     pointer.style.top = `${at.y * 100}%`;
     pointer.classList.toggle('hand', over !== undefined);

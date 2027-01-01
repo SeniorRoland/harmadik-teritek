@@ -198,7 +198,7 @@ export class Game {
   readonly mine: MineStage = new MineStage({
     world: this.world, audio: this.audio, player: this.player, phone: this.hunt.phone,
     story: () => this.story.state, send: (event) => this.story.send(event), talking: () => this.subtitles.busy, busy: (on) => this.setBlocking(on), yaw: () => this.yaw, pitch: () => this.pitch,
-    zooming: () => this.input.keys.has('Mouse2'), photoBack: () => (this.inspector.photoBack as THREE.MeshStandardMaterial).map?.image as HTMLCanvasElement | undefined,
+    photoBack: () => (this.inspector.photoBack as THREE.MeshStandardMaterial).map?.image as HTMLCanvasElement | undefined,
     axis: () => this.input.axis('KeyA', 'KeyD'), say: (id) => this.subtitles.say(id), line: (line) => this.subtitles.sayLine(line), skip: () => this.subtitles.skip(), steady: () => this.settings.reduceFlicker,
     subtitles: this.subtitles, move: this.move, eye: this.camera.position, put: (at) => this.placeAt(at),
     yardLamp: (on) => this.world.mine.setLamp(this.pipeline.renderer, on),
@@ -770,8 +770,7 @@ export class Game {
     keys.photo = mode === 'reading' ? this.mine.compares : state.clues.includes('photo');
     keys.phone = switches ? (phone.on ? 'on' : 'off') : undefined;
     keys.phoneDue = loft.phoneDue || this.deep.phoneDue || this.mine.phoneDue;
-    keys.zoom = (this.zooms && mode !== 'diary') || mode === 'ledger' || mode === 'reading';
-    if (this.mine.recorder.active || mode === 'answer') keys.zoom = false;
+    keys.zoom = this.zooms && mode !== 'diary';
     keys.count = mode === 'answer' ? this.mine.options : mode === 'choose' ? this.stage.conversation.size : this.notebook.spreads;
     return keys;
   }
@@ -1137,9 +1136,9 @@ export class Game {
     else if (this.opening?.photo) this.inspector.hold(this.camera, 1 - THREE.MathUtils.smoothstep(this.opening.time, CHAPTER2.open.photoDown, CHAPTER2.open.photoDown + CHAPTER2.open.photoTime), 0);
   }
 
-  /** A jobb gombbal bármire ráközelíthet, kivéve ahol a jelenet vagy az illesztés viszi a képet. */
+  /** A jobb gombbal bármire ráközelíthet, kivéve ahol a jelenet vagy az illesztés viszi a képet, és a kézbe vett vagy kinyitott iratokat. */
   private get zooms(): boolean {
-    return !this.scripted && !this.opening && !this.closing && !this.ended && (this.align.choosing || (!this.align.active && this.align.blend === 0)) && !this.measure.active && !this.mine.frozen && !this.notebook.isOpen;
+    return !this.scripted && !this.opening && !this.closing && !this.ended && (this.align.choosing || (!this.align.active && this.align.blend === 0)) && !this.measure.active && !this.mine.frozen && !this.inspector.active && !this.notebook.isOpen;
   }
 
   private updateZoom(dt: number): void {

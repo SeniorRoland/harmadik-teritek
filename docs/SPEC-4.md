@@ -196,7 +196,7 @@ A fejezetet egy hetedik, könnyű felismerés zárja: a kopogás jelentése (8.7
 A kiadókönyv december 24-i oldala nyolc sorral, csak számokkal és időpontokkal, nevek nélkül. A 317-es mellett az áll: „visszavéve 22:10”. A táblán viszont a 317-es kampó üres, és a lámpaszekrényben a 317-es lámpa helye is.
 
 - A könyv két forrásnak is ellentmond, tehát valamelyik hazudik. A játékosnak rá kell mutatnia a gyanús sorra, ugyanazzal a mutatóval, mint Papa naplójában.
-- Az eltérések jobb gombbal nagyítva látszanak: a hetes nincs áthúzva, az egyesnek nincs talpa, és a tinta kékebb.
+- Az eltérések szabad szemmel is látszanak (a kinyitott lapokat a jobb gomb nem nagyítja): a hetes nincs áthúzva, az egyesnek nincs talpa, és a tinta kékebb.
 - Ez Dani szakmája: naponta lát javított iratokat.
 
 ### 6.3 A lefestett név
