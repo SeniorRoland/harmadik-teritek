@@ -20,7 +20,7 @@ import { LedgerView } from '../ui/LedgerView';
 import type { SpokenLine } from '../ui/Subtitles';
 import type { Door } from '../world/Door';
 import type { MineSpot } from '../world/mine/pieces';
-import { COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineRoad, mineRoom, PLANT_ROOM } from '../world/mine/plan';
+import { COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineRoad, mineRoom, onDoorstep, PLANT_ROOM } from '../world/mine/plan';
 import type { PhoneLight } from '../world/PhoneLight';
 import type { World } from '../world/World';
 import { CassetteLock } from './CassetteLock';
@@ -72,6 +72,7 @@ const container = M.doors.find((d) => d.id === 'mine-container')!, { container: 
 const cosOf = (deg: number) => Math.cos((deg * Math.PI) / 180);
 const SEAL_COS = Math.cos((S.sealAngleDeg * Math.PI) / 180);
 const seal = M.doors.find((d) => d.id === 'mine-dispatch')!;
+const shelter = M.doors.find((d) => d.id === 'mine-compressor')!;
 /** Ennyivel a kapun belül már az udvaron jár, illetve ennyire közel számít visszafordulásnak. */
 const { entered: ENTERED, near: NEAR, away: AWAY } = C.gate;
 
@@ -85,6 +86,8 @@ export class MineStage {
   /** A kapunál egyszer szól, amíg el nem lép onnan. */
   private atGate = false;
   private room: string | undefined;
+  /** Dani a kompresszorházban van. */
+  private hidden = false;
   private dark = 0;
   readonly ledger = new LedgerView();
   private readonly spots = new Set<MineSpot>();
@@ -120,7 +123,7 @@ export class MineStage {
     this.office = new OfficeScene({ world, audio, subtitles: host.subtitles, state: () => this.state(), send: (e) => host.send(e), busy: (on) => host.busy(on), show: (list, selected) => this.offer(list, selected), }, this.gabor);
     this.chase = new ChaseScene({ world, audio, player: host.player, phone, move: host.move, name: TEXTS2['speaker.gabor']!, send: (e) => host.send(e), talking: () => host.talking(), line: (l) => host.line(l), put: (at) => host.put(at), boards: () => this.departure.start() }, this.gabor);
     this.departure = new PlowDeparture({ world, audio, eye: host.eye, steady: () => host.steady(), listening: () => this.state()?.beat === 'signal' && this.room === COMPRESSOR_ROOM, gone: () => host.send({ type: 'gabor:gone' }) }, this.gabor);
-    this.signal = new SignalScene({ world, audio, eye: host.eye, yaw: () => host.yaw(), pitch: () => host.pitch(), send: (e) => host.send(e), waiting: () => !this.departure.active, boards: () => this.departure.start(), way: (from, to) => this.chase.way(from, to) }, this.gabor);
+    this.signal = new SignalScene({ world, audio, eye: host.eye, yaw: () => host.yaw(), pitch: () => host.pitch(), send: (e) => host.send(e), waiting: () => !this.departure.active, boards: () => this.departure.start(), way: (from, to) => this.chase.way(from, to), quits: () => this.chase.seeker.state === 'leaving', call: () => this.chase.callNext() }, this.gabor);
   }
 
   private state(): Story4State | undefined { const s = this.host.story(); return isChapter4(s) ? s : undefined; }
@@ -269,6 +272,8 @@ export class MineStage {
     if (door.id === container.id && beat === 'gabor' && !s?.flags['free']) return true;
     // Mindennel a kezében már nem jut ki: Gábor ott áll az ajtóban.
     if (door.id === container.id && s?.beat === 'office' && officeDone(s) && this.room === CONTAINER_ROOM) { send({ type: 'gabor:met' }); return true; }
+    // Gábor a kompresszorház előtt áll.
+    if (door.id === shelter.id && this.signal.holds) return true;
     if (door.id !== seal.id || door.isOpen || beat !== 'lamps' || player.position.z > seal.z) return false;
     if (!talking()) send({ type: 'dispatch:tried' });
     return true;
@@ -328,6 +333,7 @@ export class MineStage {
     this.walking = player.position.x > W.from ? W.time : -1;
     this.atGate = true;
     this.room = undefined;
+    this.hidden = false;
     this.dark = phone.close = phone.soft = 0;
     phone.on = true;
     if (world.mine.wanderer) world.mine.wanderer.visible = false;
@@ -384,7 +390,9 @@ export class MineStage {
     if (s.beat === 'end') return;
     const room = mineRoom(p.x, p.z, p.y), was = this.room, talking = host.talking();
     this.room = room;
-    if (room !== was && (room === COMPRESSOR_ROOM || was === COMPRESSOR_ROOM)) send({ type: 'compressor', inside: room === COMPRESSOR_ROOM });
+    // Menekülés közben a küszöb még nem búvóhely.
+    const hidden = room === COMPRESSOR_ROOM && (s.beat !== 'chase' || !onDoorstep(p));
+    if (hidden !== this.hidden) send({ type: 'compressor', inside: this.hidden = hidden });
     if (s.beat === 'road' && p.x > G.x + ENTERED) send({ type: 'yard:entered' });
     if (room === PLANT_ROOM && (s.beat === 'road' || s.beat === 'yard')) send({ type: 'plant:entered' });
     if (room === CONTAINER_ROOM && s.beat === 'pumps' && s.flags['pumps.go']) send({ type: 'office:entered' });

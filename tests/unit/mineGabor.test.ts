@@ -193,6 +193,20 @@ describe('Gábor keresése az udvaron', () => {
     expect(acts.filter((a) => a === 'lamp')).toHaveLength(1);
     expect(k.state).toBe('gone');
   });
+  it('az első próbálkozáskor egyszer felvillan a lámpa, de sosem arra, amerre Gábor épp tart', () => {
+    const flash = (yaw: number) => {
+      const k = createSeeker();
+      k.tried = C.lamp.flashAt;
+      return stepSeeker(k, { dt: 0.1, x: 300.6, z: -1.4, yaw, arrived: false, player: { x: 290, z: 14, phone: false, inside: false, gait: undefined }, clear: () => false }, () => []).acts.includes('flash');
+    };
+    const toward = Math.atan2(C.lamp.at.x - 300.6, C.lamp.at.z + 1.4);
+    expect(flash(toward)).toBe(false);
+    expect(flash(toward + 0.8)).toBe(false);
+    expect(flash(toward + Math.PI / 2)).toBe(true);
+    expect(flash(toward + Math.PI)).toBe(true);
+    // A körútján hamar sorra kerül, de csak egyszer.
+    expect(play(() => ({ to: { x: 284, z: 15 }, gait: 'crouch' })).acts.filter((a) => a === 'flash')).toHaveLength(1);
+  });
   it('a hókotró útja szabad: a helyéről kitolat, és a kapun megy ki', () => {
     const { back, on } = departure(), way = [...back, ...on], walls = [...mineSolids(), ...pieceSolids()].filter((b) => b.y0 < GROUND.level + 1.7 && b.y1 > GROUND.level + 0.3);
     expect(back[0]).toMatchObject({ x: M.plow.x, z: M.plow.z });

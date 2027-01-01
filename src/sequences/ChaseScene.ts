@@ -9,7 +9,7 @@ import type { SpokenLine } from '../ui/Subtitles';
 import type { Point } from '../world/characters/walk';
 import { turnBetween } from '../world/characters/walk';
 import type { Grid } from '../world/characters/navigate';
-import { mineRoom } from '../world/mine/plan';
+import { mineRoom, onDoorstep } from '../world/mine/plan';
 import { yardGround } from '../world/mine/yardGround';
 import type { PhoneLight } from '../world/PhoneLight';
 import type { World } from '../world/World';
@@ -46,6 +46,8 @@ export class ChaseScene {
   private flame = -1;
   private burning = false;
   private told = false;
+  /** Hányszor szólította eddig Danit. */
+  private called = 0;
   private readonly eye = new Vector3();
   private readonly chest = new Vector3();
   private readonly beam: Beam = { from: K.beam.from, to: K.sight.distance, halfAngle: HALF, level: K.beam.level };
@@ -70,6 +72,7 @@ export class ChaseScene {
     this.dark = 0;
     this.caught = this.flame = -1;
     this.burning = this.told = false;
+    this.called = 0;
     this.glow(0);
     if (s.beat === 'chase' && s.beatSeconds === 0) this.start(false);
   }
@@ -109,7 +112,7 @@ export class ChaseScene {
     const { player: d } = senses, { move } = host;
     d.x = p.x; d.z = p.z;
     d.phone = host.phone.on;
-    d.inside = mineRoom(p.x, p.z, p.y) !== undefined;
+    d.inside = mineRoom(p.x, p.z, p.y) !== undefined && !onDoorstep(p);
     d.gait = player.speed > 0.3 ? (move.crouch ? 'crouch' : move.fast ? 'fast' : 'walk') : undefined;
     const o = stepSeeker(k, senses, this.route);
     if (o.path) walk.path = o.path;
@@ -146,9 +149,12 @@ export class ChaseScene {
 
   /** Kedvesen szólongatja. */
   private call(dt: number, s: Story4State): void {
-    const { host } = this, i = K.calls.findIndex((at) => s.beatSeconds >= at && s.beatSeconds - dt < at);
-    if (i >= 0 && this.seeker.state !== 'leaving') host.line({ who: 'gabor', name: host.name, text: TEXTS4[`chase.${i + 1}`]! });
+    const i = K.calls.findIndex((at) => s.beatSeconds >= at && s.beatSeconds - dt < at);
+    if (i >= 0 && this.seeker.state !== 'leaving') this.say(i);
   }
+  private say(i: number): void { this.called = i + 1; this.host.line({ who: 'gabor', name: this.host.name, text: TEXTS4[`chase.${i + 1}`]! }); }
+  /** Az ajtó előtt azt mondja, ami az udvaron még nem hangzott el. */
+  callNext(): void { if (this.called < K.calls.length) this.say(this.called); }
 
   private flicker(dt: number, p: Point): void {
     if (this.flame < 0) return;

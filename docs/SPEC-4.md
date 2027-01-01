@@ -553,11 +553,11 @@ A `b.papa` végén, 2 mp csend után **hatalmas fémes csattanás** az udvaron: 
 
 ### 8.6 Az udvaron
 
-A 6.9 szerint. A cél a kompresszorház, a csőhíd végén, kb. 30 m-re, takarásról takarásra. Az aknatoronynál egyszer felvillan és kialszik a karbidfény.
+A 6.9 szerint. A cél a kompresszorház, a csőhíd végén, kb. 30 m-re, takarásról takarásra. Az aknatoronynál egyszer felvillan és kialszik a karbidfény, de csak olyankor, amikor Gábor másfelé tart, hogy ne tűnjön úgy, mintha a fényhez indulna.
 
 Ha a keresés ideje lejár, Gábor feladja, beül a hókotróba, kitolat, és a kapun át elhajt. Dani ekkor kimondja, merre fordult (`signal.plow`), és hogy a kompresszorházba menjen (`hint.gone`). A kapunál mindig azt mondja, ami még hátravan.
 
-Ha Dani előbb ér be, Gábor ekkor adja fel, beül a hókotróba, és elhajt. Amíg Dani a nyitott ajtóból látja, addig a szeme láttára megy vissza az autóhoz. A sárga forgófény végigsöpör a kompresszorház belsején: nyitott ajtónál az ajtónyi folt, csukottnál csak a rések fénye. A hókotró a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
+Ha Dani előbb ér be, az ajtó becsukódik mögötte, és Gábor az ajtóig követi: a zseblámpája fénye a réseken át végigsiklik a falakon, megrángatja az ajtót, és megint szólongatja Danit. Be nem jön, és amíg ott áll (11 mp), az ajtó nem nyitható. Utána feladja, beül a hókotróba, és elhajt. Ha Dani ekkor kinyitja az ajtót, látja, ahogy visszamegy az autóhoz. A sárga forgófény végigsöpör a kompresszorház belsején: nyitott ajtónál az ajtónyi folt, csukottnál csak a rések fénye. A hókotró a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
 
 ### 8.7 Élünk
 

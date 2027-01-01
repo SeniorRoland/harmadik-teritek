@@ -885,6 +885,13 @@ export const CHAPTER4 = {
     pipe: { x: 318.4, y: 1.1, z: 0.66 }, volume: 0.85,
     /** Ilyen közelről, ennyire felé nézve veszi észre a táblát. */
     board: { near: 3.6, angleDeg: 24 } },
+  /**
+   * SPEC-4 8.6: Dani a küszöbnél ennyivel beljebb van biztonságban; ekkor csukódik be mögötte az ajtó. Gábor odajön (`stand`), ennyi ideig keresi, ekkor szól,
+   * és ekkor rángatja az ajtót; utána elmegy. Ha Dani nem látja, ilyen messzire ér az ajtótól, mielőtt beül.
+   */
+  visit: { inside: 0.55, stand: { x: 314.5, z: 1.95 }, time: 11, say: 2.6, rattles: [1.1, 8.2], lost: 13,
+    /** A lámpáját közben mozgatja: gyorsaság, oldalra és fel (m), elfordulás (rad). */
+    sway: { rate: 1.25, side: 0.5, up: 0.22, turn: 0.3 } },
   /** A fekete képen még három koppanás, aztán a cím és a főmenü. */
   end: { knock: 1.3, knocks: 3, title: 4.8, leave: 11 },
   /** Ottó kazettája közelről; `settle`: ennyi ideig álljon egy időpont, hogy Dani szóljon róla; `opened`: ennyi ideig nézi, miután kinyílt. */
@@ -914,7 +921,7 @@ export const CHAPTER4 = {
       { at: { x: 299.4, z: 4.2 }, face: { x: 305, z: 3 }, wait: 2.5 }, { at: { x: 309.4, z: -0.4 }, face: { x: 316, z: 2 }, wait: 2.5 }, { at: { x: 312.6, z: -6.6 }, face: { x: 305, z: -4 }, wait: 2 },
     ],
     /** Fény az aknatoronynál: az első próbálkozáskor egyszer felvillan, a harmadiknál kigyullad, és Gábor ide áll. */
-    lamp: { at: { x: 308.9, z: -11.4 }, y: 1.1, flashAt: 14, flash: 1.3, lureAt: 5, stand: { x: 303.6, z: -5.9 }, halo: 1.9, /** Ennél közelebb Danihoz nem ég; ennyivel a kigyulladása után szól róla. */ keep: 7, say: 1.4 },
+    lamp: { at: { x: 308.9, z: -11.4 }, y: 1.1, flashAt: 14, flash: 1.3, /** Csak akkor villan, ha Gábor legalább ennyivel (fok) másfelé tart. */ aside: 60, lureAt: 5, stand: { x: 303.6, z: -5.9 }, halo: 1.9, /** Ennél közelebb Danihoz nem ég; ennyivel a kigyulladása után szól róla. */ keep: 7, say: 1.4 },
     plow: { x: 282.4, z: 9.4 },
     /** Innen indul újra Dani: a konténer sarka. A kép elsötétül (`fade`), és ennyi ideig sötét. */
     corner: { x: 293.42, z: 13.75, yawDeg: -90 }, fade: 0.45, hold: 0.7,
@@ -1370,7 +1377,7 @@ export const MINE = {
   /** A falra festett jelek a cső mellett, a kompresszorház északi falán: a festés közepe, alja, mérete; a sorok (`top`: az első közepe a tetejétől), és a jó jel melletti pöttyök. */
   signals: { x: 319.46, y: 1.1, w: 1.6, h: 1.22, top: 0.41, row: 0.165, dots: { x: 1.17, step: 0.052, gap: 0.075, radius: 0.0155, color: [1.15, 0.82, 0.42] } },
   /** A hókotró forgófénye az ajtón át: a csukott ajtó rése és a fényfolt széle, méter; erősség. */
-  doorLight: { crack: 0.018, soft: 0.03, gain: 9 },
+  doorLight: { crack: 0.018, soft: 0.03, gain: 9, /** Gábor zseblámpája: erősség, csukott ajtónál a réseken ennyiszer erősebb, és a kúp széle, közepe (fok). */ torch: { gain: 12, leak: 7, outer: 52, inner: 20 } },
   windows: {
     lamps: { x0: 284.3, x1: 285.7, y0: 1.1, y1: 2.1 }, guard: { x0: 292.3, x1: 294.3, y0: 0.95, y1: 2.15 }, dispatch: { x0: 291.3, x1: 295.9, y0: 4.15, y1: 5.65 },
     container: { x0: 287.7, x1: 289.3, y0: 0.95, y1: 1.85 }, issue: { z0: -13.6, z1: -12.2, y0: 1.02, y1: 2 },

@@ -65,6 +65,12 @@ function enter(k: Seeker, state: SeekerState): void {
 
 const between = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
 
+/** Hány fokra van az aknatorony attól, amerre Gábor néz. */
+function aside(s: Point & { yaw: number }): number {
+  const by = Math.atan2(C.lamp.at.x - s.x, C.lamp.at.z - s.z) - s.yaw;
+  return Math.abs((Math.atan2(Math.sin(by), Math.cos(by)) * 180) / Math.PI);
+}
+
 export function stepSeeker(k: Seeker, s: SeekerSenses, route: (from: Point, to: Point) => Point[]): SeekerOrders {
   const { dt, player } = s, out: SeekerOrders = { path: undefined, pace: C.pace.search, face: undefined, sweep: false, stare: false, acts: [] };
   if (k.state === 'gone') return out;
@@ -77,7 +83,8 @@ export function stepSeeker(k: Seeker, s: SeekerSenses, route: (from: Point, to: 
     if (send(C.plow)) k.state = 'gone';
     return out;
   }
-  if (!k.flashed && k.attempt === 1 && k.tried >= C.lamp.flashAt) { k.flashed = true; out.acts.push('flash'); }
+  // Nem az útjába esik: különben úgy tűnne, mintha a fényhez indult volna.
+  if (!k.flashed && k.attempt === 1 && k.tried >= C.lamp.flashAt && aside(s) > C.lamp.aside) { k.flashed = true; out.acts.push('flash'); }
   if (k.state !== 'lured' && k.attempt >= C.tries && k.tried >= C.lamp.lureAt) { enter(k, 'lured'); out.acts.push('lamp'); }
   if (k.state === 'lured') {
     // Csak a lámpást keresi: Danira innen már nem figyel.

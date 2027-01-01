@@ -4,7 +4,8 @@ import { CHAPTER4 as C, MINE as M } from '../config';
 import { listening } from '../story/chapter4/machine';
 import { ALIVE, rounds, SIGNALS, tapTimes } from '../story/chapter4/puzzles/signals';
 import type { Story4Event, Story4State } from '../story/chapter4/types';
-import type { Point } from '../world/characters/walk';
+import { type Point, turnBetween } from '../world/characters/walk';
+import { TORCH } from '../world/mine/doorLight';
 import type { World } from '../world/World';
 import type { Beam, MineGabor } from './MineGabor';
 
@@ -17,22 +18,31 @@ export interface SignalHost {
   send(event: Story4Event): void;
   /** A hókotró még nem indult el. */
   waiting(): boolean;
+  /** Gábor már akkor feladta, amikor Dani még kint volt. */
+  quits(): boolean;
+  /** Megint Danit szólongatja. */
+  call(): void;
   /** Gábor a hókotróhoz ért. */
   boards(): void;
   /** Út az udvaron, az akadályok közt. */
   way(from: Point, to: Point): Point[];
 }
 
-const { signal: S, chase: K, end: E } = C, TAPS = tapTimes(SIGNALS[ALIVE]), COS = Math.cos(MathUtils.degToRad(S.board.angleDeg)), { signals: B } = M;
+const { signal: S, chase: K, end: E, visit: V } = C, { torch: T } = C.pumps.gabor, SHELTER = M.doors.find((d) => d.id === 'mine-compressor')!, TAPS = tapTimes(SIGNALS[ALIVE]), COS = Math.cos(MathUtils.degToRad(S.board.angleDeg)), { signals: B } = M;
 const BEAM: Beam = { from: K.beam.from, to: K.sight.distance, halfAngle: MathUtils.degToRad(K.sight.angleDeg / 2), level: K.beam.level };
 
-/** SPEC-4 8.6–8.7: Gábor feladja, a cső végén pedig megszólal a kopogás; a jó jel mellett a pöttyök az ütésekkel együtt jelennek meg. */
+type Phase = 'none' | 'come' | 'look' | 'leave';
+
+/** SPEC-4 8.6–8.7: Gábor az ajtóig jön, bevilágít, aztán feladja; a cső végén megszólal a kopogás; a jó jel mellett a pöttyök az ütésekkel együtt jelennek meg. */
 export class SignalScene {
   /** Hány koppanás szólt eddig. */
   taps = 0;
   private last = 0;
   private solved = false;
-  private leaving = false;
+  private phase: Phase = 'none';
+  private time = 0;
+  /** A kinti lámpa fénye a helyiségben, 0..1. */
+  torch = 0;
   private readonly from = new Vector3();
 
   constructor(private readonly host: SignalHost, private readonly gabor: MineGabor) {}
@@ -40,16 +50,23 @@ export class SignalScene {
   begin(s: Story4State): void {
     this.solved = s.clues.includes('signals');
     this.last = s.beat === 'end' ? s.beatSeconds : s.armedSeconds;
-    this.leaving = false;
+    this.phase = 'none';
+    this.time = 0;
+    this.shade();
     this.taps = 0;
     this.host.world.mine.lightDots(0);
   }
+
+  /** Amíg Gábor odajön és ott áll, az ajtó csukva marad. */
+  get holds(): boolean { return this.phase === 'come' || this.phase === 'look'; }
+  private shade(): void { this.torch = TORCH.at.value.w = 0; }
 
   update(dt: number, s: Story4State): void {
     const { host, solved } = this, { mine } = host.world;
     if (s.beat === 'end') { this.dark(s.beatSeconds); return; }
     if (s.beat !== 'signal') return;
-    if (!s.flags['plowGone'] && host.waiting()) this.giveUp(dt);
+    if (!s.flags['plowGone'] && host.waiting()) this.visit(dt);
+    else if (this.torch > 0) this.shade();
     const now = s.armedSeconds;
     this.solved = s.clues.includes('signals');
     if (this.solved !== solved) this.last = 0;
@@ -75,17 +92,47 @@ export class SignalScene {
     this.last = now;
   }
 
-  /** Gábor visszamegy a hókotróhoz. Csak addig játssza végig, amíg Dani látja. */
-  private giveUp(dt: number): void {
-    const { host, gabor } = this, { who } = gabor, { eye } = host;
-    if (!who || !who.object.visible || !host.world.sees(this.from.set(eye.x, eye.y, eye.z), who.eye)) { host.boards(); return; }
-    const { walk } = who;
-    if (!this.leaving) { this.leaving = true; walk.path = host.way(walk, K.plow); walk.pace = K.pace.leave; who.lookAt = undefined; }
-    else if (!walk.path.length && walk.speed < 0.05) { host.boards(); return; }
-    gabor.swing = MathUtils.damp(gabor.swing, 0, K.sweep.follow, dt);
+  /** Gábor odajön az ajtóhoz, keresi Danit, aztán visszamegy a hókotróhoz. A visszautat csak addig játssza végig, amíg Dani látja. */
+  private visit(dt: number): void {
+    const { host, gabor } = this, { who } = gabor, { eye, world } = host;
+    // Aki itt töltötte be a játékot, annál Gábor már az autónál jár.
+    if (!who || !who.object.visible) { this.shade(); host.boards(); return; }
+    const { walk } = who, { rate, side, up, turn } = V.sway;
+    if (this.phase === 'none') this.next(host.quits() ? 'leave' : 'come');
+    const arrived = !walk.path.length && walk.speed < 0.05, was = this.time, now = this.time += dt, reached = (at: number) => was < at && now >= at;
+    let swing = 0, sway = 0;
+    if (this.holds) { const door = world.mine.doors.find((d) => d.id === SHELTER.id)!; if (door.isOpen) door.close(); }
+    if (this.phase === 'come') { if (arrived && now > dt) this.next('look'); }
+    else if (this.phase === 'look') {
+      const gap = turnBetween(walk.yaw, Math.PI / 2), step = K.sweep.turn * dt;
+      walk.yaw += MathUtils.clamp(gap, -step, step);
+      walk.turning = Math.abs(gap) > 0.15 ? 1 : 0;
+      sway = Math.min(1, now);
+      swing = Math.sin(now * rate) * turn;
+      if (reached(V.say)) host.call();
+      if (V.rattles.some(reached)) host.audio.play('door_locked', { at: { x: SHELTER.x, y: 1, z: SHELTER.z } });
+      if (now >= V.time) this.next('leave');
+    } else if (arrived && now > dt) { this.shade(); host.boards(); return; }
+    else if (Math.hypot(walk.x - SHELTER.x, walk.z - SHELTER.z) > V.lost && !world.sees(this.from.set(eye.x, eye.y, eye.z), who.eye)) { this.shade(); host.boards(); return; }
+    gabor.swing = MathUtils.damp(gabor.swing, swing, K.sweep.follow, dt);
     gabor.show(true);
     gabor.update(dt);
     gabor.shine(BEAM);
+    // A lámpát a kezében mozgatja, ezért a réseken bejutó csíkok is vándorolnak.
+    const aim = walk.yaw + gabor.swing, sin = Math.sin(aim), cos = Math.cos(aim);
+    this.torch = 1;
+    TORCH.at.value.set(walk.x + sin * T.ahead - cos * T.aside, who.object.position.y + T.height + Math.sin(now * rate * 0.7) * up * sway, walk.z + cos * T.ahead + sin * T.aside + Math.sin(now * rate) * side * sway, this.torch);
+    TORCH.dir.value.set(sin, 0, cos);
+  }
+  private next(phase: Phase): void {
+    const { walk } = this.gabor.who!;
+    this.phase = phase;
+    this.time = 0;
+    this.gabor.who!.lookAt = undefined;
+    if (phase === 'look') return;
+    const leave = phase === 'leave';
+    walk.path = this.host.way(walk, leave ? K.plow : V.stand);
+    walk.pace = leave ? K.pace.leave : K.pace.approach;
   }
 
   /** A táblára néz, közelről. */

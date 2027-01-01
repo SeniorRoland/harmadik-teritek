@@ -270,7 +270,7 @@ async function play(page: Page, all: boolean): Promise<number> {
   await w.until("g.state().beat === 'signal'", 3);
   if (!(await mine(page)).phone) await w.key('KeyQ');
   await w.go([318.6, 1.6]);
-  await w.until(`m.signal.clock > ${C.signal.hear + 1}`, 90);
+  await w.until(`m.signal.clock > ${C.signal.hear + 1}`, 130);
   const row = M.signals.x, z = M.compressor.z0 + M.compressor.wall;
   await w.go([row, 1.6]);
   await w.look(row, signalRow(SIGNAL_IDS.indexOf(ALIVE)), z);

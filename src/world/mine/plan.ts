@@ -1,4 +1,4 @@
-import { GROUND, MINE as M, PLAYER } from '../../config';
+import { CHAPTER4, GROUND, MINE as M, PLAYER } from '../../config';
 import type { Box } from '../layout';
 import { bumps } from '../random';
 
@@ -168,6 +168,8 @@ export function mineRoom(x: number, z: number, y: number): string | undefined {
   if (within(C, x, z, 0)) return CONTAINER_ROOM;
   return within(K, x, z, K.wall / 2) ? COMPRESSOR_ROOM : undefined;
 }
+/** Az ajtaján innen még nem bújt el: kintről rálátni, és az ajtó sem csukódhat be. */
+export const onDoorstep = (p: { x: number; z: number }): boolean => p.x < K.x0 + K.wall / 2 + CHAPTER4.visit.inside && within(K, p.x, p.z, K.wall / 2);
 export const onStairs = (x: number, z: number): boolean => x > S.x0 && x < S.x1 && z > S.z0 - 0.1 && z < S.z1 + 0.05;
 
 /** A padló vagy a hó magassága, ahová a játékos kerül. */

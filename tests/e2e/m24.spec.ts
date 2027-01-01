@@ -48,7 +48,7 @@ test.describe('M24: a kopogás értelme', () => {
     const errors = await start(page), reloaded = page.waitForEvent('load', { timeout: 150_000 });
     // Bentről: beül, kitolat, elmegy. Közben a jelenet még vár.
     expect((await until(page, 40, "m.plow.phase === 'going'")).ok).toBe(true);
-    expect((await mine(page)).signal).toEqual({ clock: 0, taps: 0, dots: 0 });
+    expect((await mine(page)).signal).toMatchObject({ clock: 0, taps: 0, dots: 0 });
     const left = await until(page, 40, 'm.signal.taps === 1');
     expect(left.ok).toBe(true);
     expect(left.lines.join(' ')).toContain(first('signal.plow'));
@@ -93,29 +93,47 @@ test.describe('M24: a kopogás értelme', () => {
     expect(errors).toEqual([]);
   });
 
-  test('ha Dani a nyitott ajtóból látja Gábort, az a szeme láttára fordul vissza, nem tűnik el', async ({ page }) => {
+  test('Gábor az ajtóig követi Danit, bevilágít, rángatja az ajtót, és csak utána megy el', async ({ page }) => {
     test.setTimeout(150_000);
-    const errors = await start(page);
+    const errors = await start(page), door = M.doors.find((d) => d.id === 'mine-compressor')!, { visit: V } = C;
     await page.evaluate(() => (window as any).__game.skipTo('chase'));
     await opened(page);
-    if ((await mine(page)).phone) await page.keyboard.press('KeyQ');
-    const door = M.doors.find((d) => d.id === 'mine-compressor')!;
     await page.evaluate(([x, z, y]) => { const g = (window as any).__game; g.teleport(x - 1.2, z, -Math.PI / 2, y); g.look(-Math.PI / 2, -0.1); g.advance(0.2); }, [door.x, door.z, GROUND.level] as const);
     await page.keyboard.press('KeyE');
     await advance(page, 1.4);
-    // A konténer mögött várja meg, amíg Gábor az udvar túlsó felére ér.
-    await page.evaluate(([y]) => (window as any).__game.teleport(290, 15.2, 0, y), [GROUND.level] as const);
-    expect((await until(page, 170, 'm.gabor && m.gabor.x > 306 && Math.abs(m.gabor.z) < 2.5')).ok).toBe(true);
-    const seen = await page.evaluate(() => {
-      const g = (window as any).__game, from = g.mine().gabor, path: number[] = [];
-      g.teleport(317.3, 2, Math.PI / 2, 0); g.look(Math.PI / 2, 0);
-      let jump = 0, last = from;
-      for (let i = 0; i < 30; i++) { g.advance(0.1); const { gabor } = g.mine(); if (!gabor) return { beat: g.state().beat, jump: 99, path }; jump = Math.max(jump, Math.hypot(gabor.x - last.x, gabor.z - last.z)); last = gabor; path.push(gabor.x); }
-      return { beat: g.state().beat, jump, path };
-    });
-    expect(seen.beat).toBe('signal');
-    expect(seen.jump).toBeLessThan(0.4);
+    // A küszöbön még nincs biztonságban; beljebb lépve az ajtó becsukódik mögötte.
+    await page.evaluate(([x, z]) => { const g = (window as any).__game; g.teleport(x + 0.2, z, Math.PI / 2, 0); g.advance(0.1); }, [door.x, door.z] as const);
+    expect((await now(page)).beat).toBe('chase');
+    const came = await page.evaluate(([x, z, sx, sz]) => {
+      const g = (window as any).__game;
+      g.teleport(x + 1.3, z, Math.PI / 2, 0);
+      let jump = 0, last = g.mine().gabor, t = 0;
+      for (; t < 40; t += 0.1) { g.advance(0.1); const { gabor } = g.mine(); jump = Math.max(jump, Math.hypot(gabor.x - last.x, gabor.z - last.z)); last = gabor; if (Math.hypot(gabor.x - sx, gabor.z - sz) < 0.4) break; }
+      return { beat: g.state().beat, jump, t, door: g.state().doors['mine-compressor'] };
+    }, [door.x, door.z, V.stand.x, V.stand.z] as const);
+    expect(came.beat).toBe('signal');
+    expect(came.t).toBeLessThan(30);
+    expect(came.jump).toBeLessThan(0.4);
+    expect(Math.abs(came.door)).toBeLessThan(0.01);
+
+    // Amíg ott áll, Dani nem nyithat rá; a fénye a réseken át bejut.
+    await page.evaluate(([x, z]) => { const g = (window as any).__game, s = g.state(); g.look(Math.atan2(s.x - x, s.z - z), -0.3); g.advance(0.1); }, [door.x, door.z] as const);
+    expect((await mine(page)).target).toBe('mine-compressor');
+    await page.keyboard.press('KeyE');
+    await advance(page, 0.6);
+    expect(Math.abs((await now(page)).doors['mine-compressor'])).toBeLessThan(0.01);
+    expect((await mine(page)).signal.torch).toBeGreaterThan(0);
+    const stays = await until(page, V.time - 2, '!m.gabor || m.gabor.x < 312');
+    expect(stays.ok).toBe(false);
+    expect(stays.lines.join(' ')).toContain(first('chase.1'));
+
+    // Utána elmegy, és az ajtó megint nyitható.
+    expect((await until(page, 12, 'm.gabor && m.gabor.x < 309')).ok).toBe(true);
+    await page.keyboard.press('KeyE');
+    await advance(page, 1.4);
+    expect(Math.abs((await now(page)).doors['mine-compressor'])).toBeGreaterThan(0.5);
     expect((await until(page, 60, "m.plow.phase === 'going'")).ok).toBe(true);
+    expect((await until(page, 60, 'm.signal.taps > 0')).ok).toBe(true);
     expect(errors).toEqual([]);
   });
 
