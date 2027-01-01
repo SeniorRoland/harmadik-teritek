@@ -957,6 +957,7 @@ export class Game {
     else if (lamp) {
       this.switchLamp(lamp);
     } else if (door) {
+      if (this.mine.bolts(door) === 'due') { this.mine.signal.bolt(true); return; }
       if (this.stage.refuses(door)) return;
       if (this.mine.refuses(door)) { this.director.locked(door); return; }
       if (door.id === 'front' && this.visit.unlock(door)) this.audio.play('lock_turn', { at: { x: door.x, y: 1, z: door.z } });
@@ -1077,9 +1078,10 @@ export class Game {
       return;
     }
     this.target = this.interactor.pick(this.camera.position, this.yaw, this.pitch, this.story.state.clues, this.extrasNow(), this.mine.targets());
+    if (this.target?.door && this.mine.bolts(this.target.door) === 'done') this.target = undefined;
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : this.target?.site?.startsWith('switch:') ? 'action.switch' : this.target?.site?.startsWith('signal:') ? 'action.mark' : this.target?.site === 'recorder' && isChapter4(this.story.state) && this.story.state.switches.machines ? 'action.rewind' : 'action.look';
+    const word = door && this.mine.bolts(door) === 'due' ? 'action.bolt' : this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : this.target?.site?.startsWith('switch:') ? 'action.switch' : this.target?.site?.startsWith('signal:') ? 'action.mark' : this.target?.site === 'recorder' && isChapter4(this.story.state) && this.story.state.switches.machines ? 'action.rewind' : 'action.look';
     if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? TEXTS4[word] ?? '';
     this.hud.setTarget(this.target !== undefined, this.actWord);
   }

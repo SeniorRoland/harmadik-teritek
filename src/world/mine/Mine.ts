@@ -135,6 +135,7 @@ export class Mine {
   readonly doors: Door[];
   /** A kompresszorház ajtaja, és a jelek melletti pöttyök. */
   private readonly shelter: Door;
+  private rod: Mesh | undefined;
   private readonly dots: InstancedMesh;
   /** Minden, ami nem mozog. */
   readonly solid: CapsuleCollider;
@@ -363,9 +364,24 @@ export class Mine {
       else for (const [y0, y1] of [[0.16, 0.86], [1.04, h - 0.14]] as const) for (const [x0, x1] of [[0.1, 0.13], [w - 0.17, w - 0.14]] as const) { parts.push({ x0, x1, y0, y1, z0, z1 }); parts.push({ x0: 0.1, x1: w - 0.14, y0: x0 < 0.2 ? y0 : y1 - 0.03, y1: x0 < 0.2 ? y0 + 0.03 : y1, z0, z1 }); }
     }
     this.mesh(door.object, boxesGeometry(parts), inner, 'rib');
+    if (id === 'mine-compressor') this.addBolt(door, w, room);
     if (id === 'mine-dispatch') { const k = new LoftKit(328); leafSeal(k); this.put(k, room, 0.1, door.object); }
     this.object.add(door.object);
     return door;
+  }
+
+  /** Retesz a lap belső oldalán: lemez két füllel, benne csúszó rúd fogóval. */
+  private addBolt(door: Door, w: number, room: MineRoom): void {
+    const { y, length: l, thick: t, edge, color } = M.bolt, steel = litThroughDoor(bounced(this.surfaces.variant('iron', color))), x1 = w - edge, x0 = x1 - l, z1 = -0.034, mid = z1 - 0.012 - t / 2;
+    this.rooms[room].materials.push(steel);
+    this.mesh(door.object, boxesGeometry([
+      { x0: x0 + 0.05, x1, y0: y - 0.035, y1: y + 0.035, z0: z1 - 0.005, z1: -0.019 },
+      ...[x0 + 0.08, x1 - 0.045].map((x) => ({ x0: x, x1: x + 0.028, y0: y - t, y1: y + t, z0: mid - t * 0.9, z1 })),
+    ]), steel, 'bolt-plate');
+    this.rod = this.mesh(door.object, boxesGeometry([
+      { x0, x1: x1 - 0.01, y0: y - t / 2, y1: y + t / 2, z0: mid - t / 2, z1: mid + t / 2 },
+      { x0: x0 + 0.01, x1: x0 + 0.03, y0: y - 0.055, y1: y + t / 2, z0: mid - t, z1: mid + t / 2 },
+    ]), steel, 'bolt');
   }
 
   /** Fenyves az út két oldalán és az udvar körül. */
@@ -614,6 +630,7 @@ export class Mine {
 
   update(dt: number, steady: boolean): void {
     openDoorway(this.shelter.angle);
+    if (this.rod) this.rod.position.x = MathUtils.damp(this.rod.position.x, this.shelter.bolted ? M.bolt.slide : 0, M.bolt.follow, dt);
     this.machines.update(dt);
     this.time += dt;
     this.cone.uniforms['time']!.value += dt;

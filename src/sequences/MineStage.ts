@@ -30,7 +30,7 @@ import { OfficeScene } from './OfficeScene';
 import { PlowDeparture } from './PlowDeparture';
 import { PumpsScene } from './PumpsScene';
 import { Recorder } from './Recorder';
-import { SignalScene } from './SignalScene';
+import { SignalScene, SILENT } from './SignalScene';
 import type { SpeechOutput } from './Speech';
 
 export interface MineHost {
@@ -123,7 +123,7 @@ export class MineStage {
     this.office = new OfficeScene({ world, audio, subtitles: host.subtitles, state: () => this.state(), send: (e) => host.send(e), busy: (on) => host.busy(on), show: (list, selected) => this.offer(list, selected), }, this.gabor);
     this.chase = new ChaseScene({ world, audio, player: host.player, phone, move: host.move, name: TEXTS2['speaker.gabor']!, send: (e) => host.send(e), talking: () => host.talking(), line: (l) => host.line(l), put: (at) => host.put(at), boards: () => this.departure.start() }, this.gabor);
     this.departure = new PlowDeparture({ world, audio, eye: host.eye, steady: () => host.steady(), listening: () => this.state()?.beat === 'signal' && this.room === COMPRESSOR_ROOM, gone: () => host.send({ type: 'gabor:gone' }) }, this.gabor);
-    this.signal = new SignalScene({ world, audio, eye: host.eye, yaw: () => host.yaw(), pitch: () => host.pitch(), send: (e) => host.send(e), waiting: () => !this.departure.active, boards: () => this.departure.start(), way: (from, to) => this.chase.way(from, to), quits: () => this.chase.seeker.state === 'leaving', call: () => this.chase.callNext() }, this.gabor);
+    this.signal = new SignalScene({ world, audio, eye: host.eye, yaw: () => host.yaw(), pitch: () => host.pitch(), send: (e) => host.send(e), waiting: () => !this.departure.active, boards: () => this.departure.start(), way: (from, to) => this.chase.way(from, to), quits: () => this.chase.seeker.state === 'leaving', talking: () => host.talking(), line: (text) => host.line({ who: 'gabor', name: TEXTS2['speaker.gabor']!, text }), think: (text) => host.subtitles.sayText(text, true), interrupt: () => { while (host.subtitles.busy) host.subtitles.skip(); } }, this.gabor);
   }
 
   private state(): Story4State | undefined { const s = this.host.story(); return isChapter4(s) ? s : undefined; }
@@ -149,6 +149,7 @@ export class MineStage {
     if (!this.active) return false;
     if (who === 'gabor') { this.gabor.say(text); return true; }
     this.gabor.hush();
+    if (SILENT.has(text)) return true;
     if (who !== 'dispatcher' && who !== 'otto' && who !== 'antal') return false;
     this.host.audio.speak(text, SPEAKERS[who satisfies TapeSpeaker]);
     return true;
@@ -264,6 +265,8 @@ export class MineStage {
     this.wheel = 0;
   }
 
+  /** Gábor elől Dani belülről elreteszeli az ajtót; utána, amíg kint áll, nincs vele dolga. */
+  bolts(door: Door): 'free' | 'due' | 'done' { return door.id !== shelter.id || !this.signal.holds ? 'free' : this.signal.bolted ? 'done' : 'due'; }
   /** Az emeleti ajtó addig nem nyílik, amíg idelent van mit keresni; Dani megmondja, miért. Fentről kifelé mindig nyitható. */
   refuses(door: Door): boolean {
     const { player, talking, send } = this.host, s = this.state(), beat = s?.beat;
@@ -272,8 +275,7 @@ export class MineStage {
     if (door.id === container.id && beat === 'gabor' && !s?.flags['free']) return true;
     // Mindennel a kezében már nem jut ki: Gábor ott áll az ajtóban.
     if (door.id === container.id && s?.beat === 'office' && officeDone(s) && this.room === CONTAINER_ROOM) { send({ type: 'gabor:met' }); return true; }
-    // Gábor a kompresszorház előtt áll.
-    if (door.id === shelter.id && this.signal.holds) return true;
+    if (door.id === shelter.id && this.signal.bolted) this.signal.bolt(false);
     if (door.id !== seal.id || door.isOpen || beat !== 'lamps' || player.position.z > seal.z) return false;
     if (!talking()) send({ type: 'dispatch:tried' });
     return true;

@@ -46,8 +46,6 @@ export class ChaseScene {
   private flame = -1;
   private burning = false;
   private told = false;
-  /** Hányszor szólította eddig Danit. */
-  private called = 0;
   private readonly eye = new Vector3();
   private readonly chest = new Vector3();
   private readonly beam: Beam = { from: K.beam.from, to: K.sight.distance, halfAngle: HALF, level: K.beam.level };
@@ -72,7 +70,6 @@ export class ChaseScene {
     this.dark = 0;
     this.caught = this.flame = -1;
     this.burning = this.told = false;
-    this.called = 0;
     this.glow(0);
     if (s.beat === 'chase' && s.beatSeconds === 0) this.start(false);
   }
@@ -150,11 +147,8 @@ export class ChaseScene {
   /** Kedvesen szólongatja. */
   private call(dt: number, s: Story4State): void {
     const i = K.calls.findIndex((at) => s.beatSeconds >= at && s.beatSeconds - dt < at);
-    if (i >= 0 && this.seeker.state !== 'leaving') this.say(i);
+    if (i >= 0 && this.seeker.state !== 'leaving') this.host.line({ who: 'gabor', name: this.host.name, text: TEXTS4[`chase.${i + 1}`]! });
   }
-  private say(i: number): void { this.called = i + 1; this.host.line({ who: 'gabor', name: this.host.name, text: TEXTS4[`chase.${i + 1}`]! }); }
-  /** Az ajtó előtt azt mondja, ami az udvaron még nem hangzott el. */
-  callNext(): void { if (this.called < K.calls.length) this.say(this.called); }
 
   private flicker(dt: number, p: Point): void {
     if (this.flame < 0) return;

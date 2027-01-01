@@ -93,7 +93,7 @@ test.describe('M24: a kopogás értelme', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Gábor az ajtóig követi Danit, bevilágít, rángatja az ajtót, és csak utána megy el', async ({ page }) => {
+  test('Dani elreteszeli az ajtót; Gábor bevilágít, rángatja, beszél hozzá, és csak utána megy el', async ({ page }) => {
     test.setTimeout(150_000);
     const errors = await start(page), door = M.doors.find((d) => d.id === 'mine-compressor')!, { visit: V } = C;
     await page.evaluate(() => (window as any).__game.skipTo('chase'));
@@ -104,28 +104,33 @@ test.describe('M24: a kopogás értelme', () => {
     // A küszöbön még nincs biztonságban; beljebb lépve az ajtó becsukódik mögötte.
     await page.evaluate(([x, z]) => { const g = (window as any).__game; g.teleport(x + 0.2, z, Math.PI / 2, 0); g.advance(0.1); }, [door.x, door.z] as const);
     expect((await now(page)).beat).toBe('chase');
-    const came = await page.evaluate(([x, z, sx, sz]) => {
+    await page.evaluate(([x, z]) => { const g = (window as any).__game; g.teleport(x + 1.3, z, 0, 0); g.look(Math.PI / 2, -0.3); g.advance(0.3); }, [door.x, door.z] as const);
+    expect(await said(page)).toContain(first('bolt.warn'));
+    await expect(page.locator('.subtitle')).toHaveClass(/thought/);
+    await expect(page.locator('.crosshair')).toContainText(TEXTS4['action.bolt']!);
+    await expect(page.locator('.keys')).toContainText(TEXTS4['action.bolt']!);
+    await page.keyboard.press('KeyE');
+    await advance(page, 0.2);
+    // Bereteszelve, amíg Gábor kint van, nincs vele dolga.
+    expect((await mine(page)).target).toBe('');
+    const came = await page.evaluate(([sx, sz]) => {
       const g = (window as any).__game;
-      g.teleport(x + 1.3, z, Math.PI / 2, 0);
       let jump = 0, last = g.mine().gabor, t = 0;
       for (; t < 40; t += 0.1) { g.advance(0.1); const { gabor } = g.mine(); jump = Math.max(jump, Math.hypot(gabor.x - last.x, gabor.z - last.z)); last = gabor; if (Math.hypot(gabor.x - sx, gabor.z - sz) < 0.4) break; }
       return { beat: g.state().beat, jump, t, door: g.state().doors['mine-compressor'] };
-    }, [door.x, door.z, V.stand.x, V.stand.z] as const);
+    }, [V.stand.x, V.stand.z] as const);
     expect(came.beat).toBe('signal');
     expect(came.t).toBeLessThan(30);
     expect(came.jump).toBeLessThan(0.4);
     expect(Math.abs(came.door)).toBeLessThan(0.01);
 
-    // Amíg ott áll, Dani nem nyithat rá; a fénye a réseken át bejut.
-    await page.evaluate(([x, z]) => { const g = (window as any).__game, s = g.state(); g.look(Math.atan2(s.x - x, s.z - z), -0.3); g.advance(0.1); }, [door.x, door.z] as const);
-    expect((await mine(page)).target).toBe('mine-compressor');
-    await page.keyboard.press('KeyE');
-    await advance(page, 0.6);
-    expect(Math.abs((await now(page)).doors['mine-compressor'])).toBeLessThan(0.01);
+    // Végigmondja, Dani csak magában válaszol; a fénye a réseken át bejut.
     expect((await mine(page)).signal.torch).toBeGreaterThan(0);
-    const stays = await until(page, V.time - 2, '!m.gabor || m.gabor.x < 312');
-    expect(stays.ok).toBe(false);
-    expect(stays.lines.join(' ')).toContain(first('chase.1'));
+    const plea = await until(page, 60, '!m.gabor || m.gabor.x < 312');
+    expect(plea.ok).toBe(true);
+    const lines = ['bolt.1', 'bolt.1.after', 'bolt.2', 'bolt.2.after', 'bolt.3', 'bolt.3.after'].map((id) => plea.lines.findIndex((l) => l.includes(first(id))));
+    expect(lines).toEqual([...lines].sort((p, q) => p - q));
+    expect(lines).not.toContain(-1);
 
     // Utána elmegy, és az ajtó megint nyitható.
     expect((await until(page, 12, 'm.gabor && m.gabor.x < 309')).ok).toBe(true);
@@ -134,6 +139,20 @@ test.describe('M24: a kopogás értelme', () => {
     expect(Math.abs((await now(page)).doors['mine-compressor'])).toBeGreaterThan(0.5);
     expect((await until(page, 60, "m.plow.phase === 'going'")).ok).toBe(true);
     expect((await until(page, 60, 'm.signal.taps > 0')).ok).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('aki nem reteszeli el az ajtót, annál Dani az utolsó pillanatban megteszi', async ({ page }) => {
+    const errors = await start(page);
+    await page.evaluate(() => (window as any).__game.skipTo('chase'));
+    await opened(page);
+    await page.evaluate(() => (window as any).__game.teleport(319, 2.6, 0, 0));
+    await advance(page, 0.3);
+    const door = M.doors.find((d) => d.id === 'mine-compressor')!;
+    expect((await until(page, 40, `m.signal.bolted`)).ok).toBe(true);
+    const { gabor } = await mine(page);
+    expect(Math.hypot(gabor.x - door.x, gabor.z - door.z)).toBeLessThan(C.visit.last);
+    expect((await until(page, 40, `document.querySelector('.subtitle')?.textContent.includes(${JSON.stringify(first('bolt.1'))})`)).ok).toBe(true);
     expect(errors).toEqual([]);
   });
 

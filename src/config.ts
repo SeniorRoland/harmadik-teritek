@@ -886,10 +886,10 @@ export const CHAPTER4 = {
     /** Ilyen közelről, ennyire felé nézve veszi észre a táblát. */
     board: { near: 3.6, angleDeg: 24 } },
   /**
-   * SPEC-4 8.6: Dani a küszöbnél ennyivel beljebb van biztonságban; ekkor csukódik be mögötte az ajtó. Gábor odajön (`stand`), ennyi ideig keresi, ekkor szól,
-   * és ekkor rángatja az ajtót; utána elmegy. Ha Dani nem látja, ilyen messzire ér az ajtótól, mielőtt beül.
+   * SPEC-4 8.6: Dani a küszöbnél ennyivel beljebb van biztonságban; ekkor csukódik be mögötte az ajtó. Gábor odajön (`stand`). Ha a játékos addig nem
+   * reteszel, ennél közelebb érve (`last`, m) Dani maga teszi meg. A `hush` a mondatok közti csend, a `rattle` a rángatás utáni. Ha Dani nem látja, ilyen messzire ér az ajtótól, mielőtt beül.
    */
-  visit: { inside: 0.55, stand: { x: 314.5, z: 1.95 }, time: 11, say: 2.6, rattles: [1.1, 8.2], lost: 13,
+  visit: { inside: 0.55, stand: { x: 314.5, z: 1.95 }, last: 3.2, hush: 0.9, rattle: 1.5, lost: 13,
     /** A lámpáját közben mozgatja: gyorsaság, oldalra és fel (m), elfordulás (rad). */
     sway: { rate: 1.25, side: 0.5, up: 0.22, turn: 0.3 } },
   /** A fekete képen még három koppanás, aztán a cím és a főmenü. */
@@ -1377,6 +1377,8 @@ export const MINE = {
   /** A falra festett jelek a cső mellett, a kompresszorház északi falán: a festés közepe, alja, mérete; a sorok (`top`: az első közepe a tetejétől), és a jó jel melletti pöttyök. */
   signals: { x: 319.46, y: 1.1, w: 1.6, h: 1.22, top: 0.41, row: 0.165, dots: { x: 1.17, step: 0.052, gap: 0.075, radius: 0.0155, color: [1.15, 0.82, 0.42] } },
   /** A hókotró forgófénye az ajtón át: a csukott ajtó rése és a fényfolt széle, méter; erősség. */
+  /** A kompresszorház ajtajának retesze belül: magasság, a rúd hossza és vastagsága, ennyit csúszik a falba, és milyen gyorsan (lecsengés). */
+  bolt: { y: 1.22, length: 0.34, thick: 0.022, edge: 0.03, slide: 0.1, follow: 14, color: 0xb4aa98 },
   doorLight: { crack: 0.018, soft: 0.03, gain: 9, /** Gábor zseblámpája: erősség, csukott ajtónál a réseken ennyiszer erősebb, és a kúp széle, közepe (fok). */ torch: { gain: 12, leak: 7, outer: 52, inner: 20 } },
   windows: {
     lamps: { x0: 284.3, x1: 285.7, y0: 1.1, y1: 2.1 }, guard: { x0: 292.3, x1: 294.3, y0: 0.95, y1: 2.15 }, dispatch: { x0: 291.3, x1: 295.9, y0: 4.15, y1: 5.65 },
