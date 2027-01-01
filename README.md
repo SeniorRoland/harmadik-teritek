@@ -60,7 +60,7 @@ Az 1. fejezet mind a hét mérföldköve elkészült. Többen végigjátszották
 | `npm run dev` | Fejlesztői szerver |
 | `npm run build` | Típusellenőrzés és kész build a `dist` mappába |
 | `npm test` | Logikai tesztek |
-| `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala. Windowson a videókártya rajzol; `SOFTWARE_GL=1` mellett a processzor, sokkal lassabban |
+| `npm run test:e2e` | Böngészős teszt. Előtte egyszer: `npx playwright install chromium`, vagy a `CHROMIUM_PATH` változóban egy meglévő Chromium útvonala. Windowson a videókártya rajzol; `SOFTWARE_GL=1` mellett a processzor, sokkal lassabban. Kb. 6 perc; a lefordított árnyalókat a `node_modules/.cache/e2e-browser` őrzi (kb. 0,5 GB, bármikor törölhető, utána egy futás lassabb) |
 | `npm run test:perf` | Képkockaidő valódi videókártyán, a fejezetek jeleneteiben, 1080p-ben, fej nélkül. Közben ne dolgozzon mást a gép |
 | `npm run bake` | A beégetett fény újraszámolása Blenderrel (kb. három és fél perc; csak a padlás: `npm run bake -- 512 attic`, negyed perc; a pince: `npm run bake -- 256 cellar`; a bányaüzem: `npm run bake -- 384 mine`). Akkor kell, ha változik az alaprajz, a bútorok helye vagy a lámpák. A falu nincs benne: azt futás közben világítják az utcai lámpák |
 | `python tools/generate_textures.py` | A felületi textúrák előállítása (numpy és Pillow kell hozzá) |
