@@ -41,6 +41,8 @@ export const MODELS = {
   /** A helyét a `world/Lamps.ts` adja. */
   wallLamp: { file: 'models/wall_lamp.glb', size: [0.5, 0.104, 0.051], count: 1 },
   /** Ajtók és ablak: a helyüket és a lap–tok szétválasztást a `world/openings.ts` végzi. */
+  /** A bánya bejárati ajtaja; a részei (`leaf`, `handle`, `frame`) a tools/prepare_model.mjs-ből jönnek. */
+  mineDoor: { file: 'models/mine_door.glb', size: [1.0, 2.1, 0.06], count: 3 },
   interiorDoor: { file: 'models/interior_door.glb', size: [0.9, 2.05, 0.05], count: 8 },
   frontDoor: { file: 'models/front_door.glb', size: [1.0, 2.1, 0.08], count: 1 },
   window: { file: 'models/window.glb', size: [2.0, 1.4, 0.15], count: 2 },

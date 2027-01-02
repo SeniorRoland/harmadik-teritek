@@ -1401,8 +1401,10 @@ export const MINE = {
   /** A falra festett jelek a cső mellett, a kompresszorház északi falán: a festés közepe, alja, mérete; a sorok (`top`: az első közepe a tetejétől), és a jó jel melletti pöttyök. */
   signals: { x: 319.46, y: 1.1, w: 1.6, h: 1.22, top: 0.41, row: 0.165, dots: { x: 1.17, step: 0.052, gap: 0.075, radius: 0.0155, color: [1.15, 0.82, 0.42] } },
   /** A hókotró forgófénye az ajtón át: a csukott ajtó rése és a fényfolt széle, méter; erősség. */
+  /** A bejáratok fémajtaja: a lap vastagsága, ennyire áll ki a tok a falból, és ennyivel szűkebb oldalanként és fölül a falnyílásnál, hogy a tok a fal élét eltakarja (m). */
+  ironDoor: { thick: 0.06, reveal: 0.012, inset: 0.026 },
   /** A kompresszorház ajtajának retesze belül: magasság, a rúd hossza és vastagsága, ennyit csúszik a falba, és milyen gyorsan (lecsengés). */
-  bolt: { y: 1.22, length: 0.34, thick: 0.022, edge: 0.03, slide: 0.1, follow: 14, color: 0xb4aa98 },
+  bolt: { y: 1.36, length: 0.34, thick: 0.022, edge: 0.05, slide: 0.1, follow: 14, color: 0x9db4bc },
   doorLight: { crack: 0.018, soft: 0.03, gain: 9, /** Gábor zseblámpája: erősség, csukott ajtónál a réseken ennyiszer erősebb, és a kúp széle, közepe (fok). */ torch: { gain: 12, leak: 7, outer: 52, inner: 20 } },
   windows: {
     lamps: { x0: 284.3, x1: 285.7, y0: 1.1, y1: 2.1 }, guard: { x0: 292.3, x1: 294.3, y0: 0.95, y1: 2.15 }, dispatch: { x0: 291.3, x1: 295.9, y0: 4.15, y1: 5.65 },

@@ -51,6 +51,15 @@ async function patch(doc, material, spots) {
 const WHEELS = [[1.547, -1.597, 3.397, 0.145], [0.262, -1.609, 3.39, 0.115]];
 
 const STEPS = {
+  /** A modellben két ajtó van: a csukott kell. A lap, a kilincs és a tok neve a játéknak kell. */
+  'mine_door.glb': (doc) => {
+    drop(doc, /_2__0/);
+    for (const [pattern, name] of [[/door__0/, 'leaf'], [/handel__0/, 'handle'], [/f__0/, 'frame']]) {
+      const [node, more] = nodesNamed(doc, pattern);
+      if (!node || more) throw new Error(`Egyetlen ilyen részt vártam: ${pattern}`);
+      node.setName(name);
+    }
+  },
   /** A márkanevek lekerülnek. A tekercsek (`reelLeft`, `reelRight`) és a kivezérlésmérők mutatói (`needleLeft`, `needleRight`) külön mozgathatók, a középpontjuk körül. */
   'tape_recorder.glb': async (doc) => {
     await patch(doc, 'DETAILS', [

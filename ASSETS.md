@@ -134,6 +134,7 @@ A télikabátot és a kesztyűt a `tools/convert_characters.py` teszi rá.
 | `bicycle.glb` | Régi kerékpár (3. fejezet) | https://sketchfab.com/3d-models/grandpas-old-bicycle-10c188255cbe43f4b85d868589f4ec9d | CG Asset Library | CC Attribution | 2026.12.28 | A beszkennelt talaj és betontömb levágva, új küllők, egyszerűsített háló, méretre igazítva, tömörített textúra |
 | `tape_recorder.glb` | Orsós magnó (4. fejezet) | https://sketchfab.com/3d-models/reel-to-reel-tape-recorder-160ba370260b4f2b87effeaa0765f705 | YJ_ | CC Attribution | 2026.12.29 | Márkanevek nélkül, külön forgó tekercsekkel, tömörített textúra |
 | `mine_cart.glb` | Csille (4. fejezet) | https://sketchfab.com/3d-models/wagon-coal-mine-fe3feca2ef8d41c8b57e0f7949508621 | Yann Marzack | CC Attribution | 2026.12.29 | Tömörített textúra |
+| `mine_door.glb` | Fém bejárati ajtó (4. fejezet) | https://sketchfab.com/3d-models/door-metal-old-16mb-1c36204469bc45aa936fd39ec006d6b8 | adventurer (Mehdi Shahsavan) | CC Attribution | 2027.01.02 | Csak a csukott ajtó, 1K WebP textúra, a nyílásokra méretezve; a retesz saját elem |
 | `desk_office.glb` | Irodai íróasztal (4. fejezet) | https://polyhaven.com/a/metal_office_desk | Ulan Cabanilla | CC0 | 2026.12.29 | Tömörített textúra |
 | `office_chair.glb` | Irodai szék (4. fejezet) | https://sketchfab.com/3d-models/old-computer-chair-a311529b1ec349c48f789bf4e1f99e89 | Slava Izvekov (Guantanamera) | CC Attribution | 2026.12.29 | Méretre igazítva, tömörített textúra |
 

@@ -189,7 +189,7 @@ export function furnishPast(k: LoftKit): void {
 export function furnishPlant(k: LoftKit): void {
   sash(k, W.lamps, P.z1 - 0.2, 2, 2, 5); sash(k, W.guard, P.z1 - 0.2, 3, 2);
   for (const w of [W.lamps, W.guard]) windowTrim(k, w, IZ1, -1, P.wall - 0.23, TRIM);
-  casing(k, 'mine-front', P.wall, PAINT); casing(k, 'mine-lamps', P.partition, PAINT); casing(k, 'mine-guard', P.partition, PAINT);
+  casing(k, 'mine-lamps', P.partition, PAINT); casing(k, 'mine-guard', P.partition, PAINT);
   k.at({ x: 0, z: 0, yaw: 0 });
   for (const b of stairBoxes()) { k.boxOf('rock', { ...b, y0: Math.max(0, b.y1 - 0.4) }, 0xb7b1a6); k.box('iron', b.x0 - 0.004, b.x0 + 0.03, b.y1 - 0.03, b.y1 + 0.003, S.z0, S.z1, RUST); }
   round(k, [S.x0 + 0.2, 0.98, S.z0 + 0.09], [S.x1, P.upper + 0.95, S.z0 + 0.09], 0.02, IRON);
@@ -378,7 +378,6 @@ export function furnishContainer(k: LoftKit): void {
 
 /** A kompresszorház: a gép, a légtartály és a csőhíd vége. */
 export function furnishCompressor(k: LoftKit): void {
-  casing(k, 'mine-compressor', K.wall, PAINT);
   k.at({ x: 319.4, z: 2.9, yaw: 90 });
   k.box('rock', -0.6, 0.6, 0, 0.22, -0.95, 0.95, 0x9b958a);
   k.add('iron', new CylinderGeometry(0.42, 0.42, 1.5, 24).rotateX(Math.PI / 2).translate(0, 0.78, 0), 0x4f6a5c, [2.6, 1.5]);

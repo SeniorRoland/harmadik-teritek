@@ -3,13 +3,14 @@ import { CHAPTER4, MINE as M, PLOW } from '../../config';
 import { CAR_LIGHT } from '../streetLight';
 
 const { doors, doorLight: D } = M, door = doors.find((d) => d.id === 'mine-compressor')!, f = (n: number) => n.toFixed(4);
-const Z0 = door.z - door.width / 2, Z1 = door.z + door.width / 2, TOP = door.height, cos = (deg: number) => Math.cos(MathUtils.degToRad(deg)), WARM = new Color(CHAPTER4.pumps.gabor.torch.color);
+/** A rés a lap széle mentén fut, a tokon belül. */
+const EDGE = M.ironDoor.inset + D.crack, Z0 = door.z - door.width / 2 + EDGE, Z1 = door.z + door.width / 2 - EDGE, TOP = door.height - EDGE, cos = (deg: number) => Math.cos(MathUtils.degToRad(deg)), WARM = new Color(CHAPTER4.pumps.gabor.torch.color);
 /** A kompresszorház ajtónyílásának szabad része: honnan (z), és mennyi szűrődik be a csukott ajtó résein. */
 export const DOORWAY = { value: new Vector2(Z1, 1) };
 /** Gábor zseblámpája az ajtó előtt: hely és erősség (`w`; 0, ha nincs ott), és merre világít. */
 export const TORCH = { at: { value: new Vector4(0, 0, 0, 0) }, dir: { value: new Vector3(1, 0, 0) } };
 /** Az ajtólap a zsanérjától (`Z0`) nyílik kifelé: amennyit még eltakar. */
-export function openDoorway(angle: number): void { DOORWAY.value.set(Z0 + Math.max(0, Math.cos(angle)) * door.width, angle === 0 ? 1 : 0); }
+export function openDoorway(angle: number): void { DOORWAY.value.set(Z0 + Math.max(0, Math.cos(angle)) * (Z1 - Z0), angle === 0 ? 1 : 0); }
 
 /** A hókotró forgófénye és Gábor zseblámpája a kompresszorházban: csak az ajtónyíláson és a réseken át jut be, ezért végigsöpör a falakon (SPEC-4 8.6). */
 export function litThroughDoor<T extends MeshStandardMaterial>(material: T): T {

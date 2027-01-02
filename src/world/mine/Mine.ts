@@ -33,6 +33,8 @@ import { gateSignTexture, keyTexture, powerTexture, rackTexture, signalTexture, 
 import { LEDGER, ledgerCanvas, markChamber, PAGE_ASPECT } from './ledger';
 import { leverParts, Machines } from './Machines';
 import { litThroughDoor, openDoorway } from './doorLight';
+import { facesOut, ironDoorParts, isEntrance, type Sides } from './ironDoor';
+import { closedYaw } from '../openings';
 import { createPast1986 } from './Past1986';
 import { doorSeal, furnishCompressor, furnishContainer, furnishDispatch, furnishPast, furnishPlant, furnishToday, furnishYard, leafSeal, MINE_MODELS, pieceSolids, pumpsLeaf, signalRow, TAG_BOARD as B } from './pieces';
 import { cartBox, COMPRESSOR_ROOM, CONTAINER_ROOM, DISPATCH_ROOM, mineGlass, mineRoad, mineRoom, mineSnow, mineSolids, PLANT_ROOM, plowBoxes, roadSides, type ShellKind } from './plan';
@@ -43,6 +45,7 @@ const L = GROUND.level, LAMP_LAYER = 'lamp';
 export type MineRoom = 'plant' | 'dispatch' | 'container' | 'compressor';
 const ROOM_OF: Readonly<Record<MineRoom, string>> = { plant: PLANT_ROOM, dispatch: DISPATCH_ROOM, container: CONTAINER_ROOM, compressor: COMPRESSOR_ROOM };
 type MineModel = keyof typeof MINE_MODELS;
+const doorRoom = (id: string): MineRoom => (id === 'mine-dispatch' ? 'dispatch' : id === 'mine-container' ? 'container' : id === 'mine-compressor' ? 'compressor' : 'plant');
 
 /** Két nyom a frissen letúrt hóban: a hókotró kerekei. */
 function tracked(material: MeshStandardMaterial, key: string): MeshStandardMaterial {
@@ -350,11 +353,16 @@ export class Mine {
     return m;
   }
 
-  private door(def: DoorDef): Door {
-    const { id } = def, { surfaces: s } = this, room: MineRoom = id === 'mine-dispatch' ? 'dispatch' : id === 'mine-container' ? 'container' : id === 'mine-compressor' ? 'compressor' : 'plant';
-    const iron = def.outside !== undefined, color = room === 'container' ? 0xa9b4ae : iron ? 0x5f7066 : 0x8b9a86, inner = s.variant(iron ? 'iron' : 'timber', color);
+  /** Egy ajtó benti oldala a helyiség fényét és tükröződését kapja. */
+  private shaded(inner: MeshStandardMaterial, room: MineRoom): void {
     if (room === 'container') litByBulbAt(inner, this.inside); else if (room === 'plant') this.lit(inner); else litByDesk(bounced(inner));
     this.rooms[room].materials.push(inner);
+  }
+
+  private door(def: DoorDef): Door {
+    const { id } = def, { surfaces: s } = this, room = doorRoom(id);
+    const iron = def.outside !== undefined, color = room === 'container' ? 0xa9b4ae : iron ? 0x5f7066 : 0x8b9a86, inner = s.variant(iron ? 'iron' : 'timber', color);
+    this.shaded(inner, room);
     const door = new Door(def, inner, iron ? s.outdoor('plaster', color) : undefined);
     // Merevítők vagy betétek a lapon; a helyük a zsanértól számít.
     const parts: Box[] = [], w = def.width - 0.02, h = def.height, t = 0.02;
@@ -372,10 +380,10 @@ export class Mine {
 
   /** Retesz a lap belső oldalán: lemez két füllel, benne csúszó rúd fogóval. */
   private addBolt(door: Door, w: number, room: MineRoom): void {
-    const { y, length: l, thick: t, edge, color } = M.bolt, steel = litThroughDoor(bounced(this.surfaces.variant('iron', color))), x1 = w - edge, x0 = x1 - l, z1 = -0.034, mid = z1 - 0.012 - t / 2;
+    const { y, length: l, thick: t, edge, color } = M.bolt, steel = litThroughDoor(bounced(this.surfaces.variant('iron', color))), x1 = w - edge, x0 = x1 - l, z1 = -M.ironDoor.thick / 2 - 0.006, mid = z1 - 0.012 - t / 2;
     this.rooms[room].materials.push(steel);
     this.mesh(door.object, boxesGeometry([
-      { x0: x0 + 0.05, x1, y0: y - 0.035, y1: y + 0.035, z0: z1 - 0.005, z1: -0.019 },
+      { x0: x0 + 0.05, x1, y0: y - 0.035, y1: y + 0.035, z0: z1 - 0.005, z1: z1 + 0.012 },
       ...[x0 + 0.08, x1 - 0.045].map((x) => ({ x0: x, x1: x + 0.028, y0: y - t, y1: y + t, z0: mid - t * 0.9, z1 })),
     ]), steel, 'bolt-plate');
     this.rod = this.mesh(door.object, boxesGeometry([
@@ -544,6 +552,10 @@ export class Mine {
           maps.set(layer, map);
         } catch { missing.push(file); }
       }),
+      (async () => {
+        const { file } = MODELS.mineDoor;
+        try { this.hang((await gltf.loadAsync(url(file))).scene); } catch { missing.push(file); }
+      })(),
       plow.load(),
     ]);
     this.setPlow(this.plowHere);
@@ -552,6 +564,38 @@ export class Mine {
     this.mixer = new LightmapMixer(maps, M.lightmap.fill);
     for (const m of this.shells.values()) { m.lightMap = this.mixer.texture; m.lightMapIntensity = M.lightmap.range * Math.PI; m.needsUpdate = true; }
     this.setLamp(renderer, this.lampOn);
+  }
+
+  /** A bejáratok fémajtaja: a kinti oldala az éjszaka fényét kapja, a benti a helyiségét. */
+  private hang(model: Object3D): void {
+    const { surfaces: s } = this;
+    let source: MeshStandardMaterial | undefined;
+    model.traverse((o) => { if (o instanceof Mesh) source ??= o.material as MeshStandardMaterial; });
+    const out = source!.clone();
+    out.name = 'mine-door';
+    s.paint(out, snowOnTop(0.8, 1));
+    for (const door of this.doors.filter((d) => isEntrance(d.def))) {
+      const { def } = door, room = doorRoom(def.id), inner = source!.clone(), front = facesOut(def);
+      this.shaded(inner, room);
+      // Gábor zseblámpája a tok és a lap résén is átszűrődik.
+      if (door === this.shelter) litThroughDoor(inner);
+      const { leaf, frame } = ironDoorParts(def, model, M[room as 'plant' | 'container' | 'compressor'].wall), group = new Group();
+      const hung = (g: Sides, name: string) => (['front', 'back'] as const).map((side) => {
+        const mesh = new Mesh(g[side], (side === 'front') === front ? out : inner);
+        mesh.name = `${name}:${side}`;
+        mesh.castShadow = mesh.receiveShadow = true;
+        return mesh;
+      });
+      const rib = door.object.getObjectByName('rib') as Mesh;
+      rib.removeFromParent();
+      rib.geometry.dispose();
+      door.attach(hung(leaf, 'leaf'));
+      group.name = `frame:${def.id}`;
+      group.position.set(def.x, def.y ?? 0, def.z);
+      group.rotation.y = closedYaw(def);
+      group.add(...hung(frame, 'frame'));
+      this.object.add(group);
+    }
   }
 
   /** Az udvari lámpa be- és kikapcsolása. */

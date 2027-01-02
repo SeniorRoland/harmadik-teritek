@@ -10,7 +10,7 @@ const boxes = (id: string) => propBoxes().filter((p) => p.model === id).map((p) 
 const overlap = (a: Box, b: Box) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
 
 /** A bányaüzem tárgyai a 4. fejezettel, az M20-tól kerülnek a helyükre. */
-const MINE: readonly ModelId[] = ['tapeRecorder', 'mineCart', 'deskOffice', 'officeChair'];
+const MINE: readonly ModelId[] = ['tapeRecorder', 'mineCart', 'deskOffice', 'officeChair', 'mineDoor'];
 
 it('a listában szereplő darabszám egyezik a lerakottal', () => {
   // Dani mellszobra a záró jelenetben (M6) kerül elő. Marci bácsi, Gábor, az álarcos alak és a hókotró mozog, nem lerakott tárgy. A padlás modelljeit az `ATTIC.models` teszi le, egyenként.
