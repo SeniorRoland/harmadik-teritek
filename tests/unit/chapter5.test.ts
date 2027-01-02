@@ -22,7 +22,7 @@ function runner(from: Story5State = initialChapter5()) {
   };
   return r;
 }
-const E = { house: { type: 'house:entered' }, up: { type: 'attic:entered' }, left: { type: 'attic:left' }, shut: { type: 'cellar:shut' }, gone: { type: 'gabor:left' }, truth: { type: 'anna:answered', answer: 'truth' }, lie: { type: 'anna:answered', answer: 'lie' }, done: { type: 'call:ended' } } as const satisfies Record<string, Story5Event>;
+const E = { house: { type: 'house:entered' }, up: { type: 'attic:entered' }, left: { type: 'attic:left' }, shut: { type: 'cellar:shut' }, gone: { type: 'gabor:left' }, truth: { type: 'anna:answered', answer: 'truth' }, lie: { type: 'anna:answered', answer: 'lie' }, done: { type: 'call:ended' }, diary: { type: 'thing:rescued', id: 'diary' }, envelope: { type: 'thing:rescued', id: 'envelope' }, album: { type: 'thing:rescued', id: 'album' }, lost: { type: 'attic:lost' } } as const satisfies Record<string, Story5Event>;
 
 describe('5. fejezet: a váz', () => {
   it('a 4. fejezet nyomaival indul, a menüből a kötelezőkkel; a szalag és a felfogása megmarad', () => {
@@ -45,13 +45,15 @@ describe('5. fejezet: a váz', () => {
     expect(r.state.beat).toBe('hall');
     expect(r.send(E.up).state.beat).toBe('hall');
     expect(r.send(E.truth, E.done, E.up).state.beat).toBe('attic');
+    expect(r.send(E.left).state.beat).toBe('attic');
+    r.send(E.diary, E.lost);
     const before = r.saves();
     expect(r.send(E.left).state.beat).toBe('down');
     expect(r.wait(C.down.cellar - 0.5).saves()).toBe(before);
     expect(r.wait(1).state.beat).toBe('cellar');
     expect(r.saves()).toBe(before + 1);
     expect(r.send(E.shut).state.beat).toBe('end');
-    expect(r.said()).toEqual(['hall.smoke', 'attic.go', 'down.door', 'cellar.end']);
+    expect(r.said()).toEqual(['hall.smoke', 'attic.go', 'attic.see', 'take.diary', 'attic.lost', 'down.door', 'cellar.end']);
   });
   it('a sorrend nem kerülhető meg, és Dani megmondja, miért', () => {
     expect(runner().send(E.up, E.left, E.shut).state.beat).toBe('arrive');
@@ -73,6 +75,38 @@ describe('5. fejezet: a váz', () => {
       expect(again.said()).toEqual(['attic.go']);
     }
     expect(runner().send(E.truth).state.anna).toBeUndefined();
+  });
+  it('mindkét válasz és mindhárom tárgy minden párosításban végigvihető, és a döntés a naplóban olvasható', () => {
+    for (const anna of [E.truth, E.lie]) for (const thing of [E.diary, E.envelope, E.album]) {
+      const r = runner().send(E.house, anna, E.done, E.up);
+      expect(r.said().at(-1)).toBe('attic.see');
+      const before = r.saves(), { rescued } = r.send(thing).state;
+      expect(rescued).toBe(thing.id);
+      expect(r.saves()).toBe(before + 1);
+      expect(r.said().at(-1)).toBe(`take.${thing.id}`);
+      expect(clueLog5(r.state).notes).toContain(`clue.rescued.${thing.id}`);
+      expect(r.send(E.lost, E.lost).said().filter((id) => id === 'attic.lost')).toHaveLength(1);
+      r.send(E.left).wait(C.down.cellar + 1).send(E.shut);
+      expect(r.state).toMatchObject({ beat: 'end', anna: anna.answer, rescued: thing.id });
+    }
+  });
+  it('egyetlen tárgy menthető ki, és amíg nem választott, nem megy le', () => {
+    const r = runner().send(E.house, E.diary);
+    expect(r.state.rescued).toBeUndefined();
+    r.send(E.truth, E.up, { type: 'down:tried' }, E.left);
+    expect(r.state.beat).toBe('attic');
+    expect(r.said().at(-1)).toBe('hint.rescue');
+    expect(hintOf5(r.state)).toBe('hint.rescue');
+    r.send(E.envelope, E.diary, E.album);
+    expect(r.state.rescued).toBe('envelope');
+    expect(r.state.clues.filter((c) => c === 'rescued')).toHaveLength(1);
+    expect(hintOf5(r.state)).toBe('hint.cellarFire');
+    expect(runner(r.state).send(E.album).state.rescued).toBe('envelope');
+  });
+  it('mindhárom tárgyról egyszer beszél, a választás után már nem', () => {
+    const look = (id: 'diary' | 'envelope' | 'album') => ({ type: 'thing:looked', id }) as const;
+    const r = runner().send(E.house, look('diary'), E.truth, E.up, look('album'), look('album'), look('diary'), E.diary, look('envelope'));
+    expect(r.said()).toEqual(['hall.smoke', 'attic.see', 'look.album', 'look.diary', 'take.diary']);
   });
   it('a választható kérdés csak a kislány képével kínálható, és a félbehagyott hívásban újra feltehető', () => {
     const r = runner().send(E.house), ids = (s: Story5State) => { const k = annaKnown(s); return offered(ANNA_TALK, k.clues, k.asked).map((q) => q.id); };
@@ -96,7 +130,7 @@ describe('5. fejezet: a váz', () => {
     expect(r.said()).toEqual(['hall.smoke', 'hall.table', 'gate.back', 'smoke.faint', 'smoke.faint']);
   });
   it('a vége után már semmi nem változtatja meg', () => {
-    const r = runner().send(E.house, E.truth, E.up, E.left).wait(C.down.cellar + 1).send(E.shut), { length } = r.said();
+    const r = runner().send(E.house, E.truth, E.up, E.album, E.left).wait(C.down.cellar + 1).send(E.shut), { length } = r.said();
     expect(r.send(E.house, { type: 'fainted' }, { type: 'clue:found', id: 'studyDoor' }).said()).toHaveLength(length);
   });
   it('elakadásnál a lépés súgója szól, és később a naplóban is ott van', () => {
@@ -104,7 +138,7 @@ describe('5. fejezet: a váz', () => {
     expect(r.said()).toContain('hint.home');
     expect(clueLog5(r.state).hint).toBeUndefined();
     expect(clueLog5(r.wait(C.hintNotebook - C.hintSay).state).hint).toBe('hint.home');
-    expect(hintOf5(runner().send(E.house, E.lie, E.up, E.left).wait(C.down.cellar + 1).state)).toBe('hint.cellarFire');
+    expect(hintOf5(runner().send(E.house, E.lie, E.up, E.album, E.left).wait(C.down.cellar + 1).state)).toBe('hint.cellarFire');
   });
   it('a nyom bekerül a naplóba, az előző fejezetek jegyzetei mellé', () => {
     const r = runner().send(E.house, { type: 'clue:found', id: 'studyDoor' }, { type: 'clue:found', id: 'studyDoor' });
@@ -119,7 +153,7 @@ describe('5. fejezet: szövegek és mentés', () => {
     for (const [id, text] of Object.entries(TEXTS5)) if (id !== 'menu.chapter5' && id !== 'speaker.anna') expect(rows.get(id), id).toBe(text);
   });
   it('minden elhangzó mondat megvan', () => {
-    const r = runner().wait(C.hintSay + 1).send(E.gone, { type: 'street:seen' }, { type: 'clue:found', id: 'fuelCan' }, E.house, { type: 'phone:rang' }, { type: 'table:seen' }, { type: 'gate:left' }, { type: 'back:tried' }, { type: 'cellar:tried' }, { type: 'fainted' }, { type: 'clue:found', id: 'studyDoor' }).wait(C.hintSay + 1).send(E.truth, E.done, E.up, E.left).wait(C.hintSay + 20).send(E.shut);
+    const r = runner().wait(C.hintSay + 1).send(E.gone, { type: 'street:seen' }, { type: 'clue:found', id: 'fuelCan' }, E.house, { type: 'phone:rang' }, { type: 'table:seen' }, { type: 'gate:left' }, { type: 'back:tried' }, { type: 'cellar:tried' }, { type: 'fainted' }, { type: 'clue:found', id: 'studyDoor' }).wait(C.hintSay + 1).send(E.truth, E.done, E.up, { type: 'thing:looked', id: 'diary' }, { type: 'thing:looked', id: 'envelope' }, { type: 'thing:looked', id: 'album' }, { type: 'down:tried' }).wait(C.hintSay + 1).send(E.envelope, E.lost, E.left).wait(C.hintSay + 20).send(E.shut);
     for (const id of r.said()) expect(TEXTS5[id], id).toBeTruthy();
   });
   it('a mentése betöltődik, a döntésekkel együtt; a hibás nem', () => {

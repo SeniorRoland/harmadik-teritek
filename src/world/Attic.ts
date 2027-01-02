@@ -1,6 +1,7 @@
 import { type BufferGeometry, type Camera, CanvasTexture, Color, DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PlaneGeometry, type SpotLight, SRGBColorSpace, type Texture, Vector2, Vector3, Vector4 } from 'three';
-import { ATTIC as A, HOUSE, LADDER, LIGHTS, PROBES, ROOMS } from '../config';
+import { ATTIC as A, BLAZE, CHAPTER5, HOUSE, LADDER, LIGHTS, PROBES, ROOMS } from '../config';
 import { MODELS, type ModelId } from '../core/assetManifest';
+import { RESCUED } from '../story/chapter5/types';
 import { LOFT_MODELS, type LoftModel, loftModelBox } from './atticLayout';
 import { AtticAir } from './AtticAir';
 import { dusty, loftMaterial } from './atticMaterials';
@@ -10,6 +11,7 @@ import { atticWebs } from './atticWebs';
 import { boxesGeometry } from './boxes';
 import { type LoftKind, LoftKit } from './decor/LoftKit';
 import { fitModel } from './fitModel';
+import { createAlbum, createDiaryBook } from './keepsakes';
 import { LockBox } from './LockBox';
 import { NOISE_GLSL } from './noise';
 import type { Surfaces } from './surfaces';
@@ -17,12 +19,12 @@ import type { Surfaces } from './surfaces';
 const LIT_ROOMS = ROOMS.filter((r) => r.accessible), f = (v: number) => v.toFixed(4);
 
 /** A por, a letaposott ösvény, és a deszkák közt felszűrődő fény: helyiségenként a lenti lámpa szerint. */
-function plankFloor(material: MeshStandardMaterial, glow: { value: Vector3[] }, lamp: LampBelow): void {
+function plankFloor(material: MeshStandardMaterial, glow: { value: Vector3[] }, lamp: LampBelow, holes: { value: Vector4[] }, fallen: { value: number[] }): void {
   const rooms = { value: LIT_ROOMS.map((r) => new Vector4(r.x0, r.x1, r.z0, r.z1)) }, n = LIT_ROOMS.length, path = A.path;
   material.onBeforeCompile = (shader) => {
     shader.uniforms['lofts'] = rooms;
     shader.uniforms['loftGlow'] = glow;
-    Object.assign(shader.uniforms, lamp);
+    Object.assign(shader.uniforms, lamp, { holes, fallen });
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vLoft;\nvoid main() {\nvLoft = position;');
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', /* glsl */ `
       varying vec3 vLoft;
@@ -31,10 +33,21 @@ function plankFloor(material: MeshStandardMaterial, glow: { value: Vector3[] }, 
       uniform vec4 lampAt, lampRoom;
       uniform vec2 lampAim;
       uniform vec3 lampColor;
+      uniform vec4 holes[3];
+      uniform float fallen[3];
       ${NOISE_GLSL}
       float toPath(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
       void main() {`)
       .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        // A beszakadt födém: soronként máshol tört el a deszka, a vége elszenesedett.
+        float row = floor(vLoft.z / ${f(A.plank)}), brink = 9.0;
+        vec2 broken = ${f(CHAPTER5.collapse.jag)} * fract(sin(row * vec2(12.9, 78.2)) * 437.5);
+        for (int i = 0; i < 3; i++) {
+          vec2 gap = max(vec2(holes[i].x, holes[i].z) + vec2(broken.x, 0.0) - vLoft.xz, vLoft.xz - vec2(holes[i].y, holes[i].w) + vec2(broken.y, 0.0));
+          brink = min(brink, mix(9.0, max(gap.x, gap.y), fallen[i]));
+        }
+        if (brink < 0.0) discard;
+        diffuseColor.rgb *= smoothstep(-0.05, 0.3, brink);
         float walked = min(${path.slice(1).map((b, i) => `toPath(vLoft.xz, vec2(${f(path[i]![0])}, ${f(path[i]![1])}), vec2(${f(b[0])}, ${f(b[1])}))`).reduce((a, b) => (a ? `min(${a}, ${b})` : b), '')}, 9.0);
         float speck = vnoise(vLoft.xz * 7.0) * 0.6 + vnoise(vLoft.xz * 23.0) * 0.4;
         float dust = smoothstep(${f(A.pathWidth * 0.55)}, ${f(A.pathWidth * 1.35)}, walked + (speck - 0.5) * 0.22) * (0.55 + 0.35 * speck);
@@ -54,7 +67,7 @@ function plankFloor(material: MeshStandardMaterial, glow: { value: Vector3[] }, 
         float pool = exp(-away * away / ${f(A.lampBelow.radius ** 2)}) + 0.55 * smoothstep(0.55, 0.95, ahead) * exp(-away / ${f(A.lampBelow.reach)});
         pool *= step(lampRoom.x, vLoft.x) * step(vLoft.x, lampRoom.y) * step(lampRoom.z, vLoft.z) * step(vLoft.z, lampRoom.w);
         below += lampColor * lampAt.w * pool;
-        totalEmissiveRadiance += below * slot;
+        totalEmissiveRadiance += below * slot + vec3(5.0, 0.8, 0.05) * smoothstep(0.035, 0.0, brink);
         diffuseColor.rgb *= 1.0 - 0.85 * slot;`);
   };
   material.customProgramCacheKey = () => 'attic-floor';
@@ -92,13 +105,21 @@ export class Attic {
   private readonly lamp: LampBelow = { lampAt: { value: new Vector4() }, lampRoom: { value: new Vector4() }, lampAim: { value: new Vector2(0, 1) }, lampColor: { value: new Color(A.lampBelow.color) } };
   private readonly warm = new Color(A.glow.color);
   private readonly tag: Mesh<PlaneGeometry, MeshStandardMaterial>;
+  /** A családi album a ládán, és a napló a karosszéken. */
+  readonly album: Group;
+  private readonly seated: Group;
+  /** Hol szakadt be a födém, a menthető tárgyak sorrendjében (0 vagy 1). */
+  readonly fallen = { value: RESCUED.map(() => 0) };
+  private readonly holes = { value: RESCUED.map((id) => new Vector4(...CHAPTER5.collapse.zones[id].hole)) };
+  /** Lent ég a ház: a réseken a tűz fénye jön át. */
+  burning = false;
 
   constructor(surfaces: Surfaces) {
     this.object.name = 'attic';
     this.object.position.y = A.rise;
     this.object.visible = false;
     const boards = surfaces.variant('planks', 0xd8cfc4), floor = surfaces.variant('planks', 0xffffff), brick = surfaces.variant('brick', 0x82786f);
-    plankFloor(floor, this.glow, this.lamp);
+    plankFloor(floor, this.glow, this.lamp, this.holes, this.fallen);
     boards.shadowSide = floor.shadowSide = DoubleSide;
     for (const { name, geometry } of atticShell()) this.add(geometry, name === 'floor' ? floor : boards, `attic:${name}`);
     this.shell.push(boards, floor);
@@ -133,6 +154,10 @@ export class Attic {
     this.webs.renderOrder = 2;
     this.materials.push(this.webs.material);
     this.box = new LockBox(use);
+    this.album = createAlbum(use);
+    this.seated = createDiaryBook(use);
+    for (const [object, at] of [[this.album, A.album], [this.seated, A.seat]] as const) { object.position.set(at.x, at.y, at.z); object.rotation.y = MathUtils.degToRad(at.yaw); }
+    this.layDiary('box');
     for (const m of this.kinds.values()) if (!this.materials.includes(m)) this.materials.push(m);
 
     const { helmet } = A;
@@ -141,7 +166,7 @@ export class Attic {
     this.tag.position.set(helmet.x - 0.1, helmet.y + 0.03, helmet.z - 0.166);
     this.tag.name = 'tag';
     this.materials.push(this.tag.material, ...this.box.materials);
-    this.object.add(this.tag, this.box.object, this.webs, this.air.object);
+    this.object.add(this.tag, this.box.object, this.album, this.seated, this.webs, this.air.object);
   }
 
   /** Pókháló: vékony, átlátszó, a széle meg-meglibben a huzatban. */
@@ -186,9 +211,17 @@ export class Attic {
     for (const s of [-1, 1]) kit.bar('timber', [x + s * w / 2, 0.32, z0 + 0.02], [x + s * w / 2, -depth, z0 + 0.05], thickness * 1.6, 0.06, LADDER.tones.rail, 0.002);
   }
 
+  /** Hol van a napló: a ládikában, a karosszéken, vagy Daninál. */
+  layDiary(where: 'box' | 'chair' | undefined): void {
+    this.box.holdDiary(where !== 'box');
+    this.seated.visible = where === 'chair';
+  }
+
   /** A lenti lámpák fénye a résekben és a feljáró fölötti porban. */
   showBelow(lit: ReadonlySet<string>): void {
+    const { color: [red, green, blue], level: fire, rooms } = BLAZE.gaps;
     LIT_ROOMS.forEach((r, i) => {
+      if (this.burning) { this.glow.value[i]!.set(red, green, blue).multiplyScalar(fire * ((rooms as Readonly<Record<string, number>>)[r.id] ?? 0)); return; }
       // A nappaliban a tűz és a karácsonyfa akkor is ad fényt, ha a lámpa nem ég.
       const level = (lit.has(r.id) ? 1 : 0) + (r.id === LIGHTS.lamp.room ? 0.3 : 0);
       this.glow.value[i]!.set(this.warm.r, this.warm.g, this.warm.b).multiplyScalar(level * A.glow.level);

@@ -1,7 +1,7 @@
 import { MathUtils, type Object3D } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { AnyStory } from '../core/StoryRunner';
-import { ATTIC, CHAPTER3, HOUSE, LADDER as L, LOCK, PHONE_LIGHT } from '../config';
+import { ATTIC, CHAPTER3, HOUSE, KEEPSAKES, LADDER as L, LOCK, PHONE_LIGHT } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import type { DiarySaying } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
@@ -18,6 +18,7 @@ import { Floor } from '../world/characters/navigate';
 import { climbPath } from './climbPath';
 import { COAL_STANDS } from '../world/Footprints';
 import { retrace } from './coalTrail';
+import { gazesAt } from './gaze';
 
 export interface AtticHost {
   readonly world: World;
@@ -44,6 +45,7 @@ export interface AtticHost {
 
 const smooth = (from: number, to: number, v: number) => MathUtils.smoothstep(v, from, to);
 const CLICK = { x: ATTIC.box.x, y: ATTIC.rise + lockBox.y0 + LOCK.dial.y, z: lockBox.z0 };
+const ALBUM = { ...ATTIC.album, y: ATTIC.rise + ATTIC.album.y }, SEAT = { ...ATTIC.seat, y: ATTIC.rise + ATTIC.seat.y };
 const LADDER_AT = { x: L.foot.x, y: 1.6, z: 5.2 };
 
 /** A 3. fejezet eleje: a létra, a mászás, a doboz zárja és a napló. */
@@ -53,6 +55,8 @@ export class AtticStage {
   /** A mászás ideje, másodperc; negatív, ha nem mászik. */
   private climbing = -1;
   private up = false;
+  /** Hol a napló: olvasás után a karosszékre kerül. */
+  private seated = false;
   /** A zár közelképe: mennyire van a kamera a doboznál, és merre tart. */
   private near = 0;
   private atBox = false;
@@ -97,12 +101,13 @@ export class AtticStage {
   get digits(): readonly number[] { return this.lock.digits; }
 
   /** Fejezetkezdéskor és betöltéskor; utána hívd a `story.start`-ot. */
-  begin({ beat, flags }: Story3State): void {
+  begin({ beat, flags, clues }: Story3State): void {
     const { world, phone } = this.host, after = isAfterVisit({ beat }), open = beat !== 'papers' && beat !== 'attic', doors = world.doors, front = doors.find((d) => d.id === 'front')!, cellar = doors.find((d) => d.id === 'cellar')!;
     this.climbing = this.opened = -1;
     this.near = this.blend = this.hintLeft = this.wheel = 0;
     this.atBox = false;
     this.saying = undefined;
+    this.seated = clues.includes('confession');
     this.letGo();
     world.papers.show(true);
     this.lock = new DialLock(open ? BOX_CODE : LOCK.start);
@@ -127,8 +132,10 @@ export class AtticStage {
     this.near = this.blend = this.hintLeft = 0;
     this.atBox = false;
     this.saying = undefined;
+    this.seated = true;
     this.letGo();
     world.papers.show(true);
+    this.lock = new DialLock(BOX_CODE);
     world.attic.box.set(BOX_CODE, true);
     world.ladder.set(true);
     world.props.chair.set(true);
@@ -139,6 +146,7 @@ export class AtticStage {
   leave(): void {
     const { world, phone } = this.host;
     this.saying = undefined;
+    this.seated = false;
     this.letGo();
     this.climbing = -1;
     this.near = this.blend = phone.close = phone.soft = 0;
@@ -164,7 +172,7 @@ export class AtticStage {
       if (hunted) return things;
       if (!s.clues.includes('helmet')) things.add('helmet');
       if (s.beat === 'attic') things.add('box');
-      if (s.beat === 'diary' || isAfterVisit(s)) things.add('diary').add('envelope');
+      if (s.beat === 'diary' || isAfterVisit(s)) things.add(this.seated ? 'chairDiary' : 'diary').add('envelope');
       return things;
     }
     if (!hunted) things.add('phone').add('girl').add('letter').add('hearing');
@@ -198,10 +206,10 @@ export class AtticStage {
         host.send({ type: 'box:seen' });
         host.busy(true);
         break;
-      case 'diary': case 'envelope':
-        this.held = thing;
-        host.inspect(thing);
-        world.attic.box.holdDiary(thing === 'diary');
+      case 'diary': case 'chairDiary': case 'envelope':
+        this.held = thing === 'envelope' ? thing : 'diary';
+        host.inspect(this.held);
+        if (thing !== 'envelope') world.attic.layDiary(undefined);
         world.attic.box.holdLetter(thing === 'envelope');
         audio.play('page', { volume: 0.5 });
         if (thing === 'envelope') this.tell('envelope');
@@ -279,20 +287,21 @@ export class AtticStage {
     this.tell(spot);
   }
 
-  /** Ami nála van, visszakerül a ládikába. */
+  /** Ami nála van, visszakerül a ládikába; a végigolvasott napló a karosszékre. */
   private putBack(): void {
     const { host, diary } = this, wasOpen = diary.isOpen;
+    if (wasOpen && this.state()?.clues.includes('confession')) { this.seated = true; host.world.shadowsDirty = true; }
     this.letGo();
     host.audio.play('page', { volume: 0.5 });
     if (wasOpen) host.busy(false);
   }
 
   private letGo(): void {
-    const { box } = this.host.world.attic;
+    const { attic } = this.host.world;
     this.diary.close();
     if (this.held) { this.held = undefined; this.host.release(); }
-    box.holdDiary(false);
-    box.holdLetter(false);
+    attic.layDiary(this.seated ? 'chair' : 'box');
+    attic.box.holdLetter(false);
   }
 
   private tell(what: DiarySaying | 'envelope'): void { this.saying = what; this.said = false; }
@@ -312,7 +321,7 @@ export class AtticStage {
         audio.play('roof_creak', { at: { x: 1 + Math.random() * (HOUSE.width - 2), y: ATTIC.rise + 2, z: HOUSE.depth / 2 + (Math.random() - 0.5) * 4 }, volume: 0.6 + Math.random() * 0.4 });
       }
     }
-    if (s) this.speak(s);
+    if (s) { this.speak(s); this.glance(s); }
     this.hintLeft = Math.max(0, this.hintLeft - dt);
     this.syncPlace();
   }
@@ -339,6 +348,14 @@ export class AtticStage {
     }
   }
 
+  /** A családi albumra elég rápillantani. */
+  private glance(s: Story3State): void {
+    const { host } = this, { player, view, world } = host;
+    if (!this.upstairs || s.flags['albumSeen'] || isHunted(s) || this.frozen || this.held || host.talking()) return;
+    const { x, z } = player.position;
+    if (gazesAt(world, { x, y: player.eyeY, z }, view, ALBUM, KEEPSAKES.gaze)) host.send({ type: 'album:seen' });
+  }
+
   /** A kamera a zárhoz megy, vagy vissza. */
   private approach(dt: number): void {
     if (this.climbing >= 0) return;
@@ -361,7 +378,7 @@ export class AtticStage {
   /** A ládikát közelről nézve visszafogja a fényt: a papír különben kiégne, és nem látszana rajta az írás. */
   private soften(dt: number): void {
     const { player: { position: { x, z }, eyeY }, view, phone } = this.host, { from, to, apart, follow } = PHONE_LIGHT.soft;
-    const dx = CLICK.x - x, dy = CLICK.y - eyeY, dz = CLICK.z - z, far = Math.hypot(dx, dy, dz);
+    const at = this.held === 'diary' && this.seated ? SEAT : CLICK, dx = at.x - x, dy = at.y - eyeY, dz = at.z - z, far = Math.hypot(dx, dy, dz);
     const toward = (-Math.sin(view.yaw) * Math.cos(view.pitch) * dx + Math.sin(view.pitch) * dy - Math.cos(view.yaw) * Math.cos(view.pitch) * dz) / far;
     const wanted = this.upstairs ? (1 - MathUtils.smoothstep(far, to, from)) * (this.held ? 1 : MathUtils.smoothstep(toward, apart[0], apart[1])) : 0;
     phone.soft = MathUtils.damp(phone.soft, wanted, follow, dt);

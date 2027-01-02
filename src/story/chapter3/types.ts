@@ -29,6 +29,8 @@ export type Story3Event = CommonEvent
   /** Megnézte, illetve kinyitotta a dobozt. */
   | { type: 'box:seen' }
   | { type: 'box:opened' }
+  /** Rápillantott a családi albumra. */
+  | { type: 'album:seen' }
   | { type: 'diary:remark'; id: DiaryRemark }
   /** Hol van Dani: a padláson, illetve a pinceajtó közelében, a kamrában vagy a konyhában. */
   | { type: 'place'; up: boolean; nearCellar: boolean }

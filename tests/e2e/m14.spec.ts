@@ -2,6 +2,7 @@ import { ATTIC, CHAPTER3, GARDEN, LADDER, LOCK } from '../../src/config';
 import { BOX_CODE } from '../../src/story/chapter3/box';
 import { DIARY, RIBBON } from '../../src/story/chapter3/diary';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
+import { faceKeep } from './blaze';
 import { expect, type Page, test } from './fixtures';
 import { advance, load, nextFrame, PLAIN, press, state, watchErrors } from './helpers';
 
@@ -149,6 +150,11 @@ test('M14: a 2. fejezet végétől a napló utolsó lapjáig, a látogató érke
   expect((await now(page)).beat).toBe('diary');
   await page.keyboard.press('Tab');
   expect(await loft(page)).toMatchObject({ page: -1, frozen: false });
+  // A végigolvasott napló a karosszékre kerül, a ládikában már nincs ott.
+  await stand(page, 0.5, 5.4, south - 0.15, -0.95, true);
+  await expect(page.locator('.crosshair')).not.toContainText('Megnéz');
+  await faceKeep(page, 'diary');
+  await expect(page.locator('.crosshair')).toContainText('Megnéz');
 
   // Az utolsó lap után jön a látogató; onnan az m15.spec.ts folytatja.
   await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('intruder');

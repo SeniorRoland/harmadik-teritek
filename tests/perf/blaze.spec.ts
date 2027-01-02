@@ -46,6 +46,13 @@ test('az égő ház képkockaideje közepes minőségen', async ({ page }) => {
     console.log(`${name}: 95% ${r.p95.toFixed(1)} ms (füst nélkül ${clear.p95.toFixed(1)}), ${r.calls} hívás, ${r.triangles} háromszög`);
     rows.push([name, r]);
   }
+  // A beszakadt födém: két lyuk lángja a padlás tüze mellett. A `down` lépésre ugorva Dani már kimentette a naplót.
+  await page.evaluate(() => (window as any).__game.skipTo('attic'));
+  await expect.poll(() => page.evaluate(() => (window as any).__game.state().opening), { timeout: 60_000 }).toBe(false);
+  expect(await page.evaluate(() => (window as any).__game.fire().fallen)).toEqual(['envelope', 'album']);
+  const open = await measure(page, [5.3, 4.55, 90 * deg, -0.15, 2.95]);
+  console.log(`beszakadt padlás: 95% ${open.p95.toFixed(1)} ms, ${open.calls} hívás, ${open.triangles} háromszög`);
+  rows.push(['beszakadt padlás', open]);
   for (const [name, r] of rows) {
     expect.soft(r.p95, name).toBeLessThan(BUDGET.frameMs);
     expect.soft(r.calls, name).toBeLessThanOrEqual(BUDGET.calls);

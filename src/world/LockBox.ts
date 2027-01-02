@@ -3,6 +3,7 @@ import { ATTIC, LOCK as L, SMALL_PROPS } from '../config';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { lockBox as B } from './atticLayout';
 import { shade } from './decor/Kit';
+import { createDiaryBook } from './keepsakes';
 import { type LoftKind, LoftKit } from './decor/LoftKit';
 
 const TURN = Math.PI * 2, STEP = TURN / 10;
@@ -103,7 +104,7 @@ export class LockBox {
   private readonly rust = new MeshStandardMaterial({ roughness: 0.86, metalness: 0.18, vertexColors: true });
   private readonly paper = new MeshStandardMaterial({ color: 0x9c9080, roughness: 0.9 });
   private readonly letter = new MeshStandardMaterial({ color: 0xb4a894, roughness: 0.85 });
-  private readonly diary = new Group();
+  private readonly diary: Group;
   private readonly envelope: Mesh;
   /** Ennyi másodperc telt el a nyitás óta. */
   private since = 0;
@@ -212,11 +213,7 @@ export class LockBox {
     object.add(lid, padlock);
 
     // A napló kockás füzet vászonkötésben, benne a szalag; mellette a boríték. Alattuk iratok töltik ki a ládikát.
-    const { diary } = this, z = d / 2, W = 0.072, D = 0.1, book = kit(92), papers = kit(93);
-    for (const [a, b] of [[0, 0.003], [0.02, 0.023]] as const) book.box('leather', -W, W, a, b, -D, D, 0x6a4a40);
-    book.box('leather', W - 0.003, W, 0, 0.023, -D, D, 0x5a3e36);
-    book.box('card', -W + 0.003, W - 0.003, 0.003, 0.02, -D + 0.003, D - 0.003, 0xe0d2ae);
-    put(diary, book);
+    const diary = this.diary = createDiaryBook(use), z = d / 2, papers = kit(93);
     diary.position.set(-0.1, 0.06, z);
     diary.rotation.y = 0.08;
     const [EW, EH] = SMALL_PROPS.envelope, envelope = this.envelope = new Mesh(new PlaneGeometry(EW, EH).rotateX(-Math.PI / 2).rotateY(Math.PI), this.letter);

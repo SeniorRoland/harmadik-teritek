@@ -91,6 +91,7 @@ export const SOUNDS = {
   blaze_far: { files: one('blaze_far'), group: 'ambient', loop: true, spatial: false },
   blaze_near: { files: one('blaze_near'), group: 'ambient', loop: true, spatial: true },
   beam_crack: { files: variants('beam_crack', 3), group: 'sfx', loop: false, spatial: true },
+  beam_fall: { files: one('beam_fall'), group: 'sfx', loop: false, spatial: true },
   cough: { files: variants('cough', 4), group: 'voice', loop: false, spatial: false },
   breath_smoke: { files: one('breath_smoke'), group: 'voice', loop: true, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },

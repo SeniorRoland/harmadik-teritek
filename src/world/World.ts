@@ -152,14 +152,14 @@ export class World {
     this.flames = barriers ?? [];
     if (!this.away) this.closeGate(false);
     if (on === this.burning) return;
-    this.burning = on;
+    this.burning = this.attic.burning = on;
     this.showLevels(true, false);
     const bulbs = this.decor.object.getObjectByName('bulbs');
     if (bulbs) bulbs.visible = !on;
     // Éjfélre elállt a hó.
     this.snowfall.object.visible = !on;
     this.steam.object.visible = !on;
-    if (on) this.restoreLamps([]);
+    if (on) this.restoreLamps([]); else this.syncLamps();
   }
 
   /** Az ajtók, amelyek közt a játékos jár. */

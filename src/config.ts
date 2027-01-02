@@ -696,7 +696,7 @@ export const ATTIC = {
   models: {
     sewingMachine: { x: 11.66, y: 0, z: 4.5, yaw: -90, solid: true }, dressForm: { x: 9.7, y: 0, z: 3.95, yaw: -70, solid: true, tone: 0.2, matte: true },
     rockingHorse: { x: 8.65, y: 0, z: 2.62, yaw: -68, solid: true }, gramophone: { x: 9.72, y: 0, z: 6.3, yaw: 205, solid: true },
-    oilLamp: { x: 3.56, y: 0.504, z: 6.42, yaw: 40, solid: false }, wickerBasket: { x: 5.98, y: 0, z: 2.5, yaw: 25, solid: true },
+    oilLamp: { x: 3.6, y: 0.504, z: 6.62, yaw: 40, solid: false }, wickerBasket: { x: 5.98, y: 0, z: 2.5, yaw: 25, solid: true },
     bicycle: { x: 1.87, y: 0, z: 2.72, yaw: 90, solid: true, lean: 7, tone: 0.4, matte: true },
   },
   /** Limlom a két eresz alatt és az oromfalaknál: a hely és a fordulat. A `size` annak kell, aminek neki lehet menni. */
@@ -707,7 +707,9 @@ export const ATTIC = {
     boards: { x: 5.3, z: 7.45, yaw: -2 }, casesEast: { x: 4.75, z: 6.75, yaw: 170, size: [0.75, 0.6, 0.5] }, sash: { x: 6.1, z: 7.0, yaw: 180 },
     shelf: { x: 11.8, z: 5.95, yaw: -90, size: [0.4, 1.05, 1.15] }, skis: { x: 8.32, z: 6.42, yaw: 0 }, rope: { x: 3.9, z: 6.2, yaw: 180 }, papers: { x: 2.25, z: 6.6, yaw: 12, size: [0.42, 0.45, 0.4] },
   },
-  trunk: { x: 3.25, z: 6.5, size: [0.92, 0.5, 0.5], yaw: 0 }, helmet: { x: 3.15, y: 0.5, z: 6.47 },
+  trunk: { x: 3.25, z: 6.5, size: [0.92, 0.5, 0.5], yaw: 0 }, helmet: { x: 2.98, y: 0.5, z: 6.47 },
+  /** A családi album a ládán, és a napló helye a karosszék ülésén, miután Dani elolvasta. A helyük közepe; az album mérete. */
+  album: { x: 3.36, y: 0.504, z: 6.41, yaw: -9, size: [0.3, 0.046, 0.23] }, seat: { x: 3.44, y: 0.482, z: 2.9, yaw: -24 },
   chair: { x: 3.4, z: 2.75, yaw: 12 }, cabinet: { x: 8.95, z: 6.4, yaw: 174 }, sled: { x: 7.4, z: 6.35, yaw: 14 }, carton: { x: 10.35, z: 6.3, yaw: -20 }, crates: { x: 5.1, z: 2.55, yaw: 5 },
   /** A doboz egy ládán áll a kémény mögött, a számzárja a gerinc felé néz. */
   box: { x: 0.52, z: 6.2, stand: 0.46, size: [0.42, 0.2, 0.28] },
@@ -732,6 +734,9 @@ export const ATTIC = {
   /** A tető recsegése, másodpercenként, és a szél ereje fent. */
   creak: { min: 9, max: 24 }, windIn: 0.35,
 } as const;
+
+/** A padlás három emléktárgya közül kettő: a napló félszélessége és félhossza, az album fedelének vastagsága. Ránézés: milyen közelről, milyen szögben, és mennyit takarhat ki a bútor. */
+export const KEEPSAKES = { diary: { w: 0.072, d: 0.1 }, album: { cover: 0.005 }, gaze: { near: 3.2, angleDeg: 13, slack: 0.65 } } as const;
 
 /** A padlásfeljáró az előszoba mennyezetén: az északi szélénél fordul le, és a létrája a padlóig csúszik. */
 export const LADDER = {
@@ -985,15 +990,14 @@ export const BLAZE = {
     bath: { density: 1, soot: 0.25, embers: 0, lights: [[0, 0, 0, 0], [0, 0, 0, 0]] },
     attic: { density: 1.3, soot: 0.8, embers: 1.7, lights: [[1.3, 3.5, 1.9, 4.2], [2.3, 4.3, 2.6, 2.4]] },
   },
-  /** Ami a padlás utáni lépésekben más: ég a bejárat, a padlás nyugati fele, és átizzik a kamra fala. */
+  /** Ami a padlás utáni lépésekben más: ég a bejárat, és átizzik a kamra fala. */
   later: {
     hall: { density: 2.8, soot: 0.95, embers: 0.95, lights: [[6, 0.9, 8.5, 3], [5.1, 1.6, 6.5, 1.6]] },
     pantry: { density: 2.2, soot: 0.8, embers: 0, lights: [[3.1, 1.2, 1.5, 0.5], [3.2, 2.1, 1.1, 0.5]] },
-    attic: { density: 1.8, soot: 0.95, embers: 2.6, lights: [[2, 3.6, 2.6, 5.5], [3.6, 4.2, 4.2, 4]] },
   },
   /** Kint: a tető tüze és a nappali ablaka világítja meg a havat; az `embers` a tető izzó széle. */
   outside: { roof: [1.5, 7.6, 1.6, 9], window: [2.5, 1.5, 9.6, 1.4], embers: 1.9 },
-  /** A játékos útját elzáró tűz: a nappali ajtaja, a padlás a dolgozó fölött; később a bejárat és a fél padlás. */
+  /** A játékos útját elzáró tűz: a nappali ajtaja, a padlás a dolgozó fölött; később a bejárat. */
   barriers: {
     always: [{ x0: 4.8, x1: 5.12, z0: 5.9, z1: 7.1, y0: 0, y1: 2.4 }],
     loft: [{ x0: 0, x1: 3.3, z0: 1.9, z1: 3.9, y0: 2.95, y1: 5.5 }],
@@ -1012,10 +1016,13 @@ export const BLAZE = {
       [4.55, 0, 3.7, 0.8, 1.6], [3.4, 0, 6.9, 0.7, 0.5], [1.6, 0, 6.3, 0.8, 0.6], [4.6, 0, 7.5, 0.6, 1.5],
       [0.4, 0.4, 6.8, 1.3, 2], [0.4, 0, 7.6, 1, 2.2], [2.5, 0.6, 3.25, 1.5, 1.9], [3.7, 0.5, 3.25, 1, 1.8], [2.2, 0, 5.7, 0.9, 0.5], [3.3, 0, 4.5, 0.7, 0.45]],
     study: [[0.5, 0, 0.8, 1.2, 2.3], [2.4, 0, 0.9, 1.1, 2.1], [1, 0, 1.8, 1, 1.6]],
-    attic: [[0.6, 2.95, 1.9, 1.2, 1.7], [1.7, 2.95, 1.7, 1.3, 1.5], [2.7, 2.95, 2, 1, 1.3], [0.5, 2.95, 3.1, 0.9, 1.6], [1.5, 3.9, 2.5, 1.4, 1.5], [3.1, 2.95, 2.8, 0.6, 0.7]],
+    attic: [[0.6, 2.95, 1.9, 1.2, 1.7], [1.7, 2.95, 1.7, 1.3, 1.5], [2.7, 2.95, 2, 1, 1.3], [0.5, 2.95, 3.1, 0.9, 1.6], [1.5, 3.9, 2.5, 1.4, 1.5], [2.75, 2.95, 2.5, 0.6, 0.9]],
     later: [[5.4, 0, 8.3, 0.8, 1.7], [6.6, 0, 8.3, 0.8, 1.6], [6, 1.7, 8.75, 1.3, 1], [5.2, 0, 7.75, 0.5, 0.6], [6.75, 0, 7.85, 0.5, 0.7]],
-    loftLater: [[1, 2.95, 4.5, 1.2, 2], [2.6, 2.95, 4, 1.2, 1.7], [3.4, 2.95, 5, 0.9, 1.2], [2.2, 2.95, 5.6, 1, 1.5]],
-    roof: [[0.2, 4, 1.6, 2.4, 4.4], [1.5, 4.2, 1.2, 3, 5.6], [2.8, 4.1, 1.6, 2.6, 4.8], [0.9, 4.9, 2.9, 2.2, 3.8], [2.2, 4.9, 3.1, 2.2, 3.5], [3.8, 4.5, 2.4, 1.8, 3.2], [4.6, 4.8, 3, 1.3, 2.2]],
+    /** Ami a beszakadt födém lyukaiból csap fel. */
+    holeDiary: [[3.05, 2.35, 2.5, 1, 1.9], [3.5, 2.35, 2.9, 0.9, 1.5], [3.2, 2.35, 3.1, 0.7, 1.2]],
+    holeEnvelope: [[0.35, 2.35, 5.8, 0.8, 1.8], [0.7, 2.35, 6.2, 0.8, 2.1]],
+    holeAlbum: [[2.9, 2.35, 6.4, 1, 1.7], [3.4, 2.35, 6.6, 0.9, 1.9], [3.1, 2.35, 6.85, 0.8, 1.4]],
+        roof: [[0.2, 4, 1.6, 2.4, 4.4], [1.5, 4.2, 1.2, 3, 5.6], [2.8, 4.1, 1.6, 2.6, 4.8], [0.9, 4.9, 2.9, 2.2, 3.8], [2.2, 4.9, 3.1, 2.2, 3.5], [3.8, 4.5, 2.4, 1.8, 3.2], [4.6, 4.8, 3, 1.3, 2.2]],
   },
   /** Leszakadt, elszenesedett gerendák: a két végük és a vastagságuk. */
   beams: [[[0.3, 2.6, 6.2], [3.2, 0.06, 7.3], 0.14], [[3.6, 2.7, 8.6], [4.2, 0.07, 5.9], 0.13], [[0.2, 2.5, 2.4], [2.2, 0.06, 1.6], 0.14]],
@@ -1023,6 +1030,10 @@ export const BLAZE = {
   embers: { living: { at: [2.6, 0.2, 6], box: [4, 0.8, 4.5], count: 130, rise: 2.2, life: 3.4, size: 0.007 }, hall: { at: [5.5, 0.2, 6.5], box: [0.9, 1.6, 1.2], count: 26, rise: 1.2, life: 3, size: 0.006 },
     attic: { at: [2.2, 3.1, 2.8], box: [3.2, 0.8, 1.8], count: 90, rise: 1.9, life: 3, size: 0.007 }, roof: { at: [1.6, 5, 2], box: [3.4, 1, 2.6], count: 260, rise: 9, life: 4.5, size: 0.03 },
     later: { at: [6, 0.2, 7.7], box: [1.8, 1.2, 1.2], count: 60, rise: 1.8, life: 2.8, size: 0.007 } },
+  /** A beszakadáskor: a tetőről hulló parázs, a lyukból felcsapó szikraeső, és ami utána is száll belőle. */
+  falling: { at: [2.4, 5, 4.6], box: [4.4, 0.6, 4], count: 110, rise: -2.3, life: 1.5, size: 0.008 }, burst: { count: 190, rise: 2.5, life: 0.9, size: 0.009 }, drift: { count: 36, rise: 1.9, life: 2.6, size: 0.007 },
+  /** A lyuk mélyének izzása, és a deszkák résein átszűrődő fény helyiségenként. */
+  pit: { depth: 2.7, glow: 1.5, slab: 0.25 }, gaps: { color: [1, 0.2, 0.02], level: 11, rooms: { living: 1, hall: 0.4, pantry: 0.6, kitchen: 0.12, bedroom: 0.1, bath: 0.03 } },
   /** A tető fölötti megvilágított füstoszlop és a derengés az égen. */
   plume: { x: 1.8, y: 5, z: 1, width: 17, height: 30, lean: 13, opacity: 0.96, glow: 0.3 }, halo: { x: 1.5, y: 7.5, z: 0.5, radius: 13, level: 0.075 },
   /** A kandalló árnyékos fénye ezalatt a nappali közepén ég, és átvilágít az ajtón. */
@@ -1053,6 +1064,21 @@ export const CHAPTER5 = {
   fuelCan: { x: 7.95, z: 10.05, yawDeg: 34, size: [0.17, 0.35, 0.42], color: 0x7c1a12 },
   /** Anna hívása: belépés után ennyivel csörög, ilyen sűrűn; a köhögés a második mondata után; a tűz közben ennyire hangosodik. */
   call: { after: 5.5, every: 5, cough: 0.35, blaze: 1.7, grow: 25 },
+  /**
+   * A padlás (SPEC-5 8.3): a három menthető tárgy helye, és ami alattuk beszakad. `hole`: a lyuk (x0, x1, z0, z1); `cut`: ami a fölötte álló
+   * tárgyakból vele zuhan; `kinds`: csak ezekből az anyagokból. Az idők a felvételtől: hullik a parázs és megbillen a padló, beszakad, megszólal Dani.
+   */
+  collapse: {
+    tilt: 2, fall: 3, lost: 5, burst: 2.6, settle: 1.6, lean: 7, sink: 0.05, gravity: 7.5, tumble: 55, hang: 78, jag: 0.16, margin: 0.06, wall: 1.3, plank: 0.028,
+    crack: [{ at: 0, rate: 0.62 }, { at: 1.1, rate: 0.8 }], density: 1.7, light: 4.2,
+    zones: {
+      diary: { hole: [2.72, 3.8, 2.2, 3.3], cut: [2.7, 3.99, 2.15, 3.45], kinds: ['linen'] },
+      envelope: { hole: [0.06, 1, 5.5, 6.45], cut: [0.06, 1, 5.5, 6.44] },
+      album: { hole: [2.46, 3.8, 6.02, 7.05], cut: [2.46, 3.81, 6.02, 7.05] },
+    },
+    /** A bútorok ennél nem magasabbak: ami fölötte van, az már a tető. */
+    top: 1.04,
+  },
   /** Lent, a létra után: a bejárat felé már tűz van, és a kamra a cél. */
   down: { door: 2, cellar: 7 },
   /** Ennyit bír a füstben, ennyi alatt tér vissza a levegője, a vizes törölköző szorzója, és ennyivel van a szája a szeme alatt. */
@@ -1492,7 +1518,7 @@ export const AUDIO = {
     knock_pipe: { volume: 0.72, refDistance: 7 }, knock_boom: { volume: 0.36, refDistance: 7 }, ice_crack: { volume: 0.9, refDistance: 3 },
     ladder: { volume: 0.8, refDistance: 2 }, dial_click: { volume: 0.7, refDistance: 0.6 }, box_open: { volume: 0.7, refDistance: 0.8 }, page: { volume: 0.5 }, attic_wind: { volume: 0.45 }, roof_creak: { volume: 0.6, refDistance: 2 }, steps_plank: { volume: 0.4 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
-    blaze_far: { volume: 0.5 }, blaze_near: { volume: 1.1, refDistance: 2.2 }, beam_crack: { volume: 0.9, refDistance: 3 }, cough: { volume: 0.6 }, breath_smoke: { volume: 0.5 },
+    blaze_far: { volume: 0.5 }, blaze_near: { volume: 1.1, refDistance: 2.2 }, beam_crack: { volume: 0.9, refDistance: 3 }, beam_fall: { volume: 1, refDistance: 3.5 }, cough: { volume: 0.6 }, breath_smoke: { volume: 0.5 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
     doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 }, phone_ring: { volume: 0.55, refDistance: 3 }, line_break: { volume: 0.4 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },

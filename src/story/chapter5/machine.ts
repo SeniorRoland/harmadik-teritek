@@ -6,7 +6,7 @@ import { parseHeard } from '../chapter4/puzzles/tape';
 import type { Story4State } from '../chapter4/types';
 import { passed, withFlag, withoutPresence, zoneChanged } from '../common';
 import { hintOf5, REQUIRED4 } from './clues';
-import type { AnnaAnswer, AnyKnownClueId, Beat5Id, Story5Command, Story5Event, Story5Result, Story5State } from './types';
+import type { AnnaAnswer, AnyKnownClueId, Beat5Id, Rescued, Story5Command, Story5Event, Story5Result, Story5State } from './types';
 
 const say = (textId: string): Story5Command => ({ type: 'say', textId });
 const keep = (state: Story5State): Story5Result => ({ state, commands: [] });
@@ -53,8 +53,12 @@ function reduce(state: Story5State, event: Story5Event): Story5Result {
     case 'question:answered': return event.id === 'a.home' ? keep(withFlag(state, 'askedHome', true)) : keep(state);
     case 'anna:answered': return answered(state, event.answer);
     case 'call:ended': return state.anna && beat === 'hall' ? once(state, 'called', 'attic.go') : keep(state);
-    case 'attic:entered': return beat === 'hall' && state.anna ? go(state, 'attic') : keep(state);
-    case 'attic:left': return beat === 'attic' ? go(state, 'down') : keep(state);
+    case 'attic:entered': return beat === 'hall' && state.anna ? go(state, 'attic', say('attic.see')) : keep(state);
+    case 'attic:left': return beat === 'attic' && state.rescued ? go(state, 'down') : keep(state);
+    case 'thing:looked': return beat === 'attic' && !state.rescued ? once(state, `looked.${event.id}`, `look.${event.id}`) : keep(state);
+    case 'thing:rescued': return rescue(state, event.id);
+    case 'attic:lost': return state.rescued ? once(state, 'lost', 'attic.lost') : keep(state);
+    case 'down:tried': return beat === 'attic' && !state.rescued ? { state, commands: [say('hint.rescue')] } : keep(state);
     case 'table:seen': return beat === 'arrive' ? keep(state) : once(state, 'tableSeen', 'hall.table');
     case 'gate:left': return once(state, 'gateLeft', 'gate.back');
     case 'back:tried': return { state, commands: [say('backDoor.fire')] };
@@ -83,6 +87,12 @@ function gaborLeft(state: Story5State): Story5Result {
 function answered(state: Story5State, anna: AnnaAnswer): Story5Result {
   if (state.beat !== 'hall' || state.anna) return keep(state);
   return { state: { ...state, anna, clues: [...state.clues, 'annaCall'], idleSeconds: 0 }, commands: [{ type: 'save' }] };
+}
+
+/** A második döntés: egyetlen tárgyat vihet magával, és rögtön ment. */
+function rescue(state: Story5State, rescued: Rescued): Story5Result {
+  if (state.beat !== 'attic' || state.rescued) return keep(state);
+  return { state: { ...state, rescued, clues: [...state.clues, 'rescued'], idleSeconds: 0 }, commands: [say(`take.${rescued}`), { type: 'save' }] };
 }
 
 function foundClue(state: Story5State, id: AnyKnownClueId): Story5Result {

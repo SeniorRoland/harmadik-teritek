@@ -51,6 +51,7 @@ function reduce(state: Story3State, event: Story3Event): Story3Result {
       return state.beat === 'papers' ? go(withFlag(state, 'phone', true), 'attic', { type: 'say', textId: 'attic.first' }) : keep(state);
     case 'box:seen': return state.beat === 'attic' ? once(state, 'boxSeen', 'box.locked') : keep(state);
     case 'box:opened': return state.beat === 'attic' ? go(state, 'diary', { type: 'say', textId: 'box.open' }) : keep(state);
+    case 'album:seen': return isHunted(state) ? keep(state) : once(state, 'albumSeen', 'album.see');
     case 'diary:remark': return state.beat === 'diary' ? once(state, event.id, `diary.${event.id}`) : keep(state);
     case 'place': return keep(withFlag(withFlag(state, 'upstairs', event.up), 'nearCellar', event.nearCellar));
     case 'intruder:hall': return state.beat === 'intruder' ? go(state, 'hunt') : keep(state);

@@ -32,6 +32,11 @@ export type Story5Event = CommonEvent
   | { type: 'house:entered' }
   | { type: 'attic:entered' }
   | { type: 'attic:left' }
+  /** A padláson: ránézett az egyik menthető tárgyra; magához vette; a többi alatt beszakadt a födém; választás nélkül indult volna le. */
+  | { type: 'thing:looked'; id: Rescued }
+  | { type: 'thing:rescued'; id: Rescued }
+  | { type: 'attic:lost' }
+  | { type: 'down:tried' }
   /** Gábor megszólalt, beült a hókotróba, és elindult. */
   | { type: 'gabor:left' }
   /** Dani körülnéz az utcán: sehol nem ég a villany. */

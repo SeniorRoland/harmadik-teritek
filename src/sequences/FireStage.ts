@@ -1,7 +1,7 @@
 import { type Camera, MathUtils, type Mesh, type Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { AnyStory } from '../core/StoryRunner';
-import { BLAZE, CHAPTER5 as C, DOORS, HOUSE, PHONE_LIGHT, PLACEMENTS, TUNNEL, YARD } from '../config';
+import { ATTIC, BLAZE, CHAPTER5 as C, DOORS, HOUSE, KEEPSAKES, PHONE_LIGHT, PLACEMENTS, TUNNEL, YARD } from '../config';
 import type { PlayerController } from '../player/PlayerController';
 import { Choices } from '../ui/Choices';
 import type { Plow } from '../world/Plow';
@@ -9,9 +9,12 @@ import type { ThingId } from '../world/propLayout';
 import { AnnaCall } from './AnnaCall';
 import { Speech, type SpeechOutput } from './Speech';
 import { StreetScene } from './StreetScene';
+import { gazesAt } from './gaze';
 import { breathe, choking, smokeBase } from '../story/chapter5/smoke';
-import { isChapter5, isGoingDown, type Story5Event, type Story5State } from '../story/chapter5/types';
-import { Blaze } from '../world/Blaze';
+import { isChapter5, isGoingDown, RESCUED, type Rescued, type Story5Event, type Story5State } from '../story/chapter5/types';
+import { lockBox } from '../world/atticLayout';
+import { Blaze, loftSmoke } from '../world/Blaze';
+import { Collapse, zoneOf } from '../world/Collapse';
 import type { Door } from '../world/Door';
 import { tunnelAt, tunnelFloor } from '../world/cellarPlan';
 import type { Figure } from '../world/characters/loadFigure';
@@ -45,9 +48,19 @@ const LIVING_DOOR = { x: door('hall-living').x, y: 1, z: door('hall-living').z }
 const LOFT_FIRE = { x: 1.8, y: HOUSE.ceiling + 1, z: 2.7 }, ENTRANCE = { x: 6, y: 1, z: 8.4 }, ROOF = { x: 1.5, y: 6, z: 2 };
 const KNOCK = { ...tunnelAt(TUNNEL.dark - 4), y: tunnelFloor(TUNNEL.dark - 4) + 1 };
 
+/** A három menthető tárgy célfelülete, és ahová Dani néz, amikor beszél róla. */
+const KEEP: Readonly<Record<Rescued, ThingId>> = { diary: 'chairDiary', envelope: 'envelope', album: 'album' };
+const LOOK = {
+  diary: { ...ATTIC.seat, y: ATTIC.rise + ATTIC.seat.y }, album: { ...ATTIC.album, y: ATTIC.rise + ATTIC.album.y },
+  envelope: { x: (lockBox.x0 + lockBox.x1) / 2, y: ATTIC.rise + lockBox.y1, z: (lockBox.z0 + lockBox.z1) / 2 },
+};
+const middle = (id: Rescued) => { const [x0, x1, z0, z1] = zoneOf(id).hole; return { x: (x0 + x1) / 2, y: ATTIC.rise, z: (z0 + z1) / 2 }; };
+
 /** Az égő ház (5. fejezet): a füst, a lépések kiváltói, az ajtók, és a fejezet vége. */
 export class FireStage {
   blaze: Blaze | undefined;
+  /** A padlás beszakadó födéme. */
+  collapse: Collapse | undefined;
   /** Mennyire fogyott el a levegője, 0..1. */
   held = 0;
   /** Állva van-e a füstben: a súgó ekkor emeli ki a guggolást. */
@@ -98,14 +111,54 @@ export class FireStage {
     if (s.beat !== 'hall' || s.anna) for (const t of ladder) things.add(t);
     if (this.call.ringing(s)) things.add('phone');
     if (!s.clues.includes('fuelCan')) things.add('fuelCan');
+    if (s.beat === 'attic' && !s.rescued && this.room === LOFT) for (const id of RESCUED) things.add(KEEP[id]);
     return things;
   }
   use(thing: ThingId): boolean {
     if (!this.active) return false;
     if (thing === 'fuelCan') this.host.send({ type: 'clue:found', id: thing });
     else if (thing === 'phone') this.call.pickUp();
+    else if (thing === 'climbDown' && !this.state()!.rescued) { if (!this.host.talking()) this.host.send({ type: 'down:tried' }); }
+    else if (this.keeps(thing)) this.rescue(RESCUED.find((id) => KEEP[id] === thing)!);
     else return false;
     return true;
+  }
+
+  /** Az egyik menthető tárgy-e. */
+  keeps(thing: ThingId | undefined): boolean { return this.active && RESCUED.some((id) => KEEP[id] === thing); }
+
+  /** Magához veszi: a másik kettő alatt enged a födém. */
+  private rescue(id: Rescued): void {
+    const { host, collapse } = this, { world, audio } = host;
+    if (!collapse || this.state()?.rescued) return;
+    host.send({ type: 'thing:rescued', id });
+    this.pocket(id);
+    collapse.start(id);
+    this.block();
+    const between = middle(collapse.fallen[0]!);
+    for (const { at, rate } of C.collapse.crack) audio.play('beam_crack', { at: between, delay: at, rate });
+    world.shadowsDirty = true;
+  }
+
+  /** Ami Daninál van, az a helyéről hiányzik. */
+  private pocket(id: Rescued | undefined): void {
+    const { attic } = this.host.world;
+    attic.layDiary(id === 'diary' ? undefined : 'chair');
+    attic.box.holdLetter(id === 'envelope');
+    attic.album.visible = id !== 'album';
+  }
+
+  /** Ahová a lángok és a lyukak nem engednek. */
+  private block(): void { this.host.world.setBlaze([...this.blaze!.barriers(this.beat), ...this.collapse!.barriers]); }
+
+  /** A beszakadás: parázs hull, a padló megbillen, a két tárgy a tűzbe zuhan. */
+  private sink(dt: number, s: Story5State): void {
+    const { collapse, host: { world, audio, send } } = this, { fall, lost } = C.collapse;
+    if (!collapse || !s.rescued) return;
+    const before = collapse.since;
+    if (collapse.update(dt)) world.shadowsDirty = true;
+    if (before < fall && collapse.since >= fall) collapse.fallen.forEach((id, i) => audio.play('beam_fall', { at: middle(id), delay: i * 0.22, rate: 1 - i * 0.12 }));
+    if (collapse.since >= lost && !s.flags['lost']) send({ type: 'attic:lost' });
   }
 
   /** A felirat megjelent. Hamis, ha nem ennek a fejezetnek a szereplője mondja. */
@@ -134,7 +187,12 @@ export class FireStage {
     this.call.begin();
     this.steps = this.calm = 0;
     this.roar = 1;
-    world.setBlaze(this.blaze.barriers(this.beat = story.beat));
+    this.collapse?.dispose();
+    this.collapse = new Collapse(world.attic, this.blaze.uniforms);
+    this.pocket(story.rescued);
+    if (story.rescued) this.collapse.start(story.rescued, true);
+    this.beat = story.beat;
+    this.block();
     world.fire.setBlaze(true);
     for (const d of world.doors) {
       if (BURNT_DOORS.includes(d.id)) d.setOpen();
@@ -165,6 +223,9 @@ export class FireStage {
     this.street.leave();
     this.call.begin();
     this.can?.removeFromParent();
+    this.collapse?.dispose();
+    this.collapse = undefined;
+    world.attic.album.visible = true;
     blaze.dispose();
     this.blaze = undefined;
     world.setBlaze(undefined);
@@ -208,7 +269,8 @@ export class FireStage {
     this.street.update(dt);
     this.call.update(dt, s);
     this.swell();
-    if (s.beat !== this.beat) { world.setBlaze(this.blaze.barriers(this.beat = s.beat)); this.sound(s.beat); }
+    if (s.beat !== this.beat) { this.beat = s.beat; this.block(); this.sound(s.beat); }
+    this.sink(dt, s);
     if (s.beat === 'end') { this.finish(s); return; }
     const room = roomAt(p.x, p.z, p.y);
     if (room !== this.room) {
@@ -241,7 +303,7 @@ export class FireStage {
       if (this.fainting >= faint.out + faint.hold + faint.back) this.fainting = -1;
       return;
     }
-    const now = { eye: player.eyeY - player.position.y, base: room === OUTSIDE ? undefined : smokeBase(s.beat, room), towel: false, paused: host.paused() || this.call.active };
+    const now = { eye: player.eyeY - player.position.y, base: room === OUTSIDE || this.choosing(s, room) ? undefined : room === LOFT && this.collapse!.open > 0 ? loftSmoke(this.collapse!.open) : smokeBase(s.beat, room), towel: false, paused: host.paused() || this.call.active };
     this.choking = choking(now) && !now.paused;
     this.held = breathe(this.held, dt, now);
     audio.setLoop('breath_smoke', MathUtils.smoothstep(this.held, warn, 0.8), 0.4);
@@ -254,6 +316,9 @@ export class FireStage {
     this.fainting = 0;
     this.woken = false;
   }
+
+  /** Amíg választ, a füst nem számít. */
+  private choosing(s: Story5State, room: string): boolean { return room === LOFT && s.beat === 'attic' && !s.rescued; }
 
   /** Minél kevesebb a levegője, annál tompábban hallja a tüzet. */
   private muffle(held: number): void {
@@ -271,6 +336,9 @@ export class FireStage {
     if (room === OUTSIDE) {
       if (p.z < YARD.gate.z) this.inYard = true; else if (this.inYard && p.z > YARD.gate.z + C.gateOut) { this.inYard = false; host.send({ type: 'gate:left' }); }
     } else this.inYard = true;
+    if (this.choosing(s, room) && !host.talking() && !host.paused()) {
+      for (const id of RESCUED) if (!s.flags[`looked.${id}`] && gazesAt(world, { x: p.x, y: host.player.eyeY, z: p.z }, host.view, LOOK[id], KEEPSAKES.gaze)) { host.send({ type: 'thing:looked', id }); break; }
+    }
     if (room === 'hall' && !host.talking()) {
       if (!s.flags['tableSeen'] && this.sees(TABLE, C.sights.near)) host.send({ type: 'table:seen' });
       else if (s.flags['tableSeen'] && !s.clues.includes('studyDoor') && this.sees(STUDY, C.sights.study)) host.send({ type: 'clue:found', id: 'studyDoor' });
@@ -351,6 +419,6 @@ export class FireStage {
   /** A látvány egy képkockája, a kamera beállítása után. */
   animate(dt: number, camera: Camera, viewHeight: number): void {
     const s = this.state(), { x, y, z } = camera.position;
-    if (s) this.blaze?.update(dt, camera, viewHeight, s.beat, roomAt(x, z, aloft(y) ? y : this.host.player.position.y), this.host.phone.lit);
+    if (s) this.blaze?.update(dt, camera, viewHeight, s.beat, roomAt(x, z, aloft(y) ? y : this.host.player.position.y), this.host.phone.lit, this.collapse);
   }
 }

@@ -52,6 +52,13 @@ describe('3. fejezet: lépések', () => {
     expect(r.state.clues.at(-1)).toBe('girlPhoto');
     expect(r.state.beat).toBe('papers');
   });
+  it('a családi albumról egyszer beszél, az álarcos alatt nem', () => {
+    const r = attic().send({ type: 'album:seen' }, { type: 'album:seen' });
+    expect(r.said().filter((id) => id === 'album.see')).toHaveLength(1);
+    expect(TEXTS3['album.see']).toBe('A régi családi album. Ezt mindig mama vette elő karácsonykor.');
+    const hunted = opened().find('diary', 'confession').wait(C.intruderAfter + 1).send({ type: 'album:seen' });
+    expect(hunted.said()).not.toContain('album.see');
+  });
   it('a doboz a kép nélkül is kinyílik, ha valaki kitalálja a számokat', () => expect(attic().send({ type: 'box:opened' }).state.beat).toBe('diary'));
   it('a zárról egyszer beszél', () => expect(attic().send({ type: 'box:seen' }, { type: 'box:seen' }).said()).toEqual(['attic.first', 'box.locked']));
   it('minden lépésváltás és minden nyom ment', () => {

@@ -2,7 +2,7 @@ import { CHAPTER5 as C, LADDER } from '../../src/config';
 import { TEXTS3 } from '../../src/story/chapter3/texts.hu';
 import { TEXTS5 } from '../../src/story/chapter5/texts.hu';
 import { expect, type Page, test } from './fixtures';
-import { answerPhone, hears } from './blaze';
+import { answerPhone, faceKeep, hears } from './blaze';
 import { advance, load, press, state, watchErrors } from './helpers';
 
 const now = (page: Page) => state(page) as Promise<any>;
@@ -73,6 +73,9 @@ test.describe('M25: az égő ház', () => {
     // A padlásig mentett; a lefelé vezető jelenet közben már nem ment.
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('harmadik-teritek:save:v1')!)) as Promise<any>;
     expect(await saved()).toMatchObject({ version: 5, chapter: 5, story: { beat: 'attic' } });
+    await faceKeep(page, 'album');
+    await page.keyboard.press('KeyE');
+    expect(await hears(page, 'attic.lost')).toBe(true);
     await face(page, LADDER.top.x, LADDER.top.z, { x: LADDER.foot.x, z: LADDER.foot.z }, -0.9, 2.95);
     await expect(page.locator('.crosshair')).toContainText(TEXTS3['action.climbDown']!);
     await page.keyboard.press('KeyE');

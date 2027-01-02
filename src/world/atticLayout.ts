@@ -52,8 +52,8 @@ export function atticSolids(): Box[] {
 }
 
 /** A padlás célfelületei, a helyükön. */
-export function atticTargets(): { thing: 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope'; box: Box }[] {
-  const { hatch, helmet } = A, b = lockBox, mid = (b.x0 + b.x1) / 2;
+export function atticTargets(): { thing: 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairDiary' | 'album'; box: Box }[] {
+  const { hatch, helmet, album, chair } = A, b = lockBox, mid = (b.x0 + b.x1) / 2;
   const list = [
     { thing: 'climbDown' as const, box: { ...hatch, y0: 0, y1: 0.52 } },
     { thing: 'helmet' as const, box: standing(helmet, [0.3, 0.2, 0.32], helmet.y) },
@@ -61,6 +61,9 @@ export function atticTargets(): { thing: 'climbDown' | 'helmet' | 'box' | 'diary
     // Nyitott dobozban: jobbról a napló, balról a boríték, ahogy a gerinc felől látszik.
     { thing: 'diary' as const, box: { ...b, x0: b.x0 + 0.01, x1: mid + 0.02, y1: b.y1 + 0.02 } },
     { thing: 'envelope' as const, box: { ...b, x0: mid + 0.02, x1: b.x1 - 0.01, y1: b.y1 + 0.02 } },
+    // A karosszék doboza takarná a naplót: az egész szék a célja.
+    { thing: 'chairDiary' as const, box: standing(chair, [0.9, 0.7, 0.84], 0.34) },
+    { thing: 'album' as const, box: standing(album, album.size, album.y) },
   ];
   return list.map(({ thing, box }) => ({ thing, box: loft(box) }));
 }

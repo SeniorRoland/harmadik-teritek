@@ -6,7 +6,7 @@ Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
 a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud,
 a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete pumps_ tape_ fuse_ pencil cart_
-az 5.-é: blaze_ beam_crack cough breath_smoke phone_ring line_break
+az 5.-é: blaze_ beam_ cough breath_smoke phone_ring line_break
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -675,6 +675,21 @@ def beam_crack():
     fall = crackle(s, 30, .5, 500, 5000) * np.interp(t(s), [0, .8, .95, s], [0, .1, .6, 0])
     return fade_out(small_room(y / (np.abs(y).max() + 1e-9) + .25 * fall, .6, .18, 1800), .2)
 
+def beam_fall():
+    """Leszakadó födém: nagy törés, zuhanó deszkák és gerendák, lent tompa dobbanás, utána pergő törmelék és felcsapó láng."""
+    s = 4.6; n = int(s * SR); k = t(s); snap = np.zeros(n); wood = np.zeros(n); deep = np.zeros(n)
+    for i in range(7): push(snap, .03 + i * rng.uniform(.012, .035), .001 + .0008 * i, rng.uniform(.7, 1.6))
+    push(snap, .2, .01, 2.4)
+    for i in range(22): push(wood, .3 + 1.5 * (i / 22) ** 1.2 + rng.uniform(0, .07), rng.uniform(.0015, .006), rng.uniform(.25, 1) * (1 - i / 30))
+    for at, g in ((.62, 1), (.78, .7), (1.05, .45), (1.42, .25)): push(deep, at, .02, g)
+    crack = norm(conv(snap, board(.6, [(62, .9, .16), (150, .9, .09), (410, .7, .045), (1150, .5, .02), (2900, .25, .009)]))[:n], 1)
+    planks = norm(conv(wood, board(.35, [(185, .9, .06), (460, .8, .035), (980, .5, .02), (2100, .25, .01)]))[:n], 1)
+    thud = norm(conv(deep, board(.9, [(38, 1, .3), (64, .8, .2), (112, .4, .1)]))[:n], 1)
+    dust = norm(band(noise(s), 300, 3200), 1)[:n] * np.interp(k, [0, .5, .8, 1.6, s], [0, .1, 1, .35, 0])
+    whoosh = norm(band(noise(s), 50, 420), 1)[:n] * np.interp(k, [0, .6, 1.3, 2.4, s], [0, .1, 1, .5, 0])
+    grit = crackle(s, 34, .6, 700, 6500)[:n] * np.interp(k, [0, .7, 1.1, 2.6, s], [0, .3, 1, .35, 0])
+    return fade_out(small_room(.85 * crack + .6 * planks + .95 * thud + .16 * dust + .4 * whoosh + .3 * norm(grit, 1), 1.2, .22, 2600)[:n], .7)
+
 RECORDED = Path(__file__).resolve().parent.parent / 'assets-src' / 'audio'
 def recording(folder):
     """Az `assets-src/audio/<folder>` egyetlen felvétele, egy csatornán."""
@@ -772,6 +787,7 @@ SOUNDS['tunnel_air'], SOUNDS['pipe_hum'] = (tunnel_air, .5), (pipe_hum, .6)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
 for i in range(1, 4): SOUNDS[f'beam_crack_{i}'] = (beam_crack, .85)
+SOUNDS['beam_fall'] = (beam_fall, .9)
 for i in range(1, 5): SOUNDS[f'cough_{i}'] = (lambda i=i: cough(i - 1), .8)
 
 if __name__ == '__main__':

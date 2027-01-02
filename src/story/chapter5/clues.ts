@@ -11,10 +11,11 @@ export const REQUIRED4: readonly Clue4Id[] = ['keyHook', 'lampBook', 'board', 'm
 const own = (id: string): boolean => (CLUE5_IDS as readonly string[]).includes(id);
 
 /** A lépés teendője, ha a játékos elakadt. */
-export function hintOf5({ beat, anna }: Story5State): string | undefined {
+export function hintOf5({ beat, anna, rescued }: Story5State): string | undefined {
   switch (beat) {
     case 'arrive': return 'hint.home';
     case 'hall': return anna ? 'hint.atticFire' : 'hint.annaPhone';
+    case 'attic': return rescued ? 'hint.cellarFire' : 'hint.rescue';
     case 'cellar': return 'hint.cellarFire';
     default: return undefined;
   }

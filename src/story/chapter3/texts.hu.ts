@@ -19,6 +19,8 @@ export const TEXTS3: Readonly<Record<string, string>> = {
   'calendar.after': 'Három vonás, három koppanás. Papa minden éjszakát feljegyzett, amikor kopogtak neki.',
   'phone.dead': 'Még a búgást sem hallom benne. Valahol leszakadhatott a vezeték a hó alatt.',
   'attic.first': 'Hideg van idefent, és mindent vastagon belep a por.\nCsak a kéményig vezető részt nem. Papa mostanában is gyakran feljárt ide.',
+  // A SPEC-5 7. fejezetéből: az 5. fejezetben ez az egyik menthető tárgy.
+  'album.see': 'A régi családi album. Ezt mindig mama vette elő karácsonykor.',
   'box.locked': 'Számzár van rajta, külön az évnek, a hónapnak és a napnak.\nA fedelére Papa ráírta: „A nap, amikor hazajött.” De kiről beszél?',
   'box.open': 'Nyolcvannyolc, március tizenkilenc. Ez volt az a nap, amit Papa sosem akart elfelejteni.',
   'clue.girlPhoto.say': 'Ez anyu, még kislánykorában. Papa azt írta a hátuljára: „1988. III. 19. Annuska hazajött.”\nAkkor már majdnem tízéves volt. Honnan kellett neki hazajönnie?',

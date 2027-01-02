@@ -146,9 +146,9 @@ export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(S
 /** A 2. fejezet megnézhető tárgyai. */
 export type Thing2 = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
 /** A 3. fejezeté: a szekrény bújóhely, a többi a kislány képe, a létra és a padlás. */
-export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | BelowThing;
+export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairDiary' | 'chairUp' | BelowThing;
 /** Az 5. fejezeté. */
-export type Thing5 = 'fuelCan';
+export type Thing5 = 'fuelCan' | 'album';
 export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 'coat', 'woodshed', 'well'].includes(t);
 export type ThingId = Thing2 | Thing3 | Thing5 | 'wardrobe';
 

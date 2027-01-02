@@ -29,3 +29,13 @@ export async function answerPhone(page: Page, id: string): Promise<void> {
   expect(at).toBeGreaterThanOrEqual(0);
   await page.keyboard.press(`Digit${at + 1}`);
 }
+
+/** A padláson a három menthető tárgy: honnan vehető fel, merre nézve. */
+export const KEEPS = { diary: [3.95, 3.95, 3.4, 3.35, 2.8], envelope: [0.55, 5.2, 0.63, 3.55, 6.2], album: [3.1, 5.4, 3.36, 3.48, 6.41] } as const;
+/** Odaáll a tárgyhoz, és ránéz. */
+export const faceKeep = (page: Page, id: keyof typeof KEEPS) => page.evaluate(([x, z, tx, ty, tz]) => {
+  const g = (window as any).__game, yaw = Math.atan2(x! - tx!, z! - tz!);
+  g.teleport(x, z, yaw, 2.95); g.look(yaw, 0); g.advance(0.3);
+  const { eyeY } = g.state();
+  g.look(yaw, Math.atan2(ty! - eyeY, Math.hypot(tx! - x!, tz! - z!))); g.advance(0.1);
+}, KEEPS[id] as readonly number[]);

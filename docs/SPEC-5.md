@@ -154,7 +154,7 @@ Egyetlen könnyű akadály. A kamra ajtajának kilincse forró, Dani visszakapja
 
 ### 6.4 A második döntés: mit ment ki
 
-A padlás nyugati felében három dolog van, mindhárom látszik a feljáró tetejéről, a tűz fényében:
+A padlás nyugati felében három dolog van, a tűz fényében. A feljáró tetejéről kettő látszik; a boríték a kémény mögött, ahol Dani a 3. fejezetben hagyta:
 
 | Tárgy | Hol | Mit mond róla Dani |
 | --- | --- | --- |
@@ -294,7 +294,7 @@ Az előszobába lépve a füstben megszólal a csengő. A vonalat a 3. fejezet s
 
 ### 8.3 A padlás
 
-A feljáró tetejéről mindhárom tárgy látszik. Háttérben a dolgozószoba fölötti sarok ég, a deszkák rései alulról izzanak: ugyanaz a kép, mint amikor a 3. fejezetben a lámpás alak fénye szűrődött át rajtuk. Felvételkor:
+A feljáró tetejéről a karosszék és az utazóláda látszik; a ládikát a füstölő és a kémény takarja, ahogy a 3. fejezetben is. Háttérben a dolgozószoba fölötti sarok ég, a deszkák rései alulról izzanak: ugyanaz a kép, mint amikor a 3. fejezetben a lámpás alak fénye szűrődött át rajtuk. Felvételkor:
 
 | Idő | Esemény |
 | --- | --- |

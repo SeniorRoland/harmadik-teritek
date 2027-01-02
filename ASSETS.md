@@ -10,7 +10,7 @@ A játék Készítők oldala ezekből a táblázatokból készül (`src/ui/credi
 
 | Fájl | Forrás | Licenc | Megjegyzés | A Készítők oldalon |
 | --- | --- | --- | --- | --- |
-| `public/audio/*.ogg` (127 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
+| `public/audio/*.ogg` (128 db) | Saját szintézis: `tools/generate_audio.py` | Saját | Ideiglenes. A rádió zenéje is saját szerzemény | Saját készítés. A rádió zenéje is saját szerzemény |
 | `public/audio/cough_*.ogg` (4 db) | https://freesound.org/people/Eelke/sounds/184871/ | CC0 | „coughing”, Eelke (Freesound), letöltve: 2027.01.02. Az eredeti helye `assets-src/audio/cough/`, a négy rohamot a `tools/generate_audio.py -- cough` vágja ki | Köhögés: Eelke (Freesound), CC0 |
 | `public/textures/{floor,plaster,tile,walltile,snow,wood,brick,rug,bark,timber,planks,linen,iron,card,leather,rock,mud}_*.webp`, `footprint_*.webp`, `frost.webp`, `needles.webp`, `cobweb.webp` | Saját készítés: `tools/generate_textures.py` | Saját | Padló, vakolat, padlócsempe, falicsempe, hó, ajtófa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág; a padláshoz öreg gerenda, deszka, vászon, rozsdás vas, karton, bőr, pókháló; a pincéhez kőzet, sár és sáros lábnyomok. Azonos nevű fájllal cserélhetők | Saját készítés: padló, vakolat, padlócsempe, falicsempe, hó, fa, tégla, szőnyeg, fakéreg, lábnyom, jégvirág, fenyőág |
 | `public/textures/lightmap_*.webp` | Saját készítés: `tools/bake_lightmaps.mjs` (Blender Cycles) | Saját | A ház, az udvar, a padlás, a pince és a bányaüzem beégetett fénye | – |

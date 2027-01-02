@@ -53,7 +53,7 @@ import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { clueLog5 } from '../story/chapter5/clues';
 import { initialChapter5 } from '../story/chapter5/machine';
 import { TEXTS5 } from '../story/chapter5/texts.hu';
-import { BEAT5_IDS, type Beat5Id, isChapter5, type Story5State } from '../story/chapter5/types';
+import { BEAT5_IDS, type Beat5Id, isChapter5, isGoingDown, type Story5State } from '../story/chapter5/types';
 import { initialStory } from '../story/StoryMachine';
 import type { BeatId, StoryState } from '../story/types';
 import { Blackout } from '../ui/Blackout';
@@ -525,8 +525,8 @@ export class Game {
       if (this.prologue.onSite) { this.prologue.stop(); this.leavePrologue(); }
       this.leaveMine();
       this.placeAt(places[beat] ?? CHAPTER5.start);
-      const from = isChapter5(state) ? state : initialChapter5(isChapter4(state) ? state : undefined), called = beat !== 'arrive' && beat !== 'hall' && !from.anna;
-      this.startChapter5({ ...from, ...(called ? { anna: 'truth' as const, clues: [...from.clues, 'annaCall' as const] } : {}), beat, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0 });
+      const from = isChapter5(state) ? state : initialChapter5(isChapter4(state) ? state : undefined), called = beat !== 'arrive' && beat !== 'hall' && !from.anna, saved = isGoingDown(beat) && !from.rescued;
+      this.startChapter5({ ...from, ...(called ? { anna: 'truth' as const } : {}), ...(saved ? { rescued: 'diary' as const } : {}), clues: [...from.clues, ...(called ? ['annaCall' as const] : []), ...(saved ? ['rescued' as const] : [])], beat, beatSeconds: 0, idleSeconds: 0, armedSeconds: 0 });
       return;
     }
     if (isChapter5(state)) this.leaveFire();
@@ -1067,7 +1067,7 @@ export class Game {
       if (!isChapter3(this.story.state)) this.stage.use(thing);
       else if (thing === 'phone' && !this.subtitles.busy) this.subtitles.say('phone.dead');
     } else if (isBelowThing(thing)) this.deep.use(thing);
-    else if (thing !== 'fuelCan') this.loft.use(thing);
+    else if (thing !== 'fuelCan' && thing !== 'album') this.loft.use(thing);
   }
 
   private rattle(doorId: string): void {
@@ -1168,8 +1168,8 @@ export class Game {
     if (this.target?.door && this.mine.bolts(this.target.door) === 'done') this.target = undefined;
     const door = this.target?.door;
     const lamp = this.target?.lamp;
-    const word = door && this.mine.bolts(door) === 'due' ? 'action.bolt' : this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : this.target?.site?.startsWith('switch:') ? 'action.switch' : this.target?.site?.startsWith('signal:') ? 'action.mark' : this.target?.site === 'recorder' && isChapter4(this.story.state) && this.story.state.switches.machines ? 'action.rewind' : 'action.look';
-    if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? TEXTS4[word] ?? '';
+    const word = door && this.mine.bolts(door) === 'due' ? 'action.bolt' : this.target?.person ? 'action.talk' : this.target?.print ? 'action.measure' : this.target?.thing === 'wardrobe' ? 'action.hide' : this.fire.keeps(this.target?.thing) ? 'action.rescue' : this.target?.thing === 'phone' ? 'action.call' : this.target?.thing === 'ladder' ? 'action.ladder' : this.target?.thing === 'pipe' && this.deep.listens ? 'action.listen' : this.target?.thing === 'climb' ? 'action.climb' : this.target?.thing === 'climbDown' ? 'action.climbDown' : this.target?.thing === 'coat' ? 'action.coat' : lamp ? (this.world.isLit(lamp) ? 'action.lampOff' : 'action.lampOn') : door ? (door.isOpen ? 'action.close' : 'action.open') : this.target?.site?.startsWith('switch:') ? 'action.switch' : this.target?.site?.startsWith('signal:') ? 'action.mark' : this.target?.site === 'recorder' && isChapter4(this.story.state) && this.story.state.switches.machines ? 'action.rewind' : 'action.look';
+    if (this.target) this.actWord = TEXTS[word] ?? TEXTS2[word] ?? TEXTS3[word] ?? TEXTS4[word] ?? TEXTS5[word] ?? '';
     this.hud.setTarget(this.target !== undefined, this.actWord);
   }
 
