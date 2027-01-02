@@ -7,9 +7,10 @@ import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
+import { TEXTS5 } from '../story/chapter5/texts.hu';
 import { type ModelCredit, parseCredits } from './credits';
 
-export type StartMode = 'new' | 'continue' | 'chapter2' | 'chapter3' | 'chapter4';
+export type StartMode = 'new' | 'continue' | 'chapter2' | 'chapter3' | 'chapter4' | 'chapter5';
 type Page = 'main' | 'settings' | 'credits' | 'brightness' | 'confirm';
 
 export interface MenuHost {
@@ -24,7 +25,7 @@ export interface MenuHost {
   changed(): void;
 }
 
-const text = (id: string) => TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id] ?? TEXTS4[id] ?? '';
+const text = (id: string) => TEXTS[id] ?? TEXTS2[id] ?? TEXTS3[id] ?? TEXTS4[id] ?? TEXTS5[id] ?? '';
 const QUALITIES: readonly QualityLevel[] = ['low', 'medium', 'high'];
 const SIZES = Object.keys(SETTINGS.subtitleScale) as SubtitleSize[];
 
@@ -44,9 +45,8 @@ export class Menu {
   private readonly bar = el('progress');
   private readonly resume = this.button('menu.continue', () => this.start('continue'));
   private readonly fresh = this.button('menu.new', () => this.newGame('new'));
-  private readonly second = this.button('menu.chapter2', () => this.newGame('chapter2'));
-  private readonly third = this.button('menu.chapter3', () => this.newGame('chapter3'));
-  private readonly fourth = this.button('menu.chapter4', () => this.newGame('chapter4'));
+  /** A 2. fejezettől fejezetenként egy. */
+  private readonly chapters = (['chapter2', 'chapter3', 'chapter4', 'chapter5'] as const).map((mode) => this.button(`menu.${mode}`, () => this.newGame(mode)));
   private readonly quit = this.button('menu.quit', () => this.onQuit());
   private readonly headphones = el('p', { className: 'small', textContent: text('menu.headphones') });
   private readonly pages: Record<Page, HTMLElement>;
@@ -58,14 +58,12 @@ export class Menu {
 
   constructor(private readonly host: MenuHost) {
     this.resume.hidden = !host.hasSave;
-    this.second.hidden = host.reached < 2;
-    this.third.hidden = host.reached < 3;
-    this.fourth.hidden = host.reached < 4;
+    this.chapters.forEach((b, i) => { b.hidden = host.reached < i + 2; });
     this.quit.hidden = true;
-    this.resume.disabled = this.fresh.disabled = this.second.disabled = this.third.disabled = this.fourth.disabled = true;
+    this.enable(false);
     this.pages = {
       main: el('section', {},
-        el('h1', { textContent: text('title.game') }), this.resume, this.fresh, this.second, this.third, this.fourth,
+        el('h1', { textContent: text('title.game') }), this.resume, this.fresh, ...this.chapters,
         this.button('menu.settings', () => this.open('settings')), this.button('menu.credits', () => this.open('credits')), this.quit,
         this.bar, this.headphones, this.note),
       settings: this.settingsPage(),
@@ -84,7 +82,7 @@ export class Menu {
   setProgress(done: number): void {
     this.bar.value = done;
     this.bar.hidden = done >= 1;
-    this.resume.disabled = this.fresh.disabled = this.second.disabled = this.third.disabled = this.fourth.disabled = done < 1;
+    this.enable(done >= 1);
   }
 
   setVisible(on: boolean): void {
@@ -92,6 +90,8 @@ export class Menu {
     if (on) this.open('main');
   }
   showRetry(): void { this.note.textContent = 'A böngésző még nem adta át az egeret. Kattints újra.'; }
+
+  private enable(on: boolean): void { for (const b of [this.resume, this.fresh, ...this.chapters]) b.disabled = !on; }
 
   private open(page: Page): void {
     this.page = page;
@@ -108,7 +108,7 @@ export class Menu {
     this.note.textContent = '';
     if (!this.started) {
       this.started = true;
-      this.fresh.hidden = this.second.hidden = this.third.hidden = this.fourth.hidden = this.headphones.hidden = true;
+      for (const e of [this.fresh, ...this.chapters, this.headphones]) e.hidden = true;
       this.resume.hidden = this.quit.hidden = false;
       this.root.classList.remove('title');
     }

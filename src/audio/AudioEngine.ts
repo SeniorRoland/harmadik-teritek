@@ -18,11 +18,11 @@ interface Bank { voices: Voice[]; next: number }
 const IDS = Object.keys(SOUNDS) as SoundId[];
 const LOOP_PLACES: Readonly<Partial<Record<SoundId, Vector3Like>>> = {
   fire_loop: { ...PLACEMENTS.fireplace, y: 0.5 }, clock_loop: PLACEMENTS.wallClock, radio_loop: PLACEMENTS.radio,
-  tunnel_air: { ...tunnelAt(2), y: tunnelFloor(2) + 1 },
+  blaze_near: { ...PLACEMENTS.table, y: 1 }, tunnel_air: { ...tunnelAt(2), y: tunnelFloor(2) + 1 },
   mercury_hum: MINE.hum, stove_iron: MINE.stove, pumps_near: { x: MINE.pumps.x0, y: 1.2, z: MINE.pumps.door },
 };
 /** Játék közben folyamatosan futó hangok. */
-const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air', 'pipe_hum', 'forest_wind', 'mercury_hum', 'stove_iron', 'pumps_near', 'pumps_far', 'tape_noise', 'tape_wind'];
+const RUNNING_LOOPS: readonly SoundId[] = ['wind_out', 'wind_in', 'fire_loop', 'clock_loop', 'radio_loop', 'align_hum', 'blaze_far', 'blaze_near', 'breath_smoke', 'engine_loop', 'wheel_spin', 'carbide_hiss', 'plow_loop', 'attic_wind', 'tunnel_air', 'pipe_hum', 'forest_wind', 'mercury_hum', 'stove_iron', 'pumps_near', 'pumps_far', 'tape_noise', 'tape_wind'];
 /** A setTargetAtTime ennyi időállandó alatt éri el a célérték 95%-át. */
 const SETTLE = 3;
 
@@ -47,12 +47,14 @@ export class AudioEngine implements SoundOutput {
   private readonly groupLevels: Record<SoundGroup, number> = { ambient: 1, radio: 1, voice: 1, sfx: 1, dry: 1, pipe: 1 };
   private readonly volumes = new Map<VolumeId, GainNode>();
   private readonly volumeLevels: Record<VolumeId, number> = { ambient: 1, voice: 1, sfx: 1 };
-  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0], ['pipe_hum', 0], ['forest_wind', 0], ['mercury_hum', 0], ['stove_iron', 0], ['pumps_near', 0], ['pumps_far', 0], ['tape_noise', 0], ['tape_wind', 0]]);
+  private readonly loopLevels = new Map<SoundId, number>([['align_hum', 0], ['blaze_far', 0], ['blaze_near', 0], ['breath_smoke', 0], ['engine_loop', 0], ['wheel_spin', 0], ['carbide_hiss', 0], ['plow_loop', 0], ['attic_wind', 0], ['tunnel_air', 0], ['pipe_hum', 0], ['forest_wind', 0], ['mercury_hum', 0], ['stove_iron', 0], ['pumps_near', 0], ['pumps_far', 0], ['tape_noise', 0], ['tape_wind', 0]]);
   /** A föld alatti visszhang: mennyi hallatszik belőle. */
   private echo: GainNode | undefined;
   private echoInput: AudioNode | undefined;
   private echoLevel = 0;
   private wait = 0;
+  private muffle: number = AUDIO.clearCutoff;
+  private readonly muffles: BiquadFilterNode[] = [];
   private speech: { source: AudioBufferSourceNode; gain: GainNode; place?: { at: Vector3Like; panner: PannerNode; filter: BiquadFilterNode } } | undefined;
 
   constructor(private readonly camera: Camera, private readonly world: World) {
@@ -71,7 +73,15 @@ export class AudioEngine implements SoundOutput {
     for (const [id, value] of Object.entries(this.volumeLevels) as [VolumeId, number][]) {
       const gain = listener.context.createGain();
       gain.gain.value = value;
-      gain.connect(listener.getInput());
+      // A hangokat, Dani sajátjai kivételével, a füst letompíthatja.
+      if (id === 'voice') gain.connect(listener.getInput());
+      else {
+        const filter = listener.context.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = this.muffle;
+        gain.connect(filter).connect(listener.getInput());
+        this.muffles.push(filter);
+      }
       this.volumes.set(id, gain);
     }
     for (const [group, value] of Object.entries(this.groupLevels) as [SoundGroup, number][]) {
@@ -126,6 +136,12 @@ export class AudioEngine implements SoundOutput {
     voice.node.gain.gain.value = level(id).volume * volume * (below ? AUDIO.loftGain : 1);
     voice.node.setPlaybackRate(rate);
     this.launch(voice, at, delay);
+  }
+
+  /** Aki fuldoklik, tompán hall. `undefined`: tisztán. */
+  setMuffle(cutoff: number | undefined): void {
+    this.muffle = cutoff ?? AUDIO.clearCutoff;
+    for (const { frequency } of this.muffles) this.fade(frequency, this.muffle, AUDIO.cutoffFade * 4);
   }
 
   /** Hirtelen elhallgat, ami épp szól belőle. */

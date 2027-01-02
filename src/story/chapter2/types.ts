@@ -45,7 +45,7 @@ export type Story2Command = Exclude<StoryCommand, { type: 'hintSound' | 'hintNot
 export interface Story2Result { state: Story2State; commands: Story2Command[] }
 
 /** Ki beszél. A `man`: Marci bácsi, amíg be nem mutatkozik. */
-export type SpeakerId = 'dani' | 'man' | 'marci' | 'gabor' | 'operator';
+export type SpeakerId = 'dani' | 'man' | 'marci' | 'gabor' | 'operator' | 'anna';
 /** Egy mondat. A `pause` a mondat előtti csend, másodpercben; `thought`: Dani magában mondja. */
 export interface Line { who: SpeakerId; textId: string; pause?: number; thought?: true }
 

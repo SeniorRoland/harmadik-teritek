@@ -6,7 +6,7 @@ import {
 import { N8AOPostPass } from 'n8ao';
 import { BrightnessEffect } from './brightness';
 import { PastEffect } from './sepia';
-import { GRAIN } from '../config';
+import { GRAIN, VIGNETTE } from '../config';
 import { QUALITY, type QualityLevel } from './quality';
 
 export interface Pipeline {
@@ -21,6 +21,8 @@ export interface Pipeline {
   setInspecting(on: boolean): void;
   /** A kézben tartott családi kép rajzolása, elmosás nélkül. */
   setAligning(on: boolean): void;
+  /** Fulladás: a kép széle besötétedik, 0..1. */
+  setChoke(amount: number): void;
   /** A múlt szemcsés, meleg tónusa, 0..1. */
   setPast(amount: number): void;
 }
@@ -53,6 +55,7 @@ export function createPipeline(
   composer.addPass(blur);
   composer.addPass(inspect);
   const past = new PastEffect(), brightness = new BrightnessEffect();
+  const vignette = new VignetteEffect({ darkness: VIGNETTE.darkness, offset: VIGNETTE.offset });
   const grain = new NoiseEffect({ premultiply: true });
   grain.blendMode.opacity.value = GRAIN;
   composer.addPass(new EffectPass(
@@ -62,7 +65,7 @@ export function createPipeline(
     new SMAAEffect(),
     new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
     brightness,
-    new VignetteEffect({ darkness: 0.45, offset: 0.3 }),
+    vignette,
     grain,
   ));
 
@@ -91,6 +94,10 @@ export function createPipeline(
     setInspecting(on) { blur.enabled = inspect.enabled = on; },
     setAligning(on) { inspect.enabled = on; },
     setBrightness(value) { brightness.brightness = value; },
+    setChoke(amount) {
+      vignette.darkness = THREE.MathUtils.lerp(VIGNETTE.darkness, VIGNETTE.choke.darkness, amount);
+      vignette.offset = THREE.MathUtils.lerp(VIGNETTE.offset, VIGNETTE.choke.offset, amount);
+    },
     setPast(amount) { past.amount = amount; },
     setQuality(next) {
       const q = QUALITY[next];

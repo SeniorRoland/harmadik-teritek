@@ -1,4 +1,4 @@
-import { MathUtils, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { CHAPTER4 as C, GABOR as G, GROUND, MINE as M, PLOW } from '../config';
 import type { Point } from '../world/characters/walk';
@@ -6,6 +6,7 @@ import { turnBetween } from '../world/characters/walk';
 import { departure } from '../world/mine/departure';
 import type { World } from '../world/World';
 import { type MineGabor, NOBODY } from './MineGabor';
+import { rideAlong } from './rideAlong';
 
 export interface DepartureHost {
   readonly world: World;
@@ -82,19 +83,11 @@ export class PlowDeparture {
   }
 
   private sit(dt: number): void {
-    const { ride, host: { world } } = this, who = this.gabor.who!, plow = world.mine.plow!, { time, shut } = G.exit, d = PLOW.dash;
+    const { ride, host: { world } } = this, who = this.gabor.who!, plow = world.mine.plow!, { time, shut } = G.exit;
     if (this.phase === 'board' && this.time > time && plow.door > 0) { plow.door = 0; this.host.audio.play('car_door', { at: this.motor, volume: G.doorVolume }); }
     if (this.phase === 'board' && this.time > time + shut) { this.next('drive'); world.mine.freePlow(); plow.depart(ROUTE ??= departure()); }
-    ride.x = plow.x; ride.z = plow.z;
-    ride.yaw = plow.yaw + (this.phase === 'board' ? this.askew * Math.max(0, 1 - this.time) : 0);
-    ride.time = this.phase === 'board' ? Math.max(0, time - this.time) : 0;
-    const face = plow.place(d);
-    who.glow.at.set(face.x, GROUND.level + d.y, face.z);
-    who.glow.color.set(d.color);
-    who.glow.level = MathUtils.lerp(d.driving, d.open, plow.opened);
-    who.dim = G.cabin;
     who.lookAt = undefined;
-    who.sit(ride);
+    rideAlong(who, plow, ride, this.phase === 'board' ? Math.max(0, time - this.time) : 0, this.phase === 'board' ? this.askew * Math.max(0, 1 - this.time) : 0);
     who.update(dt, NOBODY, world.probes, world.shownLamps());
   }
 

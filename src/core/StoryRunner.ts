@@ -5,13 +5,15 @@ import { reduceChapter3, resumeChapter3 } from '../story/chapter3/machine';
 import { isChapter3, type Story3Command, type Story3Event, type Story3State } from '../story/chapter3/types';
 import { reduceChapter4, resumeChapter4 } from '../story/chapter4/machine';
 import { isChapter4, type Story4Command, type Story4Event, type Story4State } from '../story/chapter4/types';
+import { reduceChapter5, resumeChapter5 } from '../story/chapter5/machine';
+import { isChapter5, type Story5Command, type Story5Event, type Story5State } from '../story/chapter5/types';
 import { initialStory, reduceStory, resumeStory } from '../story/StoryMachine';
 import type { ClueId, StoryCommand, StoryEvent, StoryState } from '../story/types';
 
 /** Bármelyik fejezet állása. */
-export type AnyStory = StoryState | Story2State | Story3State | Story4State;
-export type AnyEvent = StoryEvent | Story2Event | Story3Event | Story4Event;
-type AnyCommand = StoryCommand | Story2Command | Story3Command | Story4Command;
+export type AnyStory = StoryState | Story2State | Story3State | Story4State | Story5State;
+export type AnyEvent = StoryEvent | Story2Event | Story3Event | Story4Event | Story5Event;
+type AnyCommand = StoryCommand | Story2Command | Story3Command | Story4Command | Story5Command;
 
 export interface StoryOutput {
   say(textId: string): void;
@@ -34,12 +36,12 @@ export class StoryRunner {
   /** Új játéknál és betöltés után egyszer hívd. */
   start(from: AnyStory): void {
     this.sequencer.active = undefined;
-    this.apply(isChapter4(from) ? resumeChapter4(from) : isChapter3(from) ? resumeChapter3(from) : isChapter2(from) ? resumeChapter2(from) : resumeStory(from));
+    this.apply(isChapter5(from) ? resumeChapter5(from) : isChapter4(from) ? resumeChapter4(from) : isChapter3(from) ? resumeChapter3(from) : isChapter2(from) ? resumeChapter2(from) : resumeStory(from));
   }
 
   send(event: AnyEvent): void {
     const { state } = this;
-    this.apply(isChapter4(state) ? reduceChapter4(state, event as Story4Event) : isChapter3(state) ? reduceChapter3(state, event as Story3Event) : isChapter2(state) ? reduceChapter2(state, event as Story2Event) : reduceStory(state, event as StoryEvent));
+    this.apply(isChapter5(state) ? reduceChapter5(state, event as Story5Event) : isChapter4(state) ? reduceChapter4(state, event as Story4Event) : isChapter3(state) ? reduceChapter3(state, event as Story3Event) : isChapter2(state) ? reduceChapter2(state, event as Story2Event) : reduceStory(state, event as StoryEvent));
   }
 
   /** A prológus végén: a játékos megérkezett a falu utcájára. */

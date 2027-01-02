@@ -1,4 +1,4 @@
-import { COAL_PRINTS, DECOR, FALLEN_CHAIR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
+import { CHAPTER5, COAL_PRINTS, DECOR, FALLEN_CHAIR, FURNITURE, GROUND, HOUSE, INTERACT, PAST_1994, PLACEMENTS, SMALL_PROPS, STEP, TABLE_SETTING, TABLECLOTH, YARD, YARD_OBJECTS } from '../config';
 import { COAL_STANDS, type CoalStand } from './Footprints';
 import { atticTargets, ladderTargets } from './atticLayout';
 import { type BelowThing, cellarTargets } from './cellarLayout';
@@ -147,8 +147,10 @@ export const cellarHookBox = (): Box => centered(PLACEMENTS.cellarHook, turned(S
 export type Thing2 = 'phone' | 'cup' | 'bejgli' | 'coat' | 'woodshed' | 'well';
 /** A 3. fejezeté: a szekrény bújóhely, a többi a kislány képe, a létra és a padlás. */
 export type Thing3 = PaperId | CoalStand | 'girl' | 'ladder' | 'climb' | 'climbDown' | 'helmet' | 'box' | 'diary' | 'envelope' | 'chairUp' | BelowThing;
+/** Az 5. fejezeté. */
+export type Thing5 = 'fuelCan';
 export const isThing2 = (t: ThingId): t is Thing2 => ['phone', 'cup', 'bejgli', 'coat', 'woodshed', 'well'].includes(t);
-export type ThingId = Thing2 | Thing3 | 'wardrobe';
+export type ThingId = Thing2 | Thing3 | Thing5 | 'wardrobe';
 
 /** Papa széke, ahová az álarcos visszatolja. */
 export const rightedChairBox = (): Box => { const { x, z } = FALLEN_CHAIR.slide.at(-1)!; return standing({ x, y: 0, z }, seen('diningChair', FALLEN_CHAIR.yaw)); };
@@ -169,6 +171,7 @@ export function thingTargets(): { thing: ThingId; box: Box }[] {
     { thing: 'chairUp' as const, box: rightedChairBox() },
     ...COAL_STANDS.map((id) => { const { at: { x, z } } = COAL_PRINTS.stands[id], r = COAL_PRINTS.reach; return { thing: id, box: { x0: x - r, x1: x + r, y0: 0, y1: 0.02, z0: z - r, z1: z + r } }; }),
     ...paperBoxes(), ...ladderTargets(), ...atticTargets(), ...cellarTargets(),
+    { thing: 'fuelCan' as const, box: standing({ x: CHAPTER5.fuelCan.x, y, z: CHAPTER5.fuelCan.z }, [0.42, 0.24, 0.42]) },
     { thing: 'well' as const, box: standing({ x: w.x, y: y + 0.3, z: w.z }, [w.size, 1.3, w.size]) },
   ].map(({ thing, box }) => ({ thing, box: targetBox(box) }));
 }

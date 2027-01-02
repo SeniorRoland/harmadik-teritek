@@ -128,18 +128,19 @@ Már a falu utcáján jár, amikor a kapunál meglátja az egyetlen, befelé tar
 
 ### 5. Tűz a házban (22:30)
 
-- Dani visszafut a kulccsal. Gábor megelőzte: Dani elszólásából tudja, hogy létezik egy napló, ezért felgyújtotta a dolgozószobát, hogy elégjen.
-- Csöng a telefon a füstben: Anna az. A játékos eldönti, mit mond neki. **Első nagy döntés.**
-- Egyetlen dolgot lehet kimenteni: a kopogásnaplót, az örökbefogadási iratot vagy a családi albumot. **Második nagy döntés.**
-- A főbejárat beomlik. Az egyetlen út lefelé vezet.
-- **Fejezetzárás:** a kapun túl, a hóban Marci bácsi áll, kezében a mentőálarccal, és nézi a tüzet. Aztán megfordul az akna felé.
+- Dani visszafut a kulccsal, mert a táróba csak a ház pincéjén át vezet út. Gábor megelőzte: Dani elszólásából tudja, hogy létezik egy napló, de azt nem, hogy a padláson van. A dolgozószobában kereste, nem találta, ezért felgyújtotta a szobát. A hókotrónál meglátja Danit, egyetlen mondatot mond, és segítség nélkül elhajt. A falu sötét, mindenki az éjféli misére gyülekezik.
+- Csöng a telefon a füstben: Anna az, aki minden szenteste hívja az apját, és ma órák óta nem éri el. Dani rákérdezhet 1988 tavaszára, de Anna nem válaszol. A játékos eldönti, mit mond neki. **Első nagy döntés.**
+- A padlásról egyetlen dolgot lehet kimenteni: a kopogásnaplót, az örökbefogadási iratot vagy a családi albumot. Amint Dani felveszi az egyiket, a másik kettő alatt beszakad a födém. **Második nagy döntés.**
+- A főbejárat beomlik. A nyíláson át látszik, hogy a kapunál, a hóban Marci bácsi áll, kezében a mentőálarccal, és nézi a tüzet: ő volt az álarcos. Danit akarta kihozni, de amikor látja, hogy él, megfordul az akna felé.
+- A hátsó ajtón ki lehetne jutni, Dani mégis lefelé megy, Papához. A kamra kilincse tűzforró, vizes törölköző kell hozzá.
+- **Fejezetzárás:** Dani becsukja maga mögött a pinceajtót. A sötétben, a csőből három koppanás hallatszik, gyengébben, mint eddig.
 
 ### 6. A gát (23:30)
 
 - Bányavágatok, térdig érő víz, romló levegő. A karbidlámpa lángja jelzi a gázt: ha megnyúlik és kékül, vissza kell fordulni.
 - A lámpás alak itt már vadászik. A játékos a csöveken kopogva elterelheti, de a kopogásra Antal is válaszol, és ez elárulhatja Danit.
-- Éjfélkor a légaknán át lehallatszik az éjféli mise harangja. Minden elcsendesedik, az alak is megáll, és leveszi az álarcot. **Marci bácsi az.**
-- Pál rejtekhelyén negyven év karácsonyi gyertyacsonkjai és a saját gyászjelentése. Itt derül ki az igazi neve.
+- Éjfélkor a légaknán át lehallatszik az éjféli mise harangja. Minden elcsendesedik, az alak is megáll, és leveszi az álarcot.
+- Pál rejtekhelyén negyven év karácsonyi gyertyacsonkjai és a saját gyászjelentése. Itt derül ki az igazi neve: **Marci bácsi a halottnak hitt Hegedűs Pál.**
 - **Fejezetzárás:** Dani eléri a mentőkamrát. Antal hangja az ajtó mögül: „Imre?”
 
 ### 7. Három koppanás (00:30)

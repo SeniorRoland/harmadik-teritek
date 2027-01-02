@@ -32,7 +32,7 @@ test('a gombsúgó mindig látszik, és követi a helyzetet: autó, séta, napl�
   await expect(page.locator('.keys')).toBeHidden();
   await press(page, 'Új játék');
   await shows(page, '1-auto', ['Szünet', 'Nagyítás'], ['Napló', 'Mozgás']);
-  await page.evaluate(() => { const g = (window as any).__game; g.skipTo('arrive'); });
+  await page.evaluate(() => { const g = (window as any).__game; g.skipTo('approach'); });
   await shows(page, '2-seta', ['Mozgás', 'Gyors séta', 'Guggolás', 'Nagyítás', 'Napló', 'Szünet'], ['Fénykép', 'Lekapcsol']);
   await page.evaluate(() => (window as any).__game.findClue('photo'));
   await shows(page, '3-fenykeppel', ['Fénykép']);

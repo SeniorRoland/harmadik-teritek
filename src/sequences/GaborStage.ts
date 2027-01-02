@@ -12,6 +12,7 @@ import { OUTSIDE, roomAt } from '../world/rooms';
 import { CAR_LIGHT } from '../world/streetLight';
 import type { Chapter2Host } from './Chapter2Stage';
 import { stepFigure } from './doorway';
+import { rideAlong } from './rideAlong';
 import type { Speech } from './Speech';
 
 /** Gábor útja: az autóban ül, kiszáll, a házhoz tart, az ajtónál áll, bemegy, a tűz előtt vár, kérdezhető, ő kérdez, távozik, beszáll. */
@@ -54,7 +55,10 @@ export class GaborStage {
     this.front = host.world.doors.find((d) => d.id === 'front')!;
   }
 
-  async load(): Promise<void> {
+  /** Ismételt hívása ártalmatlan. */
+  load(): Promise<void> { return this.loading ??= this.fetch(); }
+  private loading: Promise<void> | undefined;
+  private async fetch(): Promise<void> {
     const [who] = await Promise.all([loadFigure('gabor'), this.plow.load()]), { world, eye } = this.host;
     this.who = who;
     who.dim = G.dim;
@@ -213,10 +217,7 @@ export class GaborStage {
 
   /** Az autóban ül, kiszáll vagy beszáll. */
   private sit(who: Figure, dt: number): void {
-    const { plow, ride, host: { world, eye } } = this, { lead, time, shut } = G.exit, d = PLOW.dash;
-    ride.x = plow.x; ride.z = plow.z;
-    ride.yaw = plow.yaw + (this.phase === 'board' ? this.askew * Math.max(0, 1 - this.time) : 0);
-    ride.time = this.phase === 'alight' ? MathUtils.clamp(this.time - lead, 0, time) : this.phase === 'board' ? Math.max(0, time - this.time) : 0;
+    const { plow, ride, host: { world, eye } } = this, { lead, time, shut } = G.exit;
     if (this.phase === 'alight' && this.time - lead >= time) {
       const at = plow.place(PLOW.stand);
       who.glow.level = 0;
@@ -230,14 +231,9 @@ export class GaborStage {
     }
     if (this.phase === 'board' && this.time > time && plow.door > 0) this.shut();
     if (this.phase === 'board' && this.time > time + shut) { this.next('driving'); this.arrange(); plow.leave(); }
-    const face = plow.place(d);
-    who.glow.at.set(face.x, GROUND.level + d.y, face.z);
-    who.glow.color.set(d.color);
-    who.glow.level = MathUtils.lerp(d.driving, d.open, plow.opened);
-    who.dim = G.cabin;
     // Amíg vár, a kormány mögül is Danit nézi.
     who.lookAt = this.phase === 'seated' && plow.phase === 'parked' ? eye : undefined;
-    who.sit(ride);
+    rideAlong(who, plow, ride, this.phase === 'alight' ? MathUtils.clamp(this.time - lead, 0, time) : this.phase === 'board' ? Math.max(0, time - this.time) : 0, this.phase === 'board' ? this.askew * Math.max(0, 1 - this.time) : 0);
     who.update(dt, eye, world.probes, world.shownLamps());
   }
 

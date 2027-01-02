@@ -84,6 +84,15 @@ export const SOUNDS = {
   pencil: { files: one('pencil'), group: 'sfx', loop: false, spatial: false },
   steps_metal: { files: variants('steps_metal', 4), group: 'sfx', loop: false, spatial: false },
   steps_concrete: { files: variants('steps_concrete', 6), group: 'sfx', loop: false, spatial: false },
+  /** Az 5. fejezet telefonja: a mechanikus csengő, és ahogy a vonal recsegve megszakad. */
+  phone_ring: { files: one('phone_ring'), group: 'sfx', loop: false, spatial: true },
+  line_break: { files: one('line_break'), group: 'sfx', loop: false, spatial: false },
+  /** Az égő ház (5. fejezet): a tűz távolról és közelről, reccsenő gerenda, Dani köhögése és zihálása a füstben. */
+  blaze_far: { files: one('blaze_far'), group: 'ambient', loop: true, spatial: false },
+  blaze_near: { files: one('blaze_near'), group: 'ambient', loop: true, spatial: true },
+  beam_crack: { files: variants('beam_crack', 3), group: 'sfx', loop: false, spatial: true },
+  cough: { files: variants('cough', 4), group: 'voice', loop: false, spatial: false },
+  breath_smoke: { files: one('breath_smoke'), group: 'voice', loop: true, spatial: false },
   align_hum: { files: one('align_hum'), group: 'sfx', loop: true, spatial: false },
 } as const satisfies Record<string, SoundDef>;
 

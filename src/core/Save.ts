@@ -2,6 +2,7 @@ import { questionOf } from '../story/chapter2/dialogues';
 import { BEAT2_IDS, CLUE2_IDS, type Story2State } from '../story/chapter2/types';
 import { BEAT3_IDS, CLUE3_IDS, type Story3State } from '../story/chapter3/types';
 import { BEAT4_IDS, CLUE4_IDS, type Story4State } from '../story/chapter4/types';
+import { ANNA_ANSWERS, BEAT5_IDS, CLUE5_IDS, RESCUED, type Story5State } from '../story/chapter5/types';
 import { BEAT_IDS, CLUE_IDS, type StoryState } from '../story/types';
 
 export const SAVE_KEY = 'harmadik-teritek:save:v1';
@@ -20,7 +21,8 @@ export interface SaveV1 extends SavedWorld { version: 1; chapter: 1; story: Stor
 export interface SaveV2 extends SavedWorld { version: 2; chapter: 2; story: Story2State }
 export interface SaveV3 extends SavedWorld { version: 3; chapter: 3; story: Story3State }
 export interface SaveV4 extends SavedWorld { version: 4; chapter: 4; story: Story4State }
-export type Save = SaveV1 | SaveV2 | SaveV3 | SaveV4;
+export interface SaveV5 extends SavedWorld { version: 5; chapter: 5; story: Story5State }
+export type Save = SaveV1 | SaveV2 | SaveV3 | SaveV4 | SaveV5;
 
 /** Mentésverziónként a fejezet lépései és nyomai. */
 const KNOWN = {
@@ -28,8 +30,13 @@ const KNOWN = {
   2: { beats: BEAT2_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS] },
   3: { beats: BEAT3_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS, ...CLUE3_IDS] },
   4: { beats: BEAT4_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS, ...CLUE3_IDS, ...CLUE4_IDS] },
+  5: { beats: BEAT5_IDS, clues: [...CLUE_IDS, ...CLUE2_IDS, ...CLUE3_IDS, ...CLUE4_IDS, ...CLUE5_IDS] },
 } as const satisfies Record<number, { beats: readonly string[]; clues: readonly string[] }>;
 
+type Version = keyof typeof KNOWN;
+const isVersion = (v: unknown): v is Version => typeof v === 'number' && Object.hasOwn(KNOWN, v);
+/** Hiányzó vagy ismert választás. */
+const isChoice = (v: unknown, known: readonly unknown[]): boolean => v === undefined || known.includes(v);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -38,7 +45,7 @@ export function parseSave(raw: string | null): Save | null {
   if (!raw) return null;
   try {
     const d: unknown = JSON.parse(raw);
-    if (!isObj(d) || (d['version'] !== 1 && d['version'] !== 2 && d['version'] !== 3 && d['version'] !== 4) || d['chapter'] !== d['version'] || typeof d['savedAt'] !== 'string') return null;
+    if (!isObj(d) || !isVersion(d['version']) || d['chapter'] !== d['version'] || typeof d['savedAt'] !== 'string') return null;
     const known: { beats: readonly unknown[]; clues: readonly unknown[] } = KNOWN[d['version']];
     const s = d['story'], p = d['player'], doors = d['openDoors'];
     if (!isObj(s) || !isObj(p) || !Array.isArray(doors) || !doors.every((x) => typeof x === 'string')) return null;
@@ -56,6 +63,7 @@ export function parseSave(raw: string | null): Save | null {
     }
     // A rejtvények állása az M21-gyel jött: ami hiányzik belőle, azt a fejezet a betöltéskor pótolja.
     if (d['version'] === 4 && !(s['puzzles'] === undefined || isObj(s['puzzles'])) ) return null;
+    if (d['version'] === 5 && !(Array.isArray(s['heard']) && isChoice(s['anna'], ANNA_ANSWERS) && isChoice(s['rescued'], RESCUED))) return null;
     // A pince elkészülte előtt a fejezet a nyitott pinceajtónál ért véget: az ilyen mentés onnan folytatódik.
     if (d['version'] === 3 && s['beat'] === 'end' && !clues.includes('glasses')) { s['beat'] = 'open'; s['beatSeconds'] = 0; }
     // A zárójelenet elkészülte előtt a 4. fejezet a kompresszorházba lépve ért véget.

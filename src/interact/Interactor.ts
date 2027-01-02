@@ -8,7 +8,7 @@ import { type Box, floorHeight } from '../world/layout';
 import { type Found, nearestPrint, type PrintOffers } from './PrintMeasure';
 import { clueTargets, type ThingId, thingTargets } from '../world/propLayout';
 import { type MineSpot, spotBoxes } from '../world/mine/pieces';
-import type { World } from '../world/World';
+import { BURNT_DOORS, type World } from '../world/World';
 
 /** Amire a játékos néz: ajtó (zárt is lehet), villanykapcsoló vagy még meg nem talált nyom. */
 export interface Target { door?: Door | undefined; clue?: ClueId | undefined; /** Villanykapcsoló: a helyisége. */ lamp?: string | undefined; /** A 2. fejezet tárgya. */ thing?: ThingId | undefined; /** Szereplő, akivel beszélni lehet. */ person?: boolean | undefined; /** Megmérhető lábnyom. */ print?: Found | undefined; /** Hely a bányaüzemnél, amelyet meg lehet nézni. */ site?: 'shaft' | MineSpot | undefined }
@@ -58,18 +58,19 @@ export class Interactor {
       if (special) return special;
     }
     let door: Door | undefined, clue: ClueId | undefined, lamp: string | undefined;
+    const { burning } = this.world;
     for (const d of this.world.doors) {
       // A nyitott pinceajtó nem csukható be.
-      if (d.id === 'cellar' && d.isOpen) continue;
+      if ((d.id === 'cellar' && d.isOpen) || (burning && BURNT_DOORS.includes(d.id))) continue;
       const distance = d.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; door = d; }
     }
-    for (const item of this.items) {
+    if (!burning) for (const item of this.items) {
       if (found.includes(item.clue) || (item.clue === 'chair' && this.world.props.chair.up)) continue;
       const distance = item.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; clue = item.clue; }
     }
-    for (const s of this.world.switches.targets) {
+    if (!burning) for (const s of this.world.switches.targets) {
       const distance = s.collider.raycast(origin, direction, INTERACT.range);
       if (distance < nearest) { nearest = distance; lamp = s.room; }
     }
@@ -79,7 +80,7 @@ export class Interactor {
       return this.target;
     }
     this.target.lamp = this.target.thing = this.target.person = undefined;
-    if (clue === undefined && door !== undefined) {
+    if (clue === undefined && door !== undefined && !burning) {
       const behind = DOOR_CLUES[door.id];
       if (behind !== undefined && !found.includes(behind)) clue = behind;
     }

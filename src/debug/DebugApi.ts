@@ -6,7 +6,8 @@ import type { AlignPhase } from '../interact/PhotoAlign';
 import { QUALITY, type QualityLevel } from '../render/quality';
 import type { Beat2Id } from '../story/chapter2/types';
 import { type Beat3Id, isChapter3 } from '../story/chapter3/types';
-import { type Beat4Id, isChapter4, type KnownClueId } from '../story/chapter4/types';
+import { type Beat4Id, isChapter4 } from '../story/chapter4/types';
+import { type AnyKnownClueId, type Beat5Id, isChapter5 } from '../story/chapter5/types';
 import { isChapter2 } from '../story/chapter2/types';
 import type { BeatId } from '../story/types';
 import { alongTunnel } from '../world/cellarPlan';
@@ -20,7 +21,7 @@ export interface DebugApi {
     doors: Record<string, number>;
     /** Az égő lámpák helyiségei. */
     lamps: string[];
-    beat: BeatId | Beat2Id | Beat3Id | Beat4Id; clues: KnownClueId[]; chapter: 1 | 2 | 3 | 4; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Danin van-e kabát. */ coat: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
+    beat: BeatId | Beat2Id | Beat3Id | Beat4Id | Beat5Id; clues: AnyKnownClueId[]; chapter: 1 | 2 | 3 | 4 | 5; asked: string[]; /** A 2. fejezet eleje: feketéből nyílik a kép. */ opening: boolean; /** Telefonál vagy beszélget. */ frozen: boolean; tea: boolean; /** Danin van-e kabát. */ coat: boolean; /** Marci bácsi lábnyomainak száma. */ bootPrints: number; sequence: string | undefined; /** A prológus szakasza. */ prologue: string; /** Másodperc a jelenet kezdetétől. */ sequenceTime: number; inspecting: string | undefined;
     /** A fotóillesztés szakasza és közelsége. */
     aligning: AlignPhase; score: number;
     /** A nyommérés szakasza, és a léc távolsága a saroktól, méterben. */
@@ -49,12 +50,16 @@ export interface DebugApi {
   below(): { room: string; y: number; s: number; phone: boolean; glint: number; /** A csőhöz hajol. */ listening: boolean };
   /** Átkapcsolja a helyiség lámpáját. */
   lamp(room: string): void;
-  findClue(id: KnownClueId): void;
+  findClue(id: AnyKnownClueId): void;
   /** A kamera függőleges látószöge most, nagyítással együtt. */
   fov(): number;
-  skipTo(beat: BeatId | Beat2Id | Beat3Id | Beat4Id): void;
+  skipTo(beat: BeatId | Beat2Id | Beat3Id | Beat4Id | Beat5Id): void;
   /** A bányaüzem: hol jár a játékos, mi látszik, ég-e a fák közt a fény, és mire néz. */
   mine(): { away: boolean; room: string; wanderer: boolean; flags: string[]; target: string; phone: boolean; phoneDue: boolean; /** A nyitott könyv. */ ledger: string | undefined; past: boolean; /** A magnó: nála áll-e, mit mutat a számláló, szól-e. */ recorder: { at: boolean; counter: number; running: boolean }; switches: Record<string, boolean>; heard: string[]; /** Gábor, ha látszik. */ gabor: { x: number; z: number; yaw: number } | undefined; /** A kazetta számai. */ cassette: { at: boolean; digits: number[] }; /** Hány kérdés közül választhat. */ options: number; /** A keresés: hol tart, hányszor kapta el, mennyire sötét a kép. */ chase: { state: string; caught: number; dark: number; lamp: boolean }; cart: number; /** A hókotró az udvaron. */ plow: { phase: string; x: number; z: number }; /** A kompresszorházban: a jelenet órája, hány koppanás szólt, hány pötty látszik. */ signal: { clock: number; taps: number; dots: number; /** Gábor lámpája az ajtó előtt. */ torch: number; /** Be van-e reteszelve az ajtó. */ bolted: boolean; /** Hány ütés érte az ajtót, és mennyire rándul meg. */ blows: number; shake: number }; beatSeconds: number };
+  /** Az égő ház: mennyire fogyott el a levegő, állva van-e a füstben, elájult-e, és ég-e a ház. */
+  fire(): { held: number; choking: boolean; fainted: boolean; dark: number; burning: boolean; street: string };
+  /** Méréshez: a füst ki- és bekapcsolása. */
+  smoke(on: boolean): void;
   /** Az 1986-os folyosó képe, illesztés nélkül. */
   past(on: boolean): void;
   /** Az udvari lámpa kapcsolása. */
@@ -134,7 +139,7 @@ export function installDebug(game: Game): void {
       x: game.player.position.x, z: game.player.position.z, eyeY: game.player.eyeY,
       doors: Object.fromEntries([...game.world.doors, ...game.world.mine.doors].map((d) => [d.id, d.angle])),
       lamps: game.world.litLamps(),
-      beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter4(game.story.state) ? 4 : isChapter3(game.story.state) ? 3 : isChapter2(game.story.state) ? 2 : 1,
+      beat: game.story.state.beat, clues: [...game.story.state.clues], chapter: isChapter5(game.story.state) ? 5 : isChapter4(game.story.state) ? 4 : isChapter3(game.story.state) ? 3 : isChapter2(game.story.state) ? 2 : 1,
       asked: 'asked' in game.story.state ? [...game.story.state.asked] : [], opening: game.isOpening, frozen: game.stage.frozen, tea: game.world.props.tea.visible, coat: !game.world.props.coat.visible, bootPrints: game.world.bootPrints.count,
       sequence: game.story.sequence, prologue: game.prologue.phase, sequenceTime: game.story.sequenceTime, inspecting: game.inspector.active,
       aligning: game.align.phase, score: game.align.score, measuring: game.measure.phase, ruler: game.measure.offset, playSeconds: game.story.state.playSeconds,
@@ -167,6 +172,8 @@ export function installDebug(game: Game): void {
     findClue(id) { game.story.send({ type: 'clue:found', id } as Parameters<typeof game.story.send>[0]); },
     skipTo(beat) { game.skipTo(beat); },
     mine: () => { const { x, y, z } = game.player.position, { flags } = game.story.state, { aimed } = game; return { away: game.world.away, room: roomAt(x, z, y), wanderer: game.world.mine.wanderer?.visible ?? false, flags: Object.keys(flags).filter((f) => flags[f]), target: aimed?.site ?? aimed?.door?.id ?? '', phone: game.hunt.phone.on, phoneDue: game.mine.phoneDue, ledger: game.mine.ledger.id, past: game.world.mine.isPast, recorder: { at: game.mine.recorder.active, counter: Math.round(game.mine.recorder.counter), running: game.mine.recorder.running }, switches: isChapter4(game.story.state) ? { ...game.story.state.switches } : {}, heard: isChapter4(game.story.state) ? [...game.story.state.heard] : [], gabor: game.mine.gabor.who?.object.visible ? { x: game.mine.gabor.who.walk.x, z: game.mine.gabor.who.walk.z, yaw: game.mine.gabor.who.walk.yaw } : undefined, beatSeconds: game.story.state.beatSeconds, signal: { clock: game.story.state.armedSeconds, taps: game.mine.signal.taps, dots: game.world.mine.shownDots, torch: game.mine.signal.torch, bolted: game.mine.signal.bolted, blows: game.mine.signal.blows.count, shake: game.mine.signal.blows.shake }, cassette: { at: game.mine.cassette.active, digits: [...game.mine.cassette.digits] }, options: game.mine.options, chase: { state: game.mine.chase.seeker.state, caught: game.mine.chase.seeker.attempt - 1, dark: game.mine.chase.dark, lamp: game.world.mine.towerLight?.visible ?? false }, cart: game.world.mine.cartX, plow: { phase: game.world.mine.plow?.phase ?? '', x: game.world.mine.plow?.x ?? 0, z: game.world.mine.plow?.z ?? 0 } }; },
+    fire: () => { const { held, choking, fainted, dark, blaze } = game.fire; return { held, choking, fainted, dark, burning: blaze !== undefined, street: game.fire.street.phase }; },
+    smoke(on) { if (game.fire.blaze) game.fire.blaze.smoky = on; },
     past(on) { game.world.setPast(on); },
     yardLamp(on) { game.world.mine.setLamp(game.pipeline.renderer, on); },
     loft: () => ({ up: game.world.inAttic, frozen: game.loft.frozen, digits: [...game.loft.digits], holding: game.inspector.active, page: game.loft.diary.isOpen ? game.loft.diary.page : -1, ladder: game.world.ladder.ready }),

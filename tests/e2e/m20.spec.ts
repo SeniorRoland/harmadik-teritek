@@ -146,21 +146,21 @@ test.describe('M20: az üzem', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a 3. fejezet címe után az erdei út jön, a megtalált nyomokkal; a 4. fejezet vége a főmenü', async ({ page }) => {
+  test('a 3. fejezet címe után az erdei út jön, a megtalált nyomokkal; a 4. fejezet vége után az 5. jön', async ({ page }) => {
     const errors = await start(page, 'glasses');
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 60_000 }).toBe('road');
     await opened(page);
     expect(await mine(page)).toMatchObject({ away: true, phone: true });
     expect((await now(page)).clues).toEqual(expect.arrayContaining(['diary', 'sign', 'glasses']));
-    const reloaded = page.waitForEvent('load', { timeout: 60_000 });
     await page.evaluate(() => (window as any).__game.skipTo('signal'));
     await opened(page);
     await page.evaluate(() => (window as any).__game.findClue('signals'));
     await expect.poll(async () => { await advance(page, 1); return (await now(page)).beat; }, { timeout: 30_000 }).toBe('end');
-    await advance(page, C.end.leave + 1).catch(() => {});
-    await reloaded;
-    await expect(page.getByRole('button', { name: '4. fejezet' })).toBeVisible({ timeout: 40_000 });
-    await expect(page.getByRole('button', { name: 'Folytatás' })).toBeHidden();
+    await advance(page, C.end.leave + 1);
+    await opened(page);
+    expect(await now(page)).toMatchObject({ beat: 'arrive', chapter: 5 });
+    expect((await mine(page)).away).toBe(false);
+    expect((await now(page)).clues).toEqual(expect.arrayContaining(['diary', 'sign', 'glasses', 'signals']));
     expect(errors).toEqual([]);
   });
 

@@ -3,6 +3,7 @@ import { TEXTS } from '../story/chapter1/texts.hu';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS3 } from '../story/chapter3/texts.hu';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
+import { TEXTS5 } from '../story/chapter5/texts.hu';
 import { ALOUD3 } from '../story/chapter3/types';
 import { partsOf, SubtitleQueue } from './SubtitleQueue';
 
@@ -25,7 +26,7 @@ export class Subtitles {
   }
 
   say(textId: string): void {
-    const text = TEXTS[textId] ?? TEXTS2[textId] ?? TEXTS3[textId] ?? TEXTS4[textId];
+    const text = TEXTS[textId] ?? TEXTS2[textId] ?? TEXTS3[textId] ?? TEXTS4[textId] ?? TEXTS5[textId];
     if (!text) return;
     if (ALOUD3.has(textId)) for (const part of partsOf(text)) this.aloud.add(part);
     this.sayText(text);

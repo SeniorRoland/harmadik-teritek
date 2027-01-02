@@ -1,4 +1,4 @@
-"""Ideiglenes hangok előállítása (saját szintézis, külső felvétel nélkül).
+"""Ideiglenes hangok előállítása (saját szintézis; csak a köhögés készül felvételből: assets-src/audio/cough).
 Futtatás: python tools/generate_audio.py [névkezdet…]   Kell hozzá: numpy, scipy, ffmpeg.
 A lépések (fa, csempe) és az ajtók Blenderrel is elkészülnek, mert csak numpy kell hozzájuk:
   blender -b --factory-startup --python tools/generate_audio.py -- steps_wood steps_tile door_
@@ -6,6 +6,7 @@ Ugyanígy a prológus hangjai: engine_loop wheel_spin car_door sms_beep
 a koppanás-jeleneté: knock_ ice_crack, a rádió zenéje: radio_loop,
 a 2. fejezeté: doorbell phone_ carbide_ cup_, a 3.-é: mask_ lock_turn cellar_door wardrobe ladder dial_click box_open page attic_wind roof_creak steps_plank drip tunnel_air pipe_hum steps_stone steps_mud,
 a 4.-é: forest_wind mercury_hum stove_iron iron_door container_door steps_metal steps_concrete pumps_ tape_ fuse_ pencil cart_
+az 5.-é: blaze_ beam_crack cough breath_smoke phone_ring line_break
 Név nélkül mindent újragenerál. Felülírja a public/audio azonos nevű fájljait!"""
 import shutil, subprocess, sys, zlib
 from pathlib import Path
@@ -645,7 +646,100 @@ def cart_crash():
     tinkle = norm(conv(bits, sheet(.5, 540, .06))[:n], 1)
     return fade_out(small_room(.75 * body + .5 * clang + .7 * thud + .16 * tinkle, 1.8, .3, 3600), .8)
 
+def crackle(sec, rate, gain, lo=900, hi=7000):
+    """Pattogás: sűrű, apró csattanások, néha egy-egy nagyobb."""
+    x = np.zeros(int(sec * SR))
+    for _ in range(int(sec * rate)):
+        n = rng.integers(60, 900); i = rng.integers(0, len(x) - n)
+        x[i:i + n] += rng.standard_normal(n) * np.exp(-np.linspace(0, rng.uniform(6, 12), n)) * min(3, rng.exponential(gain))
+    return band(x, lo, hi)
+
+def blaze(near):
+    """Égő ház: a huzat mély morajlása, fölötte a lángok lobogása és a pattogás. Messziről csak a mélye hallatszik."""
+    sec = 15.5; low = band(noise(sec), 32, 130); low /= low.std()
+    roar = band(noise(sec), 130, 620); roar /= roar.std()
+    hiss = band(noise(sec), 1500, 5200); hiss /= hiss.std()
+    flap = slow(sec, 7, .45, 1) * slow(sec, 1.1, .6, 1)
+    x = low * slow(sec, 1.5, .55, 1) + (.55 if near else .22) * roar * flap + (.1 if near else .015) * hiss * flap ** 2
+    return loop(x + (crackle(sec, 26, .8) * 2.2 if near else crackle(sec, 7, .5, 300, 1500) * 1.2))
+
+def beam_crack():
+    """Gerenda: recsegés, ahogy enged, majd a törés tompa ütése."""
+    s = 2.4; x = np.zeros(int(s * SR)); at = .05
+    while at < .75:
+        push(x, at, rng.uniform(.0006, .002), rng.uniform(.15, .5)); at += rng.exponential(.07)
+    for k in range(3): push(x, .8 + k * rng.uniform(.012, .03), .0012 + .002 * k, rng.uniform(.8, 1.5))
+    push(x, .9, .012, 2.2)
+    body = board(.5, [(70, .9, .12), (160, .8, .08), (420, .6, .04), (1100, .45, .018), (2800, .2, .008)])
+    y = conv(x, body)[:len(x)]
+    fall = crackle(s, 30, .5, 500, 5000) * np.interp(t(s), [0, .8, .95, s], [0, .1, .6, 0])
+    return fade_out(small_room(y / (np.abs(y).max() + 1e-9) + .25 * fall, .6, .18, 1800), .2)
+
+RECORDED = Path(__file__).resolve().parent.parent / 'assets-src' / 'audio'
+def recording(folder):
+    """Az `assets-src/audio/<folder>` egyetlen felvétele, egy csatornán."""
+    import aud  # a Blender saját hangkönyvtára
+    found = sorted(f for f in (RECORDED / folder).glob('*') if f.suffix.lower() in ('.wav', '.flac', '.ogg', '.mp3', '.aif', '.aiff')) if (RECORDED / folder).is_dir() else []
+    if not found: return None
+    if len(found) > 1: print(f'{folder}: több felvétel is van, ezt használom: {found[0].name}', file=sys.stderr)
+    x = np.asarray(aud.Sound.file(str(found[0])).resample(SR, 3).data(), dtype=np.float64)
+    return x.mean(axis=1) if x.ndim > 1 else x
+
+def bouts(x, count, shortest=.3, longest=2.2, gap=.3):
+    """A felvétel `count` leghangosabb rohama, a csendeknél elvágva; a túl hosszú a leghalkabb pontján válik ketté."""
+    hop = SR // 100; level = np.sqrt(np.convolve(x ** 2, np.ones(hop * 3) / (hop * 3), 'same')[::hop])
+    loud = np.flatnonzero(level > level.max() * .06); parts = [[loud[0], loud[0]]]
+    for i in loud:
+        if i - parts[-1][1] > gap * 100: parts.append([i, i])
+        parts[-1][1] = i
+    done = []
+    while parts:
+        a, b = parts.pop(0)
+        if b - a <= longest * 100: done.append((a, b)); continue
+        lo, hi = a + int(.9 * 100), min(a + int(longest * 100), b - int(shortest * 100)); cut = lo + int(np.argmin(level[lo:hi])) if hi > lo else (a + b) // 2
+        done.append((a, cut)); parts.insert(0, [cut, b])
+    done = [p for p in done if p[1] - p[0] >= shortest * 100]
+    best = sorted(sorted(done, key=lambda p: -level[p[0]:p[1]].max())[:count])
+    return [fade_out(x[max(0, a - 2) * hop:(b + 8) * hop] * np.minimum(np.arange(len(x[max(0, a - 2) * hop:(b + 8) * hop])) / (.008 * SR), 1), .06) for a, b in best]
+
+def cough(which):
+    """Valódi köhögés: a letöltött felvétel rohamai. Felvétel nélkül a meglévő fájl marad."""
+    x = recording('cough')
+    if x is None: return None
+    found = bouts(band(x, 70, 16000), 4)
+    return found[which % len(found)]
+
+def breath_smoke():
+    """Ziháló, sípoló lélegzet a füstben, folyamatosan."""
+    sec = 12; n = int(sec * SR); k = t(sec); cycle = 2.0; ph = (k % cycle) / cycle
+    into = np.interp(ph, [0, .06, .3, .4, 1], [0, 1, .75, 0, 0]); out = np.interp(ph, [0, .44, .54, .85, 1], [0, 0, 1, .2, 0])
+    x = band(noise(sec), 700, 3000) * into * 1.1 + band(noise(sec), 350, 1700) * out
+    return (x + .12 * np.sin(2 * np.pi * np.cumsum(620 + 60 * slow(sec, 3, -1, 1)) / SR) * into * slow(sec, 2, .2, 1) * np.abs(x).max() * .3)[:n]
+
+def phone_ring():
+    """Régi, mechanikus telefoncsengő: a kalapács másodpercenként 25-ször, felváltva üt két harangot, aztán a harangok kizengenek."""
+    s = 2.9; y = np.zeros(int(s * SR)); box = np.zeros(len(y))
+    for f, shift in ((1180, 0), (1415, .02)):
+        hit = np.zeros(len(y)); at = .02 + shift
+        while at < 1.35:
+            push(hit, at, .0005, rng.uniform(.75, 1)); push(box, at, .0008, .5); at += .04 * rng.uniform(.985, 1.015)
+        bell = modes(1.6, [(f, 1, .42), (f * 1.004, .4, .36), (f * 2.41, .55, .16), (f * 3.9, .3, .08), (f * 5.7, .14, .04)], 0)
+        y += norm(conv(hit, bell)[:len(y)], 1)
+    case = norm(conv(box, board(.07, [(310, .8, .014), (780, 1, .009), (1650, .5, .005)]))[:len(y)], 1)
+    return fade_out(small_room(y + .22 * case, .4, .14, 4200)[:len(y)], .5)
+
+def line_break():
+    """A vonal recsegve megszakad: sűrűsödő sercegés, két kattanás, aztán süket csend."""
+    s = 2.6; k = t(s); force = np.zeros(len(k)); at = .02
+    while at < 1.25:
+        push(force, at, rng.uniform(.0002, .0009), rng.exponential(.5)); at += rng.exponential(.03) * (1.5 - at) + .001
+    for at, v in ((1.27, 1.6), (1.36, 1)): push(force, at, .0016, v)
+    hiss = band(noise(s)[:len(k)], 500, 2600) * np.interp(k, [0, .8, 1.25, 1.3, s], [.15, .5, 1, 0, 0]) * (.4 + .6 * (slow(s, 18, 0, 1)[:len(k)] > .5))
+    return fade_out(telephone(norm(conv(force, board(.05, [(700, .8, .007), (1500, 1, .004)]))[:len(k)], 1) + .3 * norm(hiss, 1)), .1)
+
 SOUNDS = {
+    'phone_ring': (phone_ring, .7), 'line_break': (line_break, .55),
+    'blaze_far': (lambda: blaze(False), .75), 'blaze_near': (lambda: blaze(True), .8), 'breath_smoke': (breath_smoke, .4),
     'cart_roll': (cart_roll, .7), 'cart_crash': (cart_crash, .95),
     'pumps_near': (lambda: pumps(False), .75), 'pumps_far': (lambda: pumps(True), .7), 'tape_noise': (tape_noise, .4), 'tape_wind': (tape_wind, .5), 'tape_click': (tape_click, .6), 'fuse_switch': (fuse_switch, .65), 'fuse_trip': (fuse_trip, .85), 'pencil': (pencil, .4),
     'forest_wind': (forest_wind, .5), 'mercury_hum': (mercury_hum, .35), 'stove_iron': (stove_iron, .55), 'iron_door': (iron_door, .7), 'container_door': (container_door, .6),
@@ -677,6 +771,8 @@ for i in range(1, 5): SOUNDS[f'steps_plank_{i}'], SOUNDS[f'drip_{i}'] = (plank_s
 SOUNDS['tunnel_air'], SOUNDS['pipe_hum'] = (tunnel_air, .5), (pipe_hum, .6)
 for i in range(1, 4): SOUNDS[f'mask_in_{i}'], SOUNDS[f'mask_out_{i}'] = (mask_in, .5), (mask_out, .5)
 for i in range(1, 4): SOUNDS[f'door_open_{i}'] = (door_open, .5)
+for i in range(1, 4): SOUNDS[f'beam_crack_{i}'] = (beam_crack, .85)
+for i in range(1, 5): SOUNDS[f'cough_{i}'] = (lambda i=i: cough(i - 1), .8)
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
@@ -684,5 +780,7 @@ if __name__ == '__main__':
     chosen = [n for n in SOUNDS if not wanted or n.startswith(wanted)]
     for name in chosen:
         rng = np.random.default_rng(zlib.crc32(name.encode()))  # hangonként kötött véletlen: külön is ugyanaz lesz
-        make, peak = SOUNDS[name]; save(name, make(), peak)
+        make, peak = SOUNDS[name]; x = make()
+        if x is None: print(f'{name}: nincs hozzá felvétel (ASSETS.md), a meglévő fájl marad', file=sys.stderr)
+        else: save(name, x, peak)
     print(f'{len(chosen)} hang kész: {OUT}', file=sys.stderr)

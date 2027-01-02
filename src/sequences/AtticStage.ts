@@ -7,6 +7,7 @@ import type { DiarySaying } from '../story/chapter3/diary';
 import { BOX_CODE, DialLock } from '../story/chapter3/box';
 import { mayClimb } from '../story/chapter3/machine';
 import { isAfterVisit, isChapter3, isHunted, type Story3Event, type Story3State } from '../story/chapter3/types';
+import { isChapter5, type Story5Event, type Story5State } from '../story/chapter5/types';
 import { Diary } from '../ui/Diary';
 import { lockBox } from '../world/atticLayout';
 import type { PhoneLight } from '../world/PhoneLight';
@@ -25,7 +26,7 @@ export interface AtticHost {
   readonly phone: PhoneLight;
   readonly view: { yaw: number; pitch: number };
   story(): AnyStory;
-  send(event: Story3Event): void;
+  send(event: Story3Event | Extract<Story5Event, { type: 'attic:left' }>): void;
   busy(on: boolean): void;
   talking(): boolean;
   steady(): boolean;
@@ -80,6 +81,12 @@ export class AtticStage {
     return isChapter3(s) ? s : undefined;
   }
 
+  /** Az égő házban a létra még áll, a padlás többi része viszont nem ennek a fejezetnek a dolga. */
+  private blaze(): Story5State | undefined {
+    const s = this.host.story();
+    return isChapter5(s) ? s : undefined;
+  }
+
   get active(): boolean { return this.state() !== undefined; }
   /** A játékos nem járhat: mászik, a zárnál van, vagy olvas. */
   get frozen(): boolean { return this.climbing >= 0 || this.atBox || this.near > 0 || this.diary.isOpen; }
@@ -113,6 +120,21 @@ export class AtticStage {
     phone.on = this.upstairs || isUnderground(roomAt(x, z, y));
   }
 
+  /** Az 5. fejezet elején: a létra lent, a ládika nyitva, minden más ott, ahol Dani hagyta. */
+  beginBlaze(): void {
+    const { world } = this.host;
+    this.climbing = this.opened = -1;
+    this.near = this.blend = this.hintLeft = 0;
+    this.atBox = false;
+    this.saying = undefined;
+    this.letGo();
+    world.papers.show(true);
+    world.attic.box.set(BOX_CODE, true);
+    world.ladder.set(true);
+    world.props.chair.set(true);
+    this.syncPlace();
+  }
+
   /** A fejezeten kívül minden a régi helyén van. */
   leave(): void {
     const { world, phone } = this.host;
@@ -132,8 +154,9 @@ export class AtticStage {
 
   /** A most megnézhető tárgyak. */
   targets(): ReadonlySet<ThingId> {
-    const { things } = this, s = this.state(), { world } = this.host, { ladder } = world;
+    const { things } = this, s = this.state(), five = this.blaze(), { world } = this.host, { ladder } = world;
     things.clear();
+    if (five) { if (this.upstairs ? five.beat === 'attic' : five.beat === 'hall') things.add(this.upstairs ? 'climbDown' : 'climb'); return things; }
     if (!s) return things;
     const hunted = isHunted(s);
     if (this.upstairs) {
@@ -276,7 +299,7 @@ export class AtticStage {
 
   update(dt: number): void {
     const s = this.state(), { host } = this, { world, audio } = host;
-    if (!s) return;
+    if (!s && !this.blaze()) return;
     if (this.climbing >= 0) this.climb(dt);
     this.approach(dt);
     if (this.upstairs) {
@@ -289,7 +312,7 @@ export class AtticStage {
         audio.play('roof_creak', { at: { x: 1 + Math.random() * (HOUSE.width - 2), y: ATTIC.rise + 2, z: HOUSE.depth / 2 + (Math.random() - 0.5) * 4 }, volume: 0.6 + Math.random() * 0.4 });
       }
     }
-    this.speak(s);
+    if (s) this.speak(s);
     this.hintLeft = Math.max(0, this.hintLeft - dt);
     this.syncPlace();
   }
@@ -368,6 +391,7 @@ export class AtticStage {
     host.view.yaw = up ? MathUtils.degToRad(top.yawDeg) : 0;
     host.view.pitch = 0;
     this.syncPlace();
+    if (this.blaze()) { host.send({ type: up ? 'attic:entered' : 'attic:left' }); return; }
     if (!up) return;
     const first = !this.state()?.flags['phone'];
     host.phone.on = true;

@@ -45,7 +45,7 @@ async function aim(page: Page, id: (typeof SIGNAL_IDS)[number]): Promise<void> {
 test.describe('M24: a kopogás értelme', () => {
   test('Gábor elhajt, a csőből kopogás szól, és a jó jel mellett a pöttyök az ütésekkel együtt jelennek meg', async ({ page }) => {
     test.setTimeout(180_000);
-    const errors = await start(page), reloaded = page.waitForEvent('load', { timeout: 150_000 });
+    const errors = await start(page);
     // Bentről: beül, kitolat, elmegy. Közben a jelenet még vár.
     expect((await until(page, 40, "m.plow.phase === 'going'")).ok).toBe(true);
     expect((await mine(page)).signal).toMatchObject({ clock: 0, taps: 0, dots: 0 });
@@ -81,15 +81,15 @@ test.describe('M24: a kopogás értelme', () => {
     expect(end.ok).toBe(true);
     expect(end.lines.join(' ')).toContain(first('signal.end'));
 
-    // A sötétben még három koppanás, aztán a cím, végül a főmenü.
+    // A sötétben még három koppanás, aztán a cím, végül az 5. fejezet.
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeHidden();
     await advance(page, C.end.title - 0.5);
     expect((await mine(page)).signal.taps).toBe(taps + TAPS + C.end.knocks);
     await advance(page, 1);
     await expect(page.getByText(TEXTS4['title.chapter4']!)).toBeVisible();
-    await advance(page, C.end.leave).catch(() => {});
-    await reloaded;
-    await expect(page.getByRole('button', { name: '4. fejezet' })).toBeVisible({ timeout: 40_000 });
+    await advance(page, C.end.leave);
+    await opened(page);
+    expect(await now(page)).toMatchObject({ beat: 'arrive', chapter: 5 });
     expect(errors).toEqual([]);
   });
 

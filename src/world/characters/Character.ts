@@ -194,8 +194,8 @@ export class Character {
     this.light.update(dt, walk.x, this.eye.y, walk.z, probes, lit);
   }
 
-  /** Mennyire fut, 0..1. */
-  private get running(): number { return this.actions.run ? MathUtils.smoothstep(this.walk.speed, ...C.runFrom) : 0; }
+  /** Mennyire fut, 0..1. Aki nem siet, az gyorsabb lépésnél is csak sétál. */
+  private get running(): number { return this.actions.run && this.walk.haste ? MathUtils.smoothstep(this.walk.speed, ...C.runFrom) : 0; }
 
   private seated(ride: Ride, dt: number, probes: Probes, lit: ReadonlySet<string>): void {
     this.shadow.visible = false;

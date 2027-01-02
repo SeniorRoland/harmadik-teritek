@@ -3,8 +3,10 @@ import {
   Points, ShaderMaterial, SphereGeometry, type IUniform,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FIRE, HOUSE, LIGHTS, PLACEMENTS, WINDOW_MODEL, WINDOWS } from '../config';
+import { BLAZE, FIRE, HOUSE, LIGHTS, PLACEMENTS, WINDOW_MODEL, WINDOWS } from '../config';
 import { MODELS } from '../core/assetManifest';
+import { AIR_NOISE_GLSL } from '../render/atmosphere';
+import { BLAZE_AIR_GLSL, blazeValues } from '../render/blaze';
 import { seeded } from './random';
 
 const FIREPLACE_DEPTH = MODELS.fireplace.size[2];
@@ -18,7 +20,7 @@ export const firePosition = (): { x: number; z: number } => ({
   x: PLACEMENTS.fireplace.x + FIREPLACE_DEPTH / 2 + LIGHTS.fire.forward, z: PLACEMENTS.fireplace.z,
 });
 
-type Uniforms = Record<'time' | 'brightness', IUniform<number>>;
+export type FireUniforms = Record<'time' | 'brightness', IUniform<number>>;
 
 const NOISE3_GLSL = /* glsl */ `
 float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -29,16 +31,21 @@ float noise3(vec3 x) {
     mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`;
 
-/** Térbeli láng: a sugár végiglépked a tűztér dobozán, így minden irányból más nyelveket mutat. */
-function createFlames(uniforms: Uniforms): Mesh {
-  const { width: w, height: h, depth: d } = FIRE;
+/** A láng színe a füstön át: a füst a maga derengését is rárakja. Kell hozzá a `blaze` érték. */
+export const SMOKY_GLSL = `${AIR_NOISE_GLSL}\n${BLAZE_AIR_GLSL}\nvec4 smoky(vec4 flame, vec3 world) { vec4 air = blazeAir(world, -vec3(viewMatrix[0].z, viewMatrix[1].z, viewMatrix[2].z)); return vec4(flame.rgb * air.a + air.rgb * flame.a, flame.a); }`;
+export const smokyUniform = () => ({ blaze: { value: blazeValues } });
+
+/** Térbeli láng: a sugár végiglépked a tűztér dobozán, így minden irányból más nyelveket mutat. Az égő házban nagyobb, és a füstön át látszik. */
+export function createFlames(uniforms: FireUniforms, { width: w, height: h, depth: d }: { width: number; height: number; depth: number } = FIRE, smoke = false): Mesh {
+  const detail = (h / FIRE.height) ** 0.55;
   const mesh = new Mesh(new BoxGeometry(d, h, w).translate(0, h / 2, 0), new ShaderMaterial({
-    uniforms,
-    vertexShader: 'varying vec3 vLocal, vEye; void main() { vLocal = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    uniforms: { ...uniforms, ...(smoke ? smokyUniform() : {}) },
+    vertexShader: 'varying vec3 vLocal, vEye, vWorld; void main() { vLocal = position; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: /* glsl */ `
       uniform float time, brightness;
-      varying vec3 vLocal, vEye;
+      varying vec3 vLocal, vEye, vWorld;
       ${NOISE3_GLSL}
+      ${smoke ? SMOKY_GLSL : ''}
       const vec3 SIZE = vec3(${d.toFixed(3)}, ${h.toFixed(3)}, ${w.toFixed(3)});
       // Hőség egy ponton: q.y a magasság 0..1, a másik kettő −1..1.
       float heatAt(vec3 q) {
@@ -47,7 +54,7 @@ function createFlames(uniforms: Uniforms): Mesh {
         q.xz += sway * vec2(0.5, 0.75) * (0.15 + up);
         // Külön nyelvek, lassan változó magassággal.
         float tall = 0.42 + 0.95 * noise3(vec3(q.z * 2.6, time * 0.75, q.x)) * (1.0 - 0.45 * q.z * q.z);
-        vec3 r = vec3(q.x * 2.2, up * 3.6 - time * 2.5, q.z * 4.2);
+        vec3 r = vec3(q.x * 2.2, up * 3.6 - time * 2.5, q.z * 4.2) * ${detail.toFixed(3)};
         float n = noise3(r) * 0.6 + noise3(r * 2.1 + 3.0) * 0.27 + noise3(r * 4.3) * 0.13;
         float body = 1.0 - length(vec2(q.x * 0.75, q.z * 0.98)) * (0.75 + 0.35 * up) - up / tall * 0.8;
         return clamp(body * 1.5 + (n - 0.56) * 1.9, 0.0, 1.0) * smoothstep(0.0, 0.08, up);
@@ -64,15 +71,16 @@ function createFlames(uniforms: Uniforms): Mesh {
           vec3 p = vLocal + dir * at, q = vec3(p.x / SIZE.x * 2.0, p.y / SIZE.y, p.z / SIZE.z * 2.0);
           float heat = heatAt(q);
           if (heat <= 0.01) continue;
-          vec3 c = mix(vec3(0.5, 0.055, 0.0), vec3(1.25, 0.36, 0.0), smoothstep(0.02, 0.4, heat));
-          c = mix(c, vec3(2.3, 1.2, 0.12), smoothstep(0.4, 0.95, heat));
+          vec3 c = mix(vec3(0.5, 0.055, 0.0), vec3(1.25, ${smoke ? '0.29' : '0.36'}, 0.0), smoothstep(0.02, 0.4, heat));
+          c = mix(c, vec3(2.3, ${smoke ? '0.92, 0.05' : '1.2, 0.12'}), smoothstep(${smoke ? '0.5, 1.0' : '0.4, 0.95'}, heat));
           // A tövénél, a fa fölött kékes és átlátszóbb.
           c = mix(vec3(0.22, 0.05, 0.02), c, smoothstep(0.02, 0.16, q.y));
-          float take = 1.0 - exp(-heat * stride * 19.0);
+          float take = 1.0 - exp(-heat * stride * ${((smoke ? 5.5 : 9.5) / h).toFixed(3)});
           color += c * take * through;
           through *= 1.0 - take * 0.85;
         }
         gl_FragColor = vec4(color * brightness, (1.0 - through) * 0.85);
+        ${smoke ? 'gl_FragColor = smoky(gl_FragColor, vWorld);' : ''}
       }`,
     transparent: true, premultipliedAlpha: true, depthWrite: false,
   }));
@@ -82,7 +90,7 @@ function createFlames(uniforms: Uniforms): Mesh {
 }
 
 /** Elszenesedett hasábok a parázságyon; a repedéseik lassan lüktetve izzanak. */
-function createLogs(uniforms: Uniforms): Mesh {
+function createLogs(uniforms: FireUniforms): Mesh {
   const parts: BufferGeometry[] = [];
   const add = (g: BufferGeometry, heat: number) => {
     g.setAttribute('heat', new Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(heat), 1));
@@ -130,7 +138,7 @@ function createLogs(uniforms: Uniforms): Mesh {
 }
 
 /** Felszálló, kihunyó szikrák. */
-function createSparks(uniforms: Uniforms): Points {
+function createSparks(uniforms: FireUniforms): Points {
   const { count, size, rise, spread, life } = FIRE.sparks, rnd = seeded(1994);
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(Array.from({ length: count }, () => [(rnd() - 0.5) * FIRE.depth * 0.6, 0.06 + rnd() * 0.08, (rnd() - 0.5) * 2 * spread]).flat(), 3));
@@ -165,8 +173,10 @@ function createSparks(uniforms: Uniforms): Points {
 export class Fire {
   readonly object = new Group();
   readonly light = new PointLight(LIGHTS.fire.color, LIGHTS.fire.intensity, LIGHTS.fire.distance);
-  private readonly uniforms: Uniforms = { time: { value: 0 }, brightness: { value: FIRE.brightness } };
+  private readonly uniforms: FireUniforms = { time: { value: 0 }, brightness: { value: FIRE.brightness } };
   private readonly reflection: ShaderMaterial;
+  /** A fény ereje; az égő házban a nappali közepén, nagyobb tűzé. */
+  private strength: number = LIGHTS.fire.intensity;
   /** Csökkentett villódzás: állandó fény, lassú lángok. */
   steady = false;
   private time = 0;
@@ -204,13 +214,20 @@ export class Fire {
     this.object.add(this.light, glass);
   }
 
+  /** Ég a ház: a kandalló árnyékos fénye a nappali tüzéé lesz, így nem kell új fényforrás. */
+  setBlaze(on: boolean): void {
+    const { x, y, z, intensity } = BLAZE.lamp;
+    this.strength = on ? intensity : LIGHTS.fire.intensity;
+    if (on) this.light.position.set(x, y, z); else this.light.position.set(firePosition().x, LIGHTS.fire.height, PLACEMENTS.fireplace.z);
+  }
+
   get reflectionOpacity(): number { return this.reflection.uniforms['opacity']!.value as number; }
 
   /** `reflecting`: az utójátékban az ablak is felfénylik. `flare`: a fellobbanás szorzója. */
   update(dt: number, reflecting: boolean, flare = 1): void {
     this.time += this.steady ? dt * FIRE.calmSpeed : dt;
     const f = this.steady ? 1 : flicker(this.time);
-    this.light.intensity = LIGHTS.fire.intensity * f * flare;
+    this.light.intensity = this.strength * f * flare;
     this.uniforms.brightness.value = FIRE.brightness * flare;
     this.uniforms.time.value = this.time;
     this.glow = Math.min(1, Math.max(0, this.glow + (reflecting ? dt : -dt) / FIRE.reflection.fadeTime));

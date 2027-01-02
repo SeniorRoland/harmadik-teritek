@@ -16,6 +16,8 @@ export interface KeyContext {
   phone: 'on' | 'off' | undefined;
   /** A telefon gombjára most szükség van. */
   phoneDue: boolean;
+  /** Állva a füstben van: le kell guggolnia. */
+  crouchDue: boolean;
   zoom: boolean;
   /** Hány kérdés közül választhat; a napló hány oldalpáros. */
   count: number;
@@ -46,7 +48,7 @@ export function keyHints(c: KeyContext): KeyHint[] {
     case 'sliding': list.push({ key: 'A D', word: 'keys.ruler' }, back); break;
     case 'stuck': list.push({ key: 'W S', word: 'keys.move' }); break;
   }
-  if (MOVES.includes(mode)) list.push({ key: 'W A S D', word: 'keys.move' }, { key: 'Shift', word: 'keys.fast' }, { key: 'C', word: 'keys.crouch' });
+  if (MOVES.includes(mode)) list.push({ key: 'W A S D', word: 'keys.move' }, { key: 'Shift', word: 'keys.fast' }, { key: 'C', word: 'keys.crouch', due: c.crouchDue });
   if (c.zoom) list.push({ key: 'keys.right', word: 'keys.zoom' });
   if (mode === 'walk') {
     list.push({ key: 'Tab', word: 'keys.notebook' });

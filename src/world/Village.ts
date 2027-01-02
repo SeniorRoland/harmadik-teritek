@@ -86,11 +86,14 @@ function streetMaterial(surfaces: Surfaces): MeshStandardMaterial {
 }
 
 /** Az ablakok belülről világítanak: függöny, bútorok árnya, az egyikben karácsonyfa színes égőkkel. */
+/** 1: égnek a falu villanyai; 0: mindenki elment otthonról. */
+const LIT = { value: 1 };
 const glassMaterial = () => new ShaderMaterial({
-  uniforms: { fogColor: { value: new Color(FOG.color) } },
+  uniforms: { fogColor: { value: new Color(FOG.color) }, villageLit: LIT },
   vertexShader: 'attribute vec3 look; varying vec2 vUv; varying vec3 vLook, vWorld; void main() { vUv = uv; vLook = look; vWorld = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
     uniform vec3 fogColor;
+    uniform float villageLit;
     varying vec2 vUv;
     varying vec3 vLook, vWorld;
     ${NOISE_GLSL}
@@ -113,7 +116,7 @@ const glassMaterial = () => new ShaderMaterial({
       c = mix(c, vec3(0.012, 0.03, 0.016) + hue * bulb * 1.6, inside);
       // Sötét ablak: az ég halvány tükörképe, a szélén jég.
       vec3 dark = vec3(0.012, 0.016, 0.025) * (0.6 + 1.1 * y) + 0.03 * (1.0 - smoothstep(0.0, 0.14, min(side, min(y, 1.0 - y)) + 0.08 * fbm(vUv * 9.0 + id)));
-      c = mix(dark, c * ${V.glow.toFixed(2)}, vLook.x);
+      c = mix(dark, c * ${V.glow.toFixed(2)}, vLook.x * villageLit);
       gl_FragColor = vec4(mix(fogColor, c, outdoorFade(vWorld)), 1.0);
     }`,
 });
@@ -238,6 +241,9 @@ export class Village {
     this.object.add(streetLamps(STREET_LAMPS, surfaces, this.cone));
     this.trees();
   }
+
+  /** Sötétek-e az ablakok: éjfél előtt az egész falu a misére gyülekezik (5. fejezet). */
+  set dark(on: boolean) { LIT.value = on ? 0 : 1; }
 
   /** `indoors`: az ablakok délre néznek, a ház mögötti fák bentről nem látszanak. */
   update(dt: number, indoors: boolean): void {

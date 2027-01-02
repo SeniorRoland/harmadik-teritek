@@ -533,6 +533,8 @@ export const LAMP_MODEL = { width: 0.42, smallWidth: 0.32, bulbCenter: 0.16, bul
 
 /** A képszemcse erőssége, 0..1. */
 export const GRAIN = 0.5;
+/** A kép szélének sötétedése; `choke`: amikor a füstben elfogy a levegő. */
+export const VIGNETTE = { darkness: 0.45, offset: 0.3, choke: { darkness: 1.15, offset: 0.62 } } as const;
 
 /** Szobánként a környezet tükröződése, és a kinti éjszakai ég. */
 export const PROBES = {
@@ -958,6 +960,124 @@ export const CHAPTER4 = {
   places: { gabor: { x: 289.4, z: 13.35, yawDeg: -60 }, chase: { x: 291.75, z: 11.2, yawDeg: 0 }, yard: { x: 276.5, z: 3, yawDeg: -90 }, lamps: { x: 288.55, z: -11.4, yawDeg: 0 }, dispatch: { x: 296, z: -15.6, y: 3.3, yawDeg: 180 }, office: { x: 291.6, z: 13.3, yawDeg: 90 }, signal: { x: 317.2, z: 2, yawDeg: -90 } },
 } as const;
 
+/**
+ * Az égő ház látványa (SPEC-5 6.). Méterben, a ház rendszerében. A `rooms`: a füst sűrűsége, a korom ereje (0..1) és a két tűz fénye: hely és erő.
+ * Az `embers` az első fény körül izzó, elszenesedett folt sugara.
+ */
+export const BLAZE = {
+  /** A füst alja ennyi méteren sűrűsödik be; a hullámzása, a sodrása; a füst saját színe, és a benne derengő tűzé. */
+  smoke: { ramp: 0.38, wave: 0.42, /** A zaj legfeljebb ilyen messziről vett mintája. */ reach: 2.2, thin: 0.035, drift: 0.16, color: [0.0052, 0.0046, 0.0042], glow: [1, 0.19, 0.02], scatter: 0.034 },
+  /** A telefon fénye visszaverődik a füstről. */
+  phone: 0.045,
+  /** A füstben rövidebbre ér: ami messzebb van, arra árnyékot sem kell számolni. */
+  phoneDistance: 6,
+  /** A nyíláson át a füst miatt csak a létráról látszik a padlás: ekkora szemmagasságtól. */
+  hatchEye: 1.85,
+  /** A `keep`: ennyi marad a beégetett fényből, amelyet a füst is elvesz. */
+  light: { color: [1, 0.27, 0.045], near: 0.45, bounce: 0.008, keep: 0.45 },
+  rooms: {
+    living: { density: 1.15, soot: 1, embers: 1.9, lights: [[2.6, 0.95, 5.1, 5.5], [1, 1.5, 7.9, 4.5]] },
+    study: { density: 0.5, soot: 1, embers: 2.6, lights: [[1.4, 0.9, 1.3, 9], [0.7, 2.2, 2.2, 4]] },
+    hall: { density: 2.4, soot: 0.75, embers: 0.35, lights: [[5.06, 1.3, 6.5, 0.9], [5.3, 2.5, 6.3, 0.35]] },
+    kitchen: { density: 1.8, soot: 0.3, embers: 0, lights: [[6, 2, 3.9, 0.12], [0, 0, 0, 0]] },
+    pantry: { density: 1.8, soot: 0.45, embers: 0, lights: [[3.1, 1.6, 1.4, 0.12], [0, 0, 0, 0]] },
+    bedroom: { density: 1.8, soot: 0.3, embers: 0, lights: [[7.1, 2, 6.5, 0.1], [0, 0, 0, 0]] },
+    bath: { density: 1, soot: 0.25, embers: 0, lights: [[0, 0, 0, 0], [0, 0, 0, 0]] },
+    attic: { density: 1.3, soot: 0.8, embers: 1.7, lights: [[1.3, 3.5, 1.9, 4.2], [2.3, 4.3, 2.6, 2.4]] },
+  },
+  /** Ami a padlás utáni lépésekben más: ég a bejárat, a padlás nyugati fele, és átizzik a kamra fala. */
+  later: {
+    hall: { density: 2.8, soot: 0.95, embers: 0.95, lights: [[6, 0.9, 8.5, 3], [5.1, 1.6, 6.5, 1.6]] },
+    pantry: { density: 2.2, soot: 0.8, embers: 0, lights: [[3.1, 1.2, 1.5, 0.5], [3.2, 2.1, 1.1, 0.5]] },
+    attic: { density: 1.8, soot: 0.95, embers: 2.6, lights: [[2, 3.6, 2.6, 5.5], [3.6, 4.2, 4.2, 4]] },
+  },
+  /** Kint: a tető tüze és a nappali ablaka világítja meg a havat; az `embers` a tető izzó széle. */
+  outside: { roof: [1.5, 7.6, 1.6, 9], window: [2.5, 1.5, 9.6, 1.4], embers: 1.9 },
+  /** A játékos útját elzáró tűz: a nappali ajtaja, a padlás a dolgozó fölött; később a bejárat és a fél padlás. */
+  barriers: {
+    always: [{ x0: 4.8, x1: 5.12, z0: 5.9, z1: 7.1, y0: 0, y1: 2.4 }],
+    loft: [{ x0: 0, x1: 3.3, z0: 1.9, z1: 3.9, y0: 2.95, y1: 5.5 }],
+    later: [{ x0: 5, x1: 7, z0: 7.55, z1: 9, y0: 0, y1: 2.6 }],
+  },
+  /** Térbeli lángok: a talpuk közepe és a méretük (szélesség, magasság, mélység). Egyszerre legfeljebb négy látszik. */
+  volumes: {
+    living: [{ x: 2.6, y: 0.74, z: 5, size: [1.5, 1.1, 0.95] }, { x: 0.95, y: 0.3, z: 8.1, size: [0.95, 1.5, 0.9] }],
+    study: [{ x: 1.45, y: 0, z: 2.5, size: [1.3, 2.1, 0.7] }],
+    attic: [{ x: 1.8, y: 2.95, z: 2.7, size: [2.2, 1.7, 1.1] }],
+    later: [{ x: 6, y: 0, z: 8.45, size: [1.7, 1.9, 0.7] }],
+  },
+  /** A néző felé forduló lángok: hely, szélesség, magasság. */
+  sheets: {
+    living: [[2.6, 0.76, 4.74, 0.4, 0.75], [1.95, 0.76, 5, 0.38, 0.65], [2.6, 0.76, 5.26, 0.4, 0.7], [0.45, 0.1, 4.1, 1.1, 2.3], [0.5, 0, 5.6, 0.8, 1.3], [1.75, 0.5, 8.72, 0.8, 1.9], [2.6, 0.4, 8.75, 0.9, 1.5], [3.4, 0.5, 8.7, 0.8, 1.9],
+      [4.55, 0, 3.7, 0.8, 1.6], [3.4, 0, 6.9, 0.7, 0.5], [1.6, 0, 6.3, 0.8, 0.6], [4.6, 0, 7.5, 0.6, 1.5],
+      [0.4, 0.4, 6.8, 1.3, 2], [0.4, 0, 7.6, 1, 2.2], [2.5, 0.6, 3.25, 1.5, 1.9], [3.7, 0.5, 3.25, 1, 1.8], [2.2, 0, 5.7, 0.9, 0.5], [3.3, 0, 4.5, 0.7, 0.45]],
+    study: [[0.5, 0, 0.8, 1.2, 2.3], [2.4, 0, 0.9, 1.1, 2.1], [1, 0, 1.8, 1, 1.6]],
+    attic: [[0.6, 2.95, 1.9, 1.2, 1.7], [1.7, 2.95, 1.7, 1.3, 1.5], [2.7, 2.95, 2, 1, 1.3], [0.5, 2.95, 3.1, 0.9, 1.6], [1.5, 3.9, 2.5, 1.4, 1.5], [3.1, 2.95, 2.8, 0.6, 0.7]],
+    later: [[5.4, 0, 8.3, 0.8, 1.7], [6.6, 0, 8.3, 0.8, 1.6], [6, 1.7, 8.75, 1.3, 1], [5.2, 0, 7.75, 0.5, 0.6], [6.75, 0, 7.85, 0.5, 0.7]],
+    loftLater: [[1, 2.95, 4.5, 1.2, 2], [2.6, 2.95, 4, 1.2, 1.7], [3.4, 2.95, 5, 0.9, 1.2], [2.2, 2.95, 5.6, 1, 1.5]],
+    roof: [[0.2, 4, 1.6, 2.4, 4.4], [1.5, 4.2, 1.2, 3, 5.6], [2.8, 4.1, 1.6, 2.6, 4.8], [0.9, 4.9, 2.9, 2.2, 3.8], [2.2, 4.9, 3.1, 2.2, 3.5], [3.8, 4.5, 2.4, 1.8, 3.2], [4.6, 4.8, 3, 1.3, 2.2]],
+  },
+  /** Leszakadt, elszenesedett gerendák: a két végük és a vastagságuk. */
+  beams: [[[0.3, 2.6, 6.2], [3.2, 0.06, 7.3], 0.14], [[3.6, 2.7, 8.6], [4.2, 0.07, 5.9], 0.13], [[0.2, 2.5, 2.4], [2.2, 0.06, 1.6], 0.14]],
+  /** Zsarátnok: hány szemcse, mekkora dobozban, meddig és milyen magasra száll. */
+  embers: { living: { at: [2.6, 0.2, 6], box: [4, 0.8, 4.5], count: 130, rise: 2.2, life: 3.4, size: 0.007 }, hall: { at: [5.5, 0.2, 6.5], box: [0.9, 1.6, 1.2], count: 26, rise: 1.2, life: 3, size: 0.006 },
+    attic: { at: [2.2, 3.1, 2.8], box: [3.2, 0.8, 1.8], count: 90, rise: 1.9, life: 3, size: 0.007 }, roof: { at: [1.6, 5, 2], box: [3.4, 1, 2.6], count: 260, rise: 9, life: 4.5, size: 0.03 },
+    later: { at: [6, 0.2, 7.7], box: [1.8, 1.2, 1.2], count: 60, rise: 1.8, life: 2.8, size: 0.007 } },
+  /** A tető fölötti megvilágított füstoszlop és a derengés az égen. */
+  plume: { x: 1.8, y: 5, z: 1, width: 17, height: 30, lean: 13, opacity: 0.96, glow: 0.3 }, halo: { x: 1.5, y: 7.5, z: 0.5, radius: 13, level: 0.075 },
+  /** A kandalló árnyékos fénye ezalatt a nappali közepén ég, és átvilágít az ajtón. */
+  lamp: { x: 3.1, y: 1.15, z: 6.1, intensity: 9 },
+  brightness: 1, calm: 0.35,
+  /** Hány másodpercenként reccsen egy gerenda. */
+  crack: [5, 13],
+} as const;
+
+/** Az 5. fejezet: az égő ház (SPEC-5). Idők másodpercben, magasságok a helyiség padlójától. */
+export const CHAPTER5 = {
+  start: { x: -7.5, z: 28.6, yawDeg: -29 },
+  hintSay: 90, hintNotebook: 180,
+  /** Dani mondatai az utcán, illetve a házba lépve, mielőtt a padlásra gondol. */
+  lines: { glow: 4 },
+  /** Feketéből: futó léptek a hóban ennyi ideig, ilyen sűrűn. */
+  run: { time: 2.1, every: 0.27, volume: 0.9 },
+  /**
+   * Gábor kirohan a házból: honnan, milyen közel van ekkor Dani a kapuhoz (vagy mennyi idő után), milyen útvonalon ér a kapuba, milyen messziről
+   * kiált még oda, legalább mennyit áll meg, és onnan merre fut az autóig. Ha Dani az útjában áll, ennyi ideig vár rá. Az elindulás után ennyivel szól Dani.
+   */
+  gabor: {
+    at: { x: 6, z: 8.3, yawDeg: 0 }, notice: 10.5, patience: 40, hear: 16, haste: 3,
+    toGate: [{ x: 6, z: 9.75 }, { x: 6.2, z: 13.5 }, { x: 6.1, z: 20 }, { x: 6, z: 25.6 }, { x: 6, z: 27.5 }], stop: 1.2,
+    toPlow: [{ x: 5.9, z: 29 }, { x: 6.35, z: 31.9 }], blocked: 0.5, after: 3, dim: 0.75, street: 2.5,
+  },
+  /** A kanna a lépcső mellett, feldőlve. */
+  fuelCan: { x: 7.95, z: 10.05, yawDeg: 34, size: [0.17, 0.35, 0.42], color: 0x7c1a12 },
+  /** Anna hívása: belépés után ennyivel csörög, ilyen sűrűn; a köhögés a második mondata után; a tűz közben ennyire hangosodik. */
+  call: { after: 5.5, every: 5, cough: 0.35, blaze: 1.7, grow: 25 },
+  /** Lent, a létra után: a bejárat felé már tűz van, és a kamra a cél. */
+  down: { door: 2, cellar: 7 },
+  /** Ennyit bír a füstben, ennyi alatt tér vissza a levegője, a vizes törölköző szorzója, és ennyivel van a szája a szeme alatt. */
+  air: { hold: 14, recover: 4, towel: 2, mouth: 0.16 },
+  /** A füst alja lépésenként és helyiségenként. Ami hiányzik, ott tiszta a levegő. */
+  smoke: {
+    hall: { hall: 1.5, living: 0.9, kitchen: 1.9, pantry: 2.1, bedroom: 1.75, bath: 2.1, attic: 1.45 },
+    attic: { hall: 1.5, living: 0.9, kitchen: 1.9, pantry: 2.1, bedroom: 1.75, bath: 2.1, attic: 1.3 },
+    down: { hall: 1.1, living: 0.7, kitchen: 1.1, pantry: 1.3, bedroom: 1.3, bath: 1.3, attic: 1.1 },
+    cellar: { hall: 1.1, living: 0.7, kitchen: 1.1, pantry: 0.9, bedroom: 1.3, bath: 1.3, attic: 1.1 },
+    end: { hall: 1.1, living: 0.7, kitchen: 1.1, pantry: 0.9, bedroom: 1.3, bath: 1.3, attic: 1.1 },
+  },
+  /** Fulladás: köhögés ennyi időnként, a kép széle ettől sötétedik, a hangok ennyire tompulnak; az ájulás elsötétedése, sötétje és a kitisztulás. */
+  choke: { cough: [1.1, 3.2], muffle: [5000, 420], warn: 0.12, faint: { out: 0.5, hold: 1.2, back: 1.6 } },
+  /** Ennyivel a kapun kívül szól Dani; ilyen közelről lát be a nappaliba, és ennyire felé nézve. */
+  gateOut: 0.9, sights: { near: 4.6, study: 7, angleDeg: 38 },
+  /** A pincelépcsőn ennyivel lejjebb csukódik be mögötte az ajtó. */
+  shutBelow: 0.15,
+  /** A végén: a becsukódó ajtó után elsötétül, három gyengébb koppanás, cím, főmenü. */
+  end: { dark: [1.6, 3.2], knock: 4.2, knocks: 3, every: 0.9, volume: 0.35, title: 8, leave: 14 },
+  places: {
+    hall: { x: 6, z: 8.1, yawDeg: 0 }, down: { x: 6, z: 6.25, yawDeg: 0 }, cellar: { x: 6.1, z: 2.9, yawDeg: 90 },
+  },
+} as const;
+
 /** Ezek a tárgyak csak a háztól legfeljebb ekkora távolságra (a ház közepétől mérve) rajzolódnak ki. */
 export const NEAR_ONLY = { models: ['telephone', 'towelRack', 'toiletPaperHolder', 'toiletPaperRoll'], x: 4.5, z: 4.5, distance: 8.5 } as const;
 
@@ -1101,6 +1221,8 @@ export const SPEAKERS = {
   gaborShout: { pitch: 172, fall: 0.04, tract: 1.06, cutoff: 1350, breath: 0.3, pace: 0.84, volume: 1.7 },
   gaborLow: { pitch: 112, fall: 0.16, tract: 0.95, cutoff: 560, breath: 0.34, pace: 1.12, volume: 0.75 },
   /** Vékony telefonhang: a `band` a vonal sávja (Hz). */
+  /** Anna a vezetékes telefonon. */
+  anna: { pitch: 198, fall: 0.15, tract: 1.1, cutoff: 1300, breath: 0.26, pace: 1, band: [400, 2500] },
   operator: { pitch: 186, fall: 0.1, tract: 1.14, cutoff: 1500, breath: 0.2, pace: 0.92, band: [420, 2600] },
   /** Az 1986-os szalag hangjai: keskeny sáv, recsegés. Ottó mély és nyugodt, Antal rekedtebb, a diszpécser hivatalos. */
   dispatcher: { pitch: 142, fall: 0.08, tract: 1.04, cutoff: 1300, breath: 0.3, pace: 0.9, band: [480, 2300] },
@@ -1122,8 +1244,8 @@ export const SNOW_ON_CLOTHES = {
 /** Szereplőnként a séta: sebesség, a felvett mozgás sebessége, lépéshossz; a hajlott hát; és van-e nála lámpa. */
 export const FIGURES = {
   /** `run`: ekkora sebességgel fut, a mozgás ennyivel halad, és ekkorákat lép. */
-  marci: { pace: 0.82, clipSpeed: 0.82, stride: 0.6, stoop: 0.1, lamp: true, run: { pace: 4.6, clipSpeed: 4.2, stride: 1.4 } },
-  gabor: { pace: 1.12, clipSpeed: 1.01, stride: 0.64, stoop: 0, lamp: false, run: undefined },
+  marci: { pace: 0.82, clipSpeed: 0.82, stride: 0.6, stoop: 0.1, lamp: true, run: { pace: 4.6, clipSpeed: 5.84, stride: 1.75 } },
+  gabor: { pace: 1.12, clipSpeed: 1.01, stride: 0.64, stoop: 0, lamp: false, run: { pace: 5, clipSpeed: 5.84, stride: 1.75 } },
   /** Az álarcos: egyenes háttal, lassan. */
   masked: { pace: 0.7, clipSpeed: 0.82, stride: 0.6, stoop: 0, lamp: true, run: undefined },
 } as const;
@@ -1370,8 +1492,9 @@ export const AUDIO = {
     knock_pipe: { volume: 0.72, refDistance: 7 }, knock_boom: { volume: 0.36, refDistance: 7 }, ice_crack: { volume: 0.9, refDistance: 3 },
     ladder: { volume: 0.8, refDistance: 2 }, dial_click: { volume: 0.7, refDistance: 0.6 }, box_open: { volume: 0.7, refDistance: 0.8 }, page: { volume: 0.5 }, attic_wind: { volume: 0.45 }, roof_creak: { volume: 0.6, refDistance: 2 }, steps_plank: { volume: 0.4 },
     breath: { volume: 0.3 }, align_hum: { volume: 0.3 },
+    blaze_far: { volume: 0.5 }, blaze_near: { volume: 1.1, refDistance: 2.2 }, beam_crack: { volume: 0.9, refDistance: 3 }, cough: { volume: 0.6 }, breath_smoke: { volume: 0.5 },
     engine_loop: { volume: 0.55 }, wheel_spin: { volume: 0.45 }, car_door: { volume: 0.7 }, sms_beep: { volume: 0.5 },
-    doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 },
+    doorbell: { volume: 0.4, refDistance: 6 }, phone_line: { volume: 0.35 }, phone_cut: { volume: 0.32 }, phone_ring: { volume: 0.55, refDistance: 3 }, line_break: { volume: 0.4 },
     carbide_hiss: { volume: 0.12, refDistance: 0.5 }, cup_down: { volume: 0.8, refDistance: 1.4 }, plow_loop: { volume: 0.75, refDistance: 5 }, lamp_light: { volume: 0.9, refDistance: 7 }, lamp_out: { volume: 0.9, refDistance: 7 }, ruler: { volume: 0.5 },
     drip: { volume: 0.55, refDistance: 1.6 }, tunnel_air: { volume: 0.55, refDistance: 2.5 }, pipe_hum: { volume: 0.8 }, steps_stone: { volume: 0.36 }, steps_mud: { volume: 0.4 }, knock_near: { volume: 0.95, refDistance: 9 }, boom_near: { volume: 0.6, refDistance: 9 },
     forest_wind: { volume: 0.5 }, mercury_hum: { volume: 0.42, refDistance: 3 }, stove_iron: { volume: 0.8, refDistance: 0.9 }, iron_door: { volume: 0.8, refDistance: 1.8 }, container_door: { volume: 0.75, refDistance: 1.6 },

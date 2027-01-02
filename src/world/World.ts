@@ -1,5 +1,5 @@
 import { type Camera, Group, type Object3D, type PerspectiveCamera, type SpotLight, type Texture, Vector3 } from 'three';
-import { ATTIC, CELLAR, CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
+import { ATTIC, BLAZE, CELLAR, CHARACTER, DOOR, HOUSE, LIGHTS, PHYSICS, PROBES, NEAR_ONLY as SMALL } from '../config';
 import type { OpeningId } from '../core/assetManifest';
 import { CapsuleCollider, resolveAll } from '../player/CapsuleCollider';
 import type { MoveInput, PlayerController } from '../player/PlayerController';
@@ -39,6 +39,9 @@ import { createYard } from './Yard';
 const scratch = new Vector3();
 const origin = new Vector3();
 const direction = new Vector3();
+
+/** Ezek az ajtók az égő házban nem mozdíthatók: mögöttük tűz van. */
+export const BURNT_DOORS: readonly string[] = ['hall-living', 'study'];
 
 /** A bejárható tér: a látvány, az ütközés és az ajtók. Megjelenítő nélkül is fut. */
 export class World {
@@ -139,6 +142,26 @@ export class World {
   mineFigure: { readonly walk: { x: number; z: number } } | undefined;
   mineView: { x: number; z: number } | undefined;
 
+  /** Ég a ház (5. fejezet): az áram elment, a tárgyai már nem nyomok. */
+  burning = false;
+  private flames: readonly CapsuleCollider[] = [];
+
+  /** Az égő ház be- és kikapcsolása. A `barriers` az, ahová a lángok nem engednek be; a lépésekkel bővül. */
+  setBlaze(barriers: readonly CapsuleCollider[] | undefined): void {
+    const on = barriers !== undefined;
+    this.flames = barriers ?? [];
+    if (!this.away) this.closeGate(false);
+    if (on === this.burning) return;
+    this.burning = on;
+    this.showLevels(true, false);
+    const bulbs = this.decor.object.getObjectByName('bulbs');
+    if (bulbs) bulbs.visible = !on;
+    // Éjfélre elállt a hó.
+    this.snowfall.object.visible = !on;
+    this.steam.object.visible = !on;
+    if (on) this.restoreLamps([]);
+  }
+
   /** Az ajtók, amelyek közt a játékos jár. */
   get doorsHere(): readonly Door[] { return this.away ? this.mine.doors : this.doors; }
   get solidHere(): CapsuleCollider { return this.away ? this.mine.solid : this.solid; }
@@ -164,6 +187,7 @@ export class World {
     const here = this.away ? this.mine.colliders : this.home;
     this.colliders.length = 0;
     this.colliders.push(...here);
+    if (!this.away) this.colliders.push(...this.flames);
     if (this.away && on) this.colliders.push(this.mine.barrier);
   }
 
@@ -213,7 +237,7 @@ export class World {
   /** Képkockánként, a kamera beállítása után: a két szint közül az látszik, amelyiken a szem van, és a nyitott nyíláson át a másik is. */
   viewLevels(camera: PerspectiveCamera): void {
     if (this.away) { this.mine.view(camera.position); return; }
-    const { position } = camera, { x, y, z } = position, up = aloft(y) && isInsideHouse(x, z, 0), through = this.ladder.open && seesHatch(camera);
+    const { position } = camera, { x, y, z } = position, up = aloft(y) && isInsideHouse(x, z, 0), through = this.ladder.open && (up || !this.burning || y > BLAZE.hatchEye) && seesHatch(camera);
     const shaft = inShaft(x, z), deep = sunken(y) && !shaft;
     // A nyitott pinceajtón csak a kamrából és a konyhából lehet belátni.
     const room = roomAt(x, z, y), facing = room === 'pantry' || room === 'kitchen';
@@ -241,7 +265,7 @@ export class World {
     if (this.wholeHouse) this.cull.off();
     const { fire, lamps } = this;
     for (const o of this.object.children) {
-      if (o === this.attic.object || o === this.cellar.object || o === this.cellar.tunnel || o === fire.object || o === lamps.object) continue;
+      if (o.name === 'blaze' || o === this.attic.object || o === this.cellar.object || o === this.cellar.tunnel || o === fire.object || o === lamps.object) continue;
       const on = house && (outdoors || this.indoors.has(o));
       if (!on && !this.hidden.has(o)) { this.hidden.set(o, o.visible); o.visible = false; } else if (on && this.hidden.has(o)) { o.visible = this.hidden.get(o)!; this.hidden.delete(o); }
     }

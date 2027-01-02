@@ -25,11 +25,11 @@ ROOT = 'assets-src/models'
 CLIPS = {
     'marci': {
         'idle': ('m_idle_neutral_01', 1), 'look': ('m_idle_look_around_01', 1),
-        'talk': ('m_gestic_talk_neutral_01', 1), 'talkCalm': ('m_gestic_talk_relaxed_01', 1), 'walk': ('m_walk_slow_01', 1),
+        'talk': ('m_gestic_talk_neutral_01', 1), 'talkCalm': ('m_gestic_talk_relaxed_01', 1), 'walk': ('m_walk_slow_01', 1), 'run': ('../gabor/m_run_fast_01', 1),
     },
     'gabor': {
         'idle': ('m_idle_neutral_02', 1), 'look': ('m_idle_look_around_02', 1),
-        'talk': ('m_gestic_talk_neutral_02', 1), 'talkCalm': ('m_gestic_talk_relaxed_02', 1), 'walk': ('m_walk_neutral_01', 1),
+        'talk': ('m_gestic_talk_neutral_02', 1), 'talkCalm': ('m_gestic_talk_relaxed_02', 1), 'walk': ('m_walk_neutral_01', 1), 'run': ('m_run_fast_01', 1),
     },
     # Soha nem szólal meg, ezért beszéd közbeni mozgása sincs.
     'masked': {'idle': ('m_idle_neutral_01', 1), 'look': ('m_idle_look_around_01', 1), 'walk': ('m_walk_slow_01', 1)},
@@ -250,31 +250,7 @@ def climb_out(rig, base):
     return frames
 
 
-def sprint(rig, base):
-    """Futás: egy kör két lépés. A `RUN` szerint a talaj ennyit halad hátra közben."""
-    count, frames = 20, []
-    for i in range(count + 1):
-        phase = i / count
-        d = Doll(rig, base)
-        left = Vector((1, 0, 0))
-        d.move(Vector((0, 0, -0.07 + 0.035 * math.cos(4 * math.pi * (phase - 0.42)))))
-        d.rotate('Bip01 Spine1', Quaternion(left, math.radians(14)))
-        d.rotate('Bip01 Neck', Quaternion(left, math.radians(-6)))
-        for s, shift, sign in (('L', 0, 1), ('R', 0.5, -1)):
-            p = (phase + shift) % 1
-            # Talajfogás, elrugaszkodás, a sarok hátul felcsapódik, a térd előrelendül.
-            z, y, tip = ease([(0, 0.42, 0.13, -8), (0.17, -0.02, 0.1, 0), (0.33, -0.5, 0.22, 42), (0.5, -0.52, 0.56, 80), (0.68, 0.02, 0.5, 48), (0.86, 0.5, 0.32, 4), (1, 0.42, 0.13, -8)], p)
-            foot = limb(s, 'leg')[2]
-            d.reach(limb(s, 'leg'), spot(0.075 * sign, y, z), Vector((0.05 * sign, -1, 0.15)))
-            d.rotate(foot, Quaternion(left, math.radians(float(tip))))
-            swing = math.sin(2 * math.pi * (p + 0.12))
-            d.rotate(f'Bip01 {s} UpperArm', Quaternion(left, math.radians(38 * swing + 8)))
-            d.rotate(f'Bip01 {s} Forearm', Quaternion(left, math.radians(-78)))
-        frames.append(d.frame())
-    return frames
-
-
-MADE = {'gabor': {'exit': climb_out}, 'marci': {'run': sprint}}
+MADE = {'gabor': {'exit': climb_out}}
 
 
 def paint(name, roughness, color=None, image=None, normal=None, alpha=False, vertex=False):

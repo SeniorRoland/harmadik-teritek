@@ -3,6 +3,7 @@ import type { Speech } from '../sequences/Speech';
 import { type Dialogue, offered, type Question } from '../story/chapter2/dialogues';
 import { TEXTS2 } from '../story/chapter2/texts.hu';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
+import { TEXTS5 } from '../story/chapter5/texts.hu';
 import type { Choice } from '../ui/Choices';
 
 export interface ConversationHost {
@@ -66,7 +67,7 @@ export class Conversation {
     // Beszélgetés közben is kerülhet elő nyom, vele új kérdés.
     if (next.length !== this.list.length || next.some((q, i) => q !== this.list[i])) {
       this.list = next;
-      this.choices = next.map((q) => ({ text: (TEXTS2[q.textId] ?? TEXTS4[q.textId])!, fresh: q.needs !== undefined }));
+      this.choices = next.map((q) => ({ text: (TEXTS2[q.textId] ?? TEXTS4[q.textId] ?? TEXTS5[q.textId])!, fresh: q.needs !== undefined }));
     }
     this.selected = Math.min(this.selected, next.length - 1);
     this.host.show(this.choices, this.selected);

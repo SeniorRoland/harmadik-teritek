@@ -5,7 +5,7 @@ import { type KeyContext, keyHints, type KeyMode } from '../../src/ui/keyHints';
 
 const TEXTS: Readonly<Record<string, string>> = { ...TEXTS4, ...TEXTS1 };
 const MODES: readonly KeyMode[] = ['walk', 'align', 'tags', 'ledger', 'reading', 'inspect', 'book', 'notebook', 'diary', 'lock', 'listen', 'hide', 'seat', 'stuck', 'stroll', 'sms', 'speech', 'choose', 'answer', 'recorder', 'recording', 'sliding', 'lowering', 'wait'];
-const context = (mode: KeyMode, more: Partial<KeyContext> = {}): KeyContext => ({ mode, act: '', photo: false, phone: undefined, phoneDue: false, zoom: false, count: 3, ...more });
+const context = (mode: KeyMode, more: Partial<KeyContext> = {}): KeyContext => ({ mode, act: '', photo: false, phone: undefined, phoneDue: false, crouchDue: false, zoom: false, count: 3, ...more });
 const shown = (c: KeyContext) => keyHints(c).map((h) => `${TEXTS[h.key] ?? h.key} ${TEXTS[h.word] ?? h.word}`);
 
 describe('gombsúgó', () => {

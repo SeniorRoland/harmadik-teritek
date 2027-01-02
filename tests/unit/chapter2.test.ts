@@ -216,7 +216,7 @@ describe('2. fejezet: szövegek', () => {
   });
   it('egy azonosító sem ütközik az 1. fejezetével', () => expect(Object.keys(TEXTS2).filter((id) => id in TEXTS)).toEqual([]));
   it('minden mondat mormogása belefér a felirata idejébe, a beszélő hangján', () => {
-    const voice = { dani: SPEAKERS.dani, man: SPEAKERS.marci, marci: SPEAKERS.marci, gabor: SPEAKERS.gabor, operator: SPEAKERS.operator };
+    const voice = { dani: SPEAKERS.dani, man: SPEAKERS.marci, marci: SPEAKERS.marci, gabor: SPEAKERS.gabor, operator: SPEAKERS.operator, anna: SPEAKERS.anna };
     for (const { who, textId } of lines) {
       const text = TEXTS2[textId]!, name = who === 'dani' ? '' : `${TEXTS2[`speaker.${who}`]}: `;
       if (isSpoken(text)) expect(mumble(text, voice[who]).length / MUMBLE.rate, textId).toBeLessThan(SUBTITLE.baseTime + (name + text).length * SUBTITLE.perCharacter);
