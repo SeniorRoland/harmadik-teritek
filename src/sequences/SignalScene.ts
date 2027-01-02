@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
-import { CHAPTER4 as C, MINE as M } from '../config';
+import { type Blow, CHAPTER4 as C, MINE as M } from '../config';
 import { listening } from '../story/chapter4/machine';
 import { ALIVE, rounds, SIGNALS, tapTimes } from '../story/chapter4/puzzles/signals';
 import { TEXTS4 } from '../story/chapter4/texts.hu';
@@ -9,6 +9,7 @@ import { type Point, turnBetween } from '../world/characters/walk';
 import { TORCH } from '../world/mine/doorLight';
 import type { Door } from '../world/Door';
 import type { World } from '../world/World';
+import { DoorBlows } from './DoorBlows';
 import type { Beam, MineGabor } from './MineGabor';
 
 export interface SignalHost {
@@ -34,14 +35,21 @@ export interface SignalHost {
   way(from: Point, to: Point): Point[];
 }
 
-const { signal: S, chase: K, end: E, visit: V } = C, { torch: T } = C.pumps.gabor, SHELTER = M.doors.find((d) => d.id === 'mine-compressor')!, TAPS = tapTimes(SIGNALS[ALIVE]), COS = Math.cos(MathUtils.degToRad(S.board.angleDeg)), { signals: B } = M;
+const { signal: S, chase: K, end: E, visit: V } = C, { torch: T } = C.pumps.gabor, SHELTER = M.doors.find((d) => d.id === 'mine-compressor')!, KNOCKED = { x: SHELTER.x + 0.15, y: 1.2, z: SHELTER.z }, TAPS = tapTimes(SIGNALS[ALIVE]), COS = Math.cos(MathUtils.degToRad(S.board.angleDeg)), { signals: B } = M;
 const BEAM: Beam = { from: K.beam.from, to: K.sight.distance, halfAngle: MathUtils.degToRad(K.sight.angleDeg / 2), level: K.beam.level };
 
 type Phase = 'none' | 'come' | 'look' | 'leave';
-/** Mi történik az ajtónál; mindegyik megvárja, amíg az előző mondat véget ér. */
-const PLEA = ['rattle', 'bolt.1', 'bolt.1.after', 'bolt.2', 'bolt.2.after', 'rattle', 'bolt.3', 'leave', 'bolt.3.after'] as const;
+/** Egy lépés: mit mond (Gábor, vagy `.after` végűnél Dani magában), milyen hangon, és mit csinál közben az ajtóval. */
+interface Beat { say?: string; tone?: MineGabor['tone']; act?: keyof typeof V.acts; leave?: true }
+/** Kér, aztán elszakad nála a cérna, végül elhallgat. Mindegyik lépés megvárja, amíg az előző mondat és ütés véget ér. */
+const PLEA: readonly Beat[] = [
+  { act: 'try' }, { say: 'bolt.1' }, { say: 'bolt.1.after' }, { say: 'bolt.2' }, { say: 'bolt.2.after' },
+  { act: 'pound' }, { say: 'bolt.4', tone: 'gaborShout', act: 'shout' }, { say: 'bolt.4.after' },
+  { act: 'shove' }, { say: 'bolt.5', tone: 'gaborShout', act: 'rage' }, { act: 'last' },
+  { say: 'bolt.3', tone: 'gaborLow' }, { leave: true }, { say: 'bolt.3.after' },
+];
 /** Dani ezeket csak gondolja: semmilyen hang nem jár velük. */
-export const SILENT: ReadonlySet<string> = new Set(['bolt.warn', ...PLEA.filter((p) => p.endsWith('.after'))].map((id) => TEXTS4[id]!));
+export const SILENT: ReadonlySet<string> = new Set(['bolt.warn', ...PLEA.flatMap(({ say }) => (say?.endsWith('.after') ? [say] : []))].map((id) => TEXTS4[id]!));
 
 /** SPEC-4 8.6–8.7: Gábor az ajtóig jön, bevilágít, aztán feladja; a cső végén megszólal a kopogás; a jó jel mellett a pöttyök az ütésekkel együtt jelennek meg. */
 export class SignalScene {
@@ -57,6 +65,10 @@ export class SignalScene {
   /** A kinti lámpa fénye a helyiségben, 0..1. */
   torch = 0;
   private readonly from = new Vector3();
+  readonly blows = new DoorBlows();
+  private readonly land = (blow: Blow): void => {
+    for (const { id, volume, rate, ...more } of V.blows[blow.kind].sounds) this.host.audio.play(id, { at: KNOCKED, volume: volume * blow.force, rate, ...more });
+  };
 
   constructor(private readonly host: SignalHost, private readonly gabor: MineGabor) {}
 
@@ -66,6 +78,9 @@ export class SignalScene {
     this.phase = 'none';
     this.time = this.step = this.wait = 0;
     this.door.bolted = false;
+    this.blows.reset();
+    this.host.world.mine.shudder(0);
+    this.gabor.tone = 'gabor';
     this.shade();
     this.taps = 0;
     this.host.world.mine.lightDots(0);
@@ -76,6 +91,11 @@ export class SignalScene {
   /** Amíg Gábor odajön és ott áll, az ajtó csukva marad. */
   get holds(): boolean { return this.phase === 'come' || this.phase === 'look'; }
   get bolted(): boolean { return this.door.bolted; }
+  /** Mennyire rázza meg Danit az ütés: az ajtótól távolodva egyre kevésbé. */
+  get shake(): number {
+    const { shake } = this.blows, { eye } = this.host;
+    return shake && shake / (1 + (Math.hypot(eye.x - SHELTER.x, eye.z - SHELTER.z) / V.jolt.half) ** 2);
+  }
   /** Dani rátolja, illetve elhúzza a reteszt. */
   bolt(on: boolean): void {
     const { door } = this;
@@ -90,6 +110,7 @@ export class SignalScene {
     const { host, solved } = this, { mine } = host.world;
     if (s.beat === 'end') { this.dark(s.beatSeconds); return; }
     if (s.beat !== 'signal') return;
+    if (this.blows.busy || this.blows.shake) { this.blows.update(dt, this.land); mine.shudder(this.blows.shake); }
     if (!s.flags['plowGone'] && host.waiting()) this.visit(dt);
     else if (this.torch > 0) this.shade();
     const now = s.armedSeconds;
@@ -146,21 +167,24 @@ export class SignalScene {
     gabor.shine(BEAM);
     // A lámpát a kezében mozgatja, ezért a réseken bejutó csíkok is vándorolnak.
     const aim = walk.yaw + gabor.swing, sin = Math.sin(aim), cos = Math.cos(aim);
+    const thrown = this.blows.shake * V.jolt.torch;
     this.torch = 1;
-    TORCH.at.value.set(walk.x + sin * T.ahead - cos * T.aside, who.object.position.y + T.height + Math.sin(now * rate * 0.7) * up * sway, walk.z + cos * T.ahead + sin * T.aside + Math.sin(now * rate) * side * sway, this.torch);
+    TORCH.at.value.set(walk.x + sin * T.ahead - cos * T.aside, who.object.position.y + T.height + Math.sin(now * rate * 0.7) * up * sway + thrown, walk.z + cos * T.ahead + sin * T.aside + Math.sin(now * rate) * side * sway + thrown, this.torch);
     TORCH.dir.value.set(sin, 0, cos);
   }
-  /** Rángatja az ajtót, és beszél; Dani csak magában válaszol. */
+  /** Kéri, hogy nyissa ki, aztán veri az ajtót, és kiabál; Dani csak magában válaszol. */
   private plead(dt: number): void {
-    const { host } = this, what = PLEA[this.step];
+    const { host, gabor } = this, beat = PLEA[this.step];
     if (!this.step && this.phase === 'leave') return;
-    if (!what || host.talking() || (this.wait -= dt) > 0) return;
+    if (!beat || host.talking() || this.blows.busy || (this.wait -= dt) > 0) return;
+    const { say, tone = 'gabor', act, leave } = beat;
     this.step++;
-    this.wait = V.hush;
-    if (what === 'rattle') { host.audio.play('door_locked', { at: { x: SHELTER.x, y: 1, z: SHELTER.z } }); this.wait = V.rattle; }
-    else if (what === 'leave') { this.next('leave'); this.wait = 0; }
-    else if (what.endsWith('.after')) host.think(TEXTS4[what]!);
-    else host.line(TEXTS4[what]!);
+    this.wait = act ? V.acts[act].after : leave ? 0 : V.hush;
+    gabor.tone = tone;
+    if (act) this.blows.start(V.acts[act].blows);
+    if (leave) this.next('leave');
+    else if (say?.endsWith('.after')) host.think(TEXTS4[say]!);
+    else if (say) host.line(TEXTS4[say]!);
   }
   private next(phase: Phase): void {
     const { walk } = this.gabor.who!;

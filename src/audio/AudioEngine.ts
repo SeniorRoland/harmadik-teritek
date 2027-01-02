@@ -152,7 +152,7 @@ export class AudioEngine implements SoundOutput {
     source.connect(gain);
     const speech: NonNullable<AudioEngine['speech']> = this.speech = { source, gain };
     const { threshold, knee, ratio, attack, release } = MUMBLE.limit, limit = new DynamicsCompressorNode(context, { threshold, knee, ratio, attack, release }), boost = context.createGain();
-    boost.gain.value = MUMBLE.boost;
+    boost.gain.value = MUMBLE.boost * (speaker.volume ?? 1);
     // A lánc végén áll: a térhatás is erősíthet.
     limit.connect(boost).connect(group);
     if (aloud && this.echoInput) boost.connect(this.echoInput);

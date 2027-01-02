@@ -466,6 +466,9 @@ A legtöbb játékos itt átadná a papírokat, hogy Antal megmeneküljön. Ezé
 | `bolt.1.after` | Dani *(gondolat)* | Kintről nem tudja kinyitni. Csak maradjak csendben. |
 | `bolt.2` | Gábor | Odalent még hidegebb van, mint itt. Néhány papír, és már megyek is, leállítom a szivattyúkat. |
 | `bolt.2.after` | Dani *(gondolat)* | Ha odaadom, soha nem állítja le. |
+| `bolt.4` | Gábor | Nyissa ki! Nyissa ki ezt az ajtót! |
+| `bolt.4.after` | Dani *(gondolat)* | Csak a retesz tartson ki. |
+| `bolt.5` | Gábor | Az apám negyven évig hordozta ezt! Nem hagyom, hogy maga egyetlen éjszaka alatt mindent tönkretegyen! |
 | `bolt.3` | Gábor | …Jó. Akkor maradjon. A füzet úgysincs magánál. |
 | `bolt.3.after` | Dani *(gondolat)* | A naplót akarja. Én magam árultam el neki, hogy létezik. |
 | `chase.lamp` | Dani *(gondolat)* | Az álarcos az. Magára vonta Gábor figyelmét… miattam? |
@@ -565,7 +568,7 @@ A 6.9 szerint. A cél a kompresszorház, a csőhíd végén, kb. 30 m-re, takar�
 
 Ha a keresés ideje lejár, Gábor feladja, beül a hókotróba, kitolat, és a kapun át elhajt. Dani ekkor kimondja, merre fordult (`signal.plow`), és hogy a kompresszorházba menjen (`hint.gone`). A kapunál mindig azt mondja, ami még hátravan.
 
-Ha Dani előbb ér be, az ajtó becsukódik mögötte, és Gábor az ajtóig követi: a zseblámpája fénye a réseken át végigsiklik a falakon, megrángatja az ajtót, és beszél Danihoz (`bolt.1–3`). Dani hangosan nem válaszol, a gondolatai dőlt betűvel jelennek meg. Bejutni azért nem tud, mert Dani belülről elreteszeli az ajtót (`E`); ha a játékos nem teszi meg, Gábor érkezésekor Dani magától rátolja. Amíg Gábor ott áll, az ajtó nem nyitható. Utána feladja, beül a hókotróba, és elhajt. Ha Dani ekkor kinyitja az ajtót, látja, ahogy visszamegy az autóhoz. A sárga forgófény végigsöpör a kompresszorház belsején: nyitott ajtónál az ajtónyi folt, csukottnál csak a rések fénye. A hókotró a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
+Ha Dani előbb ér be, az ajtó becsukódik mögötte, és Gábor az ajtóig követi: a zseblámpája fénye a réseken át végigsiklik a falakon, megrángatja az ajtót, és udvariasan kéri Danit (`bolt.1–2`). Aztán elszakad nála a cérna: ököllel dörömböl, teljes súllyal nekiront az ajtónak, és kiabál (`bolt.4–5`). Az ajtó, a retesz, a kinti lámpa fénye és közelről Dani látása is megrándul (kikapcsolt fejmozgásnál ez utóbbi nem). Egy utolsó, hatalmas ütés után több mint három másodperc csend, és Gábor egészen halkan szólal meg (`bolt.3`). Dani hangosan nem válaszol, a gondolatai dőlt betűvel jelennek meg. Bejutni azért nem tud, mert Dani belülről elreteszeli az ajtót (`E`); ha a játékos nem teszi meg, Gábor érkezésekor Dani magától rátolja. Amíg Gábor ott áll, az ajtó nem nyitható. Utána feladja, beül a hókotróba, és elhajt. Ha Dani ekkor kinyitja az ajtót, látja, ahogy visszamegy az autóhoz. A sárga forgófény végigsöpör a kompresszorház belsején: nyitott ajtónál az ajtónyi folt, csukottnál csak a rések fénye. A hókotró a ház irányába távolodik. Ez az 5. fejezet tüzét készíti elő.
 
 ### 8.7 Élünk
 

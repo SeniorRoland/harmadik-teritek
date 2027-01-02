@@ -1122,6 +1122,11 @@ export class Game {
       this.camera.position.y -= KNOCK_JOLT.drop * jolt;
       this.camera.rotation.x += THREE.MathUtils.degToRad(KNOCK_JOLT.pitchDeg) * jolt * Math.sin(this.story.sequenceTime * KNOCK_JOLT.frequency);
     }
+    const { shake } = this.mine.signal, { jolt: kick } = CHAPTER4.visit;
+    if (shake && this.settings.headBob) {
+      this.camera.position.y -= kick.drop * Math.abs(shake);
+      this.camera.rotation.x += THREE.MathUtils.degToRad(kick.pitchDeg) * shake;
+    }
     if (this.prologue.seated) this.prologue.placeCamera(this.camera);
     const { closing } = this;
     if (closing) this.blendCamera(closing.camera, REFLECTION.camera, WINDOW_POSE, REFLECTION.verticalFovDeg);

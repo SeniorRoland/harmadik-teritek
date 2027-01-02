@@ -126,11 +126,17 @@ test.describe('M24: a kopogás értelme', () => {
 
     // Végigmondja, Dani csak magában válaszol; a fénye a réseken át bejut.
     expect((await mine(page)).signal.torch).toBeGreaterThan(0);
-    const plea = await until(page, 60, '!m.gabor || m.gabor.x < 312');
+    const plea = await until(page, 90, '!m.gabor || m.gabor.x < 312');
     expect(plea.ok).toBe(true);
-    const lines = ['bolt.1', 'bolt.1.after', 'bolt.2', 'bolt.2.after', 'bolt.3', 'bolt.3.after'].map((id) => plea.lines.findIndex((l) => l.includes(first(id))));
+    const lines = ['bolt.1', 'bolt.1.after', 'bolt.2', 'bolt.2.after', 'bolt.4', 'bolt.4.after', 'bolt.5', 'bolt.3', 'bolt.3.after'].map((id) => plea.lines.findIndex((l) => l.includes(first(id))));
     expect(lines).toEqual([...lines].sort((p, q) => p - q));
     expect(lines).not.toContain(-1);
+
+    // Minden ütés megszólalt, és az ajtó a helyén maradt.
+    const { signal: after } = await mine(page);
+    expect(after.blows).toBe(Object.values(V.acts).reduce((n, { blows }) => n + blows.length, 0));
+    expect(after.shake).toBe(0);
+    expect((await now(page)).doors['mine-compressor']).toBe(0);
 
     // Utána elmegy, és az ajtó megint nyitható.
     expect((await until(page, 12, 'm.gabor && m.gabor.x < 309')).ok).toBe(true);

@@ -628,6 +628,13 @@ export class Mine {
   /** Megremeg az üveg: ennyivel mozdul el, méter. */
   rattle(by: number): void { this.object.getObjectByName('mine:glass')!.position.z = by; }
 
+  /** Megrándul a kompresszorház ajtaja és rajta a retesz, −1..1. */
+  shudder(by: number): void {
+    const { leaf, rod } = CHAPTER4.visit.jolt;
+    this.shelter.shudder(by * leaf);
+    if (this.rod) this.rod.position.y = by * rod;
+  }
+
   update(dt: number, steady: boolean): void {
     openDoorway(this.shelter.angle);
     if (this.rod) this.rod.position.x = MathUtils.damp(this.rod.position.x, this.shelter.bolted ? M.bolt.slide : 0, M.bolt.follow, dt);

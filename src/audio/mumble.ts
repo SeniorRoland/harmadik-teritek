@@ -9,6 +9,8 @@ export interface Speaker {
   /** Eddig a frekvenciáig (Hz) hallatszik: ettől tompa, és ettől nem érthető. */
   cutoff: number;
   breath: number; pace: number;
+  /** A szokásoshoz képest ilyen hangos. */
+  volume?: number;
   /** Csak ez a sáv szól (Hz), mint egy telefonkagylóban. */
   band?: readonly [number, number];
 }

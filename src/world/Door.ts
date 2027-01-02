@@ -107,6 +107,12 @@ export class Door {
     this.object.updateMatrixWorld(true);
   }
 
+  /** Ütéstől megrándul a lap (rad). Az ütközés nem változik. */
+  shudder(by: number): void {
+    this.object.rotation.y = this.closedYaw + this.turn * this.angle + by;
+    this.object.updateMatrixWorld(true);
+  }
+
   close(): void { this.target = 0; }
   /** Kinyitja vagy becsukja akkor is, ha a játékosnak zárva van. */
   swing(open: boolean): void { this.target = open ? MathUtils.degToRad(DOOR.openAngleDeg) : 0; }

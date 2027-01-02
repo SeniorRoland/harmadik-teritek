@@ -24,6 +24,8 @@ export class MineGabor {
   private readonly halo = createHalo(T.color, T.halo);
   private readonly hand = new Vector3();
   private steps = 0;
+  /** Hogyan beszél: kiabál, vagy egészen halk. */
+  tone: 'gabor' | 'gaborShout' | 'gaborLow' = 'gabor';
 
   constructor(private readonly world: World, private readonly audio: AudioEngine) {
     const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!, [across, along] = T.grid, n = (across + 1) * (along + 1), uv = new Float32Array(n * 2), index: number[] = [];
@@ -124,9 +126,9 @@ export class MineGabor {
 
   /** Az ő szája és hangja. */
   say(text: string): void {
-    const { who, audio } = this;
-    who?.speak(text, SPEAKERS.gabor.pace);
-    audio.speak(text, SPEAKERS.gabor, who?.eye);
+    const { who, audio } = this, voice = SPEAKERS[this.tone];
+    who?.speak(text, voice.pace);
+    audio.speak(text, voice, who?.eye);
   }
   hush(): void { this.who?.speak('', 1); }
 }

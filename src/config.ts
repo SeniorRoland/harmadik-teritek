@@ -848,6 +848,10 @@ export const CHAPTER3 = {
   end: { title: 1.1, leave: 6.5 },
 } as const;
 
+/** Egy ütés a kompresszorház ajtaján: mikor (mp), mivel, és mekkora erővel. */
+export interface Blow { at: number; kind: 'rattle' | 'fist' | 'body'; force: number }
+const blows = (kind: Blow['kind'], ...list: readonly (readonly [at: number, force: number])[]): Blow[] => list.map(([at, force]) => ({ at, kind, force }));
+
 /** A 4. fejezet ideje (másodperc) és helyei (docs/SPEC-4.md). A helyek a bányaüzemben, a `MINE` szerint. */
 export const CHAPTER4 = {
   start: { x: 187, z: 5.84, yawDeg: -58 }, startLine: 2.5, thinkLine: 11,
@@ -889,7 +893,24 @@ export const CHAPTER4 = {
    * SPEC-4 8.6: Dani a küszöbnél ennyivel beljebb van biztonságban; ekkor csukódik be mögötte az ajtó. Gábor odajön (`stand`). Ha a játékos addig nem
    * reteszel, ennél közelebb érve (`last`, m) Dani maga teszi meg. A `hush` a mondatok közti csend, a `rattle` a rángatás utáni. Ha Dani nem látja, ilyen messzire ér az ajtótól, mielőtt beül.
    */
-  visit: { inside: 0.55, stand: { x: 314.5, z: 1.95 }, last: 3.2, hush: 0.9, rattle: 1.5, lost: 13,
+  visit: { inside: 0.55, stand: { x: 314.5, z: 1.95 }, last: 3.2, hush: 0.9, lost: 13,
+    /** Mit csinál az ajtóval az egyes lépéseknél (`SignalScene`, `PLEA`): rángatja, öklével veri, teljes súllyal nekiront. A `after` az ütések utáni csend; az utolsó után a leghosszabb. */
+    acts: {
+      try: { after: 1.1, blows: blows('rattle', [0, 0.7], [0.4, 0.9]) },
+      pound: { after: 0.25, blows: blows('fist', [0, 0.7], [0.3, 0.85], [0.6, 1], [0.9, 1]) },
+      shout: { after: 0.3, blows: [...blows('fist', [0.25, 1], [0.85, 0.8], [1.15, 1]), ...blows('rattle', [1.7, 1], [1.95, 1], [2.2, 1]), ...blows('fist', [2.7, 1])] },
+      shove: { after: 0.35, blows: [...blows('body', [0, 0.8]), ...blows('rattle', [0.7, 1]), ...blows('body', [1.25, 1])] },
+      rage: { after: 0.1, blows: blows('fist', [0.9, 0.7], [3.1, 0.8], [3.4, 0.9], [5.2, 1], [5.5, 1]) },
+      last: { after: 3.4, blows: blows('body', [0, 1.35]) },
+    },
+    /** Az ütések hangja meglévő hangokból, rétegezve (hangerő, sebesség, késés); a `kick` a rándulás ereje. */
+    blows: {
+      rattle: { kick: 0.35, sounds: [{ id: 'door_locked', volume: 1.2, rate: 1 }] },
+      fist: { kick: 0.55, sounds: [{ id: 'door_close', volume: 1, rate: 1.3 }, { id: 'boom_near', volume: 0.55, rate: 1.7 }] },
+      body: { kick: 1, sounds: [{ id: 'boom_near', volume: 1.5, rate: 0.85 }, { id: 'door_close', volume: 1.1, rate: 0.75 }, { id: 'door_locked', volume: 1.3, rate: 0.9, delay: 0.14 }] },
+    },
+    /** A rándulás: lecsengés, rezgés (rad/mp), ez alatt áll meg; az ajtólap elfordulása (rad), a retesz ugrása (m), a lámpa kilengése (m), a kamera bólintása (fok) és süllyedése (m), és ilyen messziről fele akkora. */
+    jolt: { decay: 7, frequency: 46, still: 0.01, leaf: 0.016, rod: 0.006, torch: 0.16, pitchDeg: 0.8, drop: 0.012, half: 3.5 },
     /** A lámpáját közben mozgatja: gyorsaság, oldalra és fel (m), elfordulás (rad). */
     sway: { rate: 1.25, side: 0.5, up: 0.22, turn: 0.3 } },
   /** A fekete képen még három koppanás, aztán a cím és a főmenü. */
@@ -1076,6 +1097,9 @@ export const SPEAKERS = {
   marci: { pitch: 88, fall: 0.2, tract: 0.9, cutoff: 560, breath: 0.42, pace: 1.12 },
   /** Középmagas, sima, gyors. */
   gabor: { pitch: 128, fall: 0.12, tract: 0.97, cutoff: 700, breath: 0.12, pace: 0.88 },
+  /** Gábor, amikor kiabál; és amikor utána egészen halkan szólal meg. */
+  gaborShout: { pitch: 172, fall: 0.04, tract: 1.06, cutoff: 1350, breath: 0.3, pace: 0.84, volume: 1.7 },
+  gaborLow: { pitch: 112, fall: 0.16, tract: 0.95, cutoff: 560, breath: 0.34, pace: 1.12, volume: 0.75 },
   /** Vékony telefonhang: a `band` a vonal sávja (Hz). */
   operator: { pitch: 186, fall: 0.1, tract: 1.14, cutoff: 1500, breath: 0.2, pace: 0.92, band: [420, 2600] },
   /** Az 1986-os szalag hangjai: keskeny sáv, recsegés. Ottó mély és nyugodt, Antal rekedtebb, a diszpécser hivatalos. */
